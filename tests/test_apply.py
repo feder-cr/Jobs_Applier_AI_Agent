@@ -1253,6 +1253,96 @@ def test_the_fields_the_page_refuses_are_asked_in_the_frame_and_the_retry_carrie
     assert [a.get("frame") for a in framed(browser, "browser_click")] == [ICIMS, after]
 
 
+STEP_ONE = {"url": "https://u/apply", "text": "Step 1 of 3: your details"}
+STEP_TWO = {"url": "https://u/apply", "text": "Step 2 of 3: questions"}
+RECEIVED = {"url": "https://u/thanks", "text": "Application received"}
+NEXT = json.dumps({"outcome": "next_step", "evidence": "another step to fill"})
+
+
+class InSteps(ScriptedBrowser):
+    """A form in steps: each click moves to the next of `pages`, and the last one stays."""
+
+    def __init__(self, *pages: dict[str, str]) -> None:
+        super().__init__({"#send": SUBMIT, "#next": SUBMIT}, page=pages[0])
+        self.pages, self.at = pages, 0
+
+    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
+        if name == "browser_click":
+            self.at = min(self.at + 1, len(self.pages) - 1)
+            self.page = self.pages[self.at]
+        return await super().call_tool(name, arguments)
+
+
+def test_the_verifying_model_may_say_a_next_step_and_is_told_a_controls_label_is_never_a_confirmation() -> None:
+    assert "next_step" in apply_module.VERIFY_SCHEMA["properties"]["outcome"]["enum"]
+    assert "next_step" in apply_module.VERIFY_SYSTEM and "label is never a confirmation" in apply_module.VERIFY_SYSTEM
+    assert "name it in finish_form" in SYSTEM and "Do not send the application yourself" in SYSTEM
+
+
+def test_the_icims_text_no_longer_says_a_submit_button_sends_whatever_the_step_list_shows() -> None:
+    text = (Path(apply_module.__file__).parent / "plugins" / "icims.md").read_text(encoding="utf-8")
+    assert "whatever the step list shows" not in text and "no review page" not in text
+    assert "#quesp_form_submit_i" in text and "#cp_form_submit_i" in text and "never click it" in text
+
+
+def test_a_next_step_goes_back_to_the_model_and_the_second_clicks_confirmation_makes_it_submitted(tmp_path: Path) -> None:
+    browser = InSteps(STEP_ONE, STEP_TWO, RECEIVED)
+    first = [tool_call("finish_form", status="ready", summary="filled one", submit_selector="#send", submit_frame=[], made_account=True)]
+    model = ScriptedModel(first, NEXT, ready("#next"), VERIFIED)
+    outcome = run(model, browser, tmp_path / "proof.png")
+    assert outcome.status == "submitted" and outcome.reason == ""
+    assert browser.clicks() == ["#send", "#next"]
+    # Steps add up over the rounds, and an account made in the first one is still made.
+    assert outcome.steps == 2 and outcome.made_account is True and outcome.next_step is None
+    # The second turn's brief is the original one, then that the application moved on.
+    brief = model.requests[2]["messages"][1]["content"]
+    assert brief.startswith("The form: https://u/apply") and "moved on to its next step" in brief and "finish_form" in brief
+
+
+def test_a_next_step_that_leaves_the_page_unchanged_is_unconfirmed_and_the_model_is_not_asked_again(tmp_path: Path) -> None:
+    browser = ScriptedBrowser({"#send": SUBMIT}, page=STEP_ONE)
+    model = ScriptedModel(ready(), NEXT)
+    outcome = run(model, browser, tmp_path / "proof.png")
+    assert outcome.status == "unconfirmed" and browser.clicks() == ["#send"]
+    assert len(model.requests) == 2 and outcome.next_step is None
+
+
+def test_a_site_that_goes_round_its_steps_ends_as_unconfirmed_when_a_page_comes_back(tmp_path: Path) -> None:
+    browser = InSteps(STEP_ONE, STEP_TWO, STEP_ONE)
+    model = ScriptedModel(ready(), NEXT, ready("#next"), NEXT)
+    outcome = run(model, browser, tmp_path / "proof.png")
+    assert outcome.status == "unconfirmed" and outcome.steps == 2 and outcome.next_step is None
+    assert browser.clicks() == ["#send", "#next"] and not model.steps
+    # A longer way round is still caught: no number of rounds is fixed, a page seen before is what ends it.
+    third = {"url": "https://u/apply", "text": "Step 3 of 3: review"}
+    browser = InSteps(STEP_ONE, STEP_TWO, third, STEP_TWO)
+    model = ScriptedModel(ready(), NEXT, ready("#next"), NEXT, ready("#next"), NEXT)
+    assert run(model, browser, tmp_path / "proof.png").status == "unconfirmed"
+    assert browser.clicks() == ["#send", "#next", "#next"] and not model.steps
+
+
+def test_a_blocked_report_in_a_later_step_ends_as_blocked_with_what_it_missed(tmp_path: Path) -> None:
+    blocked = [tool_call("finish_form", status="blocked", blocked_by="missing_info", missing="id_number", summary="asks a passport number")]
+    outcome = run(ScriptedModel(ready(), NEXT, blocked), InSteps(STEP_ONE, STEP_TWO), tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason, outcome.missing, outcome.steps) == ("blocked", "missing_info", "id_number", 2)
+
+
+def test_the_refusal_retry_happens_once_and_a_second_refusal_ends_refused_with_no_third_turn(tmp_path: Path) -> None:
+    browser = HoldsBack(NAME_WANTED)
+    model = ScriptedModel(ready(), UNCHANGED, ready(), UNCHANGED, ready())
+    outcome = run(model, browser, tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason, outcome.steps) == ("refused", "refused_by_form", 2)
+    assert browser.clicks() == ["#send", "#send"] and len(model.steps) == 1
+
+
+def test_the_frame_of_the_new_rounds_control_is_the_one_its_click_is_made_in(tmp_path: Path) -> None:
+    browser = InSteps(STEP_ONE, STEP_TWO, RECEIVED)
+    after = ["#icims_content_iframe", "#step_two"]
+    model = ScriptedModel(ready("#send", ICIMS), NEXT, ready("#next", after), VERIFIED)
+    assert run(model, browser, tmp_path / "proof.png").status == "submitted"
+    assert framed(browser, "browser_click") == [{"selector": "#send", "frame": ICIMS}, {"selector": "#next", "frame": after}]
+
+
 @pytest.mark.parametrize(
     ("blocked_by", "said", "kind"),
     [
