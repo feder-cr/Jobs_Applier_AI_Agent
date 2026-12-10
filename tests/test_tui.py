@@ -1205,7 +1205,7 @@ def steps_sent(tracked: list[dict[str, Any]]) -> list[str]:
     return [event["properties"]["step"] for event in tracked if event["event"] == "start_step"]
 
 
-def test_a_mailbox_set_up_is_not_asked_at_the_start_and_a_code_it_cannot_read_asks_after_the_batch_and_that_one_is_sent_again(
+def test_a_mailbox_set_up_is_not_asked_at_the_start_and_a_code_it_cannot_read_asks_at_that_application_and_it_is_sent_again(
     home: Path, resume: Path, restored_apply: Any, tracked: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # The mailbox is set up, as the home's is, but its sign-in has lapsed: only a code it cannot read asks again.
@@ -1240,7 +1240,127 @@ def test_a_mailbox_set_up_is_not_asked_at_the_start_and_a_code_it_cannot_read_as
     assert [step for step in steps_sent(tracked) if step.startswith("mail")] == ["mail_asked", "mail_ready"]
 
 
-def test_the_mail_left_for_later_at_the_start_is_not_asked_again_by_a_batch_with_a_code_in_the_same_run(
+def test_a_code_it_cannot_read_in_the_middle_of_a_batch_asks_at_once_and_that_job_is_sent_again_before_the_next_ones(
+    home: Path, resume: Path, restored_apply: Any, tracked: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scripted_server(monkeypatch, ScriptedServer(page={"url": "https://mail.google.com/mail/u/0/#inbox", "text": "Inbox"}))
+    calls: list[Any] = []
+
+    async def run() -> None:
+        app = scripted_app(home, resume)
+        fake_apply(app, [Outcome("submitted", "sent"), NO_MAIL, Outcome("submitted", "sent"), Outcome("submitted", "sent")], calls)
+        async with app.run_test(size=(140, 40)) as pilot:
+            await settle(pilot, app)
+            await pilot.press("space", "space", "space", "a")
+            await wait_for_screen(pilot, SendBatch)
+            await pilot.press("enter")
+            await wait_for_screen(pilot, TextPrompt)
+            # Asked while the batch is on its second job: the third has not started.
+            assert app.screen.question == "A site sent a code to your email. Which email is it, so AIHawk can read it?"
+            assert [call["job"].company for call in calls] == ["Bestco", "Lowly"]
+            await pilot.press("enter")
+            await wait_for_screen(pilot, SignIn)
+            await pilot.press("enter")
+            await wait_for_apply(pilot, app)
+            assert app.query_one(Said).said.count("3 sent. Press s to see them.") == 1
+
+    asyncio.run(run())
+    assert [call["job"].company for call in calls] == ["Bestco", "Lowly", "Lowly", "Noplugin"]
+    assert answers_of(load_config(home))["mail_provider"] == "gmail"
+    assert [step for step in steps_sent(tracked) if step.startswith("mail")] == ["mail_asked", "mail_ready"]
+
+
+def test_a_job_that_stops_for_the_code_again_after_the_mailbox_is_ready_is_not_sent_a_third_time(
+    home: Path, resume: Path, restored_apply: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scripted_server(monkeypatch, ScriptedServer(page={"url": "https://mail.google.com/mail/u/0/#inbox", "text": "Inbox"}))
+    calls: list[Any] = []
+
+    async def run() -> None:
+        app = scripted_app(home, resume)
+        fake_apply(app, [NO_MAIL, NO_MAIL, Outcome("submitted", "sent")], calls)
+        async with app.run_test(size=(140, 40)) as pilot:
+            await settle(pilot, app)
+            await pilot.press("space", "space", "a")
+            await wait_for_screen(pilot, SendBatch)
+            await pilot.press("enter")
+            await wait_for_screen(pilot, TextPrompt)
+            await pilot.press("enter")
+            await wait_for_screen(pilot, SignIn)
+            await pilot.press("enter")
+            await wait_for_apply(pilot, app)
+            # The second stop is that job's outcome: no second question, and the batch goes on to the next job.
+            assert not isinstance(app.screen, TextPrompt)
+            assert app.query_one(Said).said.count("1 sent, 1 not sent. Press s to see why.") == 1
+
+    asyncio.run(run())
+    assert [call["job"].company for call in calls] == ["Bestco", "Bestco", "Lowly"]
+
+
+def test_the_mail_left_for_later_by_a_code_in_a_batch_is_not_asked_again_by_the_next_code_in_the_same_run(
+    home: Path, resume: Path, restored_apply: Any, tracked: list[dict[str, Any]]
+) -> None:
+    calls: list[Any] = []
+
+    async def run() -> None:
+        app = scripted_app(home, resume)
+        fake_apply(app, [NO_MAIL, NO_MAIL, Outcome("submitted", "sent")], calls)
+        async with app.run_test(size=(140, 40)) as pilot:
+            await settle(pilot, app)
+            await pilot.press("space", "space", "space", "a")
+            await wait_for_screen(pilot, SendBatch)
+            await pilot.press("enter")
+            await wait_for_screen(pilot, TextPrompt)
+            assert len(calls) == 1, "asked at the first stop, before the other jobs"
+            await pilot.press("escape")
+            await wait_for_apply(pilot, app)
+            # The second code was not asked about, and the batch went on to the third job; nothing was sent again.
+            assert not isinstance(app.screen, TextPrompt) and app.mail_left and app.session.mail()[1] == "later"
+            assert app.query_one(Said).said.count("1 sent, 2 not sent. Press s to see why.") == 1
+
+    asyncio.run(run())
+    assert [call["job"].company for call in calls] == ["Bestco", "Lowly", "Noplugin"]
+    assert [step for step in steps_sent(tracked) if step.startswith("mail")] == ["mail_asked", "mail_later"]
+
+
+def test_escape_at_the_sign_in_leaves_the_mailbox_not_connected_and_the_next_launch_asks_again(
+    home: Path, resume: Path, tracked: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = Store(home / "data" / "jobs.db")
+    store.set_answer("mail_provider", "")
+    store.close()
+    scripted_server(monkeypatch, ScriptedServer(page={"url": "https://mail.google.com/mail/u/0/#inbox", "text": "Inbox"}))
+
+    async def launch(answer_with: str | None) -> None:
+        app = scripted_app(home, resume)
+        async with app.run_test(size=(140, 40)) as pilot:
+            await settle(pilot, app)
+            assert app.screen.question == "Some job sites email a code to confirm it is you. Which email do you apply with?"
+            if answer_with is None:
+                assert app.screen.query_one(Input).value == "ada@gmail.com"
+                await pilot.press("escape")
+                await settle(pilot, app)
+                return
+            app.screen.query_one(Input).value = answer_with
+            await pilot.press("enter")
+            await wait_for_screen(pilot, SignIn)
+            await pilot.press("escape")
+            await wait_for_sign_in_to_close(pilot, app)
+            await settle(pilot, app)
+            assert app.mail_left
+
+    asyncio.run(launch("ada@gmail.com"))
+    assert mail_saved(home) == ("ada@gmail.com", "later")
+    asyncio.run(launch(None))
+    assert [step for step in steps_sent(tracked) if step.startswith("mail")] == ["mail_asked", "mail_later", "mail_asked", "mail_later"]
+
+
+def mail_saved(home: Path) -> tuple[str, str]:
+    answers = answers_of(load_config(home))
+    return answers.get("email", ""), answers.get("mail_provider", "")
+
+
+def test_the_mail_left_for_later_at_the_start_is_not_asked_again_by_a_code_in_a_batch_in_the_same_run(
     home: Path, resume: Path, restored_apply: Any, tracked: list[dict[str, Any]]
 ) -> None:
     store = Store(home / "data" / "jobs.db")
@@ -1262,9 +1382,9 @@ def test_the_mail_left_for_later_at_the_start_is_not_asked_again_by_a_batch_with
             await wait_for_screen(pilot, SendBatch)
             await pilot.press("enter")
             await wait_for_apply(pilot, app)
-            # The batch's code says the mail was left and goes on: there is no second question in this run.
+            # The code in the batch is not asked about again and nothing is sent again: its own line says why.
             assert not isinstance(app.screen, TextPrompt) and len(calls) == 1
-            assert app.query_one(Said).said.count("Mail left for later: e, then Your mail.") == 2
+            assert app.query_one(Said).said.count("Mail left for later: e, then Your mail.") == 1
 
     asyncio.run(run())
     assert [step for step in steps_sent(tracked) if step.startswith("mail")] == ["mail_asked", "mail_later"]
@@ -1394,6 +1514,7 @@ def test_a_mailbox_is_not_opened_in_a_browser_that_cannot_open_here(home: Path, 
             assert not isinstance(app.screen, SignIn)
             words = readiness_module.INSTRUCTIONS["no_display"]
             assert app.query_one(Said).said.count(words) == 2, "at the start, and again where the mailbox would open"
+            assert app.session.mail() == ("ada@gmail.com", "later")
 
     asyncio.run(run())
 
@@ -1426,6 +1547,7 @@ def test_a_mailbox_that_still_shows_its_sign_in_page_is_a_question_with_no_empty
             await wait_for_sign_in_to_close(pilot, app)
             await wait_for_apply(pilot, app)
             assert "Mail left for later: e, then Your mail." in app.query_one(Said).said
+            assert app.session.mail() == ("ada@gmail.com", "later")
 
     asyncio.run(run())
 
@@ -1447,6 +1569,7 @@ def test_escape_on_the_sign_in_is_later_not_done(home: Path, resume: Path, resto
             await wait_for_apply(pilot, app)
             assert "Signed in to Gmail." not in app.query_one(Said).said
             assert "Mail left for later: e, then Your mail." in app.query_one(Said).said
+            assert app.session.mail() == ("ada@gmail.com", "later")
 
     asyncio.run(run())
 
