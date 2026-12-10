@@ -1,2 +1,3 @@
 * text=auto eol=lf
 *.pdf binary
+src/aihawk/_build.py export-subst
