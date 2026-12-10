@@ -25,7 +25,7 @@ from aihawk.plugins import Plugin, always_plugins, load_plugins, plugin_for
 from aihawk.profile import CV_NAME_FILE, ensure_account_password, import_answers_file, install_resume, save_setting
 from aihawk.readiness import INSTRUCTIONS, browser_blockers
 from aihawk.scoring import NOT_JUDGED, NotAnswering, fits, question, score
-from aihawk.store import SUBMITTED, Store, Stored, write_applied
+from aihawk.store import MAIL_PROVIDER, SUBMITTED, Store, Stored, write_applied
 from aihawk.telemetry import Telemetry, vendor_of
 
 # Jev reads the next WIDE postings the search ranked best and scores each of them: about what one of its requests holds,
@@ -186,13 +186,12 @@ class Session:
 
     def mail(self) -> tuple[str, str]:
         """The address the person applies with, and its mailbox: gmail, outlook, later (left for later) or empty (never asked)."""
-        answers = self.store.answers()
-        return answers.get("email", ""), answers.get("mail_provider", "")
+        return self.store.answers().get("email", ""), self.store.state(MAIL_PROVIDER)
 
     def set_mail(self, email: str, provider: str) -> None:
         if email:
             self.store.set_answer("email", email)
-        self.store.set_answer("mail_provider", provider)
+        self.store.set_state(MAIL_PROVIDER, provider)
 
     async def sign_in_mail(self, provider: str, wait: Callable[[], Awaitable[None]]) -> bool:
         """The mailbox open in the browser for the person to sign in, until `wait` returns; whether the inbox was reached."""

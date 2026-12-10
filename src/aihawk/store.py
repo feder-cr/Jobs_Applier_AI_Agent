@@ -44,13 +44,22 @@ CREATE TABLE IF NOT EXISTS jobs (
 ACCOUNT_PASSWORD = "account_password"
 SECRET_ANSWERS = frozenset({ACCOUNT_PASSWORD})
 # Answers AIHawk keeps for itself: the person is never shown or counted them with their own.
-OWN_ANSWERS = frozenset({ACCOUNT_PASSWORD, "mail_provider"})
+OWN_ANSWERS = frozenset({ACCOUNT_PASSWORD})
+# AIHawk's own state, which is not an answer and never reaches the model: where the mailbox stands (gmail, outlook, later).
+MAIL_PROVIDER = "mail_provider"
 
 ACCOUNTS_SCHEMA = """
 CREATE TABLE IF NOT EXISTS accounts (
     host TEXT PRIMARY KEY,
     email TEXT NOT NULL,
     made_at TEXT NOT NULL
+)
+"""
+
+STATE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS state (
+    name TEXT PRIMARY KEY,
+    value TEXT NOT NULL
 )
 """
 
@@ -77,6 +86,8 @@ JEV_ONLY = 3
 URL_IDS = 4
 # 5: a round whose request got no answer used to set its jobs aside for good; those with no score are read again.
 RETRY_SET_ASIDE = 5
+# 6: the mailbox's state moves out of the answers, where the model read it on every form, into the store's own state.
+MAIL_STATE = 6
 # The jobs the person sees as tried, and what each status says in plain words.
 # The sign each tried job has in the list: sent, sent but not confirmed, not sent.
 SENT_MARKS = {"submitted": "✓", "unconfirmed": "?", "refused": "✗", "blocked": "✗", "failed": "✗"}
@@ -170,6 +181,7 @@ class Store:
         self._db.execute(SCHEMA)
         self._db.execute(ANSWERS_SCHEMA)
         self._db.execute(ACCOUNTS_SCHEMA)
+        self._db.execute(STATE_SCHEMA)
         # A store from before the cost was kept gets the column; the rows keep their nulls.
         columns = {row[1] for row in self._db.execute("PRAGMA table_info(jobs)")}
         if "cost" not in columns:
@@ -194,6 +206,12 @@ class Store:
         if self._db.execute("PRAGMA user_version").fetchone()[0] < RETRY_SET_ASIDE:
             self._db.execute("UPDATE jobs SET status = 'new' WHERE status = 'passed_over' AND score IS NULL")
             self._db.execute(f"PRAGMA user_version = {RETRY_SET_ASIDE}")
+            self._db.commit()
+        if self._db.execute("PRAGMA user_version").fetchone()[0] < MAIL_STATE:
+            # A mailbox an older store kept as an answer stays connected, and the model stops reading it.
+            self._db.execute("INSERT OR IGNORE INTO state (name, value) SELECT name, value FROM answers WHERE name = ?", (MAIL_PROVIDER,))
+            self._db.execute("DELETE FROM answers WHERE name = ?", (MAIL_PROVIDER,))
+            self._db.execute(f"PRAGMA user_version = {MAIL_STATE}")
             self._db.commit()
 
     def _by_address(self) -> None:
@@ -349,6 +367,19 @@ class Store:
             )
         else:
             self._db.execute("DELETE FROM answers WHERE name = ?", (name,))
+        self._db.commit()
+
+    def state(self, name: str) -> str:
+        """One value of AIHawk's own state; empty when it was never set."""
+        row = self._db.execute("SELECT value FROM state WHERE name = ?", (name,)).fetchone()
+        return row["value"] if row else ""
+
+    def set_state(self, name: str, value: str) -> None:
+        """One value of AIHawk's own state; an empty value removes it."""
+        if value:
+            self._db.execute("INSERT INTO state (name, value) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value", (name, value))
+        else:
+            self._db.execute("DELETE FROM state WHERE name = ?", (name,))
         self._db.commit()
 
     def set_score(self, job_id: str, score: float) -> None:
