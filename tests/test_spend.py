@@ -101,4 +101,19 @@ def test_every_call_counts_its_tokens_read_and_written_by_model_priced_or_not() 
     spend.note("priced/model", usage(50, 5))
     spend.note("unpriced/model", usage(7, 3))
     spend.note("unpriced/model", None)
-    assert spend.tokens == {"priced/model": (150, 25), "unpriced/model": (7, 3)}
+    assert spend.tokens == {"priced/model": (150, 25, 0), "unpriced/model": (7, 3, 0)}
+
+
+def test_every_call_counts_the_tokens_read_from_the_cache_by_model_priced_or_not_and_since_a_mark_says_them() -> None:
+    spend = Spend()
+    spend.prices["priced/model"] = (1e-6, 2e-6, 5e-7)
+    spend.note("priced/model", usage(100, 20, cached=60))
+    spend.note("unpriced/model", usage(10, 3, cached=8))
+    spend.note("unpriced/model", SimpleNamespace(prompt_tokens=5, completion_tokens=1, prompt_tokens_details=None))
+    assert spend.tokens == {"priced/model": (100, 20, 60), "unpriced/model": (15, 4, 8)}
+    mark = spend.mark()
+    spend.note("priced/model", usage(50, 5, cached=40))
+    spend.note("third/model", usage(4, 1))
+    _, used = spend.since(mark)
+    # A model whose counts did not change (the unpriced one) is left out; a model new since the mark counts from zero.
+    assert used == {"priced/model": (50, 5, 40), "third/model": (4, 1, 0)}

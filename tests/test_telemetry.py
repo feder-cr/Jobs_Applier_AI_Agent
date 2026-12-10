@@ -160,7 +160,7 @@ def test_the_step_a_start_reached_is_what_closing_reports(tmp_path: Path, tracke
 
 def test_the_site_is_the_plugins_name_or_the_vendor_of_a_known_host_or_other_and_never_the_host(tmp_path: Path, tracked: list[dict[str, Any]]) -> None:
     run = Telemetry(tmp_path)
-    tokens = {"m": (5, 2)}
+    tokens = {"m": (5, 2, 0)}
     run.application("submitted", "", 3, 1.0, "lever", "jobs.lever.co", "f", "s", tokens)
     run.application("blocked", "captcha", 3, 1.0, None, "acme.wd5.myworkdayjobs.com", "f", "s", tokens)
     run.application("blocked", "closed", 3, 1.0, None, "careers.acme-corp.example", "f", "s", tokens)
@@ -215,11 +215,11 @@ def test_each_application_reports_only_the_tokens_it_used_and_the_models_that_to
     spend.loaded = True
     monkeypatch.setattr(session_module, "SPEND", spend)
     # What each form's models took in and gave out, call by call.
-    calls = iter([[("forms", 100, 10), ("check", 5, 1), ("forms", 50, 5)], [("forms", 7, 3)]])
+    calls = iter([[("forms", 100, 10, 90), ("check", 5, 1, 0), ("forms", 50, 5, 40)], [("forms", 7, 3, 0)]])
 
     async def apply_to_job(*_: Any, **__: Any) -> Outcome:
-        for model, taken, given in next(calls):
-            spend.note(model, SimpleNamespace(prompt_tokens=taken, completion_tokens=given))
+        for model, taken, given, cached in next(calls):
+            spend.note(model, SimpleNamespace(prompt_tokens=taken, completion_tokens=given, prompt_tokens_details=SimpleNamespace(cached_tokens=cached)))
         return Outcome("submitted", "sent", steps=2)
 
     monkeypatch.setattr(session_module, "apply_to_job", apply_to_job)
@@ -230,10 +230,11 @@ def test_each_application_reports_only_the_tokens_it_used_and_the_models_that_to
         assert item is not None
         asyncio.run(session.apply(item, lambda line: None))
     first, second = [event["properties"] for event in tracked if event["event"] == "application"]
-    assert (first["models"], first["input_tokens"], first["output_tokens"]) == (["check", "forms"], 155, 16)
-    assert first["tokens_by_model"] == {"forms": {"input": 150, "output": 15}, "check": {"input": 5, "output": 1}}
-    assert (second["models"], second["input_tokens"], second["output_tokens"]) == (["forms"], 7, 3)
-    assert second["tokens_by_model"] == {"forms": {"input": 7, "output": 3}}
+    assert (first["models"], first["input_tokens"], first["output_tokens"], first["cached_tokens"]) == (["check", "forms"], 155, 16, 130)
+    assert first["tokens_by_model"] == {
+        "forms": {"input": 150, "output": 15, "cached": 130}, "check": {"input": 5, "output": 1, "cached": 0}}
+    assert (second["models"], second["input_tokens"], second["output_tokens"], second["cached_tokens"]) == (["forms"], 7, 3, 0)
+    assert second["tokens_by_model"] == {"forms": {"input": 7, "output": 3, "cached": 0}}
 
 
 def _applied_with(tmp_path: Path, tracked: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch, outcome: Outcome) -> dict[str, Any]:
@@ -267,6 +268,33 @@ def test_a_stuck_application_says_where_it_went_round_in_circles(tmp_path: Path,
 def test_an_application_that_was_not_stuck_sends_none_of_it(tmp_path: Path, tracked: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch) -> None:
     properties = _applied_with(tmp_path, tracked, monkeypatch, Outcome("submitted", "sent", steps=2))
     assert not [name for name in properties if name.startswith("stuck_")]
+
+
+@pytest.mark.parametrize(
+    ("outcome", "sent"),
+    [
+        (Outcome("blocked", "an id", reason="missing_info", missing="id_number"), "id_number"),
+        (Outcome("blocked", "a puzzle", reason="captcha", steps=4), None),
+        (Outcome("blocked", "a puzzle", reason="captcha", missing="id_number"), None),  # only a missing_info stop sends the kind
+        (Outcome("blocked", "an id", reason="missing_info"), None),
+        (Outcome("submitted", "sent", steps=2), None),
+    ],
+)
+def test_a_form_blocked_for_missing_info_sends_the_kind_of_field_and_nothing_else_does(
+    outcome: Outcome, sent: str | None, tmp_path: Path, tracked: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    properties = _applied_with(tmp_path, tracked, monkeypatch, outcome)
+    assert properties.get("missing") == sent
+    assert ("missing" in properties) == (sent is not None)
+
+
+def test_an_application_sends_the_cached_tokens_in_all_and_by_model(tmp_path: Path, tracked: list[dict[str, Any]]) -> None:
+    run = Telemetry(tmp_path)
+    run.application("submitted", "", 3, 1.0, None, "jobs.lever.co", "f", "s", {"forms": (100, 10, 90), "check": (5, 1, 2)})
+    (properties,) = [event["properties"] for event in tracked]
+    assert properties["cached_tokens"] == 92
+    assert properties["tokens_by_model"] == {"forms": {"input": 100, "output": 10, "cached": 90}, "check": {"input": 5, "output": 1, "cached": 2}}
+    assert "missing" not in properties
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows' own settings")
