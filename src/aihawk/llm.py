@@ -141,7 +141,8 @@ def money(cost: float) -> str:
 
 
 def refused(error: BaseException) -> bool:
-    """Whether OrcaRouter refused the key: the one failure that the person must fix before anything can work."""
+    """Whether OrcaRouter answered a call with 401. Whether the key is wrong or the account is the problem is told by the model
+    list: see `Session.wrong_key`."""
     return isinstance(error, AuthenticationError)
 
 
@@ -235,12 +236,13 @@ def refusal_in_words(error: BaseException) -> str:
 
 def known(error: BaseException) -> bool:
     """Whether `explain` has words for this kind of error. One it has none for is unexpected, and goes to the error log."""
-    return isinstance(error, APIConnectionError | RateLimitError | InternalServerError | BadRequestError) or account_problem(error)
+    return isinstance(error, APIConnectionError | RateLimitError | InternalServerError | BadRequestError) or account_problem(error) or refused(error)
 
 
 def explain(error: Exception, step: str = "press → to go on.") -> str:
     """What a failed model call says in plain words and what to do about it; `step` is what to press once the account is mended,
-    for the place the call failed in. The error's own text stays out, but for a refusal nothing explains: the key can be in it."""
+    for the place the call failed in. The error's own text stays out, but for a refusal nothing explains: the key can be in it. A 401
+    is told here only when the key was not wrong (the model list takes it): the account is."""
     why = cause(error)
     if why == "no_credit":
         return f"Your OrcaRouter account has no credit yet. Add about $5 at orcarouter.ai, then {step}"
@@ -258,6 +260,9 @@ def explain(error: Exception, step: str = "press → to go on.") -> str:
     if why == "refused_other":
         said = refusal_in_words(error)
         return f"OrcaRouter refused this key for the request{': ' + said.rstrip('.') if said else ''}.{after}"
+    if refused(error):
+        said = refusal_in_words(error)
+        return f"OrcaRouter accepted your key but refused the call{': ' + said.rstrip('.') if said else ''}. Check your account at orcarouter.ai, then {step}"
     if account_problem(error):
         return f"The AI service refused the request. Check your OrcaRouter account at orcarouter.ai, then {step}"
     if isinstance(error, APITimeoutError):

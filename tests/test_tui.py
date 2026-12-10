@@ -39,7 +39,7 @@ from aihawk.cli import main as cli_main
 from aihawk.config import Config, ConfigError, load_config
 from aihawk.database import Job
 from aihawk.library import Library
-from aihawk.llm import cause, error_name, explain, refused
+from aihawk.llm import cause, error_name, explain, known, refused
 from aihawk.profile import import_answers_file, install_resume, read_resume
 from aihawk.screens import Choice, Confirm, JobDetails, Said, SendBatch, SentDetails, SentList, Settings, SignIn, StopSending, TextPrompt
 from aihawk.session import Session
@@ -652,7 +652,7 @@ def test_a_resume_that_cannot_be_read_is_one_event_with_its_kind_and_not_two(hom
 
     asyncio.run(run())
     failures = [event["properties"] for event in tracked if event["event"] == "start_step"]
-    assert [(step["step"], step["error"], step["kind"]) for step in failures] == [("resume_failed", "ConfigError", ".txt")]
+    assert [(step["step"], step["error"], step["kind"]) for step in failures] == [("resume_failed", "ResumeNoText", ".txt")]
 
 
 @pytest.mark.parametrize("name", ["cv.txt", "cv.md"])
@@ -706,6 +706,30 @@ def test_an_old_word_file_says_what_to_do(tmp_path: Path) -> None:
     path.write_bytes(b"old")
     with pytest.raises(ConfigError, match="PDF or .docx"):
         read_resume(path)
+
+
+def test_each_problem_with_a_resume_file_has_its_own_name_in_what_the_makers_are_told(tmp_path: Path) -> None:
+    short = tmp_path / "short.txt"
+    short.write_text("too short", encoding="utf-8")
+    old = tmp_path / "cv.doc"
+    old.write_bytes(b"old")
+    broken_pdf = tmp_path / "broken.pdf"
+    broken_pdf.write_bytes(b"this is not a pdf")
+    broken_docx = tmp_path / "broken.docx"
+    broken_docx.write_bytes(b"this is not a zip")
+    scan = tmp_path / "scan.pdf"
+    writer = PdfWriter()
+    writer.add_blank_page(100, 100)
+    with scan.open("wb") as out:
+        writer.write(out)
+    cases = [
+        (tmp_path / "nothing.pdf", "ResumeNotFound"), (old, "ResumeOldWord"), (broken_pdf, "ResumeUnreadable"),
+        (broken_docx, "ResumeUnreadable"), (short, "ResumeNoText"), (scan, "ResumeNoText"),
+    ]
+    for path, name in cases:
+        with pytest.raises(ConfigError) as caught:
+            read_resume(path)
+        assert error_name(caught.value) == name, path.name
 
 
 def test_a_new_resume_never_invents_a_contact_detail(home: Path, resume: Path) -> None:
@@ -825,6 +849,7 @@ def test_a_key_from_the_file_that_orcarouter_refuses_is_forgotten_and_asked_for_
     async def run() -> None:
         app = AIHawk(home, resume)
         app.session._client = RefusingModel()  # type: ignore[assignment]
+        app.session.key_accepted = accepting(False)  # type: ignore[method-assign]
         async with app.run_test(size=(140, 40)) as pilot:
             await settle(pilot, app)
             assert isinstance(app.screen, TextPrompt)
@@ -842,6 +867,7 @@ def test_a_key_from_the_environment_that_orcarouter_refuses_is_named_and_not_ask
     async def run() -> None:
         app = AIHawk(home, resume)
         app.session._client = RefusingModel()  # type: ignore[assignment]
+        app.session.key_accepted = accepting(False)  # type: ignore[method-assign]
         async with app.run_test(size=(140, 40)) as pilot:
             await settle(pilot, app)
             assert not isinstance(app.screen, TextPrompt)
@@ -1553,6 +1579,7 @@ def test_a_key_the_service_refuses_while_scoring_still_asks_for_another(home: Pa
     async def run() -> None:
         app = AIHawk(home, resume)
         app.session._client = RefusingModel()  # type: ignore[assignment]
+        app.session.key_accepted = accepting(False)  # type: ignore[method-assign]
         async with app.run_test(size=(140, 40)) as pilot:
             await settle(pilot, app)
             assert "refused the key" in log_text(app) and not app.session.store.with_status("passed_over")
@@ -1737,6 +1764,7 @@ def test_a_key_that_was_refused_goes_straight_to_the_input_with_its_problem_and_
     async def run() -> None:
         app = AIHawk(home, resume)
         app.session._client = RefusingModel()  # type: ignore[assignment]
+        app.session.key_accepted = accepting(False)  # type: ignore[method-assign]
         async with app.run_test(size=(80, 24)) as pilot:
             await settle(pilot, app)
             assert isinstance(app.screen, TextPrompt) and not isinstance(app.screen, Choice)
@@ -2511,6 +2539,29 @@ def test_a_key_the_service_accepts_is_a_yes(home: Path) -> None:
     session.close()
 
 
+@pytest.mark.parametrize(
+    ("error", "listed", "wrong"),
+    [
+        (status_error(AuthenticationError, 401), False, True),
+        # The list takes the key: the call was refused for the account, not for the key.
+        (status_error(AuthenticationError, 401), True, False),
+        # Only a 401 is asked about: any other failure never says the key is wrong.
+        (status_error(PermissionDeniedError, 403), False, False),
+        (status_error(InternalServerError, 503), False, False),
+    ],
+)
+def test_a_401_is_a_wrong_key_only_when_the_model_list_refuses_the_key_too(home: Path, error: Exception, listed: bool, wrong: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ORCAROUTER_API_KEY")
+    session = Session(home)
+    session.config.save_key("sk-orca-mine")
+    asked = accepting(listed)
+    session.key_accepted = asked  # type: ignore[method-assign]
+    assert asyncio.run(session.wrong_key(error)) is wrong
+    # The list is asked about the key in use, and only for a 401.
+    assert asked.keys == (["sk-orca-mine"] if refused(error) else [])  # type: ignore[attr-defined]
+    session.close()
+
+
 def test_a_key_given_from_the_settings_after_the_start_stopped_for_want_of_one_goes_on_with_the_start(
     home: Path, resume: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -3113,6 +3164,7 @@ def test_the_resume_is_remembered_across_every_failure_of_the_account_or_the_ser
     async def run() -> None:
         app = AIHawk(home, resume)
         app.session._client = ResumeRefused(error)  # type: ignore[assignment]
+        app.session.key_accepted = accepting(False)  # type: ignore[method-assign]
         async with app.run_test(size=(80, 24)) as pilot:
             if isinstance(error, RateLimitError):
                 # Told in a question of its own, whose Esc leaves the line checked below.
@@ -3122,7 +3174,7 @@ def test_the_resume_is_remembered_across_every_failure_of_the_account_or_the_ser
             await pilot.pause(0.2)
             assert app.remembered == resume
             if isinstance(error, AuthenticationError):
-                # The key is asked for again, and the resume after it, with the file in.
+                # The model list refuses the key too, so it is wrong: asked for again, and the resume after it, with the file in.
                 assert isinstance(app.screen, TextPrompt) and app.screen.question == "Paste your OrcaRouter key"
                 await pilot.press("escape")
                 return
@@ -3142,6 +3194,7 @@ def test_a_403_keeps_the_key_and_a_401_forgets_it(home: Path, resume: Path, monk
     async def run(error: Exception) -> None:
         app = AIHawk(home, resume)
         app.session._client = ResumeRefused(error)  # type: ignore[assignment]
+        app.session.key_accepted = accepting(False)  # type: ignore[method-assign]
         async with app.run_test(size=(80, 24)) as pilot:
             await settle(pilot, app)
             await pilot.pause(0.2)
@@ -3151,6 +3204,71 @@ def test_a_403_keeps_the_key_and_a_401_forgets_it(home: Path, resume: Path, monk
     assert (home / "key").read_text(encoding="utf-8") == "sk-orca-mine"
     asyncio.run(run(status_error(AuthenticationError, 401)))
     assert not (home / "key").exists()
+
+
+ACCOUNT_401 = refusal(401, "Provider not configured for this account", "provider_not_configured", AuthenticationError)
+
+
+def test_a_401_at_the_resume_with_a_key_the_list_accepts_keeps_the_key_and_remembers_the_resume(home: Path, resume: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ORCAROUTER_API_KEY")
+    (home / "key").write_text("sk-orca-mine", encoding="utf-8")
+
+    async def run() -> None:
+        app = AIHawk(home, resume)
+        app.session._client = ResumeRefused(ACCOUNT_401)  # type: ignore[assignment]
+        app.session.key_accepted = accepting(True)  # type: ignore[method-assign]
+        async with app.run_test(size=(80, 24)) as pilot:
+            await settle(pilot, app)
+            await pilot.pause(0.2)
+            # The key is not asked for again: the account is what the line says to look at, and the file is remembered.
+            assert not isinstance(app.screen, TextPrompt)
+            assert last_line(app) == (
+                "OrcaRouter accepted your key but refused the call: Provider not configured for this account. "
+                "Check your account at orcarouter.ai, then press r: your resume is remembered."
+            )
+            assert "request id" not in log_text(app) and "sk-orca-mine" not in log_text(app)
+            assert app.remembered == resume
+            await pilot.press("r")
+            await wait_for_screen(pilot, TextPrompt)
+            assert app.screen.question != "Paste your OrcaRouter key" and app.screen.query_one(Input).value == str(resume)
+            await pilot.press("escape")
+
+    asyncio.run(run())
+    assert (home / "key").read_text(encoding="utf-8") == "sk-orca-mine"
+
+
+class ScoringRefused(ScriptedModelForApp):
+    """The resume is read, and the scoring that follows is refused with a 401."""
+
+    async def post(self, path: str, *, body: dict[str, Any], cast_to: type) -> dict[str, Any]:
+        raise ACCOUNT_401
+
+
+def test_a_401_on_another_call_with_a_key_the_list_accepts_keeps_the_key_and_says_the_account(home: Path, resume: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ORCAROUTER_API_KEY")
+    (home / "key").write_text("sk-orca-mine", encoding="utf-8")
+
+    async def run() -> None:
+        app = AIHawk(home, resume)
+        app.session._client = ScoringRefused()  # type: ignore[assignment]
+        app.session.key_accepted = accepting(True)  # type: ignore[method-assign]
+        async with app.run_test(size=(140, 40)) as pilot:
+            await settle(pilot, app)
+            await pilot.pause(0.2)
+            assert not isinstance(app.screen, TextPrompt)
+            assert last_line(app).startswith("OrcaRouter accepted your key but refused the call: Provider not configured")
+            assert "forgot" not in log_text(app)
+
+    asyncio.run(run())
+    assert (home / "key").read_text(encoding="utf-8") == "sk-orca-mine"
+
+
+def test_a_401_told_for_the_account_is_in_plain_words_without_the_request_id_or_a_key() -> None:
+    error = refusal(401, "Provider not configured for sk-orca-abcdef123456", "provider_not_configured", AuthenticationError)
+    text = explain(error, "press r.")
+    assert text == "OrcaRouter accepted your key but refused the call: Provider not configured for sk-…. Check your account at orcarouter.ai, then press r."
+    assert "401" not in text and "request id" not in text and "abcdef" not in text
+    assert known(error)
 
 
 @pytest.mark.parametrize(("error", "name", "words"), REFUSALS[2:])
