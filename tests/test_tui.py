@@ -43,7 +43,7 @@ from aihawk.llm import cause, error_name, explain, known, refused
 from aihawk.profile import import_answers_file, install_resume, read_resume
 from aihawk.screens import Choice, Confirm, JobDetails, Said, SendBatch, SentDetails, SentList, Settings, SignIn, StopSending, TextPrompt
 from aihawk.session import Session
-from aihawk.store import Proof, Store, Stored
+from aihawk.store import MAIL_PROVIDER, Proof, Store, Stored
 from aihawk.tui import AIHawk
 from fakes import ScriptedBrowser, publish
 
@@ -93,7 +93,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (folder / "aihawk.yaml").write_text(f"database: {published(tmp_path)}\n", encoding="utf-8")
     # A home where a mailbox is already set up, so the start does not ask about it: the question has its own tests.
     store = Store(folder / "data" / "jobs.db")
-    store.set_answer("mail_provider", "gmail")
+    store.set_state(MAIL_PROVIDER, "gmail")
     store.close()
     return folder
 
@@ -1235,8 +1235,7 @@ def test_a_mailbox_set_up_is_not_asked_at_the_start_and_a_code_it_cannot_read_as
     asyncio.run(run())
     assert server.calls[-1] == ("browser_close", {})
     assert [call["job"].company for call in calls] == ["Bestco", "Bestco"]
-    answers = answers_of(load_config(home))
-    assert answers["email"] == "ada@gmail.com" and answers["mail_provider"] == "gmail"
+    assert mail_saved(home) == ("ada@gmail.com", "gmail")
     assert [step for step in steps_sent(tracked) if step.startswith("mail")] == ["mail_asked", "mail_ready"]
 
 
@@ -1266,7 +1265,7 @@ def test_a_code_it_cannot_read_in_the_middle_of_a_batch_asks_at_once_and_that_jo
 
     asyncio.run(run())
     assert [call["job"].company for call in calls] == ["Bestco", "Lowly", "Lowly", "Noplugin"]
-    assert answers_of(load_config(home))["mail_provider"] == "gmail"
+    assert mail_saved(home)[1] == "gmail"
     assert [step for step in steps_sent(tracked) if step.startswith("mail")] == ["mail_asked", "mail_ready"]
 
 
@@ -1327,7 +1326,7 @@ def test_escape_at_the_sign_in_leaves_the_mailbox_not_connected_and_the_next_lau
     home: Path, resume: Path, tracked: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store = Store(home / "data" / "jobs.db")
-    store.set_answer("mail_provider", "")
+    store.set_state(MAIL_PROVIDER, "")
     store.close()
     scripted_server(monkeypatch, ScriptedServer(page={"url": "https://mail.google.com/mail/u/0/#inbox", "text": "Inbox"}))
 
@@ -1356,15 +1355,19 @@ def test_escape_at_the_sign_in_leaves_the_mailbox_not_connected_and_the_next_lau
 
 
 def mail_saved(home: Path) -> tuple[str, str]:
-    answers = answers_of(load_config(home))
-    return answers.get("email", ""), answers.get("mail_provider", "")
+    config = load_config(home)
+    store = Store(config.store_file)
+    try:
+        return store.answers().get("email", ""), store.state(MAIL_PROVIDER)
+    finally:
+        store.close()
 
 
 def test_the_mail_left_for_later_at_the_start_is_not_asked_again_by_a_code_in_a_batch_in_the_same_run(
     home: Path, resume: Path, restored_apply: Any, tracked: list[dict[str, Any]]
 ) -> None:
     store = Store(home / "data" / "jobs.db")
-    store.set_answer("mail_provider", "")
+    store.set_state(MAIL_PROVIDER, "")
     store.close()
     calls: list[Any] = []
 
@@ -1394,7 +1397,7 @@ def test_the_mail_is_asked_at_the_start_after_the_resume_and_before_the_jobs_whe
     home: Path, resume: Path, tracked: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store = Store(home / "data" / "jobs.db")
-    store.set_answer("mail_provider", "")
+    store.set_state(MAIL_PROVIDER, "")
     store.close()
     scripted_server(monkeypatch, ScriptedServer(page={"url": "https://mail.google.com/mail/u/0/#inbox", "text": "Inbox"}))
 
@@ -1414,13 +1417,13 @@ def test_the_mail_is_asked_at_the_start_after_the_resume_and_before_the_jobs_whe
             assert companies(app) == ["Bestco", "Lowly", "Noplugin"] and not app.mail_left
 
     asyncio.run(run())
-    assert answers_of(load_config(home))["mail_provider"] == "gmail"
+    assert mail_saved(home)[1] == "gmail"
     assert [step for step in steps_sent(tracked) if step.startswith("mail")] == ["mail_asked", "mail_ready"]
 
 
 def test_the_mail_left_for_later_in_an_earlier_launch_is_asked_again_in_a_new_one(home: Path, resume: Path, tracked: list[dict[str, Any]]) -> None:
     store = Store(home / "data" / "jobs.db")
-    store.set_answer("mail_provider", "later")
+    store.set_state(MAIL_PROVIDER, "later")
     store.close()
 
     async def run() -> None:
@@ -1438,7 +1441,7 @@ def test_the_mail_left_for_later_in_an_earlier_launch_is_asked_again_in_a_new_on
 
 def test_the_mail_is_not_asked_twice_in_one_launch_when_the_start_runs_again(home: Path, resume: Path, tracked: list[dict[str, Any]]) -> None:
     store = Store(home / "data" / "jobs.db")
-    store.set_answer("mail_provider", "")
+    store.set_state(MAIL_PROVIDER, "")
     store.close()
 
     async def run() -> None:
@@ -1461,7 +1464,7 @@ def test_the_mail_question_is_plain_and_an_address_that_is_neither_gmail_nor_out
     home: Path, resume: Path
 ) -> None:
     store = Store(home / "data" / "jobs.db")
-    store.set_answer("mail_provider", "")
+    store.set_state(MAIL_PROVIDER, "")
     store.close()
 
     async def run() -> None:
@@ -1500,7 +1503,7 @@ def test_a_mailbox_is_not_opened_in_a_browser_that_cannot_open_here(home: Path, 
 
     monkeypatch.setattr(session_module, "sign_in_browser", never)
     store = Store(home / "data" / "jobs.db")
-    store.set_answer("mail_provider", "")
+    store.set_state(MAIL_PROVIDER, "")
     store.close()
 
     async def run() -> None:
@@ -2023,10 +2026,43 @@ def test_the_answers_the_person_sees_and_counts_leave_out_aihawks_own(home: Path
     store = app.session.store
     store.set_answer("account_password", "G-secret")
     store.set_answer("phone", "123")
-    store.set_answer("mail_provider", "gmail")
+    store.set_state(MAIL_PROVIDER, "gmail")
     assert [row[0] for row in app.answer_rows()] == ["answer:phone", "answer:"]
     assert {key: now for key, _, now in app.setting_rows()}["answers"] == "1"
     assert "G-secret" not in str(app.answer_rows())
+
+
+def test_the_mailbox_state_is_not_an_answer_the_model_reads_or_the_person_sees(home: Path) -> None:
+    app = AIHawk(home)
+    app.session.set_mail("ada@gmail.com", "later")
+    store = app.session.store
+    assert "email: ada@gmail.com" in store.answers_text()
+    assert "mail_provider" not in store.answers_text() and "later" not in store.answers_text()
+    assert "mail_provider" not in str(app.answer_rows()) and "later" not in str(app.answer_rows())
+    assert app.session.mail() == ("ada@gmail.com", "later")
+
+
+def test_the_mail_is_kept_and_read_back_whatever_its_state(home: Path) -> None:
+    session = AIHawk(home).session
+    for provider in ("gmail", "later", ""):
+        session.set_mail("ada@gmail.com", provider)
+        assert session.mail() == ("ada@gmail.com", provider)
+    assert session.store.answers()["email"] == "ada@gmail.com" and "mail_provider" not in session.store.answers()
+
+
+def test_a_mailbox_an_old_store_kept_as_an_answer_stays_connected_and_leaves_the_answers(home: Path) -> None:
+    path = load_config(home).store_file
+    store = Store(path)
+    store.set_state(MAIL_PROVIDER, "")
+    store.set_answer("mail_provider", "gmail")
+    store._db.execute("PRAGMA user_version = 5")
+    store.close()
+    for _ in range(2):
+        store = Store(path)
+        assert store.state(MAIL_PROVIDER) == "gmail" and "mail_provider" not in store.answers()
+        assert "gmail" not in store.answers_text()
+        store.close()
+    assert AIHawk(home).session.mail()[1] == "gmail"
 
 
 def test_every_reason_a_form_stops_for_has_plain_words_and_an_unknown_one_does_not_blame_the_service() -> None:

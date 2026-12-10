@@ -864,7 +864,7 @@ class AIHawk(App[None]):
         ]
 
     def own_answers(self) -> dict[str, str]:
-        """The answers that are the person's: AIHawk's own, a password it made and where the mail is, are not for them to read or change."""
+        """The answers that are the person's: AIHawk's own, a password it made, are not for them to read or change."""
         return {name: value for name, value in self.session.store.answers().items() if name not in OWN_ANSWERS}
 
     def answer_rows(self) -> list[tuple[str, str, str]]:
