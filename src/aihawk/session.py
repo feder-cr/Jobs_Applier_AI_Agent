@@ -130,7 +130,7 @@ class Session:
         self._client = None
 
     def refuse_key(self) -> str:
-        """The AI service refused the key. One typed in is forgotten, so the next question asks for another; one from the environment is named."""
+        """The key is wrong, as `wrong_key` says. One typed in is forgotten, so the next question asks for another; one from the environment is named."""
         self._client = None
         if self.config.key_from_environment():
             return f"The AI service refused the key in the {KEY_ENV} variable. Set a valid one there, then start AIHawk again."
@@ -149,6 +149,11 @@ class Session:
         except Exception as error:  # noqa: BLE001  Only a refusal is an answer; anything else leaves the key to be tried for real.
             return not refused(error)
         return True
+
+    async def wrong_key(self, error: BaseException) -> bool:
+        """Whether a call's refusal (401) means the key is wrong: only when the model list refuses the same key too. A key the
+        list takes and a call still refuses is an account problem, and asking for the key again would change nothing."""
+        return refused(error) and not await self.key_accepted(self.config.api_key() or "")
 
     async def credit_left(self, key: str) -> float | None:
         """The dollars this key can still spend at OrcaRouter, as its balance page says (`spendable_usd`: the account's credit,

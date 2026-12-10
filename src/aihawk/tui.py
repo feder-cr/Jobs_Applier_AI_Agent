@@ -265,10 +265,11 @@ class AIHawk(App[None]):
         is one line, not a list. With `replace`, it ends such a state: it takes its place and stays."""
         self.query_one(Said).say(line, again, replace)
 
-    def failed(self, error: Exception, then: str = "", step: str = "press → to go on.") -> None:
+    async def failed(self, error: Exception, then: str = "", step: str = "press → to go on.") -> None:
         """Says what went wrong, in plain words, and `then`, the next step; for an account that must be mended first, `step` is
-        what to press after. A key the AI service refused is forgotten when it came from the file, and asked for again."""
-        if not refused(error):
+        what to press after. A key that the AI service refused, and its model list too, is forgotten when it came from the file,
+        and asked for again; a key the list accepts is kept: the account is told."""
+        if not await self.session.wrong_key(error):
             self.say(f"{errors.explained(error, step)}{then}")
             return
         line = self.session.refuse_key()
@@ -397,10 +398,10 @@ class AIHawk(App[None]):
                 # The same file, read again as r would after the person gave it: the start is made anew.
                 self.resume = self.remembered
                 self.start()
-            elif self.remembered and account_problem(error):
-                self.failed(error, step=RESUME_REMEMBERED)
+            elif self.remembered and (account_problem(error) or refused(error)):
+                await self.failed(error, step=RESUME_REMEMBERED)
             else:
-                self.failed(error, self.resume_next())
+                await self.failed(error, self.resume_next())
         finally:
             self.show_heading()
 
@@ -604,7 +605,7 @@ class AIHawk(App[None]):
         try:
             await self.score()
         except Exception as error:  # noqa: BLE001  Said on the screen, as in start.
-            self.failed(error)
+            await self.failed(error)
 
     def check_empty(self) -> None:
         """Says so when the search is over and found no job: not while the jobs are still coming, or some wait to be read."""
@@ -622,7 +623,7 @@ class AIHawk(App[None]):
         except (LibraryError, DatabaseError) as error:
             self.say(str(error))
         except Exception as error:  # noqa: BLE001  Said on the screen, as in start.
-            self.failed(error)
+            await self.failed(error)
         finally:
             self.progress = None
             if self.is_running:
@@ -832,7 +833,7 @@ class AIHawk(App[None]):
         try:
             await self.score()
         except Exception as error:  # noqa: BLE001  Said on the screen, as in start.
-            self.failed(error)
+            await self.failed(error)
         finally:
             self.show_heading()
 
@@ -1122,7 +1123,7 @@ class AIHawk(App[None]):
         try:
             return await self.session.send(items, self.say, self.started, self.ended, self.waiting_note)
         except Exception as error:  # noqa: BLE001  Said on the screen, as in start.
-            self.failed(error)
+            await self.failed(error)
             return []
         finally:
             self.refresh_jobs()
