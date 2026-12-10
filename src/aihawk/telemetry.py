@@ -4,7 +4,8 @@ Each event carries an id made at random the first time AIHawk runs on a computer
 nothing about the person: no name, email, CV, answer, job, company, link, city or address. What goes, and EVENTS below is the
 same list:
 
-- `app_started`: AIHawk's version, the operating system, and the country the computer is set to (two letters, read from its own
+- `app_started`: AIHawk's build (the commit's date and short hash when it was downloaded from GitHub, else "dev"; every event carries it
+  as `version`), the operating system, and the country the computer is set to (two letters, read from its own
   settings with no network; empty when they say none). Every event asks PostHog not to look up where its IP address is, which it
   would do on arrival, down to the city: the country is the only place that is known.
 - `start_step`: each step of a start, not only the first one (the key, asked, whether the sign-up page was opened, saved or left for later, whether its account has no credit or the free plan is too little, and what the person
@@ -24,7 +25,9 @@ same list:
   read from the gateway's cache (`cached_tokens`, and `cached` for each model). No price and no
   currency: the owner turns tokens into money himself. When it ended blocked for `missing_info`: `missing`, the kind of
   field that stopped the form, one of a fixed list in apply.py (street_address, id_number, third_person, qualification,
-  other): never the field's text, name or a value. When the run ended stuck, where it went round in circles: `stuck_by`
+  other): never the field's text, name or a value. When it ended blocked at `login`: `had_account`, whether the computer already
+  had an account made on that site before the try (so a sign-in that fails can be told from an account that cannot be made): a
+  yes or no, never the site or the email. When the run ended stuck, where it went round in circles: `stuck_by`
   (the exact repeat of the same calls, the model's verdict, or idle: answers with no tool call), `stuck_turn`, and `stuck_calls`, how many times each tool's
   name was called in its last twenty calls. Tool names only, the browser's own: never an argument, selector, value, answer,
   address or anything a page said.
@@ -50,7 +53,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from aihawk import __version__
+from aihawk._build import BUILD
 from aihawk.config import DEFAULT_BASE_URL, dry_run
 
 PROJECT_KEY = "phc_pfK4un6Vf6wppby8tpzexsWcVmwXBUHFZpbUSciZqkag"
@@ -68,7 +71,8 @@ EVENTS: dict[str, tuple[str, ...]] = {
     "jobs_scored": ("postings", "answered", "seconds", "scoring_model"),
     "application": (
         "outcome", "reason", "site", "plugin", "forms_model", "scoring_model", "gateway", "steps", "seconds", "models",
-        "input_tokens", "output_tokens", "cached_tokens", "tokens_by_model", "missing", "stuck_by", "stuck_turn", "stuck_calls",
+        "input_tokens", "output_tokens", "cached_tokens", "tokens_by_model", "missing", "had_account", "stuck_by", "stuck_turn",
+        "stuck_calls",
     ),
 }  # fmt: skip
 
@@ -95,6 +99,13 @@ KNOWN_SITES = (
     ("pageuppeople.com", "pageup"), ("comeet.com", "comeet"), ("dover.com", "dover"), ("silkroad.com", "silkroad"),
     ("hirebridge.com", "hirebridge"), ("careers-page.com", "manatal"), ("jobappnetwork.com", "jobappnetwork"),
 )  # fmt: skip
+
+
+def build() -> str:
+    """Which code this is, for the `version` every event carries: the commit's date and short hash when git archive filled them
+    into _build.py (a download from GitHub), else "dev" (a clone, an editable install, a test). `version` was always 1.0.0, so a
+    stale or forked install could not be told from the current code."""
+    return BUILD if re.fullmatch(r"\d{4}-\d{2}-\d{2} [0-9a-f]{7,40}", BUILD) else "dev"
 
 
 def vendor_of(host: str) -> str:
@@ -176,7 +187,7 @@ class Telemetry:
             "properties": {
                 # A property that has no value is not sent: `application` names the stuck ones always, and a run that was not stuck has none.
                 **{name: value for name, value in properties.items() if value is not None},
-                "version": __version__,
+                "version": build(),
                 "os": platform.system(),
                 # No person profile: the id only counts people, and an event with no profile costs PostHog less.
                 "$process_person_profile": False,
@@ -205,10 +216,11 @@ class Telemetry:
     def application(
         self, outcome: str, reason: str, steps: int, seconds: float, plugin: str | None, host: str,
         forms_model: str, scoring_model: str, tokens: dict[str, tuple[int, int, int]],
-        stuck: dict[str, Any] | None = None, missing: str = "",
+        stuck: dict[str, Any] | None = None, missing: str = "", had_account: bool = False,
     ) -> None:
         """How an application went. `tokens` is what each model took in, gave out and read from the cache on it, as the gateway
-        counted them. `missing` is the kind of field that stopped a form blocked for missing_info: sent only then. The
+        counted them. `missing` is the kind of field that stopped a form blocked for missing_info: sent only then. `had_account` is
+        whether the person already had an account on the site before this try, sent only for a stop at `login`. The
         site is the plugin's name, or the vendor of the form's host: the host itself stays here. `stuck`, for a run
         the watch stopped, is how (by), at which turn and the count of each tool's name in its last calls: sent only when there is one."""
         where = stuck or {}
@@ -222,6 +234,7 @@ class Telemetry:
                 model: {"input": taken, "output": given, "cached": cached} for model, (taken, given, cached) in tokens.items()
             },
             missing=missing if reason == "missing_info" and missing else None,
+            had_account=had_account if reason == "login" else None,
             stuck_by=where.get("by"), stuck_turn=where.get("turn"), stuck_calls=where.get("calls"),
         )
 
