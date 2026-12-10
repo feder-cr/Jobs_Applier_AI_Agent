@@ -317,7 +317,7 @@ class Session:
             outcome = Outcome("blocked", CLOSED_WORDS, reason="closed")
             self._keep(item, host, outcome)
             self.store.set_cost(item.job.id, 0.0)
-            return self._ended(item, host, outcome, {}, started, plugin, log)
+            return self._ended(item, host, outcome, {}, started, plugin, log, account is not None)
         # The gateway's price list, read once, so each call's cost can be counted.
         await SPEND.load_prices(self.client)
         mark = SPEND.mark()
@@ -338,7 +338,7 @@ class Session:
             self.browsers -= 1
             NOTE.reset(told)
         used = await self._record(item, host, outcome, mark)
-        return self._ended(item, host, outcome, used, started, plugin, log)
+        return self._ended(item, host, outcome, used, started, plugin, log, account is not None)
 
     async def _is_closed(self, item: Stored) -> bool:
         """Whether the posting is clearly closed, by the address it was listed at and by the form's when that is on another
@@ -352,16 +352,18 @@ class Session:
         return False
 
     def _ended(
-        self, item: Stored, host: str, outcome: Outcome, used: dict[str, tuple[int, int, int]], started: float, plugin: Plugin | None, log: Log
+        self, item: Stored, host: str, outcome: Outcome, used: dict[str, tuple[int, int, int]], started: float, plugin: Plugin | None, log: Log,
+        had_account: bool,
     ) -> Outcome:
         """What every application ends with, whether a browser was opened or not: how it went for AIHawk's makers, and the file for
         the person."""
         # How it went, for AIHawk's makers, with nothing about the person or the job: see telemetry.py. The tokens each
         # model took in, gave out and read from the cache on this application, as the gateway counted them: no price, no currency.
-        # For a form blocked for missing_info, the kind of field that stopped it, from a fixed list.
+        # For a form blocked for missing_info, the kind of field that stopped it, from a fixed list. For one blocked at login, whether
+        # the store had an account for the host before the try (`had_account`, read by apply before it began, not after).
         self.telemetry.application(
             outcome.status, outcome.reason, outcome.steps, round(time.monotonic() - started, 1), plugin.name if plugin else None, host,
-            self.config.model, self.config.decision_model, used, outcome.stuck, outcome.missing,
+            self.config.model, self.config.decision_model, used, outcome.stuck, outcome.missing, had_account,
         )
         # The file for the person outside the app. One that another program holds open must not stop the next send.
         try:
