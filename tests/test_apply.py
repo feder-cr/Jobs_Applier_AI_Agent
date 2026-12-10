@@ -203,6 +203,15 @@ def test_the_rules_stop_for_three_missing_answers_only_and_work_out_the_usual_on
     assert "Employers, titles, dates and degrees come from the CV as written" in rules
 
 
+def test_the_rules_never_put_another_email_name_or_phone_into_a_page_even_to_see_what_it_does() -> None:
+    rules = " ".join(SYSTEM.split())
+    account = rules[rules.index("Never sign in, register or apply through another account"):rules.index("Stay on the form's own site")]
+    for phrase in ("No email, name or phone other than the candidate's own", "not even to see what the page does",
+                   "is reported with finish_form, not tried with another"):
+        assert phrase in account
+    assert "not even to see what the page does" in " ".join(instructions("", "").split())
+
+
 def test_the_same_call_with_the_same_answer_is_warned_then_stopped_and_nothing_is_sent() -> None:
     browser = ScriptedBrowser()
     model = ScriptedModel(*[[tool_call("browser_press_key", key="End")] for _ in range(LOOP_STOP)])
