@@ -878,7 +878,7 @@ async def run_on_page(
     sent = await submit_and_verify(session, client, model, report.send, report.summary, guidance, shot)
     # While the page wants more, the model gets another turn on the form and the control it names is clicked again: when the page's
     # own validation refused fields (once for the application), or when the click only brought the next step. A next step has to
-    # reach a page no earlier round was on; one that comes back to a page already reached is a site going round, and ends as sent.
+    # reach a page no earlier round was on; one that comes back to a page already reached is a site going round, and ends as not confirmed.
     refused, reached = False, []
     while True:
         if sent.invalid and not refused:
