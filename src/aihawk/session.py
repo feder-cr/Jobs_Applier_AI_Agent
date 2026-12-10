@@ -347,15 +347,16 @@ class Session:
         return False
 
     def _ended(
-        self, item: Stored, host: str, outcome: Outcome, used: dict[str, tuple[int, int]], started: float, plugin: Plugin | None, log: Log
+        self, item: Stored, host: str, outcome: Outcome, used: dict[str, tuple[int, int, int]], started: float, plugin: Plugin | None, log: Log
     ) -> Outcome:
         """What every application ends with, whether a browser was opened or not: how it went for AIHawk's makers, and the file for
         the person."""
         # How it went, for AIHawk's makers, with nothing about the person or the job: see telemetry.py. The tokens each
-        # model took in and gave out on this application, as the gateway counted them: no price, no currency.
+        # model took in, gave out and read from the cache on this application, as the gateway counted them: no price, no currency.
+        # For a form blocked for missing_info, the kind of field that stopped it, from a fixed list.
         self.telemetry.application(
             outcome.status, outcome.reason, outcome.steps, round(time.monotonic() - started, 1), plugin.name if plugin else None, host,
-            self.config.model, self.config.decision_model, used, outcome.stuck,
+            self.config.model, self.config.decision_model, used, outcome.stuck, outcome.missing,
         )
         # The file for the person outside the app. One that another program holds open must not stop the next send.
         try:
@@ -364,7 +365,7 @@ class Session:
             log("applied.csv could not be saved. Close it if another program has it open.")
         return outcome
 
-    async def _record(self, item: Stored, host: str, outcome: Outcome, mark: Mark) -> dict[str, tuple[int, int]]:
+    async def _record(self, item: Stored, host: str, outcome: Outcome, mark: Mark) -> dict[str, tuple[int, int, int]]:
         """What came of the application, kept with the job: its account, status, proof and cost. The tokens each model used."""
         self._keep(item, host, outcome)
         await SPEND.settle(self.client)

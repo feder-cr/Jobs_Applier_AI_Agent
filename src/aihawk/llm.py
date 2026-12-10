@@ -24,12 +24,12 @@ TIMEOUT = 180.0
 
 
 # A spend's total and tokens at one moment: see Spend.mark.
-Mark = tuple[float, dict[str, tuple[int, int]]]
+Mark = tuple[float, dict[str, tuple[int, int, int]]]
 
 
 class Spend:
     """What the model calls cost, in dollars: each call's tokens at the gateway's own price for its model, added up. The
-    tokens each model took in and gave out are counted too, every call, priced or not.
+    tokens each model took in, gave out and read from the gateway's cache are counted too, every call, priced or not.
 
     The prices come from the gateway's /models list, read once, and give each call's cost the moment it ends. The gateway also keeps
     a record of what it charged for each request: `settle` reads it for the calls since the last settling and corrects the total,
@@ -44,8 +44,8 @@ class Spend:
         self.unpriced = 0
         self.loaded = False
         self.pending: list[tuple[str, float]] = []  # the gateway's id of each call not yet settled, and its estimate
-        # The tokens each model took in and gave out.
-        self.tokens: dict[str, tuple[int, int]] = {}
+        # The tokens each model took in, gave out, and of those taken in, read from the cache.
+        self.tokens: dict[str, tuple[int, int, int]] = {}
 
     async def load_prices(self, client: AsyncOpenAI) -> None:
         """The price list, once. A gateway that does not give one leaves every call unpriced; nothing else stops."""
@@ -73,12 +73,12 @@ class Spend:
             return 0.0
         prompt = int(getattr(usage, "prompt_tokens", 0) or 0)
         completion = int(getattr(usage, "completion_tokens", 0) or 0)
-        taken, given = self.tokens.get(model, (0, 0))
-        self.tokens[model] = (taken + prompt, given + completion)
+        details = getattr(usage, "prompt_tokens_details", None)
+        cached = int(getattr(details, "cached_tokens", 0) or 0)
+        taken, given, read = self.tokens.get(model, (0, 0, 0))
+        self.tokens[model] = (taken + prompt, given + completion, read + cached)
         estimate = 0.0
         if (price := self.prices.get(model)) is not None:
-            details = getattr(usage, "prompt_tokens_details", None)
-            cached = int(getattr(details, "cached_tokens", 0) or 0)
             estimate = (prompt - cached) * price[0] + cached * price[2] + completion * price[1]
             self.total += estimate
         else:
@@ -91,14 +91,15 @@ class Spend:
         """Where the count stands now, to ask later what came after it."""
         return self.total, dict(self.tokens)
 
-    def since(self, mark: Mark) -> tuple[float, dict[str, tuple[int, int]]]:
-        """What the calls after `mark` cost, and the tokens each model took in and gave out in them; a model that took none is left out."""
+    def since(self, mark: Mark) -> tuple[float, dict[str, tuple[int, int, int]]]:
+        """What the calls after `mark` cost, and the tokens each model took in, gave out and read from the cache in them; a model
+        whose three counts did not change is left out."""
         total, before = mark
         used = {}
-        for model, (taken, given) in self.tokens.items():
-            taken_before, given_before = before.get(model, (0, 0))
-            if (taken, given) != (taken_before, given_before):
-                used[model] = (taken - taken_before, given - given_before)
+        for model, counts in self.tokens.items():
+            counts_before = before.get(model, (0, 0, 0))
+            if counts != counts_before:
+                used[model] = (counts[0] - counts_before[0], counts[1] - counts_before[1], counts[2] - counts_before[2])
         return self.total - total, used
 
     async def settle(self, client: AsyncOpenAI) -> None:

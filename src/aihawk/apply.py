@@ -54,6 +54,9 @@ NO_CODE = "No code arrived in the mailbox."
 # Why a form stopped, in one word, as the model reports it in finish_form. The reasons are counted by telemetry.py, with the
 # stops the code makes itself, named below.
 BLOCKED_BY = ("captcha", "login", "closed", "broken_page", "missing_info", "other")
+# The kind of field that stopped a form blocked by missing_info, from a fixed list, never the field's own text: telemetry.py counts
+# the kinds, so the makers can see what the forms ask for that the CV and the answers do not give.
+MISSING_KINDS = ("street_address", "id_number", "third_person", "qualification", "other")
 STUCK = "stuck"
 NO_CODE_REASON = "no_code"
 MAILBOX_SIGNED_OUT = "mailbox_signed_out"
@@ -151,7 +154,7 @@ FINISH_TOOL = {
         "parameters": {
             "type": "object",
             "additionalProperties": False,
-            "required": ["status", "blocked_by", "summary", "submit_selector", "made_account"],
+            "required": ["status", "blocked_by", "missing", "summary", "submit_selector", "made_account"],
             "properties": {
                 "status": {
                     "type": "string",
@@ -167,6 +170,14 @@ FINISH_TOOL = {
                     "(the page does not work), missing_info (a required identifying number, code or street address, a third "
                     "person's details, or a qualification, licence, clearance or past employer that neither the CV nor the answers "
                     "give: anything else is worked out, never this), other.",
+                },
+                "missing": {
+                    "type": "string",
+                    "enum": ["none", *MISSING_KINDS],
+                    "description": "none unless blocked_by is missing_info; then the kind of the field that stopped the form: "
+                    "street_address; id_number (national ID, tax code, passport, licence or certificate number); third_person "
+                    "(a reference's name or contact); qualification (a qualification, licence, clearance or past employer the "
+                    "candidate does not claim); other (anything else).",
                 },
                 "summary": {"type": "string", "description": "What you wrote in each field, or why you are blocked."},
                 "submit_selector": {"type": "string", "description": "CSS selector of the control that sends the form; empty unless ready."},
@@ -275,6 +286,8 @@ class Outcome:
     # When the watch stopped the run for going round in circles: how (repeat | judge), at which turn, and the count of each tool
     # name in its last calls. For the makers, with nothing of the person, the job or the page: see _Watch._stopped.
     stuck: dict[str, Any] | None = None
+    # When it was blocked for missing_info: the kind of field that stopped it (MISSING_KINDS); empty otherwise.
+    missing: str = ""
 
     @property
     def needs_mail(self) -> bool:
@@ -293,6 +306,16 @@ class Report:
     made_account: bool = False
     steps: int = 0
     stuck: dict[str, Any] | None = None
+    # When blocked by missing_info: the kind of field that stopped the form (MISSING_KINDS); empty otherwise.
+    missing: str = ""
+
+
+def _missing_kind(blocked_by: str, said: object) -> str:
+    """The kind of field behind a missing_info stop, taken from the model's word only when it is one of MISSING_KINDS (the
+    tool does not hold it to the list), else other; empty for any other stop."""
+    if blocked_by != "missing_info":
+        return ""
+    return said if isinstance(said, str) and said in MISSING_KINDS else "other"
 
 
 def instructions(guidance: str, page_rules: str = "") -> str:
@@ -516,6 +539,7 @@ async def fill_form(session: Browser, tools: list[dict[str, Any]], client: Async
                 return Report(
                     str(arguments.get("status", "")), str(arguments.get("summary", "")), str(arguments.get("submit_selector", "")),
                     str(arguments.get("blocked_by") or ""), bool(arguments.get("made_account")), watch.turns,
+                    missing=_missing_kind(str(arguments.get("blocked_by") or ""), arguments.get("missing")),
                 )
             # The plugins say two visits to the mailbox; the code holds the model to it, whatever it reasons.
             if name == "browser_navigate" and watch.one_visit_too_many(str(arguments.get("url", ""))):
@@ -786,7 +810,7 @@ async def run_on_page(
         traced.note(f"== finish_form: {json.dumps(asdict(report), ensure_ascii=False)[:500]}")
     if report.status != "ready" or not report.submit_selector:
         reason = "other" if report.blocked_by in ("", "none") else report.blocked_by
-        return Outcome("blocked", report.summary, made_account=report.made_account, reason=reason, steps=report.steps, stuck=report.stuck)
+        return Outcome("blocked", report.summary, made_account=report.made_account, reason=reason, steps=report.steps, stuck=report.stuck, missing=report.missing)
     if trial:
         # A trial of the flow: the form is filled and the send control named, and nothing leaves for the employer.
         url, screenshot = await _where(session, shot)
@@ -808,7 +832,7 @@ async def run_on_page(
             traced.note(f"== finish_form again: {json.dumps(asdict(report), ensure_ascii=False)[:500]}")
         if report.status != "ready" or not report.submit_selector:
             reason = "other" if report.blocked_by in ("", "none") else report.blocked_by
-            return replace(sent, status="blocked", summary=report.summary, reason=reason, made_account=report.made_account, steps=report.steps, invalid="", stuck=report.stuck)
+            return replace(sent, status="blocked", summary=report.summary, reason=reason, made_account=report.made_account, steps=report.steps, invalid="", stuck=report.stuck, missing=report.missing)
         sent = await submit_and_verify(session, client, model, report.submit_selector, report.summary, guidance, shot)
     return replace(sent, made_account=report.made_account, steps=report.steps, invalid="")
 

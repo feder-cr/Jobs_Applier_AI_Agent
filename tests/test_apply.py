@@ -1128,6 +1128,41 @@ def test_a_form_the_page_refuses_again_or_cannot_be_fixed_is_said_to_be_refused_
     assert outcome.summary == "the form refused it: Name (Please fill out this field)" and outcome.steps == 2
 
 
+@pytest.mark.parametrize(
+    ("blocked_by", "said", "kind"),
+    [
+        ("missing_info", "id_number", "id_number"),
+        ("missing_info", "street_address", "street_address"),
+        ("missing_info", "Passport 123 for Ada Rossi", "other"),  # a free string from the model never goes through
+        ("missing_info", "none", "other"),
+        ("missing_info", "", "other"),
+        ("missing_info", None, "other"),
+        ("captcha", "id_number", ""),
+        ("none", "id_number", ""),
+    ],
+)
+def test_a_form_blocked_for_missing_info_says_the_kind_of_field_from_the_fixed_list_and_no_other_stop_does(
+    blocked_by: str, said: Any, kind: str, tmp_path: Path
+) -> None:
+    arguments: dict[str, Any] = {"status": "blocked", "blocked_by": blocked_by, "summary": "stopped", "submit_selector": ""}
+    if said is not None:
+        arguments["missing"] = said
+    outcome = run(ScriptedModel([tool_call("finish_form", **arguments)]), ScriptedBrowser(), tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason, outcome.missing) == ("blocked", blocked_by if blocked_by != "none" else "other", kind)
+
+
+def test_the_kind_of_field_is_asked_for_by_finish_form_from_the_same_list_the_code_checks() -> None:
+    parameters = apply_module.FINISH_TOOL["function"]["parameters"]
+    assert "missing" in parameters["required"]
+    assert parameters["properties"]["missing"]["enum"] == ["none", *apply_module.MISSING_KINDS]
+
+
+def test_a_form_the_page_refuses_and_the_model_then_blocks_for_missing_info_keeps_the_kind(tmp_path: Path) -> None:
+    blocked = [tool_call("finish_form", status="blocked", blocked_by="missing_info", missing="third_person", summary="a reference", submit_selector="")]
+    outcome = run(ScriptedModel(ready(), UNCHANGED, blocked), HoldsBack(NAME_WANTED), tmp_path / "proof.png")
+    assert (outcome.reason, outcome.missing) == ("missing_info", "third_person")
+
+
 def test_a_page_that_moved_on_is_never_taken_for_a_refusal_and_never_sent_again(tmp_path: Path) -> None:
     # Invalid boxes are still in the old form, but the page went elsewhere: that is "not confirmed", and no second turn.
     browser = HoldsBack(NAME_WANTED)
