@@ -20,8 +20,11 @@ same list:
   WHY_NOT_SENT, or the name of the error's class: a cause from readiness.py when the browser cannot open here (also `sandbox_blocked`, and `missing_libraries` for the packages, when the browser's server names it after a failed launch), `browser_did_not_open` and
   `browser_not_ready` when it could not be opened for a cause not known, never the browser server's own words), the kind of site (the
   plugin's name, or the vendor's name when the form's host is a known application site, else "other": never the host),
-  the models, the gateway, the steps, the seconds, and the tokens each model took in and gave out. No price and no
-  currency: the owner turns tokens into money himself. When the run ended stuck, where it went round in circles: `stuck_by`
+  the models, the gateway, the steps, the seconds, and the tokens each model took in and gave out, with how many of those it
+  read from the gateway's cache (`cached_tokens`, and `cached` for each model). No price and no
+  currency: the owner turns tokens into money himself. When it ended blocked for `missing_info`: `missing`, the kind of
+  field that stopped the form, one of a fixed list in apply.py (street_address, id_number, third_person, qualification,
+  other): never the field's text, name or a value. When the run ended stuck, where it went round in circles: `stuck_by`
   (the exact repeat of the same calls, the model's verdict, or idle: answers with no tool call), `stuck_turn`, and `stuck_calls`, how many times each tool's
   name was called in its last twenty calls. Tool names only, the browser's own: never an argument, selector, value, answer,
   address or anything a page said.
@@ -65,7 +68,7 @@ EVENTS: dict[str, tuple[str, ...]] = {
     "jobs_scored": ("postings", "answered", "seconds", "scoring_model"),
     "application": (
         "outcome", "reason", "site", "plugin", "forms_model", "scoring_model", "gateway", "steps", "seconds", "models",
-        "input_tokens", "output_tokens", "tokens_by_model", "stuck_by", "stuck_turn", "stuck_calls",
+        "input_tokens", "output_tokens", "cached_tokens", "tokens_by_model", "missing", "stuck_by", "stuck_turn", "stuck_calls",
     ),
 }  # fmt: skip
 
@@ -201,18 +204,24 @@ class Telemetry:
 
     def application(
         self, outcome: str, reason: str, steps: int, seconds: float, plugin: str | None, host: str,
-        forms_model: str, scoring_model: str, tokens: dict[str, tuple[int, int]], stuck: dict[str, Any] | None = None,
+        forms_model: str, scoring_model: str, tokens: dict[str, tuple[int, int, int]],
+        stuck: dict[str, Any] | None = None, missing: str = "",
     ) -> None:
-        """How an application went. `tokens` is what each model took in and gave out on it, as the gateway counted them. The
+        """How an application went. `tokens` is what each model took in, gave out and read from the cache on it, as the gateway
+        counted them. `missing` is the kind of field that stopped a form blocked for missing_info: sent only then. The
         site is the plugin's name, or the vendor of the form's host: the host itself stays here. `stuck`, for a run
         the watch stopped, is how (by), at which turn and the count of each tool's name in its last calls: sent only when there is one."""
         where = stuck or {}
         self.track(
             "application", outcome=outcome, reason=reason, site=plugin or vendor_of(host), plugin=plugin is not None,
             forms_model=forms_model, scoring_model=scoring_model, gateway=GATEWAY, steps=steps, seconds=seconds,
-            models=sorted(tokens), input_tokens=sum(taken for taken, _ in tokens.values()),
-            output_tokens=sum(given for _, given in tokens.values()),
-            tokens_by_model={model: {"input": taken, "output": given} for model, (taken, given) in tokens.items()},
+            models=sorted(tokens), input_tokens=sum(taken for taken, _, _ in tokens.values()),
+            output_tokens=sum(given for _, given, _ in tokens.values()),
+            cached_tokens=sum(cached for _, _, cached in tokens.values()),
+            tokens_by_model={
+                model: {"input": taken, "output": given, "cached": cached} for model, (taken, given, cached) in tokens.items()
+            },
+            missing=missing if reason == "missing_info" and missing else None,
             stuck_by=where.get("by"), stuck_turn=where.get("turn"), stuck_calls=where.get("calls"),
         )
 
