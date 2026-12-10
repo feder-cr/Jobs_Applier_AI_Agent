@@ -283,16 +283,22 @@ class Session:
 
     async def send(
         self, items: list[Stored], log: Log, begin: Callable[[int, int, Stored], None], done: Callable[[Stored, Outcome], None],
-        note: Callable[[str], None] | None = None,
+        note: Callable[[str], None] | None = None, mail: Callable[[], Awaitable[bool]] | None = None,
     ) -> list[tuple[Stored, Outcome]]:
         """Send each application once; each with what came of it. `begin` is told which one starts, of how many, and `done`
-        what came of each when it ends. `note` is told what an application waits for: a line, and an empty one when it is working again."""
+        what came of each when it ends. `note` is told what an application waits for: a line, and an empty one when it is working again.
+        `mail` is asked when a form stopped at a mailbox that is not signed in; when it answers that the mailbox is ready, that
+        application is sent again at once, once, and the batch goes on. Each item has the one outcome, the last."""
         results = []
         for number, item in enumerate(items, 1):
             begin(number, len(items), item)
             outcome = await self.apply(item, log, note)
-            results.append((item, outcome))
             done(item, outcome)
+            if outcome.needs_mail and mail is not None and await mail():
+                begin(number, len(items), item)
+                outcome = await self.apply(item, log, note)
+                done(item, outcome)
+            results.append((item, outcome))
             if outcome.reason in ACCOUNT_CAUSES:
                 # The account or the key stopped it: every application after this one would fail the same way, after the
                 # browser opened for nothing.
