@@ -386,6 +386,16 @@ class Store:
         self._db.execute("UPDATE jobs SET status = 'scored', score = ?, updated = ? WHERE id = ?", (score, _now(), job_id))
         self._db.commit()
 
+    def invalidate_scores(self) -> int:
+        """Safely reset stale relevance scores on untried jobs ('scored' or 'passed_over') so they
+        are re-evaluated, without deleting the database, resume, preferences, answers, or history."""
+        cursor = self._db.execute(
+            "UPDATE jobs SET status = 'new', score = NULL, updated = ? WHERE status IN ('scored', 'passed_over')",
+            (_now(),),
+        )
+        self._db.commit()
+        return cursor.rowcount
+
     def set_statuses(self, job_ids: list[str], status: str) -> None:
         self._db.executemany("UPDATE jobs SET status = ?, updated = ? WHERE id = ?", [(status, _now(), job_id) for job_id in job_ids])
         self._db.commit()

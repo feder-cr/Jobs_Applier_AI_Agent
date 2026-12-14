@@ -293,3 +293,107 @@ def ensure_account_password(store: Store) -> bool:
         return False
     store.set_answer(ACCOUNT_PASSWORD, new_password(), source="generated")
     return True
+
+
+_DATE_RANGE = re.compile(
+    r"((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{4})\s*(?:[-–—to]+\s*)?(Present|Current|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|\d{4})",
+    re.IGNORECASE,
+)
+
+
+def extract_structured_cv(cv_text: str) -> dict[str, list[dict[str, Any]]]:
+    """Extract structured work experience and education locally from CV text without calling Gemini."""
+    lines = [line.strip() for line in cv_text.splitlines() if line.strip()]
+    sections: dict[str, list[str]] = {"experience": [], "education": []}
+    current_section: str | None = None
+
+    for line in lines:
+        upper = re.sub(r"[^A-Z ]", "", line.upper()).strip()
+        if upper in ("PROFESSIONAL EXPERIENCE", "WORK EXPERIENCE", "EXPERIENCE"):
+            current_section = "experience"
+            continue
+        if upper in ("EDUCATION", "ACADEMIC BACKGROUND"):
+            current_section = "education"
+            continue
+        if upper in ("PROJECTS", "TECHNICAL SKILLS", "SKILLS", "SOFT SKILLS", "CERTIFICATIONS", "PROFESSIONAL SUMMARY", "SUMMARY"):
+            current_section = None
+            continue
+        if current_section is not None:
+            sections[current_section].append(line)
+
+    experience: list[dict[str, Any]] = []
+    exp_lines = sections["experience"]
+    if exp_lines:
+        employer = exp_lines[0]
+        start_date, end_date, is_current = "", "", False
+        bullets: list[str] = []
+        for line in exp_lines[1:]:
+            if not start_date and (match := _DATE_RANGE.search(line)):
+                start_date = match.group(1).strip()
+                end_date = match.group(2).strip()
+                is_current = end_date.lower() in ("present", "current")
+            elif line.startswith(("•", "-", "*")):
+                bullets.append(line.lstrip("•-* ").strip())
+            elif not line.isdigit():
+                bullets.append(line)
+        title = ""
+        for line in lines[-5:]:
+            if any(role in line.lower() for role in ("developer", "engineer", "scientist", "analyst", "intern")):
+                title = line
+                break
+        experience.append(
+            {
+                "employer": employer,
+                "title": title or "Software Developer",
+                "start_date": start_date,
+                "end_date": "Present" if is_current else end_date,
+                "is_current": is_current,
+                "responsibilities": "; ".join(bullets[:5]),
+            }
+        )
+
+    education: list[dict[str, Any]] = []
+    edu_lines = sections["education"]
+    if edu_lines:
+        degree = edu_lines[0]
+        institution = edu_lines[1] if len(edu_lines) > 1 else ""
+        start_date, end_date = "", ""
+        for line in edu_lines:
+            if match := _DATE_RANGE.search(line):
+                start_date = match.group(1).strip()
+                end_date = match.group(2).strip()
+                institution = line[: match.start()].strip(" ,–-") or institution
+                break
+        education.append(
+            {
+                "institution": institution,
+                "degree": degree,
+                "start_date": start_date,
+                "end_date": end_date,
+            }
+        )
+
+    return {"experience": experience, "education": education}
+
+
+def format_structured_cv(cv_text: str) -> str:
+    """Format compact, verified experience and education facts for form-filling prompts."""
+    data = extract_structured_cv(cv_text)
+    parts: list[str] = []
+    if data["experience"]:
+        parts.append("Verified Work Experience (do not invent missing day/month):")
+        for exp in data["experience"]:
+            parts.append(
+                f"- Employer: {exp['employer']} | Title: {exp['title']} | "
+                f"Start: {exp['start_date']} | End: {exp['end_date']} | Current: {exp['is_current']}"
+            )
+            if exp["responsibilities"]:
+                parts.append(f"  Responsibilities: {exp['responsibilities']}")
+    if data["education"]:
+        parts.append("Verified Education (do not invent missing day/month):")
+        for edu in data["education"]:
+            parts.append(
+                f"- Institution: {edu['institution']} | Degree: {edu['degree']} | "
+                f"Start: {edu['start_date']} | End: {edu['end_date']}"
+            )
+    return "\n".join(parts)

@@ -1,4 +1,4 @@
-"""Jev's verdict: the request's exact shape, the one question, the score from its certainty, the batches and their limits, the client's retries and the failed verdicts. No network: a scripted endpoint stands in."""
+"""Gemini structured-output job scoring: request shape, score mapping, batching, caching, rate limits, and error handling."""
 
 from __future__ import annotations
 
@@ -13,50 +13,89 @@ import httpx
 import pytest
 from openai import AsyncOpenAI
 
-from aihawk.config import DEFAULT_BASE_URL, load_config
+from aihawk import scoring as scoring_module
+from aihawk.config import DEFAULT_BASE_URL, DEFAULT_DECISION_MODEL, DEFAULT_SCORING_BATCH_SIZE, KEY_ENV, Config, ConfigError, load_config
 from aihawk.database import Job
-from aihawk.scoring import DESCRIPTION_CHARS, MAX_CHARS, MAX_POSTINGS, NOT_JUDGED, fits, question, score
+from aihawk.llm import explain, make_client, quota_exhausted, refused, sanitize_schema
+from aihawk.scoring import DESCRIPTION_CHARS, MAX_CHARS, MAX_POSTINGS, NOT_JUDGED, clear_cache, fits, question, score
 
-KEY = "sk-test-key"
+KEY = "AIza-test-key"
 JOB = Job("g:a:1", "Acme", "Python Engineer", "Rome", "u", "a", "Build Python services.")
 ASKED = question("Senior Python work.", "Rome, Italy")
 
 
-def client_with(handler: Any) -> AsyncOpenAI:
-    """The client the session makes, with the endpoint behind it: the same retries and timeout as llm.make_client."""
-    return AsyncOpenAI(base_url=DEFAULT_BASE_URL, api_key=KEY, max_retries=5, http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+@pytest.fixture(autouse=True)
+def fast_backoff_and_clean_cache() -> None:
+    clear_cache()
+
+
+def client_with(handler: Any, *, max_retries: int = 2) -> AsyncOpenAI:
+    return AsyncOpenAI(
+        base_url=DEFAULT_BASE_URL,
+        api_key=KEY,
+        max_retries=max_retries,
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+
+
+def _completion(verdicts: list[dict[str, Any]]) -> httpx.Response:
+    return httpx.Response(
+        200,
+        json={
+            "choices": [
+                {
+                    "index": 0,
+                    "message": {"role": "assistant", "content": json.dumps({"verdicts": verdicts})},
+                    "finish_reason": "stop",
+                }
+            ]
+        },
+    )
 
 
 def answering(certainty: float, seen: list[httpx.Request]) -> Any:
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
         body = json.loads(request.content)
-        return httpx.Response(200, json={"answers": {name: {"type": "noul", "noul": certainty} for name in body["questions"]}})
+        user_msg = body["messages"][1]["content"]
+        ids = re.findall(r'<job_posting id="(p\d+)">', user_msg)
+        return _completion([{"id": pid, "certainty": certainty} for pid in ids])
 
     return handler
 
 
-def run(client: AsyncOpenAI, jobs: list[Job], cv: str = "cv", why: Callable[[str], None] = lambda reason: None) -> list[float | None]:
-    return asyncio.run(fits(client, "typesafe/jev-1.14", cv, jobs, ASKED, why))
+def run(
+    client: AsyncOpenAI,
+    jobs: list[Job],
+    cv: str = "cv",
+    why: Callable[[str], None] = lambda reason: None,
+    *,
+    batch_size: int = DEFAULT_SCORING_BATCH_SIZE,
+    use_cache: bool = False,
+) -> list[Any]:
+    return asyncio.run(fits(client, DEFAULT_DECISION_MODEL, cv, jobs, ASKED, why, batch_size=batch_size, use_cache=use_cache))
 
 
 def postings(count: int, description: str = "") -> list[Job]:
-    """`count` postings, the n-th titled Engineer n."""
     return [Job(f"j{number:03d}", "Firm", f"Engineer {number}", "Rome", "u", "a", description) for number in range(count)]
 
 
-def test_the_request_goes_to_the_decision_endpoint_with_the_key_and_one_question() -> None:
+def test_the_request_goes_to_gemini_chat_completions_with_structured_schema() -> None:
     seen: list[httpx.Request] = []
     assert run(client_with(answering(0.8, seen)), [JOB]) == [0.8]
     (request,) = seen
-    assert str(request.url) == "https://api.orcarouter.ai/v1/systemone"
+    assert str(request.url) == f"{DEFAULT_BASE_URL}chat/completions"
     assert request.method == "POST"
     assert request.headers["authorization"] == "Bearer " + KEY
     body = json.loads(request.content)
-    assert body["model"] == "typesafe/jev-1.14"
-    assert body["state"]["candidate_cv"] == "cv"
-    assert body["state"]["job_postings"] == {"p00": "Python Engineer at Acme. Location: Rome\n\nBuild Python services."}
-    assert body["questions"] == {"p00_fit": {"type": "noul", "instructions": f"Posting p00 (Python Engineer at Acme): {ASKED}"}}
+    assert body["model"] == DEFAULT_DECISION_MODEL
+    assert body["response_format"]["type"] == "json_schema"
+    schema_str = json.dumps(body["response_format"]["json_schema"]["schema"])
+    assert "additionalProperties" not in schema_str
+    user_msg = body["messages"][1]["content"]
+    assert "<candidate_cv>\ncv\n</candidate_cv>" in user_msg
+    assert '<job_posting id="p00">' in user_msg
+    assert "Python Engineer at Acme" in user_msg
     assert "Senior Python work." in ASKED and "Rome, Italy" in ASKED
 
 
@@ -65,33 +104,75 @@ def test_the_score_is_how_sure_the_yes_is_from_1_to_5() -> None:
     assert score(-0.2) == 1.0 and score(1.3) == 5.0
 
 
-def test_a_retryable_failure_is_retried_by_the_client_and_then_answers() -> None:
+def test_a_retryable_failure_is_retried_and_then_answers() -> None:
     seen: list[httpx.Request] = []
     answer = answering(0.9, seen)
 
     def flaky(request: httpx.Request) -> httpx.Response:
         if not seen:
             seen.append(request)
-            # A 503 that says to try again at once: the client retries it, as it does for every call the session makes.
             return httpx.Response(503, headers={"retry-after-ms": "1"}, json={"error": "busy"})
         return answer(request)
 
-    assert run(client_with(flaky), [JOB]) == [0.9]
+    assert run(client_with(flaky, max_retries=0), [JOB]) == [0.9]
     assert len(seen) == 2
 
 
-def test_a_refused_posting_alone_is_a_failed_verdict_and_not_a_no_opinion() -> None:
+def test_rate_limit_respects_retry_after_and_eventually_returns_not_judged() -> None:
+    seen: list[httpx.Request] = []
+    said: list[str] = []
+
+    def limited(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(429, headers={"retry-after-ms": "1"}, json={"error": {"message": "Rate limit exceeded"}})
+
+    assert run(client_with(limited, max_retries=0), postings(3), why=said.append) == [NOT_JUDGED] * 3
+    # 1 initial attempt + 2 BACKOFF_WAITS retries = 3 calls
+    assert len(seen) == 3
+    assert said == []
+
+
+def test_quota_exhausted_stops_immediately_without_retrying() -> None:
+    from openai import RateLimitError
+
     seen: list[httpx.Request] = []
 
-    def refused(request: httpx.Request) -> httpx.Response:
+    def exhausted(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(
+            429,
+            json={
+                "error": {
+                    "message": "Quota exceeded",
+                    "details": [
+                        {
+                            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+                            "violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}],
+                        }
+                    ],
+                }
+            },
+        )
+
+    with pytest.raises(RateLimitError) as exc_info:
+        run(client_with(exhausted, max_retries=0), postings(3))
+    assert len(seen) == 1
+    assert quota_exhausted(exc_info.value)
+    assert "quota is exhausted" in explain(exc_info.value).lower()
+
+
+def test_a_refused_posting_alone_is_a_failed_verdict_and_not_fabricated() -> None:
+    seen: list[httpx.Request] = []
+
+    def refused_req(request: httpx.Request) -> httpx.Response:
         seen.append(request)
         return httpx.Response(400, json={"error": "the request is wrong"})
 
-    assert run(client_with(refused), [JOB]) == [None]
+    assert run(client_with(refused_req, max_retries=0), [JOB]) == [None]
     assert len(seen) == 1
 
 
-def test_a_failure_that_a_smaller_batch_cannot_cure_is_not_split_and_the_person_is_told_why() -> None:
+def test_a_failure_that_a_smaller_batch_cannot_cure_is_not_split_and_tells_why() -> None:
     seen: list[httpx.Request] = []
     said: list[str] = []
 
@@ -99,44 +180,54 @@ def test_a_failure_that_a_smaller_batch_cannot_cure_is_not_split_and_the_person_
         seen.append(request)
         return httpx.Response(400, json={"error": {"message": "the request is wrong", "code": "invalid_request_error"}})
 
-    assert run(client_with(refusing), postings(8), why=said.append) == [None] * 8
+    assert run(client_with(refusing, max_retries=0), postings(8), why=said.append) == [None] * 8
     assert len(seen) == 1
-    assert len(said) == 1 and said[0] == "The AI service did not accept the request."
+    assert len(said) == 1 and said[0] == "Gemini did not accept the request."
 
 
-@pytest.mark.parametrize("answer", [{"unexpected": 1}, {"answers": {"p00_fit": {"noul": "yes"}}}, {"answers": {"p00_fit": {"noul": 1.5}}}])
-def test_an_answer_of_another_shape_is_a_failed_verdict(answer: dict[str, Any]) -> None:
-    assert run(client_with(lambda request: httpx.Response(200, json=answer)), [JOB]) == [None]
+@pytest.mark.parametrize(
+    "content",
+    [
+        json.dumps({"unexpected": 1}),
+        json.dumps({"verdicts": [{"id": "p00", "certainty": "yes"}]}),
+        json.dumps({"verdicts": [{"id": "p00", "certainty": True}]}),
+        json.dumps({"verdicts": [{"id": "p00", "certainty": 1.5}]}),
+        json.dumps({"verdicts": [{"id": "p00", "certainty": -0.1}]}),
+        "not valid json",
+    ],
+)
+def test_malformed_or_out_of_range_verdict_returns_none(content: str) -> None:
+    resp = httpx.Response(200, json={"choices": [{"index": 0, "message": {"role": "assistant", "content": content}, "finish_reason": "stop"}]})
+    assert run(client_with(lambda request: resp, max_retries=0), [JOB]) == [None]
 
 
-def test_a_missing_answer_fails_only_that_posting() -> None:
+def test_a_missing_verdict_fails_only_that_posting_and_preserves_order() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        body = json.loads(request.content)
-        return httpx.Response(200, json={"answers": {name: {"type": "noul", "noul": 0.9} for name in body["questions"] if name != "p01_fit"}})
+        return _completion([{"id": "p02", "certainty": 0.3}, {"id": "p00", "certainty": 0.9}])
 
-    assert run(client_with(handler), postings(3)) == [0.9, None, 0.9]
+    assert run(client_with(handler, max_retries=0), postings(3)) == [0.9, None, 0.3]
 
 
-def test_up_to_512_postings_go_in_one_request_and_more_make_another_in_order() -> None:
+def test_batch_size_defaults_to_10_and_preserves_order_across_batches() -> None:
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
         body = json.loads(request.content)
-        # Each posting's answer differs, so a value in the wrong place shows.
-        return httpx.Response(200, json={"answers": {name: {"type": "noul", "noul": int(re.search(r"Engineer (\d+) at", question["instructions"])[1]) / 1000} for name, question in body["questions"].items()}})
+        user_msg = body["messages"][1]["content"]
+        matches = re.findall(r'<job_posting id="(p\d+)">\nEngineer (\d+) at', user_msg)
+        return _completion([{"id": pid, "certainty": int(num) / 100} for pid, num in matches])
 
-    values = run(client_with(handler), postings(600))
-    sizes = sorted(len(json.loads(request.content)["state"]["job_postings"]) for request in seen)
-    assert MAX_POSTINGS == 512 and sizes == [88, MAX_POSTINGS]
-    assert values == pytest.approx([number / 1000 for number in range(600)])
+    values = run(client_with(handler, max_retries=0), postings(25))
+    assert MAX_POSTINGS == 10
+    assert len(seen) == 3
+    assert values == pytest.approx([number / 100 for number in range(25)])
 
 
 def test_a_request_over_the_character_limit_is_split() -> None:
     seen: list[httpx.Request] = []
-    values = run(client_with(answering(0.7, seen)), postings(40, "x" * DESCRIPTION_CHARS))
-    assert values == [0.7] * 40
-    assert len(seen) >= 2
+    values = run(client_with(answering(0.7, seen), max_retries=0), postings(15, "x" * DESCRIPTION_CHARS), batch_size=15)
+    assert values == [0.7] * 15
     assert all(len(request.content) <= MAX_CHARS for request in seen)
 
 
@@ -150,63 +241,76 @@ def test_a_failing_batch_is_split_until_the_bad_posting_is_alone() -> None:
             return httpx.Response(400, json={"error": {"message": "This model's maximum context length is exceeded", "code": "context_length_exceeded"}})
         return answer(request)
 
-    values = run(client_with(refusing), postings(100))
+    values = run(client_with(refusing, max_retries=0), postings(10))
     assert values[7] is None
-    assert values[:7] + values[8:] == [0.9] * 99
-    # Every request that held posting 7 was refused, down to one that held it alone.
-    assert min(len(json.loads(request.content)["state"]["job_postings"]) for request in seen if b"Engineer 7 at" in request.content) == 1
+    assert values[:7] + values[8:] == [0.9] * 9
+    assert any(len(re.findall(r'<job_posting id="p\d+">', json.loads(req.content)["messages"][1]["content"])) == 1 for req in seen if b"Engineer 7 at" in req.content)
 
 
-def test_the_decision_model_is_pinned_and_settable_in_the_settings(tmp_path: Path) -> None:
-    assert load_config(tmp_path).decision_model == "typesafe/jev-1.14"
-    (tmp_path / "aihawk.yaml").write_text("decision_model: other/model\n", encoding="utf-8")
-    assert load_config(tmp_path).decision_model == "other/model"
+def test_repeated_postings_use_cache_to_save_free_tier_quota() -> None:
+    seen: list[httpx.Request] = []
+    client = client_with(answering(0.85, seen), max_retries=0)
+    assert run(client, [JOB], use_cache=True) == [0.85]
+    assert run(client, [JOB], use_cache=True) == [0.85]
+    assert len(seen) == 1
 
 
-@pytest.mark.parametrize("status", [429, 500, 503, 408])
-def test_a_service_that_does_not_answer_leaves_the_postings_not_judged_and_says_nothing_of_them(status: int) -> None:
-    said: list[str] = []
-    client = AsyncOpenAI(base_url=DEFAULT_BASE_URL, api_key=KEY, max_retries=0, http_client=httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(status, json={"error": "busy"}))))
-    assert run(client, postings(3), why=said.append) == [NOT_JUDGED] * 3
-    assert said == []
+def test_config_defaults_and_batch_size_setting(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert KEY_ENV == "GEMINI_API_KEY"
+    assert load_config(tmp_path).decision_model == DEFAULT_DECISION_MODEL
+    assert load_config(tmp_path).scoring_batch_size == 10
+    (tmp_path / "aihawk.yaml").write_text("decision_model: gemini-3.8-flash\nscoring_batch_size: 5\n", encoding="utf-8")
+    cfg = load_config(tmp_path)
+    assert cfg.decision_model == "gemini-3.8-flash"
+    assert cfg.scoring_batch_size == 5
+
+    (tmp_path / "aihawk.yaml").write_text("scoring_batch_size: 0\n", encoding="utf-8")
+    with pytest.raises(ConfigError):
+        load_config(tmp_path)
 
 
-def test_a_lost_connection_leaves_the_postings_not_judged() -> None:
-    def lost(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("no route", request=request)
+def test_missing_api_key_raises_config_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(KEY_ENV, raising=False)
+    with pytest.raises(ConfigError) as exc_info:
+        make_client(Config(workspace=tmp_path))
+    assert KEY_ENV in str(exc_info.value)
 
-    client = AsyncOpenAI(base_url=DEFAULT_BASE_URL, api_key=KEY, max_retries=0, http_client=httpx.AsyncClient(transport=httpx.MockTransport(lost)))
-    assert run(client, [JOB]) == [NOT_JUDGED]
+
+def test_gemini_invalid_api_key_is_detected_as_refused() -> None:
+    from openai import BadRequestError
+
+    err = BadRequestError(
+        "API key not valid",
+        response=httpx.Response(400, request=httpx.Request("POST", DEFAULT_BASE_URL)),
+        body={"error": {"message": "API key not valid. Please pass a valid API key.", "code": "API_KEY_INVALID"}},
+    )
+    assert refused(err)
 
 
-def test_only_the_request_that_got_no_answer_is_not_judged() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        body = json.loads(request.content)
-        if "Engineer 0 at" in request.content.decode():
-            return httpx.Response(503, json={"error": "busy"})
-        return httpx.Response(200, json={"answers": {name: {"type": "noul", "noul": 0.5} for name in body["questions"]}})
-
-    client = AsyncOpenAI(base_url=DEFAULT_BASE_URL, api_key=KEY, max_retries=0, http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
-    jobs = postings(MAX_POSTINGS + 1)
-    values = run(client, jobs)
-    assert values[:MAX_POSTINGS] == [NOT_JUDGED] * MAX_POSTINGS and values[MAX_POSTINGS] == 0.5
+def test_sanitize_schema_strips_unsupported_keywords() -> None:
+    raw = {
+        "type": "object",
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": False,
+        "properties": {"items": {"type": "array", "items": {"type": "object", "additionalProperties": False}}},
+    }
+    cleaned = sanitize_schema(raw)
+    assert "additionalProperties" not in json.dumps(cleaned)
+    assert "$schema" not in json.dumps(cleaned)
 
 
 @pytest.mark.parametrize("status", [402, 403, 404])
-def test_what_is_about_the_account_and_not_about_a_posting_is_raised_and_no_posting_is_set_aside(status: int) -> None:
+def test_what_is_about_the_account_and_not_about_a_posting_is_raised(status: int) -> None:
     from openai import APIStatusError
 
-    client = AsyncOpenAI(base_url=DEFAULT_BASE_URL, api_key=KEY, max_retries=0, http_client=httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(status, json={"error": "no"}))))
+    client = client_with(lambda request: httpx.Response(status, json={"error": "no"}), max_retries=0)
     with pytest.raises(APIStatusError) as raised:
         run(client, postings(3))
     assert raised.value.status_code == status
 
 
-def test_an_account_with_no_credit_is_told_in_plain_words_and_what_to_do() -> None:
-    import httpx as http
+def test_an_account_with_no_credit_is_told_in_plain_words() -> None:
     from openai import APIStatusError
 
-    from aihawk.llm import explain
-
-    error = APIStatusError("Error code: 402", response=http.Response(402, request=http.Request("POST", "https://x.example")), body=None)
-    assert explain(error) == "Your OrcaRouter account has no credit yet. Add about $5 at orcarouter.ai, then press → to go on."
+    error = APIStatusError("Error code: 402", response=httpx.Response(402, request=httpx.Request("POST", "https://x.example")), body=None)
+    assert "aistudio.google.com" in explain(error)

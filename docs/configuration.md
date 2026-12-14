@@ -1,4 +1,4 @@
-﻿# Configuration
+# Configuration
 
 Press `e` in AIHawk to change these on the screen. AIHawk reads `aihawk.yaml` in its folder, `~/.aihawk` by default. A missing file, or a missing key, takes the default below. Restart `aihawk` after you edit the file.
 
@@ -25,9 +25,12 @@ What the forms are told about you beyond the CV (email, phone, location, links, 
 | `goals` | empty | What you are looking for, in your own words. Jev reads it. |
 | `database` | `https://huggingface.co/datasets/feder-cr/jobs/resolve/main/library/manifest.json` | Where the job database is: the URL of its `manifest.json`, or the path of a local one. AIHawk downloads into `data/library` the chunks the search's days need, the newest jobs first; after that, only what changed. |
 | `max_age_days` | `15` | How many days back a search looks; "Posted within (days)" in Settings. AIHawk downloads only the part of the database these days need, all of it before the first search. The database holds the last 30 days, so a larger number finds nothing more. A posting its source does not date is dated by the day the database first saw it. |
-| `model` | `deepseek/deepseek-v4.1-flash` | Fills the application forms. |
-| `quick_model` | `google/gemini-3.5-flash` | Writes the search plan from your CV, and the other short calls of a search. |
-| `decision_model` | `typesafe/jev-1.14` | Jev, which answers for each posting whether it is in line with you; how sure it is makes the score, from 1 to 5. |
+| `model` | `gemini-3.6-flash` | Fills the application forms. |
+| `quick_model` | `gemini-3.6-flash` | Writes the search plan from your CV, and the other short calls of a search. |
+| `decision_model` | `gemini-3.6-flash` | Answers for each posting whether it is in line with you; how sure it is makes the score, from 1 to 5. |
+| `scoring_batch_size` | `10` | How many job postings are scored in a single Gemini request. Lower values reduce context size and fit better within free-tier limits. |
+| `max_application_seconds` | `600` | Maximum seconds allowed for filling a single application before pausing for manual assistance. |
+| `max_ai_requests` | `60` | Maximum Gemini API requests allowed for a single application before pausing. |
 | `filters.include` | empty | Title words to search for. With no `plan`, each word is one title. AIHawk asks for a resume until there is a CV and at least one of these. Reading a resume writes this and `plan`, and the Settings screen does not offer them: a different search comes from a different resume. |
 | `filters.exclude` | empty | Whole words: a posting whose title has one of them is left out. |
 | `filters.locations` | empty | Places a posting's location must name, as whole words. |

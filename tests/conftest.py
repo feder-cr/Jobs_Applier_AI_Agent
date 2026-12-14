@@ -61,10 +61,7 @@ def no_key_check_over_the_network(monkeypatch: pytest.MonkeyPatch) -> None:
     from aihawk import session
 
     async def unreachable(path: str, cast_to: type) -> dict[str, Any]:
-        if path == "/tools/balance":
-            # The balance page says what credit is left: by default the account has some, so no test is asked about it.
-            return {"success": True, "data": {"wallet_usd": 5.0, "spendable_usd": 5.0}}
-        raise APIConnectionError(request=httpx.Request("GET", "https://api.orcarouter.ai/v1" + path))
+        raise APIConnectionError(request=httpx.Request("GET", "https://generativelanguage.googleapis.com/v1beta/openai" + path))
 
     monkeypatch.setattr(session.Session, "key_client", lambda self, key: SimpleNamespace(get=unreachable))
 
@@ -76,4 +73,15 @@ def tracked(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     monkeypatch.setattr(telemetry, "send", events.append)
     monkeypatch.setattr(telemetry, "threading", SimpleNamespace(Thread=_Inline))
     return events
+
+
+@pytest.fixture(autouse=True)
+def fast_rate_limiter(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep unit tests fast by removing real 5s pacing delays unless a test explicitly tests pacing."""
+    from aihawk import rate_limit
+
+    rate_limit.LIMITER.reset()
+    monkeypatch.setattr(rate_limit, "BASE_BACKOFF_S", 0.01)
+    monkeypatch.setattr(rate_limit, "MODEL_LIMITS", {k: (1000, 0.0) for k in rate_limit.MODEL_LIMITS})
+    monkeypatch.setattr(rate_limit, "DEFAULT_MODEL_LIMIT", (1000, 0.0))
 
