@@ -51,10 +51,10 @@ def ready(selector: str = "#send", frame: list[str] | None = None) -> list[Any]:
 
 
 def test_the_browser_is_given_the_environment_without_the_model_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ORCAROUTER_API_KEY", "secret")
+    monkeypatch.setenv("GEMINI_API_KEY", "secret")
     monkeypatch.setenv("PATH_ALIKE", "kept")
     environment = server_parameters(tmp_path, tmp_path).env
-    assert "ORCAROUTER_API_KEY" not in environment and environment["PATH_ALIKE"] == "kept"
+    assert "GEMINI_API_KEY" not in environment and environment["PATH_ALIKE"] == "kept"
 
 
 @pytest.fixture(autouse=True)
@@ -855,7 +855,7 @@ class SlowedModel(ScriptedModel):
 def test_a_form_goes_on_after_a_wait_with_what_the_model_is_sent_unchanged(slept: list[float]) -> None:
     model = SlowedModel(2, ready())
     report = asyncio.run(fill_form(ScriptedBrowser({"#send": SUBMIT}), [], model, "m", "brief"))  # type: ignore[arg-type]
-    assert report.status == "ready" and slept == [20, 40]
+    assert report.status == "ready" and slept == [0.01, 0.02]
     # Three requests, the same one each time.
     assert len(model.requests) == 3 and model.requests[0]["messages"] == model.requests[1]["messages"] == model.requests[2]["messages"]
 
@@ -870,7 +870,7 @@ def test_the_reading_of_the_page_after_a_send_goes_on_after_a_wait_too(slept: li
             return await super()._create(**request)
 
     outcome = run(SlowedVerdict(ready(), VERIFIED), ScriptedBrowser({"#send": SUBMIT}), tmp_path / "proof.png")
-    assert outcome.status == "submitted" and [wait for wait in slept if wait] == [20]
+    assert outcome.status == "submitted" and [wait for wait in slept if wait] == [0.01]
 
 
 # The browser's engine: what the screen says while it comes, and what a Linux without a screen is told.
@@ -1517,3 +1517,25 @@ def test_the_trace_says_the_wait_in_two_lines_and_not_every_poll(tmp_path: Path)
     assert server.named("browser_status") == 3
     assert [line for line in lines if "browser_status" in line] == []
     assert len([line for line in lines if "typing" in line and "-> " not in line and "<- " not in line]) == 2
+
+
+def test_tool_schemas_are_sanitized_for_gemini_tool_calling() -> None:
+    mcp_tool = {
+        "type": "function",
+        "function": {
+            "name": "browser_click",
+            "description": "Click an element",
+            "parameters": {
+                "$schema": "http://json-schema.org/draft-07/schema#",
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {"selector": {"type": "string"}},
+                "required": ["selector"],
+            },
+        },
+    }
+    cleaned = apply_module._sanitize_tool(mcp_tool)
+    dumped = json.dumps(cleaned)
+    assert "additionalProperties" not in dumped
+    assert "$schema" not in dumped
+    assert "additionalProperties" not in json.dumps(apply_module._sanitize_tool(apply_module.FINISH_TOOL))

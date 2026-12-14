@@ -55,35 +55,31 @@ MAIL_CODE_QUESTION = "A site sent a code to your email. Which email is it, so AI
 MAIL_HINT = "AIHawk opens that inbox in its browser only to read those codes · Enter · Esc later"
 # The first thing a person with no key meets: a choice, not an input. 47 of the 176 computers asked for the key pressed Esc at the
 # bare input, which said nothing of what the key is for or what it costs.
-KEY_CHOICE_QUESTION = "AIHawk needs an OrcaRouter key"
+KEY_CHOICE_QUESTION = "AIHawk needs a free Gemini API key"
 KEY_CHOICE_BODY = (
-    "OrcaRouter is the AI service that reads your resume and fills the forms. Signing up is free; add about $5 there, "
-    "and each application costs a few cents."
+    "Google Gemini is the AI service that reads your resume, scores jobs, and fills the forms. "
+    "Creating an API key in Google AI Studio is free (no paid billing required)."
 )
-KEY_CHOICES = [("open", "Open the sign-up page"), ("have", "I have a key"), ("later", "Later")]
+KEY_CHOICES = [("open", "Open Google AI Studio"), ("have", "I have a key"), ("later", "Later")]
 KEY_CHOICE_HINT = "↑ ↓ choose · Enter picks · Esc later"
-KEY_CHOICE_ADDRESS = f"Sign-up page: {KEY_URL}"
-KEY_QUESTION = "Paste your OrcaRouter key"
+KEY_CHOICE_ADDRESS = f"Google AI Studio: {KEY_URL}"
+KEY_QUESTION = "Paste your Gemini API key"
 KEY_HINT = (
-    "AIHawk uses OrcaRouter, a paid AI service, to read your resume and fill the forms: a few cents per application.\n"
-    f"Get a key at {KEY_URL}\n"
+    "AIHawk uses Google Gemini's free tier to read your resume, score jobs, and fill the forms.\n"
+    f"Get a free key at {KEY_URL}\n"
     "Ctrl+O opens it in your browser · It stays on this computer\n"
     "Enter saves · Esc later"
 )
-KEY_REFUSED = "OrcaRouter did not accept that key. Check it and paste it again."
+KEY_REFUSED = "Gemini did not accept that key. Check it and paste it again."
 NO_CREDIT_QUESTION = (
-    "This key works, but its OrcaRouter account has no credit yet. AIHawk needs about $5 there to read your resume and the jobs: "
-    "add them at orcarouter.ai."
+    "Your Gemini API quota is currently exhausted. Check your usage at aistudio.google.com or wait for it to reset."
 )
-NO_CREDIT_AGAIN = "Still no credit on that account. AIHawk needs about $5 there to read your resume and the jobs: add them at orcarouter.ai."
-NO_CREDIT_HINT = "Enter checks again · Ctrl+O opens orcarouter.ai · Esc goes on without"
-# Reading the resume refused as too many requests is told as OrcaRouter's free plan being too little, the owner's decision of
-# 2026-11-12: the person is told what to do about it, and the resume is read again on Enter. It can also come to an account
-# with credit when the service is busy; the question then still says where credit is added.
+NO_CREDIT_AGAIN = "Gemini API quota is still exhausted. Check aistudio.google.com or wait for it to reset."
+NO_CREDIT_HINT = "Enter checks again · Ctrl+O opens aistudio.google.com · Esc goes on without"
 FREE_PLAN_QUESTION = (
-    "OrcaRouter is limiting this account: its free plan is not enough for AIHawk. Add about $5 at orcarouter.ai, then try again."
+    "Gemini free-tier rate limit or quota was reached. Wait a minute or check your quota at aistudio.google.com, then try again."
 )
-FREE_PLAN_HINT = "Enter tries again · Ctrl+O opens orcarouter.ai · Esc later"
+FREE_PLAN_HINT = "Enter tries again · Ctrl+O opens aistudio.google.com · Esc later"
 # What to press after a failure at the resume, whose file is remembered.
 RESUME_REMEMBERED = "press r: your resume is remembered."
 MAIL_LATER = "Mail left for later: e, then Your mail."
@@ -92,7 +88,7 @@ RESUME_HINT = "PDF, .docx or text · Enter reads it · Esc later"
 MAIL_UNREADABLE = "Only Gmail and Outlook can be read for now; the rest works without."
 SENDING = "Applications are being sent: wait for them to finish."
 # Shown in place of the list while the key is left for later, and until one is given.
-NO_KEY = "AIHawk needs an OrcaRouter key to start. Press k to add it."
+NO_KEY = "AIHawk needs a Gemini API key to start. Press k to add it."
 NO_RESUME = "No resume yet. Press r and give the file."
 NO_JOBS = "No jobs found for these places and days. Press e to change them."
 # How long scoring waits after each request that got no answer, in seconds, before it asks again. After the last wait one more
@@ -103,6 +99,18 @@ SPEED_SECONDS = 30
 SPEED_AFTER = 3
 # The colour of a tried job's sign in the list: sent is green, sent but not confirmed is yellow, not sent is red.
 MARK_COLOURS = {"submitted": "green", "unconfirmed": "yellow", "refused": "red", "blocked": "red", "failed": "red"}
+
+
+VIEW_MODES = ("fresh", "recommended", "new", "attempted", "submitted", "failed", "all")
+VIEW_LABELS = {
+    "fresh": "Fresh",
+    "recommended": "Recommended",
+    "new": "Awaiting score",
+    "attempted": "Attempted",
+    "submitted": "Submitted",
+    "failed": "Failed",
+    "all": "All",
+}
 
 
 class Pages(Rows):
@@ -144,6 +152,8 @@ class AIHawk(App[None]):
         Binding("i", "details", "Details"),
         Binding("a", "apply", "Apply"),
         Binding("s", "sent", "Sent"),
+        Binding("v", "cycle_view", "View"),
+        Binding("u", "refresh_search", "Refresh"),
         Binding("o", "open_link", show=False),
         Binding("e", "settings", "Settings"),
         # k is in the footer only while the key is left for later: it brings the choice back.
@@ -165,6 +175,7 @@ class AIHawk(App[None]):
         # The file of a resume that failed for the account or the service, not for the file: r asks for it again with its path in.
         self.remembered: Path | None = None
         self.selected: set[str] = set()
+        self.view_mode = "fresh"
         # The pages made so far, each its jobs' ids in the order shown; the page shown; and one asked for before it was ready.
         self.pages: list[list[str]] = []
         self.page = 0
@@ -326,13 +337,61 @@ class AIHawk(App[None]):
         if current in ids:
             table.move_cursor(row=ids.index(current))
 
+    def visible_ids(self) -> list[str]:
+        """Job IDs visible in the active view mode, preserving store ranking."""
+        items = self.session.store.all()
+        mode = self.view_mode
+        if mode == "fresh":
+            scored = [item.job.id for item in items if item.status == "scored"]
+            return scored if scored else [item.job.id for item in items if item.status == "new"]
+        if mode == "recommended":
+            return [item.job.id for item in items if item.status == "scored" and (item.score or 0.0) >= 3.5]
+        if mode == "new":
+            return [item.job.id for item in items if item.status == "new"]
+        if mode == "attempted":
+            return [item.job.id for item in items if item.status in SENT_WORDS]
+        if mode == "submitted":
+            return [item.job.id for item in items if item.status in SUBMITTED]
+        if mode == "failed":
+            return [item.job.id for item in items if item.status in ("refused", "blocked", "failed")]
+        return [item.job.id for item in items]
+
     def show_count(self) -> None:
-        """On the right of the heading: the page, how many jobs AIHawk looks through, and how many are selected."""
-        # The whole database's jobs, not the search's: what AIHawk looks through for the person.
-        total = self.session.database_jobs
-        found = f"{total:,} job" + ("" if total == 1 else "s") if total else ""
+        """On the right of the heading: active view, page, discovery counters, and selected count."""
+        counters = self.session.discovery_counters()
+        view_label = VIEW_LABELS.get(self.view_mode, self.view_mode)
+        total = counters["total_database_postings"]
+        found = f"{total:,} DB" if total else ""
+        fresh_info = f"{counters['scored_by_gemini']} scored · {counters['awaiting_scoring']} awaiting"
         chosen = f"{len(self.selected)} selected" if self.selected else ""
-        self.query_one("#count", Static).update(" · ".join(part for part in (f"Page {self.page + 1}" if self.pages else "", found, chosen) if part))
+        page_label = f"Page {self.page + 1}/{len(self.pages)}" if self.pages else ""
+        self.query_one("#count", Static).update(
+            " · ".join(part for part in (f"View: {view_label}", page_label, fresh_info, found, chosen) if part)
+        )
+
+    def action_cycle_view(self) -> None:
+        idx = VIEW_MODES.index(self.view_mode) if self.view_mode in VIEW_MODES else 0
+        self.view_mode = VIEW_MODES[(idx + 1) % len(VIEW_MODES)]
+        self.page = 0
+        self.pages = []
+        self.make_pages()
+        self.refresh_jobs()
+        self.say(f"Showing {VIEW_LABELS[self.view_mode]} jobs.", again=True)
+
+    @work(exclusive=True, group="refresh")
+    async def action_refresh_search(self) -> None:
+        self.say("Refreshing job search…", again=True)
+        try:
+            new_count = await self.session.find()
+            await self.score()
+            counters = self.session.discovery_counters()
+            self.say(
+                f"Search refreshed: {new_count} new, {counters['scored_by_gemini']} scored, "
+                f"{counters['awaiting_scoring']} awaiting scoring.",
+                again=True,
+            )
+        except Exception as error:  # noqa: BLE001
+            await self.failed(error)
 
     def current_id(self) -> str | None:
         table = self.query_one(DataTable)
@@ -370,7 +429,7 @@ class AIHawk(App[None]):
                 self.mail_left = not ready
             # The jobs scored before, by an earlier search: the first pages, sorted as they are. While the jobs still come
             # there is the one page, the best so far, which each round of scoring makes again.
-            scored = [item.job.id for item in session.store.all() if item.score is not None]
+            scored = self.visible_ids()
             complete = session.library.complete()
             if complete:
                 self.pages = [scored[start : start + PAGE] for start in range(0, len(scored), PAGE)]
@@ -534,7 +593,7 @@ class AIHawk(App[None]):
 
     async def key_prompt(self) -> str | None:
         problem, self.key_problem = self.key_problem, ""
-        return await self.push_screen_wait(TextPrompt(KEY_QUESTION, placeholder="sk-orca-...", password=True, hint=KEY_HINT, problem=problem, link=KEY_URL))
+        return await self.push_screen_wait(TextPrompt(KEY_QUESTION, placeholder="AIza...", password=True, hint=KEY_HINT, problem=problem, link=KEY_URL))
 
     async def resume_prompt(self) -> Path | None:
         """The file the person names, as a path; None when they name none."""
@@ -609,8 +668,12 @@ class AIHawk(App[None]):
             await self.failed(error)
 
     def check_empty(self) -> None:
-        """Says so when the search is over and found no job: not while the jobs are still coming, or some wait to be read."""
-        if self.pages or self.session.store.with_status("new") or not self.session.library.complete():
+        """Distinguish an empty search from a paused/failed scoring worker."""
+        if self.pages or not self.session.library.complete():
+            return
+        if self.session.store.with_status("new"):
+            if self.stuck:
+                self.say(f"Scoring paused ({self.stuck}). Fresh jobs are still awaiting scoring.", again=True)
             return
         self.say(NO_JOBS, again=True)
 
@@ -689,17 +752,27 @@ class AIHawk(App[None]):
             self.say(str(error))
 
     def spare(self) -> list[str]:
-        """The scored jobs no page holds yet, the best first."""
+        """The visible jobs no page holds yet, the best first."""
         paged = {job_id for page in self.pages for job_id in page}
-        return [item.job.id for item in self.session.store.all() if item.score is not None and item.job.id not in paged]
+        return [job_id for job_id in self.visible_ids() if job_id not in paged]
 
     def make_pages(self) -> None:
-        """Pages from the jobs scored and not on one, up to the one after the page shown. A page is PAGE of them, sorted
-        once; a shorter one only when Jev has nothing left to read. A page the person waited for opens."""
+        """Rebuild or extend pages from visible_ids() so newly scored fresh jobs appear on Page 0."""
         if not self.session.library.complete():
             self.live_page()
             return
         said = self.query_one(Said)
+        visible = self.visible_ids()
+        if self.page == 0 and visible:
+            rebuilt = [visible[start : start + PAGE] for start in range(0, len(visible), PAGE)]
+            if rebuilt != self.pages:
+                self.pages = rebuilt
+                if self.wanted == 0:
+                    self.wanted = None
+                if said.counting or len(self.pages) == 1:
+                    said.say("Page 1 ready.", again=True)
+                self.refresh_jobs()
+            return
         while len(self.pages) < self.page + 2:
             spare = self.spare()
             if not spare or (len(spare) < PAGE and self.session.store.with_status("new")):
@@ -715,11 +788,8 @@ class AIHawk(App[None]):
             self.refresh_jobs()
 
     def live_page(self) -> None:
-        """While the jobs still come there is the one page, the best of what is scored so far, and it is made again after each
-        round: the rows from the top to the cursor are kept as they are, so what the person is reading does not move; a job they
-        selected stays; the rest of the page is the best of the others. What does not fit is in the reserve, for the later
-        pages. With the cursor on the first row nothing is kept, and the page is just the best so far."""
-        ranked = [item.job.id for item in self.session.store.all() if item.score is not None]
+        """While the jobs still come there is the one page, the best of what is scored so far."""
+        ranked = self.visible_ids()
         if not ranked:
             return
         rank = {job_id: number for number, job_id in enumerate(ranked)}
@@ -858,7 +928,7 @@ class AIHawk(App[None]):
             ("resume", "Resume", (self.session.resume_name() or "loaded") if config.cv.is_file() else "none yet"),
             ("answers", "Your answers", str(len(self.own_answers()))),
             ("mail", "Your mail", self.mail_words()),
-            ("key", "OrcaRouter key", "saved" if config.api_key() else "none yet"),
+            ("key", "Gemini API key", "saved" if config.api_key() else "none yet"),
             # The models are not here: a person does not choose one, and aihawk.yaml still changes them.
             ("folder", "Your files", str(config.workspace)),
         ]
@@ -1121,12 +1191,41 @@ class AIHawk(App[None]):
     async def send(self, items: list[Stored]) -> list[tuple[Stored, Outcome]]:
         """The applications, each with what came of it; a failure is said on the screen, and the batch stops where it failed."""
         try:
-            return await self.session.send(items, self.say, self.started, self.ended, self.waiting_note, self.mail_for_code)
+            return await self.session.send(
+                items,
+                self.say,
+                self.started,
+                self.ended,
+                self.waiting_note,
+                self.mail_for_code,
+                confirm_submit=self.confirm_submit_prompt,
+                manual_takeover=self.manual_takeover_prompt,
+            )
         except Exception as error:  # noqa: BLE001  Said on the screen, as in start.
             await self.failed(error)
             return []
         finally:
             self.refresh_jobs()
+
+    async def manual_takeover_prompt(self, outcome: Outcome) -> bool:
+        """Pause automation while keeping the browser open so the user can complete missing/stuck fields."""
+        summary = " ".join(outcome.summary.split())[:240]
+        return await self.push_screen_wait(
+            Confirm(
+                f"Automation paused: {summary}",
+                "Complete the remaining fields in the open browser · Enter resumes automation · Esc stops",
+            )
+        )
+
+    async def confirm_submit_prompt(self, report: object) -> bool:
+        """Require explicit user approval before clicking the final submit button."""
+        summary = " ".join(str(getattr(report, "summary", "")).split())[:240]
+        return await self.push_screen_wait(
+            Confirm(
+                f"Ready to submit application: {summary}",
+                "Review the filled form in the browser · Enter submits · Esc cancels",
+            )
+        )
 
     async def mail_for_code(self) -> bool:
         """A site sent a code to the mail and the mailbox is not connected: asked at the first application that stops for it, and

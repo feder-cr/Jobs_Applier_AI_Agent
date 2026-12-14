@@ -11,18 +11,22 @@ import yaml
 
 CONFIG_FILE = "aihawk.yaml"
 KEY_FILE = "key"
-DEFAULT_BASE_URL = "https://api.orcarouter.ai/v1"
+DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 # The variable that holds the model key, unless the settings name another. The browser is given no variable that holds a key.
-KEY_ENV = "ORCAROUTER_API_KEY"
-# Where a person gets a key. A referral link, as the README says: AIHawk gets a share of what is spent through it.
-KEY_URL = "https://www.orcarouter.ai/ref/ref_accd17afb78fc95ac4d7"
-# Fills the forms and reads their screenshots. Chosen over z-ai/glm-5.3-flash, which was slower and dearer on the same forms.
-DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
-# For the plan and the other short calls of a search. deepseek-v4.1-flash did not keep the plan's nested schema, and
-# z-ai/glm-5.3-flash was too slow for a search.
-DEFAULT_QUICK_MODEL = "google/gemini-3.5-flash"
+KEY_ENV = "GEMINI_API_KEY"
+# Where a person gets a key.
+KEY_URL = "https://aistudio.google.com/apikey"
+# Fills the forms and reads their screenshots.
+DEFAULT_MODEL = "gemini-3.6-flash"
+# For the plan and the other short calls of a search.
+DEFAULT_QUICK_MODEL = "gemini-3.6-flash"
 # Answers, for each posting, whether it is in line with the candidate, and how sure it is: that is the posting's score.
-DEFAULT_DECISION_MODEL = "typesafe/jev-1.14"
+DEFAULT_DECISION_MODEL = "gemini-3.6-flash"
+# Conservative default batch size for free-tier job scoring.
+DEFAULT_SCORING_BATCH_SIZE = 10
+# Watchdog limits for a single application run.
+DEFAULT_MAX_APPLICATION_SECONDS = 600
+DEFAULT_MAX_AI_REQUESTS = 60
 # The Hugging Face dataset the pipeline publishes to. It was GitHub's releases until 2026-11-08: see pipeline/publish.py.
 # Set in the environment, an application is a trial: the form is filled and the send control named, and nothing is sent, nor
 # counted. Read in one place, so what is sent and what is counted can never disagree about it.
@@ -94,6 +98,9 @@ class Config:
     model: str = DEFAULT_MODEL
     quick_model: str = DEFAULT_QUICK_MODEL
     decision_model: str = DEFAULT_DECISION_MODEL
+    scoring_batch_size: int = DEFAULT_SCORING_BATCH_SIZE
+    max_application_seconds: int = DEFAULT_MAX_APPLICATION_SECONDS
+    max_ai_requests: int = DEFAULT_MAX_AI_REQUESTS
     filters: Filters = field(default_factory=Filters)
 
     @property
@@ -168,6 +175,18 @@ def _days(value: object, name: str) -> int:
         return int(value)
     except (TypeError, ValueError):
         raise ConfigError(f"{name} must be a whole number of days, not {value!r}") from None
+
+
+def _batch_size(value: object, name: str) -> int:
+    if isinstance(value, bool):
+        raise ConfigError(f"{name} must be a positive whole number, not {value!r}")
+    try:
+        parsed = int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        raise ConfigError(f"{name} must be a positive whole number, not {value!r}") from None
+    if parsed < 1:
+        raise ConfigError(f"{name} must be at least 1, not {value!r}")
+    return parsed
 
 
 def _text(value: object, name: str) -> str:
@@ -254,6 +273,9 @@ def load_config(workspace: Path) -> Config:
         model=str(raw.get("model") or DEFAULT_MODEL),
         quick_model=str(raw.get("quick_model") or DEFAULT_QUICK_MODEL),
         decision_model=str(raw.get("decision_model") or DEFAULT_DECISION_MODEL),
+        scoring_batch_size=_batch_size(raw.get("scoring_batch_size", DEFAULT_SCORING_BATCH_SIZE), "scoring_batch_size"),
+        max_application_seconds=_batch_size(raw.get("max_application_seconds", DEFAULT_MAX_APPLICATION_SECONDS), "max_application_seconds"),
+        max_ai_requests=_batch_size(raw.get("max_ai_requests", DEFAULT_MAX_AI_REQUESTS), "max_ai_requests"),
         filters=Filters(
             _words(filters.get("include"), "filters.include"),
             _words(filters.get("exclude"), "filters.exclude"),

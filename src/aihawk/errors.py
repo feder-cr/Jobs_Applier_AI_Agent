@@ -8,13 +8,14 @@ import traceback
 from datetime import UTC, datetime
 from pathlib import Path
 
+from aihawk import diagnostics
 from aihawk.llm import explain, known
 
 LOG = "errors.log"
 # The file is kept under this many bytes by dropping the oldest entries: it is something a person attaches to a message.
 LIMIT = 200_000
 # Anything that looks like a key is masked: the log is sent to other people.
-KEY = re.compile(r"sk-[A-Za-z0-9_\-]{6,}")
+KEY = re.compile(r"(?:AIza[0-9A-Za-z_\-]{10,}|AQ\.[A-Za-z0-9_\-.]{10,}|sk-[A-Za-z0-9_\-]{6,})")
 
 # Where the log is written, and the keys that are not shaped like one; set once by the session of this workspace.
 folder: Path | None = None
@@ -37,6 +38,7 @@ def mask(text: str) -> str:
 def record(error: BaseException) -> None:
     """One entry at the end of the log: the time, and the error with its traceback. Never raises: a log that cannot be written
     must not be the next thing to go wrong."""
+    diagnostics.log_event("unexpected_error", error=type(error).__name__, message=str(error)[:240])
     if folder is None:
         return
     entry = f"== {datetime.now(UTC).isoformat(timespec='seconds')}\n{mask(''.join(traceback.format_exception(error)))}\n"

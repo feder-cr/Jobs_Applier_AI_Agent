@@ -30,9 +30,11 @@ from mcp.client.stdio import stdio_client
 from mcp.types import CallToolResult, TextContent
 from openai import AsyncOpenAI
 
-from aihawk.config import DEFAULT_BASE_URL, DEFAULT_MODEL, DRY_RUN_ENV, KEY_ENV, dry_run
+from aihawk import diagnostics
+from aihawk.config import DEFAULT_BASE_URL, DEFAULT_MAX_AI_REQUESTS, DEFAULT_MAX_APPLICATION_SECONDS, DEFAULT_MODEL, DRY_RUN_ENV, KEY_ENV, dry_run
 from aihawk.database import Job
-from aihawk.llm import SPEND, chat, not_answering, structured
+from aihawk.llm import SPEND, chat, not_answering, sanitize_schema, structured
+from aihawk.profile import format_structured_cv
 from aihawk.readiness import WHY_NOT_SENT as BLOCKER_WHY
 from aihawk.readiness import browser_blockers, cause_named
 from aihawk.store import Proof, safe_name
@@ -58,6 +60,10 @@ BLOCKED_BY = ("captcha", "login", "closed", "broken_page", "missing_info", "othe
 # the kinds, so the makers can see what the forms ask for that the CV and the answers do not give.
 MISSING_KINDS = ("street_address", "id_number", "third_person", "qualification", "other")
 STUCK = "stuck"
+MANUAL_ASSIST = "manual_assist"
+NO_PROGRESS_S = 120.0
+COORD_TOLERANCE_PX = 8.0
+REPEATED_FAILURE_LIMIT = 3
 NO_CODE_REASON = "no_code"
 MAILBOX_SIGNED_OUT = "mailbox_signed_out"
 REFUSED_BY_FORM = "refused_by_form"
@@ -75,6 +81,7 @@ WHY_NOT_SENT = {
     "broken_page": "the page did not work",
     "missing_info": "a required answer is missing: press e, Your answers",
     STUCK: "it went in circles",
+    MANUAL_ASSIST: "paused for manual assistance — complete the highlighted section in the browser and resume",
     NO_CODE_REASON: "no code arrived by mail",
     MAILBOX_SIGNED_OUT: "your mailbox is not signed in",
     NEVER_CLICKED: "the send button did not respond",
@@ -84,13 +91,14 @@ WHY_NOT_SENT = {
     REFUSED_BY_FORM: "the form refused it",
     DRY_RUN: "it was a trial, nothing is sent",
     "other": "the form could not be filled",
-    "no_credit": "your OrcaRouter credit is finished: add credit at orcarouter.ai",
-    "free_calls_used": "the free calls for today are used up: add credit at orcarouter.ai",
-    "key_limit": "this key's own limit is used up: raise it at orcarouter.ai",
-    "spend_limit": "this key reached its spending limit for now",
-    "budget": "your OrcaRouter budget for this month is used up",
-    "model_not_allowed": "this key is not allowed to use the models AIHawk needs",
-    "refused_other": "OrcaRouter refused this key for the request",
+    "no_credit": "your Gemini API quota or billing is exhausted: check aistudio.google.com",
+    "free_calls_used": "your free Gemini API quota is exhausted for now: wait for it to reset",
+    "key_limit": "this API key's quota limit is reached: check aistudio.google.com",
+    "spend_limit": "this API key reached its usage limit for now",
+    "budget": "your Gemini API usage budget for this period is used up",
+    "model_not_allowed": "this API key is not allowed to use the configured Gemini model",
+    "model_not_found": "the configured Gemini model was not found: press e to change it",
+    "refused_other": "Gemini refused this key for the request",
     **BLOCKER_WHY,
 }
 
@@ -465,15 +473,117 @@ class _Call:
 
 
 class _Watch:
-    """What ends a run that goes nowhere, since no number of steps does: a model that only talks, a third visit to the
-    mailbox, the same calls with the same answers again and again, and a loop a model reading the calls is sure of."""
+    """Browser progress watchdog and loop guard: tracks actions, targets (including nearby coordinates),
+    page state before/after, repeated failures, no-progress duration, and AI request/time budgets."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        max_seconds: int = DEFAULT_MAX_APPLICATION_SECONDS,
+        max_ai_requests: int = DEFAULT_MAX_AI_REQUESTS,
+        no_progress_seconds: float = NO_PROGRESS_S,
+    ) -> None:
         self.calls: list[_Call] = []
         self.idle = self.turns = self.visits = 0
         self.warned = self.in_mailbox = False
-        # Where a run that this watch stopped went round in circles, for the makers: see _stopped.
         self.stuck: dict[str, Any] | None = None
+        self.started_at = time.monotonic()
+        self.last_progress_at = self.started_at
+        self.max_seconds = max_seconds
+        self.max_ai_requests = max_ai_requests
+        self.no_progress_seconds = no_progress_seconds
+        self.ai_requests = 0
+        self.last_action = ""
+        self.last_target = ""
+        self.last_result = ""
+        self.current_url = ""
+        self.last_page_hash = ""
+        self.last_coords: tuple[float, float] | None = None
+        self.repeated_failures = 0
+        self.strategy_switched_for: set[str] = set()
+
+    def _target_key(self, name: str, arguments: dict[str, Any]) -> str:
+        if name == "browser_click_at":
+            try:
+                x = float(arguments.get("x", 0))
+                y = float(arguments.get("y", 0))
+            except (TypeError, ValueError):
+                return f"{name}:invalid"
+            if self.last_coords is not None and abs(x - self.last_coords[0]) <= COORD_TOLERANCE_PX and abs(y - self.last_coords[1]) <= COORD_TOLERANCE_PX:
+                return f"browser_click_at:{round(self.last_coords[0])},{round(self.last_coords[1])}"
+            self.last_coords = (x, y)
+            return f"browser_click_at:{round(x)},{round(y)}"
+        selector = str(arguments.get("selector") or arguments.get("url") or arguments.get("key") or "")
+        return f"{name}:{selector[:80]}"
+
+    def record_ai_request(self) -> str:
+        self.ai_requests += 1
+        if self.ai_requests > self.max_ai_requests:
+            diagnostics.log_event("watchdog_ai_budget_exceeded", ai_requests=self.ai_requests, max_ai_requests=self.max_ai_requests)
+            return f"Paused after reaching the maximum AI request limit ({self.max_ai_requests}). Complete remaining fields manually."
+        if (time.monotonic() - self.started_at) > self.max_seconds:
+            diagnostics.log_event("watchdog_time_budget_exceeded", elapsed=round(time.monotonic() - self.started_at, 1), max_seconds=self.max_seconds)
+            return f"Paused after reaching the maximum application duration ({self.max_seconds}s). Complete remaining fields manually."
+        return ""
+
+    def note_action(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        answer: str,
+        *,
+        is_error: bool = False,
+        url: str = "",
+        page_hash: str = "",
+        pictures: str = "",
+    ) -> tuple[bool, bool]:
+        """Record an action outcome. Returns (should_switch_strategy, should_pause_manual)."""
+        target = self._target_key(name, arguments)
+        progressed = False
+        if url and url != self.current_url:
+            progressed = True
+            self.current_url = url
+        if page_hash and page_hash != self.last_page_hash:
+            progressed = True
+            self.last_page_hash = page_hash
+        if not is_error and name in ("browser_type", "browser_select_option", "browser_upload_files"):
+            progressed = True
+
+        if progressed:
+            self.last_progress_at = time.monotonic()
+            self.repeated_failures = 0
+        elif is_error or (target == self.last_target and name in ("browser_click", "browser_click_at", "browser_evaluate")):
+            self.repeated_failures += 1
+        else:
+            self.repeated_failures = 0
+
+        self.last_action = name
+        self.last_target = target
+        self.last_result = answer[:200]
+        self.saw(name, arguments, answer, pictures)
+
+        diagnostics.log_event(
+            "browser_action",
+            browser_action=name,
+            repeated_action=self.repeated_failures >= REPEATED_FAILURE_LIMIT,
+            repeated_failures=self.repeated_failures,
+            no_progress=(time.monotonic() - self.last_progress_at) >= self.no_progress_seconds,
+            is_error=is_error,
+        )
+
+        if self.repeated_failures >= REPEATED_FAILURE_LIMIT:
+            if target not in self.strategy_switched_for:
+                self.strategy_switched_for.add(target)
+                return True, False
+            return False, True
+        return False, False
+
+    def no_progress_reason(self) -> str:
+        elapsed = time.monotonic() - self.last_progress_at
+        if elapsed >= self.no_progress_seconds:
+            diagnostics.log_event("watchdog_no_progress", elapsed=round(elapsed, 1), last_action=self.last_action)
+            return f"Paused: no meaningful browser progress for {round(elapsed)}s. Complete the current section manually."
+        return ""
 
     def talked(self) -> str:
         """A reply with no tool call; why the run ends, or ""."""
@@ -498,8 +608,7 @@ class _Watch:
         self.calls.append(_Call(name, mark, f"{name} {json.dumps(arguments, ensure_ascii=False)[:200]} -> {' '.join(answer.split())[:200]}"))
 
     def _repeats(self, times: int) -> int:
-        """The length of the cycle of calls the run ends with, repeated `times` in a row; 0 when there is none. Waiting in
-        the mailbox for a code is such a cycle, a wait and a look with nothing new: the plugins say it ends at the fifth."""
+        """The length of the cycle of calls the run ends with, repeated `times` in a row; 0 when there is none."""
         marks = [call.mark for call in self.calls]
         for cycle in range(1, LOOP_CYCLE + 1):
             span = cycle * times
@@ -508,8 +617,7 @@ class _Watch:
         return 0
 
     def _stopped(self, by: str) -> None:
-        """Notes how the run was stopped, `by` the exact repeat, the judge, or idle (IDLE_STOP answers with no tool call in a
-        row), with the turn and how many calls of each tool the last LOOP_CHECK_CALLS were. Tool names only: no argument, selector, value or answer, and nothing from a page."""
+        """Notes how the run was stopped, `by` the exact repeat, the judge, or idle."""
         counts = Counter(_tool_name(call.name) for call in self.calls[-LOOP_CHECK_CALLS:])
         self.stuck = {"by": by, "turn": self.turns, "calls": dict(counts.most_common())}
 
@@ -535,7 +643,7 @@ class _Watch:
         lines = "\n".join(call.line for call in self.calls[-LOOP_CHECK_CALLS:])
         try:
             judge = judge_model(getattr(client, "base_url", ""), model)
-            verdict = await patiently(lambda: structured(client, judge, LOOP_CHECK_SYSTEM, lines, "loop_check", LOOP_CHECK_SCHEMA))
+            verdict = await structured(client, judge, LOOP_CHECK_SYSTEM, lines, "loop_check", LOOP_CHECK_SCHEMA)
         except Exception:  # noqa: BLE001  A check that fails leaves the run to go on.
             return ""
         return str(verdict.get("reason", "")) if verdict.get("stuck") and float(verdict.get("confidence", 0)) >= LOOP_CHECK_SURE else ""
@@ -557,13 +665,40 @@ async def _not_one(session: Browser, send: SendControl) -> str:
     return f"{selector} matches {count} elements on this page, and a click sends only the first. Name the one control that sends the form, then call finish_form again."
 
 
-async def fill_form(session: Browser, tools: list[dict[str, Any]], client: AsyncOpenAI, model: str, brief: str, guidance: str = "", page_rules: str = "") -> Report:
-    """The model works on the open page until it calls finish_form; returns how it ended. There is no limit on steps:
-    a form takes the steps it needs, and the watch ends a run that goes nowhere."""
+def _sanitize_tool(tool: dict[str, Any]) -> dict[str, Any]:
+    """Ensure tool parameter schemas do not contain JSON Schema keywords rejected by Gemini."""
+    function = tool.get("function")
+    if not isinstance(function, dict) or "parameters" not in function:
+        return tool
+    return {**tool, "function": {**function, "parameters": sanitize_schema(function["parameters"])}}
+
+
+async def fill_form(
+    session: Browser,
+    tools: list[dict[str, Any]],
+    client: AsyncOpenAI,
+    model: str,
+    brief: str,
+    guidance: str = "",
+    page_rules: str = "",
+    *,
+    max_seconds: int = DEFAULT_MAX_APPLICATION_SECONDS,
+    max_ai_requests: int = DEFAULT_MAX_AI_REQUESTS,
+) -> Report:
+    """The model works on the open page until it calls finish_form; returns how it ended.
+    The progress watchdog stops repeated unsuccessful actions, refreshes the snapshot,
+    attempts one alternative strategy, and pauses for manual assistance if stuck."""
     messages: list[Any] = [{"role": "system", "content": instructions(guidance, page_rules)}, {"role": "user", "content": brief}]
-    watch = _Watch()
+    watch = _Watch(max_seconds=max_seconds, max_ai_requests=max_ai_requests)
+    request_tools = [_sanitize_tool(tool) for tool in (*tools, FINISH_TOOL)]
     while True:
-        response, request_id = await patiently(lambda: chat(client, model=model, messages=messages, tools=[*tools, FINISH_TOOL]))
+        if budget_msg := watch.record_ai_request():
+            watch._stopped("budget")
+            return _blocked(budget_msg, MANUAL_ASSIST, watch.turns, watch.stuck)
+        if progress_msg := watch.no_progress_reason():
+            watch._stopped("no_progress")
+            return _blocked(progress_msg, MANUAL_ASSIST, watch.turns, watch.stuck)
+        response, request_id = await chat(client, model=model, messages=messages, tools=request_tools)
         SPEND.note(model, getattr(response, "usage", None), request_id)
         message = response.choices[0].message
         messages.append(message.model_dump(exclude_none=True))
@@ -575,6 +710,7 @@ async def fill_form(session: Browser, tools: list[dict[str, Any]], client: Async
             continue
         watch.turn()
         seen: list[dict[str, Any]] = []
+        strategy_hint = ""
         for call in message.tool_calls:
             name = call.function.name
             try:
@@ -593,22 +729,55 @@ async def fill_form(session: Browser, tools: list[dict[str, Any]], client: Async
                     str(arguments.get("blocked_by") or ""), bool(arguments.get("made_account")), watch.turns,
                     missing=_missing_kind(str(arguments.get("blocked_by") or ""), arguments.get("missing")),
                 )
-            # The plugins say two visits to the mailbox; the code holds the model to it, whatever it reasons.
             if name == "browser_navigate" and watch.one_visit_too_many(str(arguments.get("url", ""))):
                 return _blocked(NO_CODE, NO_CODE_REASON, watch.turns)
             result = await session.call_tool(name, arguments)
             if name == "browser_navigate" and watch.in_mailbox and not _is_mailbox(await _address_now(session)):
-                # The mailbox sent the browser to its sign-in page: that is the person's to do, once.
                 return _blocked(MAIL_NOT_SIGNED_IN, MAILBOX_SIGNED_OUT, watch.turns)
             pictures = _images(result)
             seen += pictures
-            messages.append({"role": "tool", "tool_call_id": call.id, "content": tool_text(result) or "Done: what it shows comes next."})
-            watch.saw(name, arguments, tool_text(result), "".join(part["image_url"]["url"] for part in pictures))
+            result_text = tool_text(result)
+            messages.append({"role": "tool", "tool_call_id": call.id, "content": result_text or "Done: what it shows comes next."})
+
+            page_snapshot = None
+            if name in ("browser_click", "browser_click_at", "browser_navigate"):
+                with suppress(Exception):
+                    page_snapshot = await _page(session)
+            page_url = str((page_snapshot or {}).get("url", ""))
+            page_hash = hashlib.sha256(json.dumps(page_snapshot, sort_keys=True).encode()).hexdigest() if page_snapshot else ""
+            switch_strategy, pause_manual = watch.note_action(
+                name,
+                arguments,
+                result_text,
+                is_error=bool(getattr(result, "isError", False)),
+                url=page_url,
+                page_hash=page_hash,
+                pictures="".join(part["image_url"]["url"] for part in pictures),
+            )
+            if pause_manual:
+                watch._stopped("repeated_failure")
+                return _blocked(
+                    f"Paused after repeated unsuccessful attempts on {name}. Completed fields are preserved; please complete this section manually.",
+                    MANUAL_ASSIST,
+                    watch.turns,
+                    watch.stuck,
+                )
+            if switch_strategy:
+                snap_res = await session.call_tool("browser_snapshot", {})
+                snap_txt = tool_text(snap_res)[:2000]
+                strategy_hint = (
+                    f"Action '{name}' failed or made no progress {REPEATED_FAILURE_LIMIT} times. "
+                    "Do NOT repeat the same selector or coordinates. A fresh browser_snapshot was taken; "
+                    "try ONE different supported strategy (for SmartRecruiters, use read-only shadow-DOM heading lookup or keyboard navigation).\n"
+                    f"Fresh snapshot:\n{snap_txt}"
+                )
         _trim_readings(messages)
         why, warning = await watch.after(client, model)
         if why:
             return _blocked(why, STUCK, watch.turns, watch.stuck)
-        if warning:
+        if strategy_hint:
+            messages.append({"role": "user", "content": strategy_hint})
+        elif warning:
             messages.append({"role": "user", "content": warning})
         if seen:
             _keep_latest_picture(messages)
@@ -652,7 +821,7 @@ async def _read_result(session: Browser, client: AsyncOpenAI, model: str, guidan
     knows frames: its read_text without `frame` already follows it with every iframe's text, so the send control's frame is not
     read a second time."""
     text = tool_text(await session.call_tool("browser_read_text", {"selector": "body"}))
-    return text, await patiently(lambda: structured(client, model, verify_system(guidance), f"The page's address: {address}\n\n{text}", "submit_outcome", VERIFY_SCHEMA))
+    return text, await structured(client, model, verify_system(guidance), f"The page's address: {address}\n\n{text}", "submit_outcome", VERIFY_SCHEMA)
 
 
 # The fields a browser's own validation holds back, with the label a person reads and the message it gives. A form that failed to
@@ -817,6 +986,7 @@ class _Traced:
             session.on_wait = self.note
 
     def _hide(self, text: str) -> str:
+        text = diagnostics.sanitize(text)
         for secret in self.secrets:
             text = text.replace(secret, "(hidden)")
         return text
@@ -851,30 +1021,58 @@ async def run_on_page(
     guidance: str = "",
     page_rules: str = "",
     account: tuple[str, str] | None = None,
+    *,
+    max_seconds: int = DEFAULT_MAX_APPLICATION_SECONDS,
+    max_ai_requests: int = DEFAULT_MAX_AI_REQUESTS,
+    confirm_submit: Callable[[Report], Awaitable[bool]] | None = None,
+    manual_takeover: Callable[[Outcome], Awaitable[bool]] | None = None,
 ) -> Outcome:
+    structured_cv = format_structured_cv(cv_text)
     brief = (
         f"The form: {job.apply_url}\nThe job: {job.title} at {job.company}\nThe CV file to upload: {cv_file}\n"
-        f"{_account_line(job, account)}\n\nThe CV:\n{cv_text}\n\nThe answers:\n{answers}"
+        f"{_account_line(job, account)}\n\n"
+        f"{structured_cv}\n\n"
+        f"The CV:\n{cv_text}\n\nThe answers:\n{answers}"
     )
     trial = dry_run()
     tracing = trial or bool(os.environ.get(TRACE_ENV, "").strip())
     if tracing:
-        # A trial is for looking: every step goes to a file beside the proofs, and the password never does.
         traced = _Traced(session, shot.parent.parent / "trace.log", _secrets_in(answers))
         traced.note(f"== {job.company}: {job.title} at {job.apply_url}{' (dry run)' if trial else ''}")
         session = traced
-    report = await fill_form(session, tools, client, model, brief, guidance, page_rules)
-    if tracing:
-        traced.note(f"== finish_form: {json.dumps(asdict(report), ensure_ascii=False)[:500]}")
-    if report.status != "ready" or not report.send.selector:
+
+    while True:
+        report = await fill_form(
+            session, tools, client, model, brief, guidance, page_rules,
+            max_seconds=max_seconds, max_ai_requests=max_ai_requests,
+        )
+        if tracing:
+            traced.note(f"== finish_form: {json.dumps(asdict(report), ensure_ascii=False)[:500]}")
+        if report.status == "ready" and report.send.selector:
+            break
         reason = "other" if report.blocked_by in ("", "none") else report.blocked_by
-        return Outcome("blocked", report.summary, made_account=report.made_account, reason=reason, steps=report.steps, stuck=report.stuck, missing=report.missing)
+        paused = Outcome("blocked", report.summary, made_account=report.made_account, reason=reason, steps=report.steps, stuck=report.stuck, missing=report.missing)
+        if reason in (MANUAL_ASSIST, "missing_info") and manual_takeover is not None and await manual_takeover(paused):
+            brief = f"{brief}\n\nThe user completed the paused section manually. Inspect the current page with browser_snapshot and continue."
+            continue
+        diagnostics.log_event("application_result", status=paused.status, reason=paused.reason, steps=paused.steps)
+        return paused
+
     if trial:
-        # A trial of the flow: the form is filled and the send control named, and nothing leaves for the employer.
         url, screenshot = await _where(session, shot)
         proof = Proof("", url, "", "", "", screenshot)
         summary = f"Dry run ({DRY_RUN_ENV} is set): filled, send control {report.send.selector} found, nothing sent.\n{report.summary}"
-        return Outcome("blocked", summary, proof, made_account=report.made_account, reason=DRY_RUN, steps=report.steps)
+        outcome = Outcome("blocked", summary, proof, made_account=report.made_account, reason=DRY_RUN, steps=report.steps)
+        diagnostics.log_event("application_result", status=outcome.status, reason=outcome.reason, steps=outcome.steps)
+        return outcome
+
+    if confirm_submit is not None and not await confirm_submit(report):
+        url, screenshot = await _where(session, shot)
+        proof = Proof("", url, "", "", "", screenshot)
+        outcome = Outcome("blocked", f"Submission cancelled by user review.\n{report.summary}", proof, made_account=report.made_account, reason=MANUAL_ASSIST, steps=report.steps)
+        diagnostics.log_event("application_result", status=outcome.status, reason=outcome.reason, steps=outcome.steps)
+        return outcome
+
     sent = await submit_and_verify(session, client, model, report.send, report.summary, guidance, shot)
     # While the page wants more, the model gets another turn on the form and the control it names is clicked again: when the page's
     # own validation refused fields (once for the application), or when the click only brought the next step. A next step has to
@@ -904,7 +1102,9 @@ async def run_on_page(
             reason = "other" if report.blocked_by in ("", "none") else report.blocked_by
             return replace(sent, status="blocked", summary=report.summary, reason=reason, made_account=report.made_account, steps=report.steps, invalid="", next_step=None, stuck=report.stuck, missing=report.missing)
         sent = await submit_and_verify(session, client, model, report.send, report.summary, guidance, shot)
-    return replace(sent, made_account=report.made_account, steps=report.steps, invalid="", next_step=None)
+    final_outcome = replace(sent, made_account=report.made_account, steps=report.steps, invalid="", next_step=None)
+    diagnostics.log_event("application_result", status=final_outcome.status, reason=final_outcome.reason, steps=final_outcome.steps)
+    return final_outcome
 
 
 def getting_the_browser(answer: str) -> str:
@@ -995,7 +1195,7 @@ async def _open_browser(session: Browser, profile: Path) -> None:
 def server_parameters(upload_dir: Path, home: Path) -> StdioServerParameters:
     # The browser is given the environment without the model's key: nothing it does needs that key.
     environment = {
-        **{name: value for name, value in os.environ.items() if name != KEY_ENV},
+        **{name: value for name, value in os.environ.items() if name not in (KEY_ENV, "ORCAROUTER_API_KEY")},
         "INVISIBLE_MCP_HOST_MANAGED": "1",
         "INVISIBLE_MCP_UPLOAD_DIRS": str(upload_dir),
         "INVISIBLE_MCP_HOME": str(home),
@@ -1034,6 +1234,11 @@ async def apply_to_job(
     profile: Path,
     guidance: str = "",
     account: tuple[str, str] | None = None,
+    *,
+    max_seconds: int = DEFAULT_MAX_APPLICATION_SECONDS,
+    max_ai_requests: int = DEFAULT_MAX_AI_REQUESTS,
+    confirm_submit: Callable[[Report], Awaitable[bool]] | None = None,
+    manual_takeover: Callable[[Outcome], Awaitable[bool]] | None = None,
 ) -> Outcome:
     """Open the browser on the person's profile, fill the job's form and send it: the person's selection and Enter came before."""
     # Without the profile: the application before this one closed the browser a moment ago, and its lock may not be gone yet. The
@@ -1053,7 +1258,11 @@ async def apply_to_job(
             navigated = await session.call_tool("browser_navigate", {"url": job.apply_url})
             if navigated.isError:
                 return Outcome("blocked", f"the form did not load: {tool_text(navigated)}", reason=FORM_NOT_LOADED)
-            return await run_on_page(session, tools, client, model, job, cv_text, answers, cv_file, shot, guidance, page_rules, account)
+            return await run_on_page(
+                session, tools, client, model, job, cv_text, answers, cv_file, shot, guidance, page_rules, account,
+                max_seconds=max_seconds, max_ai_requests=max_ai_requests,
+                confirm_submit=confirm_submit, manual_takeover=manual_takeover,
+            )
         finally:
             await session.call_tool("browser_close", {})
 

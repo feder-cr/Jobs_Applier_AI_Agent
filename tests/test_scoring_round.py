@@ -63,7 +63,7 @@ def test_a_round_reads_the_best_titles_one_full_request_and_scores_every_one(tmp
     assert read(session) == 20
     assert set(scored(session)) == ids(range(10, 30))
     assert {item.job.id for item in session.store.with_status("new")} == ids(range(10))
-    assert WIDE == 200
+    assert WIDE == 50
 
 
 def test_the_score_is_jevs_certainty_from_1_to_5(tmp_path: Path, values: dict[str, float | None]) -> None:
@@ -87,19 +87,24 @@ def test_a_posting_jev_gave_no_answer_for_is_set_aside_and_said_once(tmp_path: P
 
 def test_a_failed_request_is_said_with_its_reason_and_the_others_are_scored(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     def scripted_endpoint(request: httpx.Request) -> httpx.Response:
-        if b"Engineer 7 at" in request.content:
-            return httpx.Response(400, json={"error": {"message": "maximum context length exceeded", "code": "context_length_exceeded"}})
         body = json.loads(request.content)
-        return httpx.Response(200, json={"answers": {name: {"type": "noul", "noul": 0.75} for name in body["questions"]}})
+        user_msg = body["messages"][1]["content"]
+        if "Engineer 7 at" in user_msg:
+            return httpx.Response(400, json={"error": {"message": "maximum context length exceeded", "code": "context_length_exceeded"}})
+        ids = re.findall(r'<job_posting id="(p\d+)">', user_msg)
+        verdicts = [{"id": pid, "certainty": 0.75} for pid in ids]
+        return httpx.Response(200, json={"choices": [{"index": 0, "message": {"role": "assistant", "content": json.dumps({"verdicts": verdicts})}, "finish_reason": "stop"}]})
 
+    import re
+    scoring_module.clear_cache()
     # The real verdict, over a scripted endpoint: a posting too large to read alone is one failed verdict, not a crash.
     monkeypatch.setattr(session_module, "fits", scoring_module.fits)
     session = session_with(tmp_path, 20)
-    session._client = AsyncOpenAI(base_url="https://api.orcarouter.ai/v1", api_key="sk-test", max_retries=0, http_client=httpx.AsyncClient(transport=httpx.MockTransport(scripted_endpoint)))
+    session._client = AsyncOpenAI(base_url="https://generativelanguage.googleapis.com/v1beta/openai/", api_key="AIza-test", max_retries=0, http_client=httpx.AsyncClient(transport=httpx.MockTransport(scripted_endpoint)))
     said: list[str] = []
     assert asyncio.run(session.read(said.append)) == 19
     assert scored(session)["p008"] == 4.0 and "p007" not in scored(session)
-    assert len(said) == 1 and said[0] == "1 of 20 jobs could not be read. The AI service did not accept the request."
+    assert len(said) == 1 and said[0] == "1 of 20 jobs could not be read. Gemini did not accept the request."
 
 
 def test_the_jobs_an_older_store_left_waiting_with_no_score_are_read_again(tmp_path: Path) -> None:

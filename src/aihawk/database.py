@@ -48,6 +48,30 @@ class Job:
     lexical: float = 0.0
 
 
+@dataclass(frozen=True)
+class DiscoveryStats:
+    """Counts at each stage of local job discovery."""
+
+    total_database_postings: int = 0
+    recent_postings: int = 0
+    location_matched: int = 0
+    title_matched: int = 0
+    shortlisted_locally: int = 0
+
+
+_LOCATION_ALIASES: dict[str, tuple[str, ...]] = {
+    "gurgaon": ("Gurugram",),
+    "gurugram": ("Gurgaon",),
+    "bengaluru": ("Bangalore",),
+    "bangalore": ("Bengaluru",),
+    "delhi ncr": ("NCR", "National Capital Region"),
+}
+_FOREIGN_REMOTE_EXCLUDE = (
+    r"(?i)\b(?:united states|usa|u\.s\.|us only|united kingdom|uk only|canada|germany|france|"
+    r"europe|emea|latam|australia|singapore|netherlands|spain|brazil|poland|ireland)\b"
+)
+
+
 def posting_keys(urls: list[str]) -> list[str]:
     """The key each link is known by, as the job database computes it: one definition, in key.sql, for both."""
     if not urls:
@@ -120,29 +144,71 @@ def _plan_of(filters: Filters) -> Plan:
     return Plan(tuple(Node(word, 1.0, (Form(word),)) for word in filters.include))
 
 
+def _expanded_places(locations: tuple[str, ...]) -> tuple[str, ...]:
+    """Expand minor Indian city spelling variants without changing filter intent."""
+    seen: list[str] = []
+    for place in locations:
+        if place not in seen:
+            seen.append(place)
+        for alias in _LOCATION_ALIASES.get(place.strip().lower(), ()):
+            if alias not in seen:
+                seen.append(alias)
+    return tuple(seen)
+
+
+def _country_names(filters: Filters) -> list[str]:
+    names = list(filters.countries)
+    upper_locs = {place.strip().upper() for place in filters.locations}
+    if "IN" in {c.upper() for c in names} or "INDIA" in upper_locs:
+        for token in ("IN", "INDIA"):
+            if token not in {n.upper() for n in names}:
+                names.append(token)
+    if filters.countries:
+        for place in filters.locations:
+            if place.strip().lower() != "remote":
+                names.append(place.upper())
+    return list(dict.fromkeys(n.upper() for n in names if n))
+
+
 def _place_and_age(filters: Filters, max_age_days: int) -> tuple[list[str], list[Any]]:
     """The SQL conditions on where and when a posting is, which decide which postings a search is over."""
     clauses, parameters = [], []
     places = []
-    names = [*filters.countries, *(place.upper() for place in filters.locations)] if filters.countries else []
+    names = _country_names(filters)
     marks = ", ".join("?" for _ in names)
-    if filters.locations:
-        clause, words = "regexp_matches(coalesce(location, ''), ?)", [_place_pattern(filters.locations)]
-        # A town's name is not enough where the country says otherwise: Richmond, Virginia is not the one near London.
+    wants_remote = any(place.strip().lower() == "remote" for place in filters.locations)
+    physical_places = _expanded_places(tuple(p for p in filters.locations if p.strip().lower() != "remote"))
+
+    if physical_places:
+        clause, words = "regexp_matches(coalesce(location, ''), ?)", [_place_pattern(physical_places)]
         if names:
             clause = f"({clause} AND (coalesce(country, '') = '' OR upper(country) IN ({marks})))"
             words = [*words, *names]
         places.append(clause)
         parameters += words
+
     if names:
-        # Many sources write only a code, as in "IT": as a word in a location it would also be English's "it". Others
-        # write the name there, as in "SPAIN".
         places.append(f"upper(coalesce(country, '')) IN ({marks})")
         parameters += names
-    if places:
-        # A remote posting that names no place could be open to anyone, and its description will say.
+
+    if wants_remote:
+        unnamed = ", ".join(repr(word) for word in NO_PLACE)
+        if names:
+            remote_clause = (
+                f"((coalesce(country, '') = '' OR upper(country) IN ({marks})) "
+                f"AND (lower(trim(coalesce(location, ''))) IN ({unnamed}) OR regexp_matches(coalesce(location, ''), '(?i)(?:^|[^\\\\pL\\\\pN])remote(?:$|[^\\\\pL\\\\pN])')) "
+                f"AND NOT regexp_matches(coalesce(location, ''), ?))"
+            )
+            places.append(remote_clause)
+            parameters += [*names, _FOREIGN_REMOTE_EXCLUDE]
+        else:
+            places.append(f"(coalesce(country, '') = '' AND lower(trim(coalesce(location, ''))) IN ({unnamed}))")
+    elif places:
+        # A remote posting that names no place could be open to anyone.
         unnamed = ", ".join(repr(word) for word in NO_PLACE)
         places.append(f"(coalesce(country, '') = '' AND lower(trim(coalesce(location, ''))) IN ({unnamed}))")
+
+    if places:
         clauses.append("(" + " OR ".join(places) + ")")
     # A posting with no date is kept: many sources have none.
     clauses.append(f"(posted_at IS NULL OR posted_at >= now()::TIMESTAMP - INTERVAL {int(max_age_days)} DAY)")
@@ -201,12 +267,13 @@ def _rank(score: float, posting: _Posting) -> tuple[float, bool, datetime]:
 
 
 def search(library: Library, filters: Filters, max_age_days: int, limit: int = RECALL) -> list[Job]:
-    """The postings here that best fit the search, by their titles, the best first: none while nothing has come.
+    """The postings here that best fit the search, by their titles, the best first."""
+    jobs, _ = search_with_stats(library, filters, max_age_days, limit=limit)
+    return jobs
 
-    The plan's nodes score a title by their best wording that it holds, weighted by how rare the wording is among the
-    postings of this place: "Python" tells more than "Engineer". Arcs then scale the title, and the person's own city adds
-    to it. A posting is known by its address. Its description is read when a job is scored, not here.
-    """
+
+def search_with_stats(library: Library, filters: Filters, max_age_days: int, limit: int = RECALL) -> tuple[list[Job], DiscoveryStats]:
+    """Search postings and return both the ranked jobs and discovery stage counts."""
     plan = _plan_of(filters)
     nodes = tuple(node for node in plan.nodes if node.forms)
     if not nodes:
@@ -216,9 +283,11 @@ def search(library: Library, filters: Filters, max_age_days: int, limit: int = R
         raise DatabaseError("the plan weighs nothing: give a node a weight above 0")
     texts = tuple(dict.fromkeys(form.text for node in nodes for form in node.forms))
     patterns = {text: _whole_words((text,)) for text in texts}
-    cities = _whole_words(filters.cities) if filters.cities else None
+    expanded_cities = _expanded_places(filters.cities) if filters.cities else ()
+    cities = _whole_words(expanded_cities) if expanded_cities else None
 
     place_clauses, place_parameters = _place_and_age(filters, max_age_days)
+    age_clause = place_clauses[-1]
     # A node of weight 0 is only a condition for an arc: it is no reason to bring a posting in.
     clause, words = _any_word("title", tuple(dict.fromkeys(form.text for node in nodes if node.weight > 0 for form in node.forms)))
     # A posting's address comes from a source, and it is fetched and opened: only the web's, never a file on this computer.
@@ -231,7 +300,9 @@ def search(library: Library, filters: Filters, max_age_days: int, limit: int = R
     connection = duckdb.connect()
     try:
         if not library.view(connection):
-            return []
+            return [], DiscoveryStats()
+        (total_db,) = connection.execute("SELECT count(*) FROM postings").fetchone()
+        (recent_db,) = connection.execute(f"SELECT count(*) FROM postings WHERE {age_clause}").fetchone()
         (postings,) = connection.execute(f"SELECT count(*) FROM postings WHERE {' AND '.join(place_clauses)}", place_parameters).fetchone()
         rows = [
             _Posting(*row)
@@ -256,8 +327,15 @@ def search(library: Library, filters: Filters, max_age_days: int, limit: int = R
 
     ranked = sorted(scored, key=lambda item: _rank(*item), reverse=True)[:limit]
     best = max((score for score, _ in ranked), default=1.0) or 1.0
-    # Some sources publish their names with HTML entities still in them.
-    return [
+    jobs = [
         Job(row.url, html.unescape(row.company), html.unescape(row.title), html.unescape(row.location), row.url, row.url, "", score / best)
         for score, row in ranked
     ]
+    stats = DiscoveryStats(
+        total_database_postings=int(total_db),
+        recent_postings=int(recent_db),
+        location_matched=int(postings),
+        title_matched=len(rows),
+        shortlisted_locally=len(jobs),
+    )
+    return jobs, stats

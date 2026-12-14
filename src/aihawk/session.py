@@ -10,29 +10,28 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 from openai import AsyncOpenAI
 
-from aihawk import errors
+from aihawk import diagnostics, errors
 from aihawk.apply import MAILBOXES, NOTE, BrowserDidNotOpen, Outcome, apply_to_job, signed_in, site_of
 from aihawk.apply import sign_in as sign_in_browser
-from aihawk.config import DEFAULT_BASE_URL, KEY_ENV, Config, ConfigError, load_config
-from aihawk.database import load_manifest, search
+from aihawk.config import DEFAULT_BASE_URL, DEFAULT_SCORING_BATCH_SIZE, KEY_ENV, Config, ConfigError, load_config
+from aihawk.database import DiscoveryStats, load_manifest, search_with_stats
 from aihawk.library import Library
 from aihawk.liveness import posting_is_closed
 from aihawk.llm import ACCOUNT_CAUSES, SPEND, Mark, cause, make_client, no_credit, not_answering, refused
 from aihawk.plugins import Plugin, always_plugins, load_plugins, plugin_for
 from aihawk.profile import CV_NAME_FILE, ensure_account_password, import_answers_file, install_resume, save_setting
+from aihawk.rate_limit import LIMITER
 from aihawk.readiness import INSTRUCTIONS, browser_blockers
-from aihawk.scoring import NOT_JUDGED, NotAnswering, fits, question, score
-from aihawk.store import MAIL_PROVIDER, SUBMITTED, Store, Stored, write_applied
+from aihawk.scoring import NOT_JUDGED, NotAnswering, fits, local_pre_filter_reason, question, score
+from aihawk.store import MAIL_PROVIDER, SENT_WORDS, SUBMITTED, Store, Stored, write_applied
 from aihawk.telemetry import Telemetry, vendor_of
 
-# Jev reads the next WIDE postings the search ranked best and scores each of them: about what one of its requests holds,
-# 215 to 230 postings with their descriptions on 2026-11-08. What a round waits on is not Jev, three seconds for 512, but
-# their descriptions, each in its own block of a file on Hugging Face: 17 seconds for 100, 20 to 25 for 200, 40 to 90 for
-# 512. A round of 200 shows the first page in half a minute, and the next rounds are read while the person reads.
-WIDE = 200
+# Score the next WIDE postings per round in configurable batches (default 10) to stay within Gemini free-tier limits.
+WIDE = 50
 
 Log = Callable[[str], None]
 
@@ -41,8 +40,8 @@ Log = Callable[[str], None]
 # finds the page closed gives, so a closed posting has one name however it was found out.
 CLOSED_WORDS = "This posting is closed: it was not opened."
 
-# OrcaRouter's balance page, under the API's address: {"success": true, "data": {"wallet_usd": …, "spendable_usd": …}}.
-BALANCE_PATH = "/tools/balance"
+# Gemini does not expose a paid wallet balance endpoint on the free tier.
+BALANCE_PATH = ""
 
 class Session:
     def __init__(self, workspace: Path) -> None:
@@ -58,8 +57,12 @@ class Session:
         self.library = Library(self.config.data_dir / "library")
         self.library.days = self.config.max_age_days
         errors.use(self.config.data_dir, self.config.api_key() or "")
+        diagnostics.configure(self.workspace, self.config.api_key() or "")
         # How many jobs the whole database holds, once its manifest has been read.
         self.database_jobs = 0
+        self.discovery_stats = DiscoveryStats()
+        self.rejected_seniority = 0
+        self.rejected_experience = 0
         # The browser's engine coming down in the background, while the person looks at the jobs.
         self.engine: subprocess.Popen[bytes] | None = None
         # How many browsers of this session are open or being opened (applications, a mailbox sign-in): while there is one, the
@@ -127,6 +130,7 @@ class Session:
     def save_key(self, key: str) -> None:
         self.config.save_key(key)
         errors.use(self.config.data_dir, key)
+        diagnostics.register_secrets(key)
         self._client = None
 
     def refuse_key(self) -> str:
@@ -156,22 +160,12 @@ class Session:
         return refused(error) and not await self.key_accepted(self.config.api_key() or "")
 
     async def credit_left(self, key: str) -> float | None:
-        """The dollars this key can still spend at OrcaRouter, as its balance page says (`spendable_usd`: the account's credit,
-        or the key's own limit when that is lower); None when that cannot be told: no connection, an answer of another shape, a
-        refusal. Only a number says anything, and the check never blocks. Not the OpenAI-shaped billing page: for a key with no
-        limit of its own, which is how OrcaRouter makes them, it says 100000000 dollars whatever the account holds."""
-        try:
-            answer = await self.key_client(key).get(BALANCE_PATH, cast_to=dict)
-        except Exception:  # noqa: BLE001  Not knowing is not a reason to stop anyone; the first call tells.
-            return None
-        data = answer.get("data") if isinstance(answer, dict) else None
-        left = data.get("spendable_usd") if isinstance(data, dict) else None
-        return float(left) if isinstance(left, int | float) and not isinstance(left, bool) else None
+        """Gemini free tier has no wallet balance endpoint; returns None."""
+        return None
 
     async def has_no_credit(self, key: str) -> bool:
-        """Whether the service says this key's account has none left."""
-        left = await self.credit_left(key)
-        return left is not None and left <= 0
+        """Gemini free tier does not require pre-paid credit."""
+        return False
 
     def needs_resume(self) -> bool:
         return not self.config.cv.is_file() or not self.config.filters.include
@@ -223,10 +217,36 @@ class Session:
 
     async def find(self) -> int:
         """Bring the postings for this search, of those on this computer, into the store; how many are new."""
-        jobs = await asyncio.to_thread(search, self.library, self.config.filters, self.config.max_age_days)
+        jobs, stats = await asyncio.to_thread(search_with_stats, self.library, self.config.filters, self.config.max_age_days)
+        self.discovery_stats = stats
         new = self.store.add_all(jobs)
         self.telemetry.search(found=len(jobs), new=new)
+        self._log_discovery_diagnostics()
         return new
+
+    def discovery_counters(self) -> dict[str, int]:
+        """Return full job discovery and scoring pipeline counters."""
+        items = self.store.all()
+        scored_count = sum(1 for item in items if item.status == "scored")
+        awaiting = sum(1 for item in items if item.status == "new")
+        attempted = sum(1 for item in items if item.status in SENT_WORDS)
+        fresh = sum(1 for item in items if item.status in ("new", "scored"))
+        return {
+            "total_database_postings": self.discovery_stats.total_database_postings or self.database_jobs,
+            "recent_postings": self.discovery_stats.recent_postings,
+            "location_matched": self.discovery_stats.location_matched,
+            "title_matched": self.discovery_stats.title_matched,
+            "rejected_seniority": self.rejected_seniority,
+            "rejected_experience": self.rejected_experience,
+            "shortlisted_locally": self.discovery_stats.shortlisted_locally,
+            "scored_by_gemini": scored_count,
+            "awaiting_scoring": awaiting,
+            "previously_attempted": attempted,
+            "fresh_available": fresh,
+        }
+
+    def _log_discovery_diagnostics(self) -> None:
+        diagnostics.log_event("discovery_stats", **self.discovery_counters())
 
     async def read(self, log: Log) -> int:
         """Jev reads the next WIDE postings the search ranked best and scores each one by how sure it is that the job is in
@@ -246,7 +266,10 @@ class Session:
         asked = question(self.config.goals, _places(self.config))
         reasons: list[str] = []
         try:
-            values = await fits(self.client, self.config.decision_model, cv, jobs, asked, reasons.append)
+            if self.config.scoring_batch_size != DEFAULT_SCORING_BATCH_SIZE:
+                values = await fits(self.client, self.config.decision_model, cv, jobs, asked, reasons.append, batch_size=self.config.scoring_batch_size)
+            else:
+                values = await fits(self.client, self.config.decision_model, cv, jobs, asked, reasons.append)
         except Exception as error:
             # Only the client can fail here; a batch that fails is a failed verdict inside fits. A key it refuses is for the
             # screen; one it cannot reach is asked about again, not set aside.
@@ -262,6 +285,13 @@ class Session:
         for job, value in zip(jobs, values, strict=True):
             if isinstance(value, float):
                 self.store.set_score(job.id, score(value))
+                hit = local_pre_filter_reason(job)
+                if hit is not None:
+                    if hit[1] == "seniority":
+                        self.rejected_seniority += 1
+                    elif hit[1] == "experience":
+                        self.rejected_experience += 1
+        self._log_discovery_diagnostics()
         answered = len(jobs) - len(failed) - sum(unjudged)
         self.telemetry.scored(postings=len(jobs), answered=answered, seconds=round(time.monotonic() - started, 1), scoring_model=self.config.decision_model)
         if any(unjudged):
@@ -283,6 +313,8 @@ class Session:
     async def send(
         self, items: list[Stored], log: Log, begin: Callable[[int, int, Stored], None], done: Callable[[Stored, Outcome], None],
         note: Callable[[str], None] | None = None, mail: Callable[[], Awaitable[bool]] | None = None,
+        confirm_submit: Callable[[Any], Awaitable[bool]] | None = None,
+        manual_takeover: Callable[[Outcome], Awaitable[bool]] | None = None,
     ) -> list[tuple[Stored, Outcome]]:
         """Send each application once; each with what came of it. `begin` is told which one starts, of how many, and `done`
         what came of each when it ends. `note` is told what an application waits for: a line, and an empty one when it is working again.
@@ -291,11 +323,11 @@ class Session:
         results = []
         for number, item in enumerate(items, 1):
             begin(number, len(items), item)
-            outcome = await self.apply(item, log, note)
+            outcome = await self.apply(item, log, note, confirm_submit=confirm_submit, manual_takeover=manual_takeover)
             done(item, outcome)
             if outcome.needs_mail and mail is not None and await mail():
                 begin(number, len(items), item)
-                outcome = await self.apply(item, log, note)
+                outcome = await self.apply(item, log, note, confirm_submit=confirm_submit, manual_takeover=manual_takeover)
                 done(item, outcome)
             results.append((item, outcome))
             if outcome.reason in ACCOUNT_CAUSES:
@@ -304,7 +336,15 @@ class Session:
                 break
         return results
 
-    async def apply(self, item: Stored, log: Log, note: Callable[[str], None] | None = None) -> Outcome:
+    async def apply(
+        self,
+        item: Stored,
+        log: Log,
+        note: Callable[[str], None] | None = None,
+        *,
+        confirm_submit: Callable[[Any], Awaitable[bool]] | None = None,
+        manual_takeover: Callable[[Outcome], Awaitable[bool]] | None = None,
+    ) -> Outcome:
         """Fill and send one application, once. What the page said is kept with it, and applied.csv is written."""
         if item.status in SUBMITTED:
             raise ConfigError(f"{item.job.company}: already sent, and not sent twice")
@@ -330,10 +370,14 @@ class Session:
         # Counted before the wait for the engine, so that the engine is either already coming (waited for) or not started.
         self.browsers += 1
         try:
-            await self.engine_coming(note)
-            cv_file = self._own_cv()
-            outcome = await apply_to_job(
-                self.client, self.config.model, job, cv, answers, cv_file, self.config.data_dir, self.config.browser_profile, guidance, account)
+            async with LIMITER.active_application():
+                await self.engine_coming(note)
+                cv_file = self._own_cv()
+                outcome = await apply_to_job(
+                    self.client, self.config.model, job, cv, answers, cv_file, self.config.data_dir, self.config.browser_profile, guidance, account,
+                    max_seconds=self.config.max_application_seconds, max_ai_requests=self.config.max_ai_requests,
+                    confirm_submit=confirm_submit, manual_takeover=manual_takeover,
+                )
         except Exception as error:
             # One job's failure is reported and recorded; the next job still runs.
             if refused(error):

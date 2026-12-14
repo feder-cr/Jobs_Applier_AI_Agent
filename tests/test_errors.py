@@ -33,9 +33,9 @@ def test_an_unexpected_error_is_written_with_the_time_and_its_traceback(folder: 
 
 def test_a_key_is_masked_whether_it_looks_like_one_or_is_known_to_be_one(folder: Path) -> None:
     errors.secrets[:] = ["plainly-the-key-123"]
-    errors.record(raised("Authorization: Bearer sk-orca-abcdef123456 and plainly-the-key-123"))
+    errors.record(raised("Authorization: Bearer AIzaSyAbcdef1234567890 and sk-orca-abcdef123456 and plainly-the-key-123"))
     text = (folder / "errors.log").read_text(encoding="utf-8")
-    assert "sk-orca-abcdef123456" not in text and "plainly-the-key-123" not in text and "sk-…" in text
+    assert "AIzaSyAbcdef1234567890" not in text and "sk-orca-abcdef123456" not in text and "plainly-the-key-123" not in text and "sk-…" in text
 
 
 def test_the_log_is_kept_under_its_limit_by_dropping_the_oldest(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -61,8 +61,8 @@ def test_a_log_that_cannot_be_written_raises_nothing(tmp_path: Path, monkeypatch
 
 
 def test_a_known_error_is_said_in_words_and_not_logged_and_an_unknown_one_says_where_the_details_are(folder: Path) -> None:
-    request = httpx.Request("POST", "https://api.orcarouter.ai/v1/chat/completions")
-    assert errors.explained(APIConnectionError(request=request)) == "Cannot reach the AI service. Check your internet connection."
+    request = httpx.Request("POST", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
+    assert errors.explained(APIConnectionError(request=request)) == "Cannot reach Gemini. Check your internet connection."
     assert not (folder / "errors.log").exists()
     assert errors.explained(raised("secret detail")) == "Something went wrong. Try again in a moment. Details are in errors.log."
     assert "secret detail" in (folder / "errors.log").read_text(encoding="utf-8")

@@ -9,6 +9,8 @@ build/
 
 # A search's own files: your CV, your answers and what AIHawk records.
 .aihawk/
+.env
+key
 aihawk.yaml
 cv.md
 answers.yaml
