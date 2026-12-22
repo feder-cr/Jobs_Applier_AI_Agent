@@ -1799,6 +1799,87 @@ def test_a_call_asked_in_the_same_turn_after_finish_form_is_not_done(after: Any,
     assert tool_answers(model.seen[-1])[1] == apply_module.ASKED_TOO_SOON
 
 
+def dialog(number: int, message: str, kind: str = "confirm", answered: str = "cancel") -> dict[str, Any]:
+    """A dialog as browser_status gives it."""
+    return {"id": number, "kind": kind, "message": message, "answered": answered}
+
+
+class Dialogs(ScriptedBrowser):
+    """A page that had said `earlier` before any click, and says the next of `per_click` in dialogs at each one."""
+
+    def __init__(self, *per_click: list[dict[str, Any]], earlier: tuple[dict[str, Any], ...] = ()) -> None:
+        super().__init__({"#send": SUBMIT}, page={"url": "https://u/apply", "text": "the form"})
+        self.said, self.per_click = list(earlier), list(per_click)
+
+    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
+        if name == "browser_status":
+            self.calls.append((name, arguments or {}))
+            return SimpleNamespace(isError=False, content=[SimpleNamespace(text="open")], structuredContent={"dialogs": list(self.said)})
+        if name == "browser_click" and self.per_click:
+            self.said += self.per_click.pop(0)
+        return await super().call_tool(name, arguments)
+
+
+SEND_IT = "Send your application?"
+
+
+def test_the_verifying_model_gets_what_a_dialog_said_after_the_click_and_nothing_from_before(tmp_path: Path) -> None:
+    said = [dialog(2, "Thank you,\n we have it.", "alert", "ok"), dialog(3, SEND_IT), dialog(4, "Keep your data?", answered="ok")]
+    model = ScriptedModel(ready(), VERIFIED)
+    run(model, Dialogs(said, earlier=(dialog(1, "Accept cookies?"),)), tmp_path / "proof.png")
+    [text] = judged(model)
+    assert 'A dialog said: "Thank you, we have it."' in text
+    assert 'A dialog asked: "Send your application?", and got Cancel.' in text
+    assert 'A dialog asked: "Keep your data?", and got OK.' in text
+    assert "Accept cookies?" not in text
+
+
+def test_a_question_that_got_cancel_is_put_to_the_model_and_the_same_control_clicked_again_sends(tmp_path: Path) -> None:
+    browser = Dialogs([dialog(1, SEND_IT)], [dialog(2, SEND_IT, answered="ok")])
+    model = Snapshots(ready(), verdict("asks_more", "a question before the send"), ready(), VERIFIED)
+    outcome = run(model, browser, tmp_path / "proof.png")
+    assert outcome.status == "submitted" and browser.clicks() == ["#send", "#send"]
+    [answer] = tool_answers(model.seen[-2])
+    assert answer.endswith(apply_module.SAY_YES % SEND_IT) and "the same control" in answer
+    names = [name for name, _ in browser.calls]
+    first, second = [at for at, name in enumerate(names) if name == "browser_click"]
+    assert "browser_snapshot" in names[first:second]
+
+
+def test_of_two_questions_in_one_click_the_one_that_got_cancel_is_named(tmp_path: Path) -> None:
+    browser = Dialogs([dialog(1, "Is your phone right?", answered="ok"), dialog(2, SEND_IT)])
+    model = Snapshots(ready(), verdict("asks_more"), give_up())
+    run(model, browser, tmp_path / "proof.png")
+    [answer] = tool_answers(model.seen[-1])
+    assert answer.endswith(apply_module.SAY_YES % SEND_IT) and "phone" not in answer
+
+
+@pytest.mark.parametrize("said", [dialog(1, "Fill in your phone.", "alert", "ok"), dialog(1, SEND_IT, answered="ok")])
+def test_an_alert_or_a_question_that_got_ok_asks_the_model_to_look_and_takes_no_snapshot(said: dict[str, Any], tmp_path: Path) -> None:
+    browser = Dialogs([said])
+    model = Snapshots(ready(), verdict("asks_more"), give_up())
+    run(model, browser, tmp_path / "proof.png")
+    assert tool_answers(model.seen[-1])[0].endswith(apply_module.LOOK)
+    assert "browser_snapshot" not in [name for name, _ in browser.calls]
+
+
+@pytest.mark.parametrize("state", ["none", None, {"typing": {"state": "idle"}}])
+def test_a_server_that_keeps_no_dialogs_changes_nothing(state: Any, tmp_path: Path) -> None:
+    class Older(ScriptedBrowser):
+        async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
+            result = await super().call_tool(name, arguments)
+            if name == "browser_status" and state != "none":
+                result.structuredContent = state
+            return result
+
+    browser = Older({"#send": SUBMIT})
+    model = Snapshots(ready(), verdict("asks_more"), give_up())
+    outcome = run(model, browser, tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason) == ("blocked", "other") and browser.clicks() == ["#send"]
+    assert tool_answers(model.seen[-1])[0].endswith(apply_module.LOOK)
+    assert "browser_snapshot" not in [name for name, _ in browser.calls] and "dialog" not in judged(model)[0]
+
+
 def served(text: str, typing: dict[str, Any] | None = None, error: bool = False) -> Any:
     """An answer of the browser server: its sentence, and its typing as structured content when it gives one."""
     state = None if typing is None else {"typing": {"state": "idle", "selector": None, "done": None, "total": None, "kept": None, **typing}}
