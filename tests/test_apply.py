@@ -232,6 +232,17 @@ def test_the_rules_give_a_true_answer_to_what_is_not_said_and_stop_only_for_a_fi
     assert "Employers, titles, dates and degrees come from the CV as written" in rules
 
 
+def test_the_rules_send_no_application_without_the_cv_where_the_form_has_a_place_for_it() -> None:
+    rules = " ".join(SYSTEM.split())
+    upload = rules[rules.index("Upload the CV file"):rules.index("Do not send the application yourself")]
+    for phrase in ("also where the form calls it optional", "no application goes without it", "put the CV as text in the field the form has for that",
+                   "blocked_by cv_not_taken"):
+        assert phrase in upload
+    # The stop it names is one the model can give, and the person reads why.
+    assert "cv_not_taken" in apply_module.FINISH_TOOL["function"]["parameters"]["properties"]["blocked_by"]["enum"]
+    assert apply_module.why_not_sent("cv_not_taken") == "the form did not take your resume"
+
+
 def test_the_rules_never_put_another_email_name_or_phone_into_a_page_even_to_see_what_it_does() -> None:
     rules = " ".join(SYSTEM.split())
     account = rules[rules.index("Never sign in, register or apply through another account"):rules.index("Stay on the form's own site")]
@@ -1549,6 +1560,7 @@ def test_the_tools_that_change_nothing_are_the_ones_the_server_marks_read_only(t
     [
         ("unconfirmed", "captcha", "blocked", "captcha"),
         ("unconfirmed", "missing_info", "blocked", "missing_info"),
+        ("unconfirmed", "cv_not_taken", "blocked", "cv_not_taken"),
         ("unconfirmed", apply_module.MAILBOX_SIGNED_OUT, "unconfirmed", "page_silent"),
         ("unconfirmed", "login", "unconfirmed", "page_silent"),
         ("unconfirmed", "closed", "unconfirmed", "page_silent"),

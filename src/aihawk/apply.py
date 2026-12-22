@@ -53,7 +53,7 @@ MAILBOX_VISITS = 2
 NO_CODE = "No code arrived in the mailbox."
 # Why a form stopped, in one word, as the model reports it in finish_form. The reasons are counted by telemetry.py, with the
 # stops the code makes itself, named below.
-BLOCKED_BY = ("captcha", "login", "closed", "broken_page", "missing_info", "other")
+BLOCKED_BY = ("captcha", "login", "closed", "broken_page", "missing_info", "cv_not_taken", "other")
 # The kind of field that stopped a form blocked by missing_info, from a fixed list, never the field's own text: telemetry.py counts
 # the kinds, so the makers can see what the forms ask for that the CV and the answers do not give.
 MISSING_KINDS = ("street_address", "id_number", "third_person", "qualification", "other")
@@ -73,7 +73,7 @@ PAGE_SILENT, FORM_EMPTIED, PAGE_MOVED, PAGE_UNREAD = "page_silent", "form_emptie
 # The stops that name something a form still on the page waits for. After a click that may have gone they mean that it has not; any other
 # stop says nothing of it: a site can send the browser to a sign-in page or to its list of jobs once it has the application, and a mailbox
 # that is not signed in is no word of the site's.
-STILL_WAITING = ("captcha", "missing_info")
+STILL_WAITING = ("captcha", "missing_info", "cv_not_taken")
 # Why a job was not sent, in a person's words: for the line after each application and for the list of what was sent. One place,
 # so the two never say it differently. A reason that is not here is an error's name (the AI service's), or a stop the model chose.
 WHY_NOT_SENT = {
@@ -82,6 +82,7 @@ WHY_NOT_SENT = {
     "closed": "the posting is closed",
     "broken_page": "the page did not work",
     "missing_info": "a required answer is missing: press e, Your answers",
+    "cv_not_taken": "the form did not take your resume",
     STUCK: "it went in circles",
     NO_CODE_REASON: "no code arrived by mail",
     MAILBOX_SIGNED_OUT: "your mailbox is not signed in",
@@ -180,7 +181,8 @@ FINISH_TOOL = {
                     "description": "none unless blocked. When blocked, what stopped you: captcha (a puzzle or image challenge), "
                     "login (an account you cannot make or sign in to), closed (the posting is closed or gone), broken_page "
                     "(the page does not work), missing_info (a required field with no true answer, as the rules say: "
-                    "a field they do answer is never this), other.",
+                    "a field they do answer is never this), cv_not_taken (the form has a place for the CV and took neither the "
+                    "file nor its text), other.",
                 },
                 "missing": {
                     "type": "string",
@@ -225,9 +227,12 @@ You fill in one job application form in a browser, for the candidate, from the C
 - Tick the boxes the form requires.
 - Decline optional demographic questions (gender, ethnicity, disability, veteran status) with the form's "prefer not
   to say" option unless the answers text gives an answer.
-- Upload the CV file at the path given to you to the resume field. Read the page with browser_snapshot before acting
-  on it. A file input the page hides refuses the file, and the tool says so: give it instead to the button or label
-  that opens the chooser, which is often `[aria-labelledby="<the input's label id>"] button`.
+- Upload the CV file at the path given to you to the resume field, also where the form calls it optional: where there is
+  a place for the CV, no application goes without it. Read the page with browser_snapshot before acting on it. A file
+  input the page hides refuses the file, and the tool says so: give it instead to the button or label that opens the
+  chooser, which is often `[aria-labelledby="<the input's label id>"] button`. When three different tries attach nothing,
+  put the CV as text in the field the form has for that; with no such field, call finish_form with status blocked,
+  blocked_by cv_not_taken.
 - Do not send the application yourself. When every required field is filled, call finish_form with status ready and the
   CSS selector of the submit control: it is clicked for you, and the answer says what the page makes of it. The application
   is done only when the page says it was received. Until then go on from the page as it is, without loading it again.
