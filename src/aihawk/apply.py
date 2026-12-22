@@ -167,9 +167,8 @@ FINISH_TOOL = {
                     "enum": ["none", *BLOCKED_BY],
                     "description": "none when ready. When blocked, what stopped you: captcha (a puzzle or image challenge), "
                     "login (an account you cannot make or sign in to), closed (the posting is closed or gone), broken_page "
-                    "(the page does not work), missing_info (a required identifying number, code or street address, a third "
-                    "person's details, or a qualification, licence, clearance or past employer that neither the CV nor the answers "
-                    "give: anything else is worked out, never this), other.",
+                    "(the page does not work), missing_info (a required field with no true answer, as the rules say: "
+                    "a field they do answer is never this), other.",
                 },
                 "missing": {
                     "type": "string",
@@ -204,11 +203,13 @@ You fill in one job application form in a browser, for the candidate, from the C
   travelling; the company's careers site as how they heard of the job; a short cover letter from the CV and the
   posting; city and country from the CV, the city's main postal code; "prefer not to say" for pronouns or a title;
   otherwise "Please see my attached CV". Leave optional fields empty.
-- Only three things are never guessed, and a required field asking for one ends the form: call finish_form with status
-  blocked, blocked_by missing_info, and name the field. An identifying number, code or street address (national ID, tax
-  code, passport, licence or certificate number); a third person's details (a reference's name or contact); a
-  qualification, licence, clearance or past employer they do not claim. A yes or no about those, or whether they worked
-  for this company, is yes only where the texts say so, else no, and stops nothing.
+- No fact about the candidate is made up, and nearly every required field that asks for one still has a true answer.
+  With no street in the texts, the street line takes the city. A qualification, licence, clearance or past employer they
+  do not claim is no, or "None". A reference they do not name is "Available on request". A yes or no about any of these,
+  or whether they worked for this company, is yes only where the texts say so, else no. Only a required field with no true
+  answer ends the form: an identifying number they have and the texts do not give (national ID, tax code, passport), or a
+  field that refuses the answers above. Then call finish_form with status blocked, blocked_by missing_info, and name the
+  field.
 - Tick the boxes the form requires.
 - Decline optional demographic questions (gender, ethnicity, disability, veteran status) with the form's "prefer not
   to say" option unless the answers text gives an answer.
@@ -885,9 +886,7 @@ async def run_on_page(
             refused = True
             more = (
                 f"{brief}\n\nYou filled this form and clicked send, but the page's own validation refused it: {sent.invalid}. Fix those "
-                "fields, then call finish_form again. A field that asks for an identifying number, code or street address, a third person's "
-                "details, or a qualification, licence, clearance or past employer that the CV and the answers do not give ends the form "
-                "as blocked, with that field named; any other field is worked out."
+                "fields, then call finish_form again."
             )
             note = "finish_form again"
         elif sent.next_step and sent.next_step[1] not in reached:
