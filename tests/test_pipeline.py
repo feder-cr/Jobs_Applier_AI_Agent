@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 import json
+import sys
+import time
 from datetime import UTC, datetime, timedelta
+from fnmatch import fnmatch
 from pathlib import Path
+from types import SimpleNamespace
 
 import duckdb
 import pytest
@@ -325,6 +329,72 @@ def test_a_source_that_fails_is_named_and_the_others_still_run(tmp_path: Path) -
     assert not (tmp_path / "sources" / "broken.parquet").exists()
 
 
+# What read_apart starts in these tests: the build's own main, with sources that need no network. A source that never ends,
+# and one whose process dies, have each written part of their file first.
+READER = """
+import os, sys, time
+sys.path.insert(0, sys.argv.pop(1))
+from fakes import load_script
+build = load_script("pipeline", "build")
+
+def half(work, name):
+    (work / "sources" / (name + ".parquet")).write_bytes(b"half a file")
+
+def hangs(work):
+    half(work, "hangs")
+    time.sleep(600)
+
+def dies(work):
+    half(work, "dies")
+    os._exit(9)
+
+fine = lambda _: "SELECT 'https://a.example/1' AS url"
+build.SOURCES = tuple(build.Source(name, "home", "licence", sql) for name, sql in (("hangs", hangs), ("dies", dies), ("fine", fine)))
+build.main()
+"""
+
+
+def read_with_stand_ins(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, names: list[str], seconds: int) -> list[dict]:
+    (tmp_path / "tmp").mkdir()
+    (tmp_path / "sources").mkdir()
+    monkeypatch.setattr(build, "SOURCE_SECONDS", seconds)
+    monkeypatch.setattr(build, "_reader", lambda source, work: [
+        sys.executable, "-c", READER, str(Path(__file__).parent), "--out", str(work), "--read", source.name])  # fmt: skip
+    return build.read_all([build.Source(name, "home", "licence", lambda _: "") for name in names], tmp_path, None)
+
+
+def test_a_source_that_never_ends_is_stopped_and_named_and_the_next_one_is_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    started = time.monotonic()
+    hung, fine = read_with_stand_ins(tmp_path, monkeypatch, ["hangs", "fine"], seconds=10)
+    assert time.monotonic() - started < 60
+    assert hung["name"] == "hangs" and hung["error"] == "still being read after 10 s: stopped"
+    assert fine["rows"] == 1
+    assert [path.name for path in (tmp_path / "sources").iterdir()] == ["fine.parquet"], "no half file is left to be merged"
+
+
+def test_a_source_whose_process_dies_is_named_and_leaves_no_half_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    died, fine = read_with_stand_ins(tmp_path, monkeypatch, ["dies", "fine"], seconds=60)
+    assert died["error"] == "the process reading it died with exit code 9"
+    assert fine["rows"] == 1
+    assert [path.name for path in (tmp_path / "sources").iterdir()] == ["fine.parquet"]
+
+
+def test_shifat_asks_for_the_job_boards_and_not_for_the_companies_pages(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: dict = {}
+    monkeypatch.setitem(sys.modules, "huggingface_hub", SimpleNamespace(snapshot_download=lambda dataset, **wanted: asked.update(wanted, dataset=dataset)))
+    sql = next(source for source in build.SOURCES if source.name == "shifat").sql(tmp_path)
+    assert asked["dataset"] == "Shifat2110724169/job-market-intel-corpus" and asked["repo_type"] == "dataset"
+
+    def fetched(source: str) -> bool:
+        # As snapshot_download matches its patterns: by fnmatch, whose * also crosses folders.
+        name = f"shards/source={source}/dt=2026-12-21/part-0.parquet"
+        return any(fnmatch(name, pattern) for pattern in asked["allow_patterns"]) and not fnmatch(name, asked["ignore_patterns"] or "")
+
+    assert fetched("indeed_de") and fetched("careers24")
+    assert not fetched("1000heads_careers")
+    assert (Path(asked["local_dir"]) / "shards").as_posix() in sql
+
+
 @pytest.mark.parametrize(("rows", "previous"), [(0, None), (69, 100)])
 def test_an_empty_or_much_smaller_database_is_not_published(rows: int, previous: int | None) -> None:
     with pytest.raises(SystemExit):
@@ -420,10 +490,10 @@ def test_a_source_unchanged_since_the_last_build_is_taken_from_the_cache_and_a_c
     versions = {"same": "v1", "changed": "v2", "unknown": None}
     monkeypatch.setattr(build, "version_of", lambda source: versions[source.name])
     read: list[str] = []
-    monkeypatch.setattr(build, "read_source", lambda connection, source, work: read.append(source.name) or {"name": source.name, "rows": 1})
+    monkeypatch.setattr(build, "read_apart", lambda source, work: read.append(source.name) or {"name": source.name, "rows": 1})
     cache = _Cache({"same": "v1", "changed": "v1"})
     (tmp_path / "sources").mkdir()
-    reports = build.read_all(duckdb.connect(), sources, tmp_path, cache)  # type: ignore[arg-type]
+    reports = build.read_all(sources, tmp_path, cache)  # type: ignore[arg-type]
     assert read == ["changed", "unknown"]
     assert [report.get("reused", False) for report in reports] == [True, False, False]
     assert cache.kept == ["changed"], "a source with no version is not kept: it is read every build"
