@@ -121,7 +121,9 @@ def test_the_start_carries_the_country_the_computer_is_set_to_and_no_other_place
     monkeypatch.setattr(telemetry, "computer_country", lambda: "GB")
     Telemetry(tmp_path).started()
     assert tracked[0]["properties"]["country"] == "GB"
-    assert not {"city", "$geoip_city_name", "$ip"} & set(tracked[0]["properties"])
+    assert not {"city", "$geoip_city_name"} & set(tracked[0]["properties"])
+    # Named, and no computer's: an event that names no address is given the real one on arrival.
+    assert tracked[0]["properties"]["$ip"] == telemetry.NO_ADDRESS
 
 
 @pytest.mark.parametrize(
