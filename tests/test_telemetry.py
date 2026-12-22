@@ -51,8 +51,6 @@ def test_every_event_has_the_one_id_the_version_and_no_person_profile(tmp_path: 
     for event in tracked:
         assert event["api_key"] == telemetry.PROJECT_KEY
         assert event["properties"]["$process_person_profile"] is False
-        # PostHog must not look up where the sender's address is: that would give the city.
-        assert event["properties"]["$geoip_disable"] is True
         assert event["properties"]["version"] and event["properties"]["os"]
 
 
@@ -102,7 +100,7 @@ def test_git_archive_fills_the_build_in(monkeypatch: pytest.MonkeyPatch) -> None
     assert telemetry.build() != "dev"
 
 
-def test_every_kind_of_event_asks_posthog_not_to_look_up_the_address(tmp_path: Path, tracked: list[dict[str, Any]]) -> None:
+def test_every_kind_of_event_keeps_the_computers_address_and_its_place_from_posthog(tmp_path: Path, tracked: list[dict[str, Any]]) -> None:
     run = Telemetry(tmp_path)
     run.started()
     run.step("key_asked")
@@ -111,7 +109,10 @@ def test_every_kind_of_event_asks_posthog_not_to_look_up_the_address(tmp_path: P
     run.application("submitted", "sent", 3, 1.0, None, "jobs.lever.co", "f", "s", {})
     run.closed()
     assert {event["event"] for event in tracked} == set(EVENTS)
-    assert all(event["properties"]["$geoip_disable"] is True for event in tracked)
+    for event in tracked:
+        # Null and "" would not do: PostHog puts the address the request came from in their place.
+        assert event["properties"]["$ip"] == "0.0.0.0"
+        assert event["properties"]["$geoip_disable"] is True
 
 
 def test_the_start_carries_the_country_the_computer_is_set_to_and_no_other_place(
