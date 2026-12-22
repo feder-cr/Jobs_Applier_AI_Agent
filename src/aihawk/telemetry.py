@@ -6,8 +6,8 @@ same list:
 
 - `app_started`: AIHawk's build (the commit's date and short hash when it was downloaded from GitHub, else "dev"; every event carries it
   as `version`), the operating system, and the country the computer is set to (two letters, read from its own
-  settings with no network; empty when they say none). Every event asks PostHog not to look up where its IP address is, which it
-  would do on arrival, down to the city: the country is the only place that is known.
+  settings with no network; empty when they say none). Every event says 0.0.0.0 where PostHog would keep the IP address it came
+  from, and asks it not to look up where that is, down to the city: the country is the only place that is known.
 - `start_step`: each step of a start, not only the first one (the key, asked, whether the sign-up page was opened, saved or left for later, whether its account has no credit or the free plan is too little, and what the person
   did about it, the resume, the jobs' download, the first job on the screen, and the mail, asked about when a form needs a site's code; and, when
   the browser cannot open on this computer, the name of each cause from readiness.py: `no_browser_here`, `no_display`,
@@ -60,6 +60,9 @@ from aihawk.config import DEFAULT_BASE_URL, dry_run
 PROJECT_KEY = "phc_pfK4un6Vf6wppby8tpzexsWcVmwXBUHFZpbUSciZqkag"
 CAPTURE = "https://us.i.posthog.com/i/v0/e/"
 INSTALL_ID = "install_id"
+# The address every event says it came from. PostHog keeps the real one unless the event names another, and takes null and ""
+# for none named (tried on 2026-12-22: it kept the real address for both): this one is no computer's.
+NO_ADDRESS = "0.0.0.0"
 GATEWAY = urlsplit(DEFAULT_BASE_URL).hostname
 
 # Every event and the properties it carries, besides the version and the operating system that all of them carry. The
@@ -192,7 +195,8 @@ class Telemetry:
                 "os": platform.system(),
                 # No person profile: the id only counts people, and an event with no profile costs PostHog less.
                 "$process_person_profile": False,
-                # PostHog's switch for the lookup of the sender's IP address, which would give the city: only `country` is sent.
+                "$ip": NO_ADDRESS,
+                # PostHog's switch for the lookup of where the sender is, which would give the city: only `country` is sent.
                 "$geoip_disable": True,
                 "$lib": "aihawk",
             },
