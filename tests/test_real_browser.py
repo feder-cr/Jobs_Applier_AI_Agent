@@ -14,7 +14,7 @@ import pytest
 from mcp import ClientSession
 from mcp.client.stdio import stdio_client
 
-from aihawk.apply import _open_browser, _server, apply_to_job, server_parameters
+from aihawk.apply import FIELDS, _open_browser, _server, apply_to_job, server_parameters
 from aihawk.database import Job
 from fakes import ScriptedModel, tool_call
 
@@ -99,6 +99,18 @@ MIXED_SEND_LIGHT = mixed("Submit application", "Add another")
 MIXED_HARMLESS_LIGHT = mixed("Add another", "Submit application")
 
 
+# (a) The application, with one field written and one required and empty; (b) a newsletter nobody wrote in; (c) a form the browser
+# does not check; (d) a field in an open shadow root that the page's script marked.
+FIELDS_PAGE = b"""<!doctype html><title>Fields</title>
+<form><label>Name <input value="Ada"></label><label>Surname <input required></label></form>
+<form><label>Newsletter email <input type="email" required></label></form>
+<form novalidate><label>Search <input value="jobs"></label><label>Keyword <input required></label></form>
+<x-field id="host"></x-field>
+<script>
+document.getElementById('host').attachShadow({mode: 'open'}).innerHTML = '<label>Phone <input aria-invalid="true"></label>';
+</script>"""
+
+
 class Site(BaseHTTPRequestHandler):
     posts: ClassVar[list[bytes]] = []
     leave_to: ClassVar[str] = ""  # where the /leave form posts: another host
@@ -119,6 +131,8 @@ class Site(BaseHTTPRequestHandler):
             self._page(TAG_FORM)
         elif self.path == "/shadow":
             self._page(SHADOW_FORM)
+        elif self.path == "/fields":
+            self._page(FIELDS_PAGE)
         elif self.path == "/inner":
             self._page(SHADOW_INNER)
         elif self.path == "/mixed":
@@ -189,6 +203,20 @@ def test_a_form_whose_send_control_is_in_a_shadow_root_reaches_ready_and_is_sent
     outcome = asyncio.run(apply_to_job(model, "m", job, "cv", "answers", tmp_path / "cv.pdf", tmp_path, tmp_path / "browser-profile"))  # type: ignore[arg-type]
     assert outcome.status == "submitted", outcome.summary
     assert len(Site.posts) == 1
+
+
+def test_the_fields_counted_as_refused_are_those_the_application_is_held_back_by(site: str, tmp_path: Path) -> None:
+    async def read() -> list[dict[str, Any]]:
+        async with _server(tmp_path, tmp_path / "browser") as (session, _):
+            await _open_browser(session, tmp_path / "browser-profile")
+            try:
+                await session.call_tool("browser_navigate", {"url": site + "fields"})
+                result = await session.call_tool("browser_evaluate", {"expression": FIELDS})
+                return json.loads(result.content[0].text)
+            finally:
+                await session.call_tool("browser_close", {})
+
+    assert [field["name"] for field in asyncio.run(read()) if field["refused"]] == ["Surname", "Phone"]
 
 
 def test_the_browser_starts_with_the_model_key_kept_out_of_its_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

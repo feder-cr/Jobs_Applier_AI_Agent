@@ -80,8 +80,30 @@ class SlowSend(ScriptedBrowser):
         return await super().call_tool(name, arguments)
 
 
-def run(model: ScriptedModel, browser: Any, shot: Path, guidance: str = "") -> Outcome:
-    return asyncio.run(run_on_page(browser, [], model, "m", JOB, "cv", "answers", Path("cv.pdf"), shot, guidance))  # type: ignore[arg-type]
+def run(model: ScriptedModel, browser: Any, shot: Path, guidance: str = "", reading: frozenset[str] = frozenset()) -> Outcome:
+    outcome = asyncio.run(run_on_page(browser, [], model, "m", JOB, "cv", "answers", Path("cv.pdf"), shot, guidance, reading=reading))  # type: ignore[arg-type]
+    # A script that ran out would pass as an application that broke after its click.
+    assert not model.ran_out
+    return outcome
+
+
+def verdict(outcome: str, evidence: str = "the page") -> str:
+    return json.dumps({"outcome": outcome, "evidence": evidence})
+
+
+UNCHANGED = verdict("unknown", "the page is as it was")
+
+
+def sent() -> list[Any]:
+    return [tool_call("finish_form", status="sent", summary="sent", submit_selector="", submit_frame=[])]
+
+
+def give_up(blocked_by: str = "other") -> list[Any]:
+    return [tool_call("finish_form", status="blocked", blocked_by=blocked_by, summary="gave up", submit_selector="")]
+
+
+def typed() -> list[Any]:
+    return [tool_call("browser_type", selector="#name", text="Ada")]
 
 
 def test_a_send_is_clicked_once_and_the_page_confirms_it_with_no_question(tmp_path: Path) -> None:
@@ -92,8 +114,8 @@ def test_a_send_is_clicked_once_and_the_page_confirms_it_with_no_question(tmp_pa
 
 
 def test_a_click_the_page_does_not_confirm_is_not_called_sent(tmp_path: Path) -> None:
-    verdict = json.dumps({"outcome": "unknown", "evidence": "page unchanged"})
-    assert run(ScriptedModel(ready(), verdict), ScriptedBrowser({"#send": SUBMIT}), tmp_path / "proof.png").status == "unconfirmed"
+    model = ScriptedModel(ready(), UNCHANGED, sent(), UNCHANGED)
+    assert run(model, ScriptedBrowser({"#send": SUBMIT}), tmp_path / "proof.png").status == "unconfirmed"
 
 
 class ButtonDisablesItself(ScriptedBrowser):
@@ -107,12 +129,12 @@ class ButtonDisablesItself(ScriptedBrowser):
 
 
 @pytest.mark.parametrize(
-    ("verdict", "status"),
+    ("said", "status"),
     [("submitted", "submitted"), ("unknown", "unconfirmed")],
 )
-def test_a_click_that_answers_with_an_error_is_never_called_failed_because_it_may_have_gone(verdict: str, status: str, tmp_path: Path) -> None:
+def test_a_click_that_answers_with_an_error_is_never_called_failed_because_it_may_have_gone(said: str, status: str, tmp_path: Path) -> None:
     browser = ButtonDisablesItself({"#send": SUBMIT})
-    outcome = run(ScriptedModel(ready(), json.dumps({"outcome": verdict, "evidence": "the page"})), browser, tmp_path / "proof.png")
+    outcome = run(ScriptedModel(ready(), verdict(said), sent(), verdict(said), verdict(said)), browser, tmp_path / "proof.png")
     assert outcome.status == status
     assert browser.clicks() == ["#send"]
 
@@ -164,8 +186,10 @@ def tag_field(placeholder: str = "", aria_label: str = "", tag: str = "input", k
 
 def test_a_failure_to_read_the_result_after_the_click_is_not_a_failed_application(tmp_path: Path) -> None:
     browser = ScriptedBrowser({"#send": SUBMIT})
-    outcome = run(ScriptedModel(ready(), "not json"), browser, tmp_path / "proof.png")
-    assert outcome.status == "unconfirmed"
+    # With the picture and then with the text alone, at each of the two readings.
+    model = ScriptedModel(ready(), "not json", "not json", sent(), "not json", "not json")
+    outcome = run(model, browser, tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason) == ("unconfirmed", apply_module.PAGE_UNREAD)
     assert browser.clicks() == ["#send"]
 
 
@@ -196,7 +220,7 @@ def test_the_rules_give_a_true_answer_to_what_is_not_said_and_stop_only_for_a_fi
     rules = " ".join(SYSTEM.split())
     truth = rules[rules.index("No fact about the candidate is made up"):rules.index("Tick the boxes")]
     answered, blocking = truth.split("Only a required field with no true answer ends the form")
-    for named in ("With no street in the texts, the street line takes the city", 'they do not claim is no, or "None"',
+    for named in ("With no street in the texts, the street line takes the city", 'they do not give is no, or "None"',
                   'A reference they do not name is "Available on request"', "is yes only where the texts say so, else no"):
         assert named in answered
     for named in ("national ID, tax code, passport", "a field that refuses the answers above", "blocked_by missing_info"):
@@ -393,29 +417,29 @@ def test_the_plugins_text_reaches_the_verifying_model_as_its_rules_while_the_pag
     run(model, ScriptedBrowser({"#send": SUBMIT}), tmp_path / "proof.png", guidance)
     verifying = model.requests[-1]["messages"]
     assert guidance in verifying[0]["content"]
-    assert verifying[1]["content"].endswith("Thank you, your application was received")
-    assert guidance not in verifying[1]["content"]
+    page = verifying[1]["content"][0]["text"]
+    assert page.endswith("Thank you, your application was received") and guidance not in page
 
 
 def test_a_send_slow_to_show_is_read_on_the_page_it_reached_with_its_address(tmp_path: Path) -> None:
     model = ScriptedModel(ready(), json.dumps({"outcome": "submitted", "evidence": "the page"}))
     outcome = run(model, SlowSend(reads_until_moved=8), tmp_path / "shot.png")
-    read = model.requests[-1]["messages"][-1]["content"]
+    read = model.requests[-1]["messages"][-1]["content"][0]["text"]
     assert "https://u/thanks" in read and "Application received" in read and "the form" not in read
     assert outcome.proof.text == "Application received" and outcome.proof.url == "https://u/thanks"
 
 
 @pytest.mark.parametrize(
-    ("verdict", "status"),
+    ("said", "status"),
     [("submitted", "submitted"), ("unknown", "unconfirmed"), ("rejected", "refused")],
 )
-def test_a_click_keeps_its_time_address_verdict_text_and_picture(verdict: str, status: str, tmp_path: Path) -> None:
+def test_a_click_keeps_its_time_address_verdict_text_and_picture(said: str, status: str, tmp_path: Path) -> None:
     browser = ScriptedBrowser({"#send": SUBMIT}, page={"url": "https://u/thanks", "text": ""})
     shot = tmp_path / "proofs" / "g-a-1.png"
-    outcome = run(ScriptedModel(ready(), json.dumps({"outcome": verdict, "evidence": "the page"})), browser, shot)
+    outcome = run(ScriptedModel(ready(), verdict(said), give_up()), browser, shot)
     assert outcome.status == status
     proof = outcome.proof
-    assert (proof.verdict, proof.evidence, proof.url) == (verdict, "the page", "https://u/thanks")
+    assert (proof.verdict, proof.evidence, proof.url) == (said, "the page", "https://u/thanks")
     assert proof.at and proof.text == "Thank you, your application was received"
     assert proof.screenshot == str(shot) and shot.read_bytes() == b"PNG"
 
@@ -607,8 +631,7 @@ class ClickNeverLands(ScriptedBrowser):
 
 
 def test_a_send_control_never_clicked_is_blocked_so_it_can_be_tried_again(tmp_path: Path) -> None:
-    unknown = json.dumps({"outcome": "unknown", "evidence": "the form is still there"})
-    outcome = run(ScriptedModel(ready(), unknown), ClickNeverLands({"#send": SUBMIT}), tmp_path / "proof.png")
+    outcome = run(ScriptedModel(ready(), UNCHANGED, give_up()), ClickNeverLands({"#send": SUBMIT}), tmp_path / "proof.png")
     assert outcome.status == "blocked" and "never clicked" in outcome.summary
 
 
@@ -626,8 +649,7 @@ class ClickBreaks(ScriptedBrowser):
 
 
 def test_a_click_that_breaks_is_never_called_failed_because_it_may_have_gone(tmp_path: Path) -> None:
-    verdict = json.dumps({"outcome": "unknown", "evidence": "page unchanged"})
-    outcome = run(ScriptedModel(ready(), verdict), ClickBreaks({"#send": SUBMIT}), tmp_path / "proof.png")
+    outcome = run(ScriptedModel(ready(), UNCHANGED, sent(), UNCHANGED), ClickBreaks({"#send": SUBMIT}), tmp_path / "proof.png")
     assert outcome.status == "unconfirmed" and "the server went away" in outcome.summary
 
 
@@ -671,7 +693,7 @@ def test_a_dry_run_fills_the_form_names_the_send_control_and_sends_nothing(tmp_p
     assert outcome.proof.url == "https://u/apply"
     # Every step is written beside the proofs, and the password never is.
     trace = (tmp_path / "trace.log").read_text(encoding="utf-8")
-    assert "== Acme: Engineer at https://u/apply" in trace and "== finish_form:" in trace and "Secret!9x" not in trace
+    assert "== Acme: Engineer at https://u/apply" in trace and "== ended:" in trace and "Secret!9x" not in trace
 
 
 @pytest.mark.parametrize(
@@ -1096,11 +1118,16 @@ def test_the_cut_is_off_and_no_reading_is_changed() -> None:
     assert all(len(answer) > 4000 and apply_module.EARLIER_READING not in answer for answer in tool_answers(model.seen[-1]))
 
 
+def box(name: str, full: bool = True, refused: str = "") -> dict[str, Any]:
+    """A field as FIELDS gives it."""
+    return {"name": name, "written": True, "full": full, "refused": refused}
+
+
 class HoldsBack(ScriptedBrowser):
     """A form whose own validation refuses the click while a required box is empty: the page stays as it was and says nothing in
-    its text; the boxes it wants are the page's :invalid ones, until one is typed into."""
+    its text; the boxes it wants are the refused ones, until one is typed into."""
 
-    def __init__(self, wants: list[str]) -> None:
+    def __init__(self, wants: list[dict[str, Any]]) -> None:
         super().__init__({"#send": SUBMIT}, page={"url": "https://u/apply", "text": "the form"})
         self.wants = wants
 
@@ -1115,31 +1142,41 @@ class HoldsBack(ScriptedBrowser):
         return await super().call_tool(name, arguments)
 
 
-UNCHANGED = json.dumps({"outcome": "unknown", "evidence": "the page is as it was"})
-NAME_WANTED = ["Name (Please fill out this field)"]
+NAME_WANTED = [box("Name", full=False, refused="Please fill out this field")]
 
 
-def test_a_form_the_page_refused_gets_one_more_turn_and_is_sent_when_the_model_fixes_it(tmp_path: Path) -> None:
+def tool_answers_of(model: Snapshots) -> str:
+    return " | ".join(tool_answers(model.seen[-1]))
+
+
+def test_a_field_the_page_refuses_is_told_to_the_model_which_mends_it_and_sends_again_in_the_same_conversation(tmp_path: Path) -> None:
     browser = HoldsBack(NAME_WANTED)
-    model = ScriptedModel(ready(), UNCHANGED, [tool_call("browser_type", selector="#name", text="Ada")], ready(), VERIFIED)
+    model = Snapshots(ready(), UNCHANGED, typed(), ready(), VERIFIED)
     outcome = run(model, browser, tmp_path / "proof.png")
-    assert outcome.status == "submitted" and outcome.reason == ""
+    assert outcome.status == "submitted" and outcome.reason == "" and outcome.steps == 3
     assert browser.clicks() == ["#send", "#send"]
-    # The model was told which field, with the page's own words, in the brief of its second turn.
-    again = model.requests[2]["messages"][1]["content"]
-    assert "Name (Please fill out this field)" in again and again.startswith("The form: https://u/apply")
+    # The second turn holds the first one and the page's own words about the field.
+    again = model.seen[2]
+    assert again[:2] == model.seen[0] and "Name (Please fill out this field)" in again[-1]["content"]
+    assert "aria-invalid" in apply_module.FIELDS
 
 
-def test_a_form_the_page_refuses_again_or_cannot_be_fixed_is_said_to_be_refused_or_blocked_by_name(tmp_path: Path) -> None:
+def test_a_refusal_in_the_pages_words_may_be_mended_and_sent_again_more_than_once(tmp_path: Path) -> None:
+    browser = ScriptedBrowser({"#send": SUBMIT})
+    refused = verdict("rejected", "Phone is not valid")
+    model = Snapshots(ready(), refused, typed(), ready(), refused, typed(), ready(), VERIFIED)
+    assert run(model, browser, tmp_path / "proof.png").status == "submitted"
+    assert browser.clicks() == ["#send"] * 3
+    assert "did not take the application: Phone is not valid" in tool_answers(model.seen[-2])[0]
+
+
+def test_a_form_refused_to_the_end_is_said_refused_and_one_missing_an_answer_blocked(tmp_path: Path) -> None:
     browser = HoldsBack(NAME_WANTED)
-    blocked = [tool_call("finish_form", status="blocked", blocked_by="missing_info", summary="Name asks for a signature I have no right to give")]
-    outcome = run(ScriptedModel(ready(), UNCHANGED, blocked), browser, tmp_path / "proof.png")
-    assert (outcome.status, outcome.reason) == ("blocked", "missing_info") and "signature" in outcome.summary
-    assert browser.clicks() == ["#send"]
-    # Fixed by a model that types nothing: the same page refuses again, and the application says it was refused, with the field.
-    outcome = run(ScriptedModel(ready(), UNCHANGED, ready(), UNCHANGED), HoldsBack(NAME_WANTED), tmp_path / "proof.png")
+    outcome = run(ScriptedModel(ready(), UNCHANGED, give_up()), browser, tmp_path / "proof.png")
     assert (outcome.status, outcome.reason) == ("refused", "refused_by_form")
-    assert outcome.summary == "the form refused it: Name (Please fill out this field)" and outcome.steps == 2
+    assert outcome.summary == "the form refused it: Name (Please fill out this field)" and browser.clicks() == ["#send"]
+    outcome = run(ScriptedModel(ready(), UNCHANGED, give_up("missing_info")), HoldsBack(NAME_WANTED), tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason) == ("blocked", "missing_info")
 
 
 ICIMS = ["#icims_content_iframe"]
@@ -1202,7 +1239,7 @@ def test_the_page_that_is_compared_holds_the_frames_text_while_the_frame_answers
     before = asyncio.run(apply_module._page(browser, send))  # type: ignore[arg-type]
     assert before == {"url": "https://u/apply", "text": "the page", "frame": "the form"}
     browser.frame_text = "Application received"
-    assert asyncio.run(apply_module._settled(browser, before, send)) == {"url": "https://u/apply", "text": "the page", "frame": "Application received"}  # type: ignore[arg-type]
+    assert asyncio.run(apply_module._settled(browser, before, send, [])) == {"url": "https://u/apply", "text": "the page", "frame": "Application received"}  # type: ignore[arg-type]
     # A frame that is gone, or that cannot be read: the top page alone, as for a form with no frame.
     gone = InFrame(frame_gone=True)
     assert asyncio.run(apply_module._page(gone, send)) == {"url": "https://u/apply", "text": "the page"}  # type: ignore[arg-type]
@@ -1244,23 +1281,22 @@ class FramedHoldsBack(HoldsBack):
         return await super().call_tool(name, arguments)
 
 
-def test_the_fields_the_page_refuses_are_asked_in_the_frame_and_the_retry_carries_the_new_control(tmp_path: Path) -> None:
+def test_the_fields_are_asked_in_the_frame_of_the_control_and_the_next_click_carries_the_new_one(tmp_path: Path) -> None:
     browser = FramedHoldsBack(NAME_WANTED)
     after = ["#icims_content_iframe", "#step_two"]
-    model = ScriptedModel(
-        ready("#send", ICIMS), UNCHANGED, [tool_call("browser_type", selector="#name", text="Ada")], ready("#send", after), VERIFIED,
-    )
-    outcome = run(model, browser, tmp_path / "proof.png")
-    assert outcome.status == "submitted"
-    asked = [a for a in framed(browser, "browser_evaluate") if ":invalid" in a["expression"]]
-    assert [a.get("frame") for a in asked] == [ICIMS]
+    model = ScriptedModel(ready("#send", ICIMS), UNCHANGED, typed(), ready("#send", after), VERIFIED)
+    assert run(model, browser, tmp_path / "proof.png").status == "submitted"
+    # Before and after the first click, then before and after the second.
+    asked = [a.get("frame") for a in framed(browser, "browser_evaluate") if ":invalid" in a["expression"]]
+    assert asked == [ICIMS, ICIMS, after, after]
     assert [a.get("frame") for a in framed(browser, "browser_click")] == [ICIMS, after]
 
 
 STEP_ONE = {"url": "https://u/apply", "text": "Step 1 of 3: your details"}
 STEP_TWO = {"url": "https://u/apply", "text": "Step 2 of 3: questions"}
+STEP_THREE = {"url": "https://u/apply", "text": "Step 3 of 3: review"}
 RECEIVED = {"url": "https://u/thanks", "text": "Application received"}
-NEXT = json.dumps({"outcome": "next_step", "evidence": "another step to fill"})
+MORE = verdict("asks_more", "another step to fill")
 
 
 class InSteps(ScriptedBrowser):
@@ -1277,10 +1313,11 @@ class InSteps(ScriptedBrowser):
         return await super().call_tool(name, arguments)
 
 
-def test_the_verifying_model_may_say_a_next_step_and_is_told_a_controls_label_is_never_a_confirmation() -> None:
-    assert "next_step" in apply_module.VERIFY_SCHEMA["properties"]["outcome"]["enum"]
-    assert "next_step" in apply_module.VERIFY_SYSTEM and "label is never a confirmation" in apply_module.VERIFY_SYSTEM
+def test_the_verifying_model_has_four_answers_and_a_controls_label_is_never_a_confirmation() -> None:
+    assert apply_module.VERIFY_SCHEMA["properties"]["outcome"]["enum"] == ["submitted", "rejected", "asks_more", "unknown"]
+    assert "asks_more" in apply_module.VERIFY_SYSTEM and "label is never a confirmation" in apply_module.VERIFY_SYSTEM
     assert "name it in finish_form" in SYSTEM and "Do not send the application yourself" in SYSTEM
+    assert apply_module.FINISH_TOOL["function"]["parameters"]["properties"]["status"]["enum"] == ["ready", "sent", "blocked"]
 
 
 def test_the_icims_text_no_longer_says_a_submit_button_sends_whatever_the_step_list_shows() -> None:
@@ -1289,62 +1326,261 @@ def test_the_icims_text_no_longer_says_a_submit_button_sends_whatever_the_step_l
     assert "#quesp_form_submit_i" in text and "#cp_form_submit_i" in text and "never click it" in text
 
 
-def test_a_next_step_goes_back_to_the_model_and_the_second_clicks_confirmation_makes_it_submitted(tmp_path: Path) -> None:
-    browser = InSteps(STEP_ONE, STEP_TWO, RECEIVED)
+def test_a_form_in_steps_is_one_conversation_until_the_page_confirms_it(tmp_path: Path) -> None:
+    browser = InSteps(STEP_ONE, STEP_TWO, STEP_THREE, RECEIVED)
     first = [tool_call("finish_form", status="ready", summary="filled one", submit_selector="#send", submit_frame=[], made_account=True)]
-    model = ScriptedModel(first, NEXT, ready("#next"), VERIFIED)
+    model = Snapshots(first, MORE, typed(), ready("#next"), MORE, typed(), ready("#next"), VERIFIED)
     outcome = run(model, browser, tmp_path / "proof.png")
     assert outcome.status == "submitted" and outcome.reason == ""
-    assert browser.clicks() == ["#send", "#next"]
-    # Steps add up over the rounds, and an account made in the first one is still made.
-    assert outcome.steps == 2 and outcome.made_account is True and outcome.next_step is None
-    # The second turn's brief is the original one, then that the application moved on.
-    brief = model.requests[2]["messages"][1]["content"]
-    assert brief.startswith("The form: https://u/apply") and "moved on to its next step" in brief and "finish_form" in brief
+    assert browser.clicks() == ["#send", "#next", "#next"]
+    assert outcome.steps == 5 and outcome.made_account is True
+    last = model.seen[-2]
+    assert last[:2] == model.seen[0]
+    assert sum("asks for more" in answer for answer in tool_answers(last)) == 2
 
 
-def test_a_next_step_that_leaves_the_page_unchanged_is_unconfirmed_and_the_model_is_not_asked_again(tmp_path: Path) -> None:
-    browser = ScriptedBrowser({"#send": SUBMIT}, page=STEP_ONE)
-    model = ScriptedModel(ready(), NEXT)
-    outcome = run(model, browser, tmp_path / "proof.png")
-    assert outcome.status == "unconfirmed" and browser.clicks() == ["#send"]
-    assert len(model.requests) == 2 and outcome.next_step is None
-
-
-def test_a_site_that_goes_round_its_steps_ends_as_unconfirmed_when_a_page_comes_back(tmp_path: Path) -> None:
-    browser = InSteps(STEP_ONE, STEP_TWO, STEP_ONE)
-    model = ScriptedModel(ready(), NEXT, ready("#next"), NEXT)
-    outcome = run(model, browser, tmp_path / "proof.png")
-    assert outcome.status == "unconfirmed" and outcome.steps == 2 and outcome.next_step is None
-    assert browser.clicks() == ["#send", "#next"] and not model.steps
-    # A longer way round is still caught: no number of rounds is fixed, a page seen before is what ends it.
-    third = {"url": "https://u/apply", "text": "Step 3 of 3: review"}
-    browser = InSteps(STEP_ONE, STEP_TWO, third, STEP_TWO)
-    model = ScriptedModel(ready(), NEXT, ready("#next"), NEXT, ready("#next"), NEXT)
-    assert run(model, browser, tmp_path / "proof.png").status == "unconfirmed"
-    assert browser.clicks() == ["#send", "#next", "#next"] and not model.steps
+def test_a_page_that_asks_for_more_and_gets_no_further_is_blocked_and_not_sent(tmp_path: Path) -> None:
+    model = Snapshots(ready(), verdict("asks_more", "tick the box"), give_up())
+    outcome = run(model, InSteps(STEP_ONE, STEP_TWO), tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason, outcome.proof.verdict) == ("blocked", "other", "asks_more")
+    assert "browser_take_screenshot" in tool_answers_of(model)
 
 
 def test_a_blocked_report_in_a_later_step_ends_as_blocked_with_what_it_missed(tmp_path: Path) -> None:
     blocked = [tool_call("finish_form", status="blocked", blocked_by="missing_info", missing="id_number", summary="asks a passport number")]
-    outcome = run(ScriptedModel(ready(), NEXT, blocked), InSteps(STEP_ONE, STEP_TWO), tmp_path / "proof.png")
+    outcome = run(ScriptedModel(ready(), MORE, blocked), InSteps(STEP_ONE, STEP_TWO), tmp_path / "proof.png")
     assert (outcome.status, outcome.reason, outcome.missing, outcome.steps) == ("blocked", "missing_info", "id_number", 2)
 
 
-def test_the_refusal_retry_happens_once_and_a_second_refusal_ends_refused_with_no_third_turn(tmp_path: Path) -> None:
-    browser = HoldsBack(NAME_WANTED)
-    model = ScriptedModel(ready(), UNCHANGED, ready(), UNCHANGED, ready())
-    outcome = run(model, browser, tmp_path / "proof.png")
-    assert (outcome.status, outcome.reason, outcome.steps) == ("refused", "refused_by_form", 2)
-    assert browser.clicks() == ["#send", "#send"] and len(model.steps) == 1
+def test_sent_reads_the_page_again_and_clicks_nothing(tmp_path: Path) -> None:
+    browser = ScriptedBrowser({"#send": SUBMIT})
+    outcome = run(ScriptedModel(ready(), UNCHANGED, sent(), VERIFIED), browser, tmp_path / "proof.png")
+    assert outcome.status == "submitted" and browser.clicks() == ["#send"]
 
 
-def test_the_frame_of_the_new_rounds_control_is_the_one_its_click_is_made_in(tmp_path: Path) -> None:
-    browser = InSteps(STEP_ONE, STEP_TWO, RECEIVED)
-    after = ["#icims_content_iframe", "#step_two"]
-    model = ScriptedModel(ready("#send", ICIMS), NEXT, ready("#next", after), VERIFIED)
+def test_sent_with_nothing_clicked_is_told_so_and_clicks_nothing(tmp_path: Path) -> None:
+    browser = ScriptedBrowser({"#send": SUBMIT})
+    model = Snapshots(sent(), UNCHANGED, ready(), VERIFIED)
     assert run(model, browser, tmp_path / "proof.png").status == "submitted"
-    assert framed(browser, "browser_click") == [{"selector": "#send", "frame": ICIMS}, {"selector": "#next", "frame": after}]
+    assert tool_answers(model.seen[-2]) == [apply_module.NOTHING_CLICKED] and browser.clicks() == ["#send"]
+
+
+def test_sent_with_nothing_clicked_is_submitted_when_the_page_confirms_it(tmp_path: Path) -> None:
+    browser = ScriptedBrowser({"#send": SUBMIT})
+    assert run(ScriptedModel(sent(), VERIFIED), browser, tmp_path / "proof.png").status == "submitted"
+    assert browser.clicks() == []
+
+
+class Flashes(ScriptedBrowser):
+    """A page that shows a line for one reading after the click, and then is as it was."""
+
+    def __init__(self) -> None:
+        super().__init__({"#send": SUBMIT}, page={"url": "https://u/apply", "text": "the form"})
+        self.reads_after = 0
+
+    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
+        if self.clicks() and name == "browser_evaluate" and "location.href" in (arguments or {}).get("expression", ""):
+            self.reads_after += 1
+            self.page = {"url": "https://u/apply", "text": "the form\nThanks, we have it" if self.reads_after == 1 else "the form"}
+        return await super().call_tool(name, arguments)
+
+
+def test_the_verifying_model_gets_the_pages_text_its_picture_and_the_lines_that_went(tmp_path: Path) -> None:
+    model = ScriptedModel(ready(), VERIFIED)
+    run(model, Flashes(), tmp_path / "proof.png")
+    text, picture = model.requests[-1]["messages"][1]["content"]
+    assert "Thank you, your application was received" in text["text"]
+    assert "gone since:\nThanks, we have it" in text["text"]
+    assert picture["type"] == "image_url"
+
+
+@pytest.mark.parametrize("refuses", [True, False])
+def test_a_model_that_takes_no_picture_is_asked_again_with_the_text_alone(refuses: bool, tmp_path: Path) -> None:
+    # The request is refused, or answered with nothing.
+    model = ScriptedModel(ready(), slow_down(status=400) if refuses else "", VERIFIED)
+    assert run(model, ScriptedBrowser({"#send": SUBMIT}), tmp_path / "proof.png").status == "submitted"
+    asked = [request["messages"][1]["content"] for request in model.requests[1:]]
+    assert isinstance(asked[0], list) and asked[1] == asked[0][0]["text"]
+
+
+class Fields(ScriptedBrowser):
+    """A form whose fields are `before` until the click and `after` from then on; its text stays, unless the click changes it."""
+
+    def __init__(self, before: list[dict[str, Any]], after: list[dict[str, Any]], then: str = "the form") -> None:
+        super().__init__({"#send": SUBMIT}, page={"url": "https://u/apply", "text": "the form"})
+        self.before, self.after, self.then = before, after, then
+
+    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
+        if name == "browser_evaluate" and ":invalid" in (arguments or {}).get("expression", ""):
+            self.calls.append((name, arguments or {}))
+            return SimpleNamespace(isError=False, content=[SimpleNamespace(text=json.dumps(self.after if self.clicks() else self.before))])
+        if name == "browser_click":
+            self.page = {"url": "https://u/apply", "text": self.then}
+        return await super().call_tool(name, arguments)
+
+
+FILLED = [box("Name"), box("Email")]
+CLEARED = [box("Name", full=False, refused="Please fill out this field"), box("Email", full=False)]
+
+
+@pytest.mark.parametrize("said", ["unknown", "asks_more"])
+def test_a_form_cleared_after_the_click_with_no_word_ends_at_once_and_is_not_sent_twice(said: str, tmp_path: Path) -> None:
+    browser = Fields(FILLED, CLEARED)
+    model = ScriptedModel(ready(), verdict(said))
+    outcome = run(model, browser, tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason) == ("unconfirmed", apply_module.FORM_EMPTIED)
+    assert browser.clicks() == ["#send"] and len(model.requests) == 2
+    assert "fields that were filled are empty" in model.requests[1]["messages"][1]["content"][0]["text"]
+
+
+def test_other_fields_after_the_click_are_a_next_step_and_not_a_cleared_form(tmp_path: Path) -> None:
+    browser = Fields(FILLED, [box("Notice", full=False), box("Salary", full=False)], then="Step 2")
+    model = ScriptedModel(ready(), MORE, give_up())
+    outcome = run(model, browser, tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason) == ("blocked", "other") and len(model.requests) == 3
+
+
+def test_a_cleared_form_that_the_page_refuses_in_words_is_filled_again(tmp_path: Path) -> None:
+    browser = Fields(FILLED, CLEARED)
+    model = Snapshots(ready(), verdict("rejected", "Try again later"), give_up())
+    outcome = run(model, browser, tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason) == ("refused", "refused_by_form") and "Try again later" in tool_answers_of(model)
+
+
+class Requests(ScriptedBrowser):
+    """A browser that lists the requests the page made since the click: those in `made`."""
+
+    def __init__(self, made: list[str], moves: str = "") -> None:
+        super().__init__({"#send": SUBMIT}, page={"url": "https://u/apply", "text": "the form"})
+        self.made, self.moves = made, moves
+
+    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
+        if name in ("browser_network_clear", "browser_network"):
+            self.calls.append((name, arguments or {}))
+            answer = {"last_id": 5, "dropped": 0} if name == "browser_network_clear" else {"entries": self.made, "dropped": 0}
+            return SimpleNamespace(isError=False, content=[SimpleNamespace(text=json.dumps(answer))])
+        if name == "browser_click" and self.moves:
+            self.page = {"url": self.moves, "text": "Working on it"}
+        return await super().call_tool(name, arguments)
+
+
+def test_a_click_after_which_the_page_sent_no_data_is_not_sent_and_the_model_is_told(tmp_path: Path) -> None:
+    browser = Requests([])
+    model = Snapshots(ready(), UNCHANGED, give_up())
+    outcome = run(model, browser, tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason) == ("blocked", apply_module.NOTHING_SENT)
+    assert "this click sent nothing" in tool_answers_of(model)
+    assert framed(browser, "browser_network")[0] == {"since_id": 5, "methods": ["POST", "PUT", "PATCH"], "max_entries": 1, "strip_query": True}
+    names = [name for name, _ in browser.calls]
+    assert names.index("browser_network_clear") < names.index("browser_click") < names.index("browser_network")
+
+
+@pytest.mark.parametrize(
+    ("made", "moves", "reason"),
+    [(["POST /apply"], "", "page_silent"), ([], "https://u/somewhere", "page_moved"), (["POST /apply"], "https://u/somewhere", "page_moved")],
+)
+def test_a_click_that_may_have_gone_is_unconfirmed_with_why(made: list[str], moves: str, reason: str, tmp_path: Path) -> None:
+    browser = Requests(made, moves)
+    # A page that went elsewhere and says nothing is read once more after the click.
+    outcome = run(ScriptedModel(ready(), *([UNCHANGED] * (2 if moves else 1)), sent(), UNCHANGED), browser, tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason) == ("unconfirmed", reason) and browser.clicks() == ["#send"]
+
+
+def test_the_second_silent_reading_in_a_row_ends_the_application(tmp_path: Path) -> None:
+    browser = ScriptedBrowser({"#send": SUBMIT, "#next": SUBMIT})
+    model = ScriptedModel(ready(), UNCHANGED, typed(), ready("#next"), UNCHANGED, ready())
+    outcome = run(model, browser, tmp_path / "proof.png")
+    assert outcome.status == "unconfirmed" and browser.clicks() == ["#send", "#next"] and len(model.steps) == 1
+
+
+def test_a_reading_in_which_the_page_says_something_starts_the_silent_count_again(tmp_path: Path) -> None:
+    model = ScriptedModel(ready(), UNCHANGED, typed(), ready(), MORE, typed(), ready(), UNCHANGED, give_up())
+    assert run(model, ScriptedBrowser({"#send": SUBMIT}), tmp_path / "proof.png").status == "unconfirmed"
+    assert not model.steps
+
+
+@pytest.mark.parametrize(
+    ("between", "clicks"),
+    [
+        ([tool_call("browser_take_screenshot")], 1),
+        ([tool_call("browser_type", selector="#name", text="Ada")], 2),
+    ],
+)
+def test_the_same_control_is_clicked_again_only_after_the_model_did_something_on_the_page(between: list[Any], clicks: int, tmp_path: Path) -> None:
+    browser = ScriptedBrowser({"#send": SUBMIT})
+    model = ScriptedModel(ready(), UNCHANGED, between, ready(), UNCHANGED)
+    outcome = run(model, browser, tmp_path / "proof.png", reading=frozenset({"browser_take_screenshot"}))
+    assert outcome.status == "unconfirmed" and browser.clicks() == ["#send"] * clicks
+
+
+def test_an_action_the_browser_refused_is_not_something_done_on_the_page(tmp_path: Path) -> None:
+    class Refuses(ScriptedBrowser):
+        async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
+            result = await super().call_tool(name, arguments)
+            result.isError = name == "browser_type"
+            return result
+
+    browser = Refuses({"#send": SUBMIT})
+    run(ScriptedModel(ready(), UNCHANGED, typed(), ready(), UNCHANGED), browser, tmp_path / "proof.png")
+    assert browser.clicks() == ["#send"]
+
+
+def test_another_control_is_clicked_with_nothing_done_between(tmp_path: Path) -> None:
+    browser = ScriptedBrowser({"#send": SUBMIT, "#next": SUBMIT})
+    run(ScriptedModel(ready(), UNCHANGED, ready("#next"), UNCHANGED), browser, tmp_path / "proof.png")
+    assert browser.clicks() == ["#send", "#next"]
+
+
+def test_the_tools_that_change_nothing_are_the_ones_the_server_marks_read_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class Marked(ScriptedServer):
+        async def list_tools(self) -> SimpleNamespace:
+            tool = SimpleNamespace(name="browser_take_screenshot", description="", inputSchema={}, annotations=SimpleNamespace(readOnlyHint=True))
+            return SimpleNamespace(tools=[tool])
+
+    server = Marked({"#send": SUBMIT})
+    scripted_server(monkeypatch, server)
+    model = ScriptedModel(ready(), UNCHANGED, [tool_call("browser_take_screenshot")], ready(), UNCHANGED)
+    asyncio.run(apply_to_job(model, "m", JOB, "cv", "answers", tmp_path / "cv.pdf", tmp_path, tmp_path / "profile"))  # type: ignore[arg-type]
+    assert server.clicks() == ["#send"] and not model.ran_out
+
+
+@pytest.mark.parametrize(
+    ("clicked", "blocked_by", "status", "reason"),
+    [
+        ("unconfirmed", "captcha", "blocked", "captcha"),
+        ("unconfirmed", "missing_info", "blocked", "missing_info"),
+        ("unconfirmed", apply_module.MAILBOX_SIGNED_OUT, "unconfirmed", "page_silent"),
+        ("unconfirmed", "login", "unconfirmed", "page_silent"),
+        ("unconfirmed", "closed", "unconfirmed", "page_silent"),
+        ("unconfirmed", apply_module.NO_CODE_REASON, "unconfirmed", "page_silent"),
+        ("unconfirmed", "broken_page", "unconfirmed", "page_silent"),
+        ("unconfirmed", apply_module.STUCK, "unconfirmed", "page_silent"),
+        ("unconfirmed", "other", "unconfirmed", "page_silent"),
+        ("refused", "other", "refused", "page_silent"),
+        ("refused", "broken_page", "blocked", "broken_page"),
+        (None, "none", "blocked", "other"),
+    ],
+)
+def test_the_models_last_word_takes_back_an_unconfirmed_click_only_for_what_the_page_still_waits_for(
+    clicked: str | None, blocked_by: str, status: str, reason: str
+) -> None:
+    last = None if clicked is None else Outcome(clicked, "clicked", reason="page_silent")
+    ended = apply_module._ended(Report("blocked", "stopped", blocked_by=blocked_by, steps=4), last)
+    assert (ended.status, ended.reason, ended.steps) == (status, reason, 4)
+
+
+def test_an_error_after_a_click_that_may_have_gone_is_told_as_not_confirmed(tmp_path: Path) -> None:
+    model = ScriptedModel(ready(), UNCHANGED, RuntimeError("the model service broke"))
+    outcome = run(model, ScriptedBrowser({"#send": SUBMIT}), tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason) == ("unconfirmed", apply_module.PAGE_SILENT)
+
+
+@pytest.mark.parametrize("steps", [[], [ready(), UNCHANGED]])
+def test_an_error_with_nothing_that_may_have_gone_is_raised(steps: list[Any], tmp_path: Path) -> None:
+    # Before any click, and after a control that was never clicked.
+    model = ScriptedModel(*steps, RuntimeError("the model service broke"))
+    with pytest.raises(RuntimeError, match="broke"):
+        run(model, ClickNeverLands({"#send": SUBMIT}), tmp_path / "proof.png")
 
 
 @pytest.mark.parametrize(
@@ -1382,10 +1618,9 @@ def test_a_form_the_page_refuses_and_the_model_then_blocks_for_missing_info_keep
     assert (outcome.reason, outcome.missing) == ("missing_info", "third_person")
 
 
-def test_a_page_that_moved_on_is_never_taken_for_a_refusal_and_never_sent_again(tmp_path: Path) -> None:
-    # Invalid boxes are still in the old form, but the page went elsewhere: that is "not confirmed", and no second turn.
+def test_a_page_that_moved_on_is_never_taken_for_a_refusal(tmp_path: Path) -> None:
+    # Refused boxes are still in the old form, but the page went elsewhere: that is "not confirmed".
     browser = HoldsBack(NAME_WANTED)
-    browser.page = {"url": "https://u/apply", "text": "the form"}
 
     async def moves(name: str, arguments: dict[str, Any] | None = None) -> Any:
         result = await HoldsBack.call_tool(browser, name, arguments)
@@ -1394,8 +1629,174 @@ def test_a_page_that_moved_on_is_never_taken_for_a_refusal_and_never_sent_again(
         return result
 
     browser.call_tool = moves  # type: ignore[method-assign]
-    outcome = run(ScriptedModel(ready(), UNCHANGED), browser, tmp_path / "proof.png")
-    assert outcome.status == "unconfirmed" and browser.clicks() == ["#send"]
+    outcome = run(ScriptedModel(ready(), UNCHANGED, UNCHANGED, sent(), UNCHANGED), browser, tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason) == ("unconfirmed", apply_module.PAGE_MOVED) and browser.clicks() == ["#send"]
+
+
+class SecondClick(ScriptedBrowser):
+    """The page takes the first click and says nothing. The next one is never made (`never`), or makes the page send nothing."""
+
+    def __init__(self, never: bool) -> None:
+        super().__init__({"#send": SUBMIT, "#other": SUBMIT}, page={"url": "https://u/apply", "text": "the form"})
+        self.never = never
+
+    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
+        if name in ("browser_network_clear", "browser_network"):
+            self.calls.append((name, arguments or {}))
+            made = ["POST /apply"] if len(self.clicks()) < 2 else []
+            answer = {"last_id": 5, "dropped": 0} if name == "browser_network_clear" else {"entries": made, "dropped": 0}
+            return SimpleNamespace(isError=False, content=[SimpleNamespace(text=json.dumps(answer))])
+        result = await super().call_tool(name, arguments)
+        if name == "browser_click" and self.never and len(self.clicks()) == 2:
+            return SimpleNamespace(isError=True, content=[SimpleNamespace(text="'#other' not actionable in 15s")])
+        return result
+
+
+@pytest.mark.parametrize("never", [True, False])
+def test_a_click_that_never_happened_or_sent_nothing_does_not_clear_an_earlier_one_that_may_have_gone(never: bool, tmp_path: Path) -> None:
+    browser = SecondClick(never)
+    outcome = run(ScriptedModel(ready(), UNCHANGED, ready("#other"), UNCHANGED), browser, tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason) == ("unconfirmed", apply_module.PAGE_SILENT)
+    assert browser.clicks() == ["#send", "#other"]
+
+
+def judged(model: ScriptedModel) -> list[str]:
+    """The text of each request made to the verifying model."""
+    return [request["messages"][1]["content"][0]["text"] for request in model.requests if "response_format" in request]
+
+
+def test_the_verifying_model_is_told_of_an_earlier_click_that_may_have_sent_the_application(tmp_path: Path) -> None:
+    model = ScriptedModel(ready(), UNCHANGED, typed(), ready(), UNCHANGED)
+    run(model, ScriptedBrowser({"#send": SUBMIT}), tmp_path / "proof.png")
+    first, second = judged(model)
+    known = "An earlier click may have sent the application."
+    assert known not in first and known in second
+
+
+REJECTED = verdict("rejected", "Phone is not valid")
+
+
+def test_three_refusals_in_a_row_end_the_application(tmp_path: Path) -> None:
+    browser = ScriptedBrowser({"#send": SUBMIT})
+    model = ScriptedModel(ready(), REJECTED, ready(), REJECTED, ready(), REJECTED, ready())
+    outcome = run(model, browser, tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason) == ("refused", "refused_by_form")
+    assert browser.clicks() == ["#send"] * 3 and len(model.steps) == 1
+
+
+def test_a_page_that_asks_for_more_starts_the_count_of_refusals_again(tmp_path: Path) -> None:
+    browser = ScriptedBrowser({"#send": SUBMIT})
+    model = ScriptedModel(ready(), REJECTED, ready(), REJECTED, ready(), MORE, ready(), REJECTED, ready(), REJECTED, give_up())
+    run(model, browser, tmp_path / "proof.png")
+    assert browser.clicks() == ["#send"] * 5 and not model.steps
+
+
+def test_sent_on_a_page_unchanged_since_the_last_reading_asks_the_verifying_model_once(tmp_path: Path) -> None:
+    model = ScriptedModel(ready(), UNCHANGED, sent(), UNCHANGED, UNCHANGED)
+    run(model, ScriptedBrowser({"#send": SUBMIT}), tmp_path / "proof.png")
+    assert len(judged(model)) == 2
+
+
+MAIL = "https://mail.google.com/mail/u/0/"
+TWO_VISITS = (go(MAIL), go("https://u/apply"), go(MAIL), go("https://u/apply"))
+
+
+def test_sent_does_not_give_the_mailbox_visits_back(tmp_path: Path) -> None:
+    browser = ScriptedBrowser({"#send": SUBMIT}, page={"url": "https://u/apply", "text": "the form"})
+    outcome = run(ScriptedModel(*TWO_VISITS, sent(), UNCHANGED, go(MAIL), give_up()), browser, tmp_path / "proof.png")
+    assert (outcome.status, outcome.reason) == ("blocked", apply_module.NO_CODE_REASON) and mailbox_pages(browser) == 2
+
+
+def test_a_click_gives_the_mailbox_visits_back(tmp_path: Path) -> None:
+    browser = ScriptedBrowser({"#send": SUBMIT}, page={"url": "https://u/apply", "text": "the form"})
+    run(ScriptedModel(*TWO_VISITS, ready(), UNCHANGED, go(MAIL), give_up()), browser, tmp_path / "proof.png")
+    assert mailbox_pages(browser) == 3
+
+
+def test_an_error_of_the_ai_service_after_a_click_keeps_the_account_made_and_the_steps(tmp_path: Path) -> None:
+    first = [tool_call("finish_form", status="ready", summary="filled", submit_selector="#send", made_account=True)]
+    model = ScriptedModel(typed(), first, UNCHANGED, slow_down(status=402))
+    outcome = run(model, ScriptedBrowser({"#send": SUBMIT}), tmp_path / "proof.png")
+    assert (outcome.status, outcome.made_account, outcome.steps) == ("unconfirmed", True, 2)
+
+
+class WontClose(ScriptedServer):
+    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
+        if name == "browser_close":
+            raise ConnectionError("the server went away")
+        return await super().call_tool(name, arguments)
+
+
+def test_a_browser_that_fails_to_close_changes_no_outcome(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    scripted_server(monkeypatch, WontClose({"#send": SUBMIT}))
+    outcome = asyncio.run(apply_to_job(ScriptedModel(ready(), VERIFIED), "m", JOB, "cv", "answers", tmp_path / "cv.pdf", tmp_path, tmp_path / "profile"))  # type: ignore[arg-type]
+    assert outcome.status == "submitted"
+
+
+def test_a_browser_that_fails_to_close_does_not_lose_where_the_sign_in_ended(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    scripted_server(monkeypatch, WontClose(page={"url": "", "text": ""}))
+
+    async def wait() -> None:
+        return None
+
+    assert asyncio.run(sign_in(tmp_path / "browser-profile", tmp_path, wait, MAIL)) == MAIL
+
+
+def server_that(monkeypatch: pytest.MonkeyPatch, grouped: bool, ends_badly: bool) -> None:
+    """A browser server for _server: its errors come out wrapped in a group when `grouped`; when `ends_badly`, ending it fails."""
+
+    @asynccontextmanager
+    async def client(*_a: Any, **_o: Any) -> AsyncIterator[tuple[None, None]]:
+        try:
+            yield None, None
+        except Exception as error:
+            if grouped:
+                raise ExceptionGroup("tasks", [error]) from error
+            raise
+        if ends_badly:
+            broken = ConnectionError("broke while ending")
+            raise ExceptionGroup("tasks", [broken]) if grouped else broken
+
+    monkeypatch.setattr(apply_module, "stdio_client", client)
+    monkeypatch.setattr(apply_module, "ClientSession", lambda *_a: _Started())
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_an_error_while_the_server_ends_after_the_work_is_over_is_not_raised(grouped: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    server_that(monkeypatch, grouped, ends_badly=True)
+
+    async def work() -> str:
+        async with apply_module._server(tmp_path, tmp_path):
+            return "done"
+
+    assert asyncio.run(work()) == "done"
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_an_error_of_the_work_comes_out_of_the_server_as_itself(grouped: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    server_that(monkeypatch, grouped, ends_badly=False)
+
+    async def work() -> None:
+        async with apply_module._server(tmp_path, tmp_path):
+            raise ValueError("the real cause")
+
+    with pytest.raises(ValueError, match="the real cause"):
+        asyncio.run(work())
+
+
+@pytest.mark.parametrize(
+    "after",
+    [
+        tool_call("finish_form", call_id="b", status="ready", summary="again", submit_selector="#next"),
+        tool_call("browser_click", call_id="b", selector="#next"),
+    ],
+)
+def test_a_call_asked_in_the_same_turn_after_finish_form_is_not_done(after: Any, tmp_path: Path) -> None:
+    browser = ScriptedBrowser({"#send": SUBMIT, "#next": SUBMIT})
+    model = Snapshots([*ready(), after], UNCHANGED, give_up())
+    run(model, browser, tmp_path / "proof.png")
+    assert browser.clicks() == ["#send"]
+    assert tool_answers(model.seen[-1])[1] == apply_module.ASKED_TOO_SOON
 
 
 def served(text: str, typing: dict[str, Any] | None = None, error: bool = False) -> Any:

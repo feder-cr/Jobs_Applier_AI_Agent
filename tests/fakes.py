@@ -36,16 +36,20 @@ class _Message(SimpleNamespace):
 
 
 class ScriptedModel:
-    """chat.completions.create answers the next scripted step: a list of tool calls, or a text."""
+    """chat.completions.create answers the next scripted step: a list of tool calls, a text, or an error to raise."""
 
     def __init__(self, *steps: Any) -> None:
         self.steps = list(steps)
         self.requests: list[dict[str, Any]] = []
+        self.ran_out = False
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
     async def _create(self, **request: Any) -> SimpleNamespace:
         self.requests.append(request)
+        self.ran_out = self.ran_out or not self.steps
         step = self.steps.pop(0)
+        if isinstance(step, Exception):
+            raise step
         message = _Message(content=step, tool_calls=None) if isinstance(step, str) else _Message(content=None, tool_calls=step)
         return SimpleNamespace(choices=[SimpleNamespace(message=message)])
 
