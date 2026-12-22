@@ -192,13 +192,17 @@ def test_the_servers_way_of_driving_a_page_comes_after_the_rules_and_before_the_
     assert text.index(SYSTEM) < text.index("Try selectors first.") < text.index("About a site.")
 
 
-def test_the_rules_stop_for_three_missing_answers_only_and_work_out_the_usual_ones() -> None:
+def test_the_rules_give_a_true_answer_to_what_is_not_said_and_stop_only_for_a_field_that_has_none() -> None:
     rules = " ".join(SYSTEM.split())
-    blocking = rules[rules.index("Only three things are never guessed"):rules.index("Tick the boxes")]
-    for named in ("An identifying number, code or street address", "tax code", "passport", "a third person's details", "a reference's name",
-                  "a qualification, licence, clearance or past employer they do not claim", "else no, and stops nothing"):
+    truth = rules[rules.index("No fact about the candidate is made up"):rules.index("Tick the boxes")]
+    answered, blocking = truth.split("Only a required field with no true answer ends the form")
+    for named in ("With no street in the texts, the street line takes the city", 'they do not claim is no, or "None"',
+                  'A reference they do not name is "Available on request"', "is yes only where the texts say so, else no"):
+        assert named in answered
+    for named in ("national ID, tax code, passport", "a field that refuses the answers above", "blocked_by missing_info"):
         assert named in blocking
-    worked_out = rules[rules.index("Where they say nothing"):rules.index("Only three things")]
+    assert "street" not in blocking and "reference" not in blocking
+    worked_out = rules[rules.index("Where they say nothing"):rules.index("No fact about the candidate")]
     for usual in ("a salary", "notice", "start", "relocating", "how they heard of the job", "cover letter", "prefer not to say", "postal code"):
         assert usual in worked_out
     assert "Employers, titles, dates and degrees come from the CV as written" in rules
