@@ -4,11 +4,12 @@
     python pipeline/build.py --out work --only riley    # only these sources
 
 Scheduled every five hours in .github/workflows/jobs-database.yml, which publishes work/out to the Hugging Face dataset feder-cr/jobs. Each source is read into
-work/sources/<name>.parquet in the columns of COMMON. A source that fails is left out of that build's database and named in
-the manifest; publish.py refuses a database that lost too much of itself. Postings are the same posting when their links
-are the same after `posting_key` (src/aihawk/key.sql), and of those the row with the longest description is kept. The
-output is cut in chunks of CHUNK_ROWS complete postings, the newest first, which AIHawk downloads one after the other:
-every column it reads and nothing else, the posting's address being its key.
+work/sources/<name>.parquet in the columns of COMMON, by a process of its own that is stopped after SOURCE_SECONDS. A source
+that fails, or never ends, is left out of that build's database and named in the manifest; publish.py refuses a database that
+lost too much of itself. Postings are the same posting when their links are the same after `posting_key`
+(src/aihawk/key.sql), and of those the row with the longest description is kept. The output is cut in chunks of
+CHUNK_ROWS complete postings, the newest first, which AIHawk downloads one after the other: every column it reads and
+nothing else, the posting's address being its key.
 """
 
 from __future__ import annotations
@@ -55,6 +56,9 @@ CHUNK_LEVEL = 12
 CHUNK_THREADS = 4
 # The part number of the first `titles_N` chunk: the `jobs_N` ones count from 0.
 TITLES_PART = 1_000_000
+# How long one source may be read. The slowest healthy one takes 138 s; one that has no end would take the whole build's time,
+# and nothing inside its own process can be relied on to stop it: DuckDB notices an interrupt only once it has opened every file.
+SOURCE_SECONDS = 15 * 60
 # A posting older than this is not published. The owner chose 60 days on 2026-11-09 and 30 on 2026-11-13, when a measure of
 # 360 postings found no more of them closed at 30 to 60 days than at 3 to 15, so age is no reason to keep them: they are
 # only size. By the chunk list of the build of 2026-11-09, postings older than 30 days were 4.36 million of its 8.6 million
@@ -239,16 +243,35 @@ def _open_apply(_: Path) -> str:
     )  # fmt: skip
 
 
-def _dtunkelang(work: Path, board: str) -> str:
-    # Thousands of small files of one board's postings, under pipeline-spill/: fetched in one go, then read together.
-    from huggingface_hub import snapshot_download  # imported here: only the published build reads this source
+def _hf_snapshot(work: Path, name: str, dataset: str, allow: str, ignore: str | None = None) -> Path:
+    """A Hugging Face dataset's files that match, fetched in one go into the clones: many small files read one by one over
+    the network take far longer, and their requests get the build's later ones refused."""
+    from huggingface_hub import snapshot_download  # imported here: only the published build reads these sources
 
-    folder = work / "clones" / f"dtunkelang-{board}"
-    snapshot_download("dtunkelang/jobs-demo", repo_type="dataset", local_dir=str(folder), allow_patterns=[f"pipeline-spill/**/{board}-*.parquet"])
+    folder = work / "clones" / name
+    snapshot_download(dataset, repo_type="dataset", local_dir=str(folder), allow_patterns=[allow], ignore_patterns=ignore)
+    return folder
+
+
+def _dtunkelang(work: Path, board: str) -> str:
+    # Thousands of small files of one board's postings, under pipeline-spill/.
+    folder = _hf_snapshot(work, f"dtunkelang-{board}", "dtunkelang/jobs-demo", f"pipeline-spill/**/{board}-*.parquet")
     pattern = (folder / "pipeline-spill" / "**" / f"{board}-*.parquet").as_posix()
     return select(
         f"read_parquet('{pattern}', union_by_name=true)", url="apply_url", company="source_slug", ats=f"'{board}'",
         location="array_to_string(locations, '; ')", description="description_html", posted_at="posted_at",
+    )  # fmt: skip
+
+
+def _shifat(work: Path) -> str:
+    # Taken for its national job boards. The shards whose source ends in _careers are single companies' pages, and nearly
+    # all of its files: tens of thousands, more at every export, too many to read in a build.
+    folder = _hf_snapshot(work, "shifat", "Shifat2110724169/job-market-intel-corpus", "shards/*", "shards/source=*_careers/*")
+    pattern = (folder / "shards" / "**" / "*.parquet").as_posix()
+    return select(
+        f"read_parquet('{pattern}', union_by_name=true)", url="coalesce(job_url, application_url)", title="title_original",
+        company="company_name", location="coalesce(location_raw, city_name, country_name)", description="description_clean",
+        posted_at="posting_date",
     )  # fmt: skip
 
 
@@ -443,11 +466,7 @@ SOURCES = (
     Source("landed", "https://github.com/landedjobs/awesome-ai-native-jobs", "MIT", _landed),
     # Added on 2026-11-08 from Hugging Face, each dataset updated at least a few times a fortnight: see docs/data-sources.md.
     Source("open-apply", "https://huggingface.co/datasets/edwarddgao/open-apply-jobs", "MIT", _open_apply),
-    Source("shifat", "https://huggingface.co/datasets/Shifat2110724169/job-market-intel-corpus", "CC-BY-4.0", lambda _: select(
-        f"read_parquet({_hf_files('Shifat2110724169/job-market-intel-corpus', 'shards/')!r}, union_by_name=true)",
-        url="coalesce(job_url, application_url)", title="title_original", company="company_name",
-        location="coalesce(location_raw, city_name, country_name)", description="description_clean", posted_at="posting_date",
-    )),
+    Source("shifat", "https://huggingface.co/datasets/Shifat2110724169/job-market-intel-corpus", "CC-BY-4.0", _shifat),
     Source("dtunkelang-paylocity", "https://huggingface.co/datasets/dtunkelang/jobs-demo", "CC-BY-4.0", lambda work: _dtunkelang(work, "paylocity")),
     Source("dtunkelang-adp", "https://huggingface.co/datasets/dtunkelang/jobs-demo", "CC-BY-4.0", lambda work: _dtunkelang(work, "adp")),
     Source("nexus", "https://huggingface.co/datasets/Yash514311/nexus-jobs", "MIT (tag, no card)", _nexus),
@@ -641,7 +660,7 @@ def board_check(cache: SourceCache | None, work: Path) -> Callable[[list[tuple[s
     return sent_on
 
 
-def read_all(connection: duckdb.DuckDBPyConnection, chosen: list[Source], work: Path, cache: SourceCache | None) -> list[dict]:
+def read_all(chosen: list[Source], work: Path, cache: SourceCache | None) -> list[dict]:
     """Every chosen source into work/sources, each one taken from the cache when its version has not changed since the
     last build, and read from its home otherwise. The reports, in the sources' order."""
     reports, fresh = [], []
@@ -653,13 +672,44 @@ def read_all(connection: duckdb.DuckDBPyConnection, chosen: list[Source], work: 
             reports.append({**kept, "reused": True, "seconds": round(time.monotonic() - started)})
             print(f"{source.name}: unchanged since the last build, {kept.get('rows')} rows taken from the cache", flush=True)
             continue
-        report = read_source(connection, source, work)
+        report = read_apart(source, work)
         reports.append(report)
         if cache and version and "error" not in report:
             fresh.append((source.name, version, report))
     if cache and fresh:
         cache.keep(fresh, work)
     return reports
+
+
+def _reader(source: Source, work: Path) -> list[str]:
+    """The command that reads one source: this script again."""
+    return [sys.executable, str(Path(__file__).resolve()), "--out", str(work), "--read", source.name]
+
+
+def _told(source: Source, work: Path) -> Path:
+    """Where the process reading a source leaves its report."""
+    return work / "tmp" / f"{source.name}.json"
+
+
+def read_apart(source: Source, work: Path) -> dict[str, object]:
+    """One source read by a process of its own, which can be stopped whatever it is doing. One still being read after
+    SOURCE_SECONDS, or whose process dies, out of memory for one, is recorded as failed like any other."""
+    path, told = work / "sources" / f"{source.name}.parquet", _told(source, work)
+    # What an earlier build left in this work folder is not this one's.
+    path.unlink(missing_ok=True)
+    told.unlink(missing_ok=True)
+    try:
+        code = subprocess.run(_reader(source, work), check=False, timeout=SOURCE_SECONDS).returncode
+        error = f"the process reading it died with exit code {code}"
+    except subprocess.TimeoutExpired:
+        error = f"still being read after {SOURCE_SECONDS} s: stopped"
+    # A report is written once the source is read: a process stopped or dead after that has done its work.
+    if told.exists():
+        return json.loads(told.read_text(encoding="utf-8"))
+    # Half a file would be merged as a whole one.
+    path.unlink(missing_ok=True)
+    print(f"{source.name}: FAILED: {error}", file=sys.stderr, flush=True)
+    return {"name": source.name, "home": source.home, "license": source.license, "error": error}
 
 
 def read_source(connection: duckdb.DuckDBPyConnection, source: Source, work: Path) -> dict[str, object]:
@@ -881,22 +931,28 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("work"))
     parser.add_argument("--only", nargs="*", help="Read only these sources.")
     parser.add_argument("--reuse", action="store_true", help="Keep a source already read in this work folder.")
+    parser.add_argument("--read", help=argparse.SUPPRESS)  # read this one source and leave its report: see read_apart
     arguments = parser.parse_args()
 
     work: Path = arguments.out.resolve()
     (work / "sources").mkdir(parents=True, exist_ok=True)
     (work / "tmp").mkdir(exist_ok=True)
-    connection = connect(work)
+    if arguments.read:
+        source = next(source for source in SOURCES if source.name == arguments.read)
+        report = read_source(connect(work), source, work)
+        _told(source, work).write_text(json.dumps(report), encoding="utf-8")
+        return
     started = time.monotonic()
     chosen = [source for source in SOURCES if not arguments.only or source.name in arguments.only]
     if arguments.reuse:
         kept = [source for source in chosen if (work / "sources" / f"{source.name}.parquet").exists()]
         reports = [{"name": source.name, "home": source.home, "license": source.license, "reused": True} for source in kept]
-        reports += read_all(connection, [source for source in chosen if source not in kept], work, None)
+        reports += read_all([source for source in chosen if source not in kept], work, None)
     cache = None if arguments.reuse else SourceCache.open()
     if not arguments.reuse:
-        reports = read_all(connection, chosen, work, cache)
+        reports = read_all(chosen, work, cache)
     _clean_up(work)
+    connection = connect(work)
     dated = seen_dates(connection)
     counts = merge(connection, work, board_check(cache, work), backdate=not dated)
     out = work / "out"
