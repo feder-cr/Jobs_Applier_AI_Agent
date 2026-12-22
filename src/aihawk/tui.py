@@ -24,6 +24,7 @@ from aihawk.config import KEY_ENV, KEY_URL, ConfigError
 from aihawk.database import DatabaseError
 from aihawk.library import LibraryError, Stopped
 from aihawk.llm import account_problem, error_name, explain, not_answering, refused
+from aihawk.profile import ResumeNotFound, resume_file
 from aihawk.readiness import browser_blockers
 from aihawk.scoring import NotAnswering
 from aihawk.screens import WIDE_ENOUGH, Choice, Confirm, JobDetails, Rows, Said, SendBatch, SentList, Settings, SignIn, StopSending, TextPrompt, clipped
@@ -495,21 +496,16 @@ class AIHawk(App[None]):
             self.key_problem = KEY_REFUSED
 
     async def read_resume(self) -> bool:
-        """The resume given on the command line or asked for, until it is a file, and read; False when the person has none for now."""
+        """The resume given on the command line or asked for, and read; False when the person has none for now."""
         telemetry = self.session.telemetry
         path = self.resume
         if path is None:
             telemetry.step("resume_asked")
-        while path is None:
             path = await self.resume_prompt()
             if path is None:
                 telemetry.step("resume_missing")
                 self.say(NO_RESUME, again=True)
                 return False
-            if not path.is_file():
-                telemetry.step("resume_not_found")
-                self.say("No file at that path.")
-                path = None
         self.resume = None
         self.say("Reading your resume: about half a minute…", again=True)
         try:
@@ -537,23 +533,23 @@ class AIHawk(App[None]):
         return await self.push_screen_wait(TextPrompt(KEY_QUESTION, placeholder="sk-orca-...", password=True, hint=KEY_HINT, problem=problem, link=KEY_URL))
 
     async def resume_prompt(self) -> Path | None:
-        """The file the person names, as a path; None when they name none."""
+        """The file the person names; None when they name none."""
+        found: list[Path] = []
+
         def missing(answer: str) -> str | None:
             # In the dialog, which stays open, so that the person sees it: the log is behind it.
-            if answer and not self.as_path(answer).is_file():
-                self.session.telemetry.step("resume_not_found")
-                return "No file at that path."
+            if answer:
+                try:
+                    found.append(resume_file(answer))
+                except ResumeNotFound as error:
+                    self.session.telemetry.step("resume_not_found")
+                    return str(error)
             return None
 
         answer = await self.push_screen_wait(
             TextPrompt(RESUME_QUESTION, placeholder=RESUME_PLACEHOLDER, hint=RESUME_HINT, check=missing, value=str(self.remembered) if self.remembered else None)
         )
-        return self.as_path(answer) if answer else None
-
-    @staticmethod
-    def as_path(answer: str) -> Path:
-        """The file an answer names: a file dragged into the window comes with quotes round its path."""
-        return Path(answer.strip("\"' ")).expanduser()
+        return found[-1] if answer else None
 
     async def score(self) -> None:
         """Pages, PAGE jobs each, up to the one after the page shown, and a round of scored jobs no page holds yet in

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 import threading
 import webbrowser
 from collections.abc import AsyncIterator
@@ -32,6 +33,7 @@ from textual.widgets import DataTable, Input, RichLog, Static
 
 import aihawk.tui as tui_module
 from aihawk import apply as apply_module
+from aihawk import profile as profile_module
 from aihawk import session as session_module
 from aihawk import telemetry
 from aihawk.apply import Outcome
@@ -40,7 +42,7 @@ from aihawk.config import Config, ConfigError, load_config
 from aihawk.database import Job
 from aihawk.library import Library
 from aihawk.llm import cause, error_name, explain, known, refused
-from aihawk.profile import import_answers_file, install_resume, read_resume
+from aihawk.profile import ResumeNotFound, import_answers_file, install_resume, read_resume, resume_file
 from aihawk.screens import Choice, Confirm, JobDetails, Said, SendBatch, SentDetails, SentList, Settings, SignIn, StopSending, TextPrompt
 from aihawk.session import Session
 from aihawk.store import MAIL_PROVIDER, Proof, Store, Stored
@@ -730,6 +732,91 @@ def test_each_problem_with_a_resume_file_has_its_own_name_in_what_the_makers_are
         with pytest.raises(ConfigError) as caught:
             read_resume(path)
         assert error_name(caught.value) == name, path.name
+
+
+NO_FILE = "There is no file at that path. Drag the file into this window: its path is written for you."
+
+
+@pytest.mark.parametrize(("name", "written"), [
+    pytest.param("My CV.pdf", lambda file: f"  '{file}' ", id="quoted"),
+    pytest.param("My CV.pdf", lambda file: f"{file} ", id="a-space-at-the-end"),
+    pytest.param("My CV.pdf", lambda file: f'"{file}', id="a-quote-with-no-partner"),
+    pytest.param("My CV.pdf", lambda file: f"\u202a{file}", id="invisible-mark-from-properties"),
+    pytest.param("My CV.pdf", lambda file: str(file).replace("My CV", "My\xa0CV"), id="no-break-space-typed"),
+    pytest.param("My\xa0CV.pdf", str, id="no-break-space-in-the-name"),
+    pytest.param("My CV.pdf", lambda file: f"& '{file}'", id="powershell-call"),
+    pytest.param("Ada's CV.pdf", lambda file: "& '" + str(file).replace("'", "''") + "'", id="powershell-doubled-quote"),
+    pytest.param("My CV.pdf", lambda file: file.as_uri(), id="file-address"),
+    pytest.param("My CV.pdf", lambda file: "~/My CV.pdf", id="home"),
+    pytest.param("My CV.pdf", lambda file: str(file.with_suffix("")), id="ending-hidden"),
+    pytest.param("My CV.pdf", lambda file: str(file.with_name("my cv")), id="ending-hidden-other-case"),
+])
+def test_a_resume_is_found_however_its_path_is_written(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, written: Any) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    file = tmp_path / name
+    file.write_text(CV_TEXT, encoding="utf-8")
+    found = resume_file(written(file))
+    # Its ending too: Windows finds a file with a space after its name, and ".pdf " would be read as plain text.
+    assert found == file and found.suffix == file.suffix
+
+
+@pytest.mark.parametrize(("name", "written"), [
+    pytest.param("My Resume (1).pdf", r"My\ Resume\ \(1\).pdf", id="backslashes"),
+    pytest.param("Ada's CV.pdf", r"'Ada'\''s CV.pdf'", id="quote-inside-quotes"),
+])
+def test_a_shells_escapes_are_undone_off_windows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, written: str) -> None:
+    monkeypatch.setattr(profile_module, "PLATFORM", "darwin")
+    # Relative, so that no separator of this computer's own is taken for an escape.
+    monkeypatch.chdir(tmp_path)
+    Path(name).write_text(CV_TEXT, encoding="utf-8")
+    assert resume_file(written) == Path(name)
+
+
+def test_a_file_address_that_names_this_computer_is_read_off_windows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Python 3.14 refuses a computer's name in a file address on macOS and Linux, and some file managers write it.
+    monkeypatch.setattr(profile_module, "PLATFORM", "linux")
+    asked: list[str] = []
+    file = tmp_path / "My CV.pdf"
+    file.write_text(CV_TEXT, encoding="utf-8")
+    monkeypatch.setattr(profile_module, "url2pathname", lambda path: asked.append(path) or str(file))
+    assert resume_file("file://adas-laptop/home/ada/My%20CV.pdf") == file
+    assert set(asked) == {"/home/ada/My%20CV.pdf"}
+
+
+def test_on_windows_a_backslash_is_never_an_escape(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(profile_module, "PLATFORM", "win32")
+    monkeypatch.chdir(tmp_path)
+    Path("My CV.pdf").write_text(CV_TEXT, encoding="utf-8")
+    with pytest.raises(ResumeNotFound):
+        resume_file(r"My\ CV.pdf")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a name cannot hold a backslash on Windows")
+def test_the_file_as_written_wins_over_any_other_reading(tmp_path: Path) -> None:
+    for name in (r"My\ CV.pdf", "My CV.pdf"):
+        (tmp_path / name).write_text(CV_TEXT, encoding="utf-8")
+    assert resume_file(str(tmp_path / r"My\ CV.pdf")) == tmp_path / r"My\ CV.pdf"
+
+
+def test_a_folder_given_for_a_resume_is_said_to_be_one(tmp_path: Path) -> None:
+    with pytest.raises(ResumeNotFound, match="^That is a folder"):
+        resume_file(str(tmp_path))
+
+
+def test_two_files_of_one_name_are_not_guessed_between(tmp_path: Path) -> None:
+    for name in ("cv.pdf", "cv.docx", "cv.png"):
+        (tmp_path / name).write_bytes(b"x")
+    with pytest.raises(ResumeNotFound, match=r"several files with that name: cv\.docx, cv\.pdf\. Add the ending"):
+        resume_file(str(tmp_path / "cv"))
+
+
+@pytest.mark.parametrize("answer", ["nothing.pdf", "x" * 5000, "~nobody-at-all/cv.pdf", "Ada's"])
+def test_an_answer_that_names_no_file_says_what_to_do(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, answer: str) -> None:
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ResumeNotFound) as caught:
+        resume_file(answer)
+    assert str(caught.value) == NO_FILE
 
 
 def test_a_new_resume_never_invents_a_contact_detail(home: Path, resume: Path) -> None:
@@ -2325,7 +2412,7 @@ def test_the_resume_prompt_says_a_wrong_path_inside_itself_and_stays_open(home: 
             await pilot.press("enter")
             await pilot.pause(0.1)
             assert isinstance(app.screen, TextPrompt)
-            assert str(app.screen.query_one("#problem", Static).content) == "No file at that path."
+            assert str(app.screen.query_one("#problem", Static).content) == NO_FILE
             assert app.screen.query_one("#problem").display
             # Typing again takes it away; a file dragged in comes with quotes.
             app.screen.query_one(Input).value = f'"{resume}"'
@@ -2460,12 +2547,12 @@ def hold_second_chunk(monkeypatch: pytest.MonkeyPatch) -> threading.Event:
     gate = threading.Event()
     fetch = Library._fetch
 
-    def slow(source: str, path: Path, read: Any = lambda count: None) -> None:
+    def slow(library: Library, source: str, path: Path, read: Any = lambda count: None) -> None:
         if path.name.startswith("titles_"):
             gate.wait(20)
-        fetch(source, path, read)
+        fetch(library, source, path, read)
 
-    monkeypatch.setattr(Library, "_fetch", staticmethod(slow))
+    monkeypatch.setattr(Library, "_fetch", slow)
     return gate
 
 
@@ -3460,7 +3547,7 @@ def test_a_file_that_is_not_a_document_or_not_a_file_is_not_remembered(home: Pat
             app.screen.query_one(Input).value = str(tmp_path / "nothing.pdf")
             await pilot.press("enter")
             await pilot.pause(0.2)
-            assert "No file at that path." in str(app.screen.query_one("#problem", Static).content) and app.remembered is None
+            assert NO_FILE in str(app.screen.query_one("#problem", Static).content) and app.remembered is None
             await pilot.press("escape")
 
     asyncio.run(run())

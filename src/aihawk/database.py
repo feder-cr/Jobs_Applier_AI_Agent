@@ -35,6 +35,19 @@ class DatabaseError(Exception):
     """The database cannot be read."""
 
 
+# A class for each cause: the usage counts carry the class's name and not the message.
+class JobListUnreachable(DatabaseError):
+    """The job list cannot be reached or read."""
+
+
+class NoJobTitles(DatabaseError):
+    """There are no job titles to search for."""
+
+
+class SavedJobsUnreadable(DatabaseError):
+    """The jobs on this computer cannot be read."""
+
+
 @dataclass(frozen=True)
 class Job:
     id: str
@@ -73,8 +86,8 @@ def load_manifest(location: str) -> dict[str, Any]:
         return json.loads(Path(location).read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as error:
         if isinstance(error, OSError) and location.startswith(("http://", "https://")):
-            raise DatabaseError(unreachable()) from error
-        raise DatabaseError(f"The job list at {location} cannot be read.") from error
+            raise JobListUnreachable(unreachable()) from error
+        raise JobListUnreachable(f"The job list at {location} cannot be read.") from error
 
 
 def _word_pattern(words: tuple[str, ...]) -> str:
@@ -210,7 +223,7 @@ def search(library: Library, filters: Filters, max_age_days: int, limit: int = R
     plan = _plan_of(filters)
     nodes = tuple(node for node in plan.nodes if node.forms)
     if not nodes:
-        raise DatabaseError("There are no job titles to search for yet. Press r and give your resume.")
+        raise NoJobTitles("There are no job titles to search for yet. Press r and give your resume.")
     mean = sum(node.weight for node in nodes) / len(nodes)
     if mean <= 0:
         raise DatabaseError("the plan weighs nothing: give a node a weight above 0")
@@ -228,23 +241,21 @@ def search(library: Library, filters: Filters, max_age_days: int, limit: int = R
         clauses.append(f"NOT {clause}")
         parameters += words
 
-    connection = duckdb.connect()
     try:
-        if not library.view(connection):
-            return []
-        (postings,) = connection.execute(f"SELECT count(*) FROM postings WHERE {' AND '.join(place_clauses)}", place_parameters).fetchone()
-        rows = [
-            _Posting(*row)
-            for row in connection.execute(
-                f"""SELECT coalesce(company, ''), title, coalesce(location, ''), url, posted_at, described
-                    FROM postings WHERE {' AND '.join(clauses)}""",
-                parameters,
-            ).fetchall()
-        ]
+        with library.postings() as connection:
+            if connection is None:
+                return []
+            (postings,) = connection.execute(f"SELECT count(*) FROM postings WHERE {' AND '.join(place_clauses)}", place_parameters).fetchone()
+            rows = [
+                _Posting(*row)
+                for row in connection.execute(
+                    f"""SELECT coalesce(company, ''), title, coalesce(location, ''), url, posted_at, described
+                        FROM postings WHERE {' AND '.join(clauses)}""",
+                    parameters,
+                ).fetchall()
+            ]
     except duckdb.Error as error:
-        raise DatabaseError("The jobs saved on this computer cannot be read. Start AIHawk again.") from error
-    finally:
-        connection.close()
+        raise SavedJobsUnreadable("The jobs saved on this computer cannot be read. Start AIHawk again.") from error
 
     rarities = _rarities(texts, patterns, [row.title for row in rows], postings)
     scored = []

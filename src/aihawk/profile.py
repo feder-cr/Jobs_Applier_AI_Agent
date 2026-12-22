@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import os
 import re
 import secrets
+import shlex
 import shutil
 import string
+import sys
+import unicodedata
 import zipfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 from xml.etree import ElementTree
 
 import yaml
@@ -24,6 +31,10 @@ PASSWORD_LENGTH = 20
 PASSWORD_SYMBOLS = "!@#$%&*-_=+?"
 # Beside the resume kept for the forms, the name its file had when the person gave it.
 CV_NAME_FILE = "cv-name.txt"
+# The endings a resume is looked for under when its name is given without one.
+RESUME_SUFFIXES = (".pdf", ".docx", ".doc", ".txt", ".md")
+# A constant, so that a test can read an answer as another system would.
+PLATFORM = sys.platform
 
 _WORD_TEXT = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
@@ -159,6 +170,67 @@ class ResumeUnreadable(ConfigError):
 
 class ResumeNoText(ConfigError):
     """The file opened and has no text to read: a scan."""
+
+
+def _unquoted(text: str) -> str:
+    quoted = len(text) > 1 and text[0] == text[-1] and text[0] in "\"'"
+    return text[1:-1].strip() if quoted else text
+
+
+def _readings(answer: str) -> Iterator[str]:
+    """What an answer may mean, the most literal first."""
+    yield answer.strip()
+    # Without the characters nobody sees, such as the one Windows puts before a path copied from a file's Properties.
+    seen = "".join(char for char in answer if unicodedata.category(char) != "Cf").strip()
+    # "& " is PowerShell's call operator, which VS Code's terminal writes before a dropped file.
+    for written in (seen, seen.removeprefix("& ").strip()):
+        bare = _unquoted(written)
+        yield bare
+        yield bare.replace("\xa0", " ")
+        if written.startswith("'"):
+            # PowerShell writes a quote inside single quotes twice.
+            yield bare.replace("''", "'")
+        if bare.startswith("file://"):
+            # The computer an address names is a shared folder's on Windows. Elsewhere it is this computer, by its own name.
+            address = urlsplit(bare)
+            shared = PLATFORM == "win32" and address.netloc not in ("", "localhost")
+            yield url2pathname(f"//{address.netloc}{address.path}" if shared else address.path)
+    # On Windows the backslash separates folders; elsewhere a terminal writes it before a space or a bracket.
+    if PLATFORM != "win32":
+        try:
+            words = shlex.split(seen)
+        except ValueError:
+            words = []
+        if len(words) == 1:
+            yield words[0]
+    # A quote with no partner, as a path copied in part has.
+    yield seen.strip("\"' ")
+
+
+def resume_file(answer: str) -> Path:
+    """The file an answer names, written as a terminal writes a dropped file or as a file manager shows it."""
+    # os.path, which answers False where Path raises: a name too long, a user nobody has.
+    paths = [Path(os.path.expanduser(reading)) for reading in _readings(answer) if reading]
+    for path in paths:
+        if os.path.isfile(path):
+            return path
+    # Windows and macOS hide a file's ending, so people type the name without it.
+    for path in paths:
+        try:
+            alike = sorted(
+                file for file in path.parent.iterdir()
+                if file.stem.casefold() == path.name.casefold() and file.suffix.lower() in RESUME_SUFFIXES and file.is_file()
+            )
+        except OSError:
+            continue
+        if len(alike) == 1:
+            return alike[0]
+        if alike:
+            names = ", ".join(file.name for file in alike)
+            raise ResumeNotFound(f"There are several files with that name: {names}. Add the ending, such as .pdf.")
+    if any(os.path.isdir(path) for path in paths):
+        raise ResumeNotFound("That is a folder. Add the file's name, or drag the file itself into this window.")
+    raise ResumeNotFound("There is no file at that path. Drag the file into this window: its path is written for you.")
 
 
 def read_resume(path: Path) -> str:

@@ -8,7 +8,11 @@ import io
 import json
 import socket
 import textwrap
+import threading
+import time
 import urllib.error
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
@@ -16,7 +20,18 @@ import duckdb
 import pytest
 
 from aihawk.config import Arc, ConfigError, Filters, Form, Node, Plan, load_config
-from aihawk.database import RECALL, UNDESCRIBED, DatabaseError, Job, load_manifest, rarity, search
+from aihawk.database import (
+    RECALL,
+    UNDESCRIBED,
+    DatabaseError,
+    Job,
+    JobListUnreachable,
+    NoJobTitles,
+    SavedJobsUnreadable,
+    load_manifest,
+    rarity,
+    search,
+)
 from aihawk.library import Library, LibraryError
 from aihawk.store import COLUMNS, Proof, Store, said, sent_word, write_applied
 from fakes import publish
@@ -270,12 +285,12 @@ def test_names_come_without_html_entities(tmp_path: Path) -> None:
 
 
 def test_search_needs_titles_and_says_so(tmp_path: Path) -> None:
-    with pytest.raises(DatabaseError, match="no job titles"):
+    with pytest.raises(NoJobTitles, match="^There are no job titles to search for yet. Press r and give your resume.$"):
         found(database(tmp_path), Filters(), 60, tmp_path)
 
 
 def test_a_database_that_cannot_be_read_says_so(tmp_path: Path) -> None:
-    with pytest.raises(DatabaseError, match="cannot be read"):
+    with pytest.raises(JobListUnreachable, match="The job list at .*none.json cannot be read"):
         load_manifest(str(tmp_path / "none.json"))
 
 
@@ -284,7 +299,7 @@ def test_a_database_that_cannot_be_reached_says_so_in_plain_words_and_keeps_the_
         raise urllib.error.URLError(socket.gaierror(11001, "getaddrinfo failed"))
 
     monkeypatch.setattr("urllib.request.urlopen", down)
-    with pytest.raises(DatabaseError) as raised:
+    with pytest.raises(JobListUnreachable) as raised:
         load_manifest("https://example.test/manifest.json")
     assert str(raised.value) == "Cannot reach the job list. Check your internet connection, then start AIHawk again."
     assert "getaddrinfo" not in str(raised.value) and isinstance(raised.value.__cause__, urllib.error.URLError)
@@ -503,11 +518,8 @@ def chunk(path: Path, rows: list[tuple[str, str, str | None]]) -> None:
 
 
 def titles_here(library: Library) -> dict[str, str]:
-    connection = duckdb.connect()
-    try:
-        return dict(connection.execute("SELECT url, title FROM postings").fetchall()) if library.view(connection) else {}
-    finally:
-        connection.close()
+    with library.postings() as connection:
+        return dict(connection.execute("SELECT url, title FROM postings").fetchall()) if connection else {}
 
 
 def test_the_chunks_come_one_by_one_and_a_search_reads_what_has_come(tmp_path: Path) -> None:
@@ -542,9 +554,8 @@ def test_the_deltas_after_the_build_here_bring_it_up_to_date_and_the_newest_acti
     (site / "d3.parquet").replace(site / "delta-b3.parquet")
     library.sync({**first, "build": "b3", "deltas": deltas}, "unused")
     assert titles_here(library) == {"https://a/1": "New title", "https://a/2": "Back again", "https://a/3": "Same", "https://a/4": "Added"}
-    connection = duckdb.connect()
-    library.view(connection)
-    assert dict(connection.execute("SELECT url, described FROM postings").fetchall())["https://a/4"] is False
+    with library.postings() as connection:
+        assert dict(connection.execute("SELECT url, described FROM postings").fetchall())["https://a/4"] is False
 
 
 def test_a_chain_that_cannot_be_followed_starts_over_from_the_newest_build(tmp_path: Path) -> None:
@@ -685,3 +696,159 @@ def test_a_download_stops_at_its_next_part_when_aihawk_closes(tmp_path: Path, mo
     with pytest.raises(Stopped):
         library.sync(manifest, "unused")
     assert not library.chunk_files() and not list((tmp_path / "here").rglob("*.part"))
+
+
+def test_saved_jobs_that_cannot_be_read_have_their_own_error(tmp_path: Path) -> None:
+    library = one_chunk_library(tmp_path)
+    library.chunk_files()[0].write_bytes(b"not parquet")
+    with pytest.raises(SavedJobsUnreadable, match="^The jobs saved on this computer cannot be read. Start AIHawk again.$") as raised:
+        search(library, Filters(include=("python",)), 60)
+    assert isinstance(raised.value, DatabaseError)
+
+
+def one_chunk_library(tmp_path: Path) -> Library:
+    """A library at build b0, holding posting 0."""
+    site = tmp_path / "site"
+    chunk(site / "b0" / "jobs_0.parquet", [("https://a/0", "Python 0", "x" * 300)])
+    library = Library(tmp_path / "here")
+    library.sync(at_build(tmp_path, 0), "unused")
+    return library
+
+
+def at_build(tmp_path: Path, number: int) -> dict[str, object]:
+    """The manifest of build `number`, one delta after the build before it, which adds the posting of that number."""
+    site = tmp_path / "site"
+    deltas = []
+    if number:
+        delta = site / f"delta-b{number:04}.parquet"
+        chunk(delta, [("add", f"https://a/{number}", f"Python {number}", "x" * 300)])
+        deltas.append({"build": f"b{number}", "after": f"b{number - 1}", "url": delta.as_posix()})
+    return {"build": f"b{number}", "base_url": (site / "b0").as_posix(), "deltas": deltas, "chunks": [{"name": "jobs_0.parquet", "rows": 1}]}
+
+
+def urls_found(library: Library) -> set[str]:
+    return {job.url for job in search(library, Filters(include=("python",)), 60)}
+
+
+def searching_while(library: Library, change: Callable[[], None], seconds: float, check: Callable[[], Callable[[set[str]], None]]) -> None:
+    """Searches again and again while `change` runs over and over in another thread. `check` is asked before each search for
+    what its answer must satisfy."""
+    stop = threading.Event()
+
+    def keep_changing() -> None:
+        while not stop.is_set():
+            change()
+
+    with ThreadPoolExecutor(1) as other:
+        writer = other.submit(keep_changing)
+        try:
+            end = time.monotonic() + seconds
+            while time.monotonic() < end and not writer.done():
+                holds = check()
+                holds(urls_found(library))
+        finally:
+            stop.set()
+        writer.result()
+
+
+def test_a_search_while_the_deltas_are_merged_finds_every_change_that_had_come(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import aihawk.library as library_module
+
+    monkeypatch.setattr(library_module, "DELTAS_APART", 1)
+    library = one_chunk_library(tmp_path)
+    come = [0]
+
+    def another_build() -> None:
+        number = come[-1] + 1
+        library.sync(at_build(tmp_path, number), "unused")
+        come.append(number)
+
+    def check() -> Callable[[set[str]], None]:
+        so_far = {f"https://a/{number}" for number in come}
+
+        def holds(found: set[str]) -> None:
+            assert so_far <= found, sorted(so_far - found)
+
+        return holds
+
+    searching_while(library, another_build, 1.5, check)
+
+
+def test_a_search_while_the_library_starts_over_never_fails(tmp_path: Path) -> None:
+    library = one_chunk_library(tmp_path)
+    first = at_build(tmp_path, 0)
+    builds = [0]
+
+    def start_over() -> None:
+        # No delta leads to this build, so everything here goes and comes again.
+        builds[0] += 1
+        library.sync({**first, "build": f"r{builds[0]}"}, "unused")
+
+    def holds(found: set[str]) -> None:
+        assert found in (set(), {"https://a/0"})
+
+    searching_while(library, start_over, 1.0, lambda: holds)
+
+
+@pytest.mark.parametrize(("interrupted", "after"), [("replace", 0), ("unlink", 0), ("unlink", 1)])
+def test_a_merge_cut_short_by_a_close_keeps_every_change(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, interrupted: str, after: int) -> None:
+    import aihawk.library as library_module
+
+    library = one_chunk_library(tmp_path)
+    for number in (1, 2, 3):
+        library.sync(at_build(tmp_path, number), "unused")
+    everything = {f"https://a/{number}" for number in range(4)}
+    assert urls_found(library) == everything
+    real = getattr(Path, interrupted)
+    done = []
+
+    def closing(path: Path, *args: object, **kwargs: object) -> object:
+        if path.parent == library.deltas:
+            if len(done) >= after:
+                raise KeyboardInterrupt
+            done.append(path)
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(library_module, "DELTAS_APART", 1)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, interrupted, closing)
+        with pytest.raises(KeyboardInterrupt):
+            library._merge_deltas()
+    assert urls_found(Library(library.folder)) == everything
+    # The next start merges over what was left.
+    library._merge_deltas()
+    assert urls_found(library) == everything
+
+
+def test_a_search_being_read_keeps_its_files_until_it_ends(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import aihawk.library as library_module
+
+    library = one_chunk_library(tmp_path)
+    for number in (1, 2):
+        library.sync(at_build(tmp_path, number), "unused")
+    monkeypatch.setattr(library_module, "DELTAS_APART", 1)
+    for change in (library._merge_deltas, lambda: library._start(at_build(tmp_path, 0), "unused")):
+        before = sorted(path for path in library.folder.rglob("*.parquet"))
+        writer = threading.Thread(target=change)
+        with library.postings() as connection:
+            writer.start()
+            writer.join(0.2)
+            assert writer.is_alive() and sorted(library.folder.rglob("*.parquet")) == before
+            assert connection.execute("SELECT count(*) FROM postings").fetchone() == (3,)
+        writer.join(10)
+        assert not writer.is_alive() and sorted(library.folder.rglob("*.parquet")) != before
+
+
+def test_two_searches_read_at_the_same_time(tmp_path: Path) -> None:
+    library = one_chunk_library(tmp_path)
+    inside = threading.Event()
+
+    def second() -> None:
+        with library.postings():
+            inside.set()
+
+    with library.postings():
+        reader = threading.Thread(target=second)
+        reader.start()
+        assert inside.wait(10)
+    reader.join()

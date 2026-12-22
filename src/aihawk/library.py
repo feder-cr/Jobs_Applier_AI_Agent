@@ -5,6 +5,9 @@ it runs. Nothing is read over the network once a chunk is here.
 A posting is its newest version: the one in the latest delta that names its address, else the one in the chunks; a
 delta's `drop` takes it away. The chunks can come before or after the deltas that change them, and the answer is the same,
 so the deltas are fetched first, being small, and the chunks after, one by one.
+
+Searches read the files in threads of their own while `sync` changes them in another: a file a search may have listed is
+removed or replaced only when no search is reading.
 """
 
 from __future__ import annotations
@@ -16,7 +19,8 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
@@ -63,11 +67,41 @@ class Library:
         # Set when AIHawk closes: a download in its thread stops at its next part, instead of going on for minutes after the
         # screen is gone.
         self.stopping = threading.Event()
+        self._changed = threading.Condition()
+        self._readers = 0
+        self._replacing_waits = False
         if (folder / STATE).is_file():
             try:
                 self.state = json.loads((folder / STATE).read_text(encoding="utf-8"))
             except ValueError:
                 self.state = {}
+
+    # Who may touch the files.
+
+    @contextmanager
+    def _reading(self) -> Iterator[None]:
+        """The files stay as they are until this ends. Any number read at once."""
+        with self._changed:
+            self._changed.wait_for(lambda: not self._replacing_waits)
+            self._readers += 1
+        try:
+            yield
+        finally:
+            with self._changed:
+                self._readers -= 1
+                self._changed.notify_all()
+
+    @contextmanager
+    def _replacing(self) -> Iterator[None]:
+        """For `sync` to remove or replace files: waits for the readers there are, and lets no new one in until it ends."""
+        with self._changed:
+            self._replacing_waits = True
+            try:
+                self._changed.wait_for(lambda: not self._readers)
+                yield
+            finally:
+                self._replacing_waits = False
+                self._changed.notify_all()
 
     # What is here.
 
@@ -115,9 +149,19 @@ class Library:
         needed = self.needed()
         return sum(int(chunk.get("bytes", 0)) for chunk in needed if chunk["name"] in have), sum(int(chunk.get("bytes", 0)) for chunk in needed)
 
-    def view(self, connection: duckdb.DuckDBPyConnection) -> bool:
-        """`postings`, in this connection: every posting here at its newest, with `described` saying whether it has a text.
-        False when nothing has come yet."""
+    @contextmanager
+    def postings(self) -> Iterator[duckdb.DuckDBPyConnection | None]:
+        """A connection with `postings` in it: every posting here at its newest, with `described` saying whether it has a
+        text. None when nothing has come yet. Its files stay until this ends, so every query goes inside. Never one inside
+        another: a change that waits for the first keeps the second out, and both would wait for ever."""
+        with self._reading():
+            connection = duckdb.connect()
+            try:
+                yield connection if self._view(connection) else None
+            finally:
+                connection.close()
+
+    def _view(self, connection: duckdb.DuckDBPyConnection) -> bool:
         chunks, deltas = self.chunk_files(), self.delta_files()
         if not chunks and not deltas:
             return False
@@ -142,14 +186,13 @@ class Library:
 
     def descriptions(self, urls: list[str]) -> list[str]:
         """The descriptions of these postings, in order; empty where there is none, or the posting is not here."""
-        connection = duckdb.connect()
-        try:
-            if not urls or not self.view(connection):
+        if not urls:
+            return []
+        with self.postings() as connection:
+            if connection is None:
                 return [""] * len(urls)
             marks = ", ".join("?" for _ in urls)
             found = dict(connection.execute(f"SELECT url, description FROM postings WHERE url IN ({marks})", urls).fetchall())
-        finally:
-            connection.close()
         return [found.get(url) or "" for url in urls]
 
     # Bringing it here.
@@ -226,11 +269,12 @@ class Library:
 
     def _merge_deltas(self) -> None:
         """Past DELTAS_APART, the deltas become one, each address at its newest action, under the newest one's name: what a
-        search reads is the same, and it reads one file."""
+        search reads is the same, and it reads one file. The merged file takes the newest one's place before the older ones
+        go, so what is on disk gives the same answer at every moment, also when AIHawk is closed half way."""
         deltas = self.delta_files()
         if len(deltas) <= DELTAS_APART:
             return
-        merged = deltas[-1].with_suffix(".merging")
+        merged = self.deltas / "delta.merging"
         connection = duckdb.connect()
         try:
             connection.execute(f"""
@@ -243,16 +287,18 @@ class Library:
             """)
         finally:
             connection.close()
-        for delta in deltas:
-            delta.unlink()
-        merged.replace(deltas[-1])
+        with self._replacing():
+            merged.replace(deltas[-1])
+            for delta in deltas[:-1]:
+                delta.unlink()
 
     def _start(self, manifest: dict[str, Any], base: str) -> None:
         """Everything here forgotten, and the manifest's build the one to download."""
-        shutil.rmtree(self.chunks, ignore_errors=True)
-        shutil.rmtree(self.deltas, ignore_errors=True)
-        self.state = {"build": manifest["build"], "at": manifest["build"], "base_url": base, "chunks": manifest["chunks"], "have": []}
-        self._save()
+        with self._replacing():
+            shutil.rmtree(self.chunks, ignore_errors=True)
+            shutil.rmtree(self.deltas, ignore_errors=True)
+            self.state = {"build": manifest["build"], "at": manifest["build"], "base_url": base, "chunks": manifest["chunks"], "have": []}
+            self._save()
 
     def _save(self) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -260,8 +306,7 @@ class Library:
         partial.write_text(json.dumps(self.state), encoding="utf-8")
         partial.replace(self.folder / STATE)
 
-    @staticmethod
-    def _fetch(source: str, path: Path, read: Callable[[int], None] = lambda count: None) -> None:
+    def _fetch(self, source: str, path: Path, read: Callable[[int], None] = lambda count: None) -> None:
         """A file into `path`, in one rename at the end: a search never reads half of one. `read` is told how many bytes
         each part of it was."""
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -284,4 +329,6 @@ class Library:
                 raise LibraryError("The disk is full. AIHawk needs about 2 GB free for the jobs. Free some space, then start AIHawk again.") from error
             status = error.code if isinstance(error, urllib.error.HTTPError) else 0
             raise LibraryError("Cannot download the jobs. Check your internet connection, then start AIHawk again.", status) from error
-        partial.replace(path)
+        # A new name is in no search's list. A delta is here already when AIHawk closed before noting it: a search may be on it.
+        with self._replacing() if path.exists() else nullcontext():
+            partial.replace(path)
