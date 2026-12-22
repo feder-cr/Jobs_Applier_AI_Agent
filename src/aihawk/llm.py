@@ -287,8 +287,11 @@ def make_client(config: Config) -> AsyncOpenAI:
     return AsyncOpenAI(base_url=DEFAULT_BASE_URL, api_key=key, max_retries=5, timeout=TIMEOUT)
 
 
-async def structured(client: AsyncOpenAI, model: str, system: str, user: str, name: str, schema: dict[str, Any]) -> dict[str, Any]:
-    """One answer that follows `schema`. A reply that is not that JSON raises: nothing is guessed from it."""
+async def structured(
+    client: AsyncOpenAI, model: str, system: str, user: str | list[dict[str, Any]], name: str, schema: dict[str, Any],
+) -> dict[str, Any]:
+    """One answer that follows `schema`. A reply that is not that JSON raises: nothing is guessed from it. `user` is a text, or the
+    parts of one when pictures go with it."""
     response, request_id = await chat(
         client,
         model=model,
