@@ -9,6 +9,7 @@ import httpx
 import pytest
 
 from aihawk import telemetry
+from aihawk.config import DRY_RUN_ENV
 
 
 class _Inline:
@@ -19,6 +20,13 @@ class _Inline:
 
     def start(self) -> None:
         self.target(*self.args)
+
+
+@pytest.fixture(autouse=True)
+def no_dry_run_from_the_shell(monkeypatch: pytest.MonkeyPatch) -> None:
+    """AIHAWK_DRY_RUN may be set in the shell that runs the tests, as docs/plugins.md says to try a plugin: it would make every
+    application of a test a trial. A test of the dry run sets it itself."""
+    monkeypatch.delenv(DRY_RUN_ENV, raising=False)
 
 
 @pytest.fixture(autouse=True)
