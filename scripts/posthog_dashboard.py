@@ -25,16 +25,11 @@ NAME = "AIHawk"
 
 
 def trends(event: str, *, math: str = "total", breakdown: str | None = None,
-           display: str = "ActionsLineGraph", date_from: str = "-30d", where: dict[str, Any] | None = None,
-           sums: tuple[str, ...] = ()) -> dict[str, Any]:
-    """A trends query over one event, as PostHog's insight API takes it: one series, or with `sums` one series summing
-    each of those properties."""
-    every = [{"kind": "EventsNode", "event": event, "name": name, "math": "sum", "math_property": name} for name in sums] or [
-        {"kind": "EventsNode", "event": event, "name": event, "math": math}
-    ]
+           display: str = "ActionsLineGraph", date_from: str = "-30d", where: dict[str, Any] | None = None) -> dict[str, Any]:
+    """A trends query over one event, as PostHog's insight API takes it."""
     source: dict[str, Any] = {
         "kind": "TrendsQuery",
-        "series": every,
+        "series": [{"kind": "EventsNode", "event": event, "name": event, "math": math}],
         "interval": "day",
         "dateRange": {"date_from": date_from},
         "trendsFilter": {"display": display},
@@ -47,10 +42,7 @@ def trends(event: str, *, math: str = "total", breakdown: str | None = None,
 
 
 CHARTS = [
-    ("Applications a day, by how they ended", trends("application", breakdown="outcome", display="ActionsBar")),
-    ("Why applications are blocked", trends("application", breakdown="reason", display="ActionsPie", date_from="-7d", where={"outcome": "blocked"})),
-    ("Applications by site and outcome", trends("application", breakdown="site", display="ActionsTable", date_from="-7d")),
-    ("Tokens a day, read and written, by forms model", trends("application", sums=("input_tokens", "output_tokens"), breakdown="forms_model", display="ActionsBar")),
+    ("Computers that had jobs scored", trends("jobs_scored", math="dau")),
     ("Computers that opened AIHawk", trends("app_started", math="dau")),
     ("Start steps people reach", trends("start_step", math="dau", breakdown="step", display="ActionsTable", date_from="-7d")),
     ("Closed before a search: at which step", trends("app_closed", math="dau", breakdown="last_step", display="ActionsPie", date_from="-7d", where={"searched": False})),

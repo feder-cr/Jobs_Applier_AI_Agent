@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import duckdb
 import pytest
 
+from aihawk.posting import posting_key
 from fakes import load_script
 
 build = load_script("pipeline", "build")
@@ -227,6 +228,18 @@ def test_the_links_host_names_the_vendor_before_a_sources_label(tmp_path: Path) 
     # LinkedIn's posting labelled "datastax" is LinkedIn's, and goes; "datastax" names no vendor.
     assert [vendor for (vendor,) in vendors] == ["greenhouse", None, "brassring", "linkedin"]
     assert build.merge(connection, tmp_path)["rows_out"] == 3
+
+
+def test_the_merge_and_the_app_know_a_posting_by_the_same_key() -> None:
+    urls = [
+        "https://jobs.example.com/12/apply?utm_source=x&id=4#top", "http://www.jobs.example.com/Careers/12/", "https://example.com/jobs?job=12",
+        "https://acme.wd5.myworkdayjobs.com/en-US/External/job/Berlin/Engineer_R-7/apply", "https://wd1.myworkdaysite.com/en-US/recruiting/acme/External/job/Berlin/Engineer_R-7",
+        "https://jobs.smartrecruiters.com/Acme/743999812345678-engineer?source=x", "https://api.smartrecruiters.com/v1/companies/acme/postings/743999812345678",
+        "https://job-boards.eu.greenhouse.io/acme/jobs/123?gh_src=x", "https://boards.greenhouse.io/acme/jobs/123",
+    ]  # fmt: skip
+    connection = duckdb.connect()
+    connection.execute(build.KEY_SQL.read_text(encoding="utf-8"))
+    assert [connection.execute("SELECT posting_key(?)", [url]).fetchone()[0] for url in urls] == [posting_key(url) for url in urls]
 
 
 def test_greenhouse_serves_one_posting_from_several_hosts(tmp_path: Path) -> None:
