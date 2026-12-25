@@ -3,6 +3,9 @@ contact_links:
   - name: Questions and ideas
     url: https://github.com/feder-cr/Jobs_Applier_AI_Agent/discussions
     about: Ask how AIHawk works, or talk over an idea before you build it.
+  - name: Your account or a payment
+    url: https://aihawk.example/terms
+    about: Write to help@aihawk.example about a charge, a refund, your data, or a posting that should not be listed. Do not put it in a public issue.
   - name: Security problem
     url: https://github.com/feder-cr/Jobs_Applier_AI_Agent/security/policy
     about: Report it privately. Do not open a public issue for it.

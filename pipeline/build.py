@@ -7,7 +7,7 @@ Scheduled every five hours in .github/workflows/jobs-database.yml, which publish
 work/sources/<name>.parquet in the columns of COMMON, by a process of its own that is stopped after SOURCE_SECONDS. A source
 that fails, or never ends, is left out of that build's database and named in the manifest; publish.py refuses a database that
 lost too much of itself. Postings are the same posting when their links are the same after `posting_key`
-(src/aihawk/key.sql), and of those the row with the longest description is kept. The output is cut in chunks of
+(pipeline/key.sql), and of those the row with the longest description is kept. The output is cut in chunks of
 CHUNK_ROWS complete postings, the newest first, which AIHawk downloads one after the other: every column it reads and
 nothing else, the posting's address being its key.
 """
@@ -91,7 +91,7 @@ COMMON = (
 
 # The posting's identity in its link: no scheme, no www, no tracking, no /apply step, in lower case.
 # The key a posting is known by, defined once for the build and for AIHawk, which stores every job under it.
-KEY_SQL = Path(__file__).resolve().parents[1] / "src" / "aihawk" / "key.sql"
+KEY_SQL = Path(__file__).resolve().with_name("key.sql")
 KEY = "posting_key(url)"
 
 # The country of a posting as ISO 3166's two letters, whatever a source writes: its name, in English or in its own language,
