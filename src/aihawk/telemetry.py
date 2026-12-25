@@ -8,34 +8,19 @@ same list:
   as `version`), the operating system, and the country the computer is set to (two letters, read from its own
   settings with no network; empty when they say none). Every event says 0.0.0.0 where PostHog would keep the IP address it came
   from, and asks it not to look up where that is, down to the city: the country is the only place that is known.
-- `start_step`: each step of a start, not only the first one (the key, asked, whether the sign-up page was opened, saved or left for later, whether its account has no credit or the free plan is too little, and what the person
-  did about it, the resume, the jobs' download, the first job on the screen, and the mail, asked about when a form needs a site's code; and, when
-  the browser cannot open on this computer, the name of each cause from readiness.py: `no_browser_here`, `no_display`,
-  `missing_libraries`, `profile_locked`, said at the start and again when the person presses a to send),
-  and the seconds since AIHawk opened;
-  an `error` is the error's name with the status and the service's code when it has them, so that a 402 and a 403 are told
-  apart. `app_closed`: the last step reached, whether a search ran, how long AIHawk was open.
-- `search`: how many jobs the search found, and how many of them were new to this computer.
-- `jobs_scored`: how many postings Jev read in a round, how many it answered for, how long the round took.
-- `application`: how it ended (submitted, unconfirmed, refused, blocked, failed), why in one word (`reason` also tells why an
-  application is not confirmed: page_silent, form_emptied, page_moved, page_unread; else a name from apply.py's
-  WHY_NOT_SENT, or the name of the error's class: a cause from readiness.py when the browser cannot open here (also `sandbox_blocked`, and `missing_libraries` for the packages, when the browser's server names it after a failed launch), `browser_did_not_open` and
-  `browser_not_ready` when it could not be opened for a cause not known, never the browser server's own words), the kind of site (the
-  plugin's name, or the vendor's name when the form's host is a known application site, else "other": never the host),
-  the models, the gateway, the steps, the seconds, and the tokens each model took in and gave out, with how many of those it
-  read from the gateway's cache (`cached_tokens`, and `cached` for each model). No price and no
-  currency: the owner turns tokens into money himself. When it ended blocked for `missing_info`: `missing`, the kind of
-  field that stopped the form, one of a fixed list in apply.py (street_address, id_number, third_person, qualification,
-  other): never the field's text, name or a value. When it ended blocked at `login`: `had_account`, whether the computer already
-  had an account made on that site before the try (so a sign-in that fails can be told from an account that cannot be made): a
-  yes or no, never the site or the email. When the run ended stuck, where it went round in circles: `stuck_by`
-  (the exact repeat of the same calls, the model's verdict, or idle: answers with no tool call), `stuck_turn`, and `stuck_calls`, how many times each tool's
-  name was called in its last twenty calls. Tool names only, the browser's own: never an argument, selector, value, answer,
-  address or anything a page said.
+- `start_step`: each step of a start, not only the first one (signing in, the resume, the details, what to look for, the
+  first job on the screen, a pack looked at and paid for, a ChatGPT plan signed in to or not), and the seconds since AIHawk opened; an `error` is the error's name, with
+  the API's code for it when it has one. Once the jobs are there it is the name alone: an application may be what was refused. `kind`
+  is the ending of a resume's file. `app_closed`: the last step reached, whether a search ran, how long AIHawk was open.
+- `search`: how many jobs a page of the search brought.
+- `jobs_scored`: how many postings the person's AI read for a page, how many it answered for, how long that took, and the model. For a
+  ChatGPT plan only that it was one: neither the model nor the account.
+
+Applications are not counted: not how many there are, nor how one ended, nor why.
 
 The owner's decisions: it cannot be turned off (2026-11-11), and this list is kept here, not in the README (2026-11-12).
-A dry run is not counted. The project
-key is PostHog's write-only key, made to be public: it can send events and read nothing.
+A dry run is not counted, and neither are the commands, which scripts and agents run. The project key is PostHog's write-only
+key, made to be public: it can send events and read nothing.
 """
 
 from __future__ import annotations
@@ -52,10 +37,9 @@ import urllib.request
 import uuid
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 from aihawk._build import BUILD
-from aihawk.config import DEFAULT_BASE_URL, dry_run
+from aihawk.config import dry_run
 
 PROJECT_KEY = "phc_pfK4un6Vf6wppby8tpzexsWcVmwXBUHFZpbUSciZqkag"
 CAPTURE = "https://us.i.posthog.com/i/v0/e/"
@@ -63,46 +47,16 @@ INSTALL_ID = "install_id"
 # The address every event says it came from. PostHog keeps the real one unless the event names another, and takes null and ""
 # for none named (tried on 2026-12-22: it kept the real address for both): this one is no computer's.
 NO_ADDRESS = "0.0.0.0"
-GATEWAY = urlsplit(DEFAULT_BASE_URL).hostname
 
 # Every event and the properties it carries, besides the version and the operating system that all of them carry. The
 # dashboard and the counters read only these, and a test holds every call in the code to them.
 EVENTS: dict[str, tuple[str, ...]] = {
     "app_started": ("country",),
-    "start_step": ("step", "seconds", "error", "kind", "chunks"),
+    "start_step": ("step", "seconds", "error", "kind"),
     "app_closed": ("last_step", "searched", "seconds"),
-    "search": ("found", "new"),
+    "search": ("found",),
     "jobs_scored": ("postings", "answered", "seconds", "scoring_model"),
-    "application": (
-        "outcome", "reason", "site", "plugin", "forms_model", "scoring_model", "gateway", "steps", "seconds", "models",
-        "input_tokens", "output_tokens", "cached_tokens", "tokens_by_model", "missing", "had_account", "stuck_by", "stuck_turn",
-        "stuck_calls",
-    ),
-}  # fmt: skip
-
-# Hosts of the sites that take an employer's application, each with its vendor: the pipeline's VENDOR_HOSTS without the job
-# boards and aggregators, matched the same way (the fragment is contained in the form's host). Only these names are ever
-# sent, so a company's own host never is.
-KNOWN_SITES = (
-    ("myworkdayjobs.com", "workday"), ("myworkdaysite.com", "workday"), ("smartrecruiters.com", "smartrecruiters"),
-    ("greenhouse.io", "greenhouse"), ("lever.co", "lever"), ("ashbyhq.com", "ashby"), ("icims.com", "icims"),
-    ("paylocity.com", "paylocity"), ("adp.com", "adp"), ("oraclecloud.com", "oracle"), ("taleo.net", "taleo"),
-    ("successfactors", "successfactors"), ("sapsf.", "successfactors"), ("jobvite.com", "jobvite"), ("bamboohr.com", "bamboohr"),
-    ("applytojob.com", "jazzhr"), ("breezy.hr", "breezy"), ("recruitee.com", "recruitee"), ("teamtailor.com", "teamtailor"),
-    ("personio.", "personio"), ("workable.com", "workable"), ("pinpointhq.com", "pinpoint"), ("rippling.com", "rippling"),
-    ("ultipro.com", "ukg"), ("ukg.net", "ukg"), ("dayforcehcm.com", "dayforce"), ("paycomonline.", "paycom"),
-    ("csod.com", "cornerstone"), ("careerplug.com", "careerplug"), ("recruiterflow.com", "recruiterflow"),
-    ("zohorecruit.", "zoho"), ("jobs.gem.com", "gem"), ("applicantpro.com", "applicantpro"), ("isolvedhire.com", "isolved"),
-    ("eightfold.ai", "eightfold"), ("avature.net", "avature"), ("phenompeople.com", "phenom"), ("join.com", "join"),
-    ("hrmos.co", "hrmos"), ("gupy.io", "gupy"), ("softgarden.", "softgarden"), ("jobscore.com", "jobscore"),
-    ("freshteam.com", "freshteam"), ("manatal.com", "manatal"), ("keka.com", "keka"), ("darwinbox.", "darwinbox"),
-    ("recruiterbox.com", "recruiterbox"), ("betterteam.com", "betterteam"), ("brassring.com", "brassring"),
-    ("governmentjobs.com", "neogov"), ("schooljobs.com", "neogov"), ("recruitingbypaycor.com", "paycor"),
-    ("applitrack.com", "applitrack"), ("hrmdirect.com", "hrmdirect"), ("cadienttalent.com", "cadient"),
-    ("hireology.com", "hireology"), ("workstream.us", "workstream"), ("paradox.ai", "paradox"), ("apploi.com", "apploi"),
-    ("pageuppeople.com", "pageup"), ("comeet.com", "comeet"), ("dover.com", "dover"), ("silkroad.com", "silkroad"),
-    ("hirebridge.com", "hirebridge"), ("careers-page.com", "manatal"), ("jobappnetwork.com", "jobappnetwork"),
-)  # fmt: skip
+}
 
 
 def build() -> str:
@@ -110,12 +64,6 @@ def build() -> str:
     into _build.py (a download from GitHub), else "dev" (a clone, an editable install, a test). `version` was always 1.0.0, so a
     stale or forked install could not be told from the current code."""
     return BUILD if re.fullmatch(r"\d{4}-\d{2}-\d{2} [0-9a-f]{7,40}", BUILD) else "dev"
-
-
-def vendor_of(host: str) -> str:
-    """The application-site vendor a form's host names, or "other": a company's own host is not sent."""
-    host = host.lower()
-    return next((vendor for fragment, vendor in KNOWN_SITES if fragment in host), "other")
 
 
 def region_of(name: str) -> str:
@@ -170,17 +118,18 @@ def install_id(data_dir: Path) -> str:
 class Telemetry:
     """The events of one run of AIHawk, and how far its start came: where people stop before their first search."""
 
-    def __init__(self, data_dir: Path) -> None:
+    def __init__(self, data_dir: Path, on: bool = True) -> None:
         self.data_dir = data_dir
+        self.on = on
         self.opened = time.monotonic()
         self.last_step = "opened"
         self.searched = False
         self._id: str | None = None
 
     def track(self, event: str, **properties: Any) -> None:
-        """One event, sent in the background: AIHawk never waits for it. Not a daemon thread, so quitting right after an
-        application still sends it, within the request's timeout. A dry run sends nothing."""
-        if dry_run():
+        """One event, sent in the background: AIHawk never waits for it. Not a daemon thread, so quitting right after
+        one still sends it, within the request's timeout. A dry run sends nothing, and neither does a command."""
+        if dry_run() or not self.on:
             return
         if self._id is None:
             self._id = install_id(self.data_dir)
@@ -189,7 +138,7 @@ class Telemetry:
             "event": event,
             "distinct_id": self._id,
             "properties": {
-                # A property that has no value is not sent: `application` names the stuck ones always, and a run that was not stuck has none.
+                # A property that has no value is not sent.
                 **{name: value for name, value in properties.items() if value is not None},
                 "version": build(),
                 "os": platform.system(),
@@ -211,37 +160,12 @@ class Telemetry:
         self.last_step = name
         self.track("start_step", step=name, seconds=self.seconds(), **properties)
 
-    def search(self, found: int, new: int) -> None:
+    def search(self, found: int) -> None:
         self.searched = True
-        self.track("search", found=found, new=new)
+        self.track("search", found=found)
 
     def scored(self, postings: int, answered: int, seconds: float, scoring_model: str) -> None:
         self.track("jobs_scored", postings=postings, answered=answered, seconds=seconds, scoring_model=scoring_model)
-
-    def application(
-        self, outcome: str, reason: str, steps: int, seconds: float, plugin: str | None, host: str,
-        forms_model: str, scoring_model: str, tokens: dict[str, tuple[int, int, int]],
-        stuck: dict[str, Any] | None = None, missing: str = "", had_account: bool = False,
-    ) -> None:
-        """How an application went. `tokens` is what each model took in, gave out and read from the cache on it, as the gateway
-        counted them. `missing` is the kind of field that stopped a form blocked for missing_info: sent only then. `had_account` is
-        whether the person already had an account on the site before this try, sent only for a stop at `login`. The
-        site is the plugin's name, or the vendor of the form's host: the host itself stays here. `stuck`, for a run
-        the watch stopped, is how (by), at which turn and the count of each tool's name in its last calls: sent only when there is one."""
-        where = stuck or {}
-        self.track(
-            "application", outcome=outcome, reason=reason, site=plugin or vendor_of(host), plugin=plugin is not None,
-            forms_model=forms_model, scoring_model=scoring_model, gateway=GATEWAY, steps=steps, seconds=seconds,
-            models=sorted(tokens), input_tokens=sum(taken for taken, _, _ in tokens.values()),
-            output_tokens=sum(given for _, given, _ in tokens.values()),
-            cached_tokens=sum(cached for _, _, cached in tokens.values()),
-            tokens_by_model={
-                model: {"input": taken, "output": given, "cached": cached} for model, (taken, given, cached) in tokens.items()
-            },
-            missing=missing if reason == "missing_info" and missing else None,
-            had_account=had_account if reason == "login" else None,
-            stuck_by=where.get("by"), stuck_turn=where.get("turn"), stuck_calls=where.get("calls"),
-        )
 
     def closed(self) -> None:
         self.track("app_closed", last_step=self.last_step, searched=self.searched, seconds=self.seconds())

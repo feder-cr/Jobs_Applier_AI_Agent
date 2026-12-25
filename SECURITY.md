@@ -7,37 +7,41 @@ Do not open a public issue or a pull request for a security problem. Report it p
 1. Open the repository's **Security** tab.
 2. Choose **Report a vulnerability**. Direct link: https://github.com/feder-cr/Jobs_Applier_AI_Agent/security/advisories/new
 
-Say what you found, how to reproduce it, and what you think a person could lose. Do not include a real person's CV, e-mail or sign-in, or a working API key. Replace them with invented ones.
+That is the place for everything in this repository: the terminal app, the website and its API, and the MCP server. If what you found is in the service AIHawk applies through, report it here too, and it is passed on.
+
+Say what you found, how to reproduce it, and what you think a person could lose. Do not include a real person's CV, e-mail or sign-in, or a working API key. Replace them with invented ones. Try it on your own account or your own copy, never on someone else's.
 
 No response time is promised. The report stays private until it is fixed or until you and the maintainer agree on what to publish.
 
 ## What matters most here
 
-AIHawk reads job pages written by strangers, fills their forms, and sends applications for a person. The problems that matter most are these:
+AIHawk holds a person's resume and details, reads what strangers write, and sends applications in a person's name. The problems that matter most are these:
 
-1. **A posting's page steering the model.** The page's text, scripts and hidden fields reach the model as the content of tool results. Anything that lets a page make the model fill something the person did not give, click a control outside the form, or visit a site the plugin does not name is a serious problem.
-2. **Sending without the person's yes.** The model is told to leave the send to AIHawk, which clicks after the person selects the jobs and presses `a` and Enter. Nothing checks the model's own calls, so a way to make it send more often than that matters most.
-3. **Reading mail.** The mail plugins (`gmail.md`, `outlook.md`) tell the model to read only: a code or a link from the site the person applied to, received in the last few minutes. That is an instruction, not a guarantee, and nothing in the code holds it to that.
+1. **Sending without the person's yes.** An application goes only after the person approved the form they read, or said yes to a list of jobs without review. An agent's sign-in opens no way to send, approve, answer an employer or buy. Any way around that is a serious problem.
+2. **One person reaching another's data**, a way to guess the code of a sign-in, or a sign-in that opens more than it should: an agent's opens the tools at `/mcp`, a linked computer's opens its own three kinds of work.
+3. **A stranger's text steering an AI or a screen.** Postings, forms and messages reach the person's AI as data, apart from the instructions, and the AI inside AIHawk has no tools. What it proposes is checked, and waits for the person. The terminal drops the characters that could repaint it, and the website never puts a company's words in as HTML.
 4. **Keys and sign-ins.** See below.
+5. **Applications nobody paid for**, such as a payment that was made up, or a balance that can be spent twice.
 
-## Where keys and sign-ins are kept
+## Where things are kept
 
-- The OrcaRouter key comes from the `ORCAROUTER_API_KEY` environment variable, or from a file named `key` in the AIHawk folder.
-- The AIHawk folder is `~/.aihawk`. It also holds the CV, the answers and the account password (sealed: encrypted in the `answers` table of `data/jobs.db` with a key in `data/secret.key`, so the two files together open it and either alone does not), the job data, what was sent (`applied.csv` and `data/proofs/`) and the browser profile (`browser-profile/`), which keeps the person's sign-ins.
-- Do not paste a key, a browser profile or a folder from the AIHawk folder into an issue or a pull request.
+**On the website's server.** The service AIHawk applies through is opened by one key of AIHawk's own, for everyone. It is a setting of the server: it is not in the database, and no person, terminal or agent gets it. A person's details, resumes, forms, answers, scores, AI keys and the list of their messages are encrypted (AES-256-GCM), each for its owner, with a secret that is not in the database. Sign-in keys and tokens are kept as hashes, and so are the eight digits that sign someone in, which work once, for ten minutes and five tries. In plain are email addresses, the AIHawk address too, the names of devices and files, what the person searches for, which jobs they scored, applied to or made a resume for, with the companies and titles, how the applications stand, how many were used and what was bought, the last four characters of an AI key, for ten minutes, roughly where a computer being linked is, and, for up to a day, the network address someone signs in from, to limit tries.
+
+**At the service AIHawk applies through.** The resume, the details and the applications, because it fills in the forms, and what companies write to the person's AIHawk address. The text of a message stays there and is read when it is opened. The [privacy policy](https://aihawk.example/privacy) names the service.
+
+**At the companies that send AIHawk's email and take the payments.** The first gets the person's email address with what AIHawk writes to it: the code of a sign-in, or that a company wrote, with its name and the subject. The second gets the email address, the pack and the card. AIHawk never sees the card, and keeps what was paid and refunded.
+
+**On the person's computer.** `~/.aihawk` holds the key of this computer to AIHawk (`account`), and, for those who use them, an OrcaRouter key (`key`), the sign-in to ChatGPT (`chatgpt.json`) and the key of `aihawk link` (`link`). On macOS and Linux only the person can read these files. [What else is there](docs/configuration.md).
+
+A person can sign each device and agent out, and erase their data, on the website under Account. Erasing keeps the account, how many applications were used and what was bought, so that the free ones are given once. It takes nothing back from a company that already has an application. What the service has is deleted as soon as nothing of the person's is being sent any more.
+
+Do not paste a key or a file from the AIHawk folder into an issue or a pull request.
 
 ## Known and accepted
 
-- **Nothing checks what the model does in the browser.** It is told not to send and to stay on the form, and a click, Enter, a script or a visit elsewhere goes through. It can send a form before the person's yes or half filled, and a page that addresses it could try to steer it. Report a case where that happens.
-- **The model fills every required field.** It takes what the CV and the answers say and works out what they imply, and where they give nothing it writes to see the attached CV, picks the closest option or a plausible number, and ticks the boxes the form requires, statements included. These go out in the person's name, unread, after the one yes.
-- **The mail plugins read the mailbox that the browser is signed into.** That is how a code or a link is taken from the mail. It is limited by the instructions in those plugins, not enforced by the browser or by the code.
-- **A captcha or a sign-in is not bypassed.** The model reports the form as blocked, and the person deals with it.
-- **The model is a third-party service.** Everything sent to it, including the CV and what the pages say, leaves the machine. The model's output is not trusted: the person selects, and the send is checked by AIHawk.
-
-## Before you send
-
-- **It goes out in your name, unread.** Where your resume says nothing, the model writes "Please see my attached CV", picks the closest option or a plausible number, and ticks the boxes the form requires, the right to work included. You answer for all of it, and some sites do not allow this.
-- **Nothing checks the model in the browser.** It could send early or half filled: [SECURITY.md](SECURITY.md).
-- **Your data.** Your CV and the pages go to OrcaRouter and its providers. The rest stays in `~/.aihawk`.
-- **Downloads.** About 0.7 GB of jobs at the first start (the last 15 days; the whole database, 60 days, is about 2 GB) and a browser of about 430 MB (the first application brings it).
-- **The job data is not ours.** Some sources state no licence, and one asks not to be republished: [every source](docs/data-sources.md).
+- **Some companies' sites save a draft while a form is filled in for review.** Nothing is submitted until the person approves, but the company can have the draft.
+- **Without review, the forms go unread.** The person can choose that for a list of jobs, and then answers for what is in them.
+- **An agent reads what the person lets it read:** the resume, the details, jobs, forms and messages. That goes to the company behind the agent. A posting or a message can try to steer an agent in ways AIHawk cannot see, which is why it cannot send.
+- **An agent that runs commands on the person's computer can run `aihawk` too**, and give the yes that a command asks for. The commands cannot tell who typed it.
+- **The person's own AI is another company's service.** What it is asked about leaves for that company, under the person's own account there.
+- **AIHawk counts how the terminal app is used**, without the person's name, answers or jobs: [what it sends](docs/configuration.md#what-aihawk-tells-its-makers).

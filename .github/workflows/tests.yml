@@ -4,9 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  # invisible-playwright-mcp is never pinned: this says on the day a new release of it stops working with AIHawk.
-  schedule:
-    - cron: "41 5 * * *"
 
 permissions:
   contents: read
@@ -27,24 +24,36 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install -e ".[dev]"
       - run: ruff check .
-      - run: pytest -m "not browser"
+      - run: pytest
 
-  browser:
-    name: the real browser on a real form
+  web:
+    name: the website
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    # The tests make a database of their own in it and drop it after. The rest of what the website talks to is played by them.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - run: pip install -e ".[dev]"
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgtk-3-0t64 libasound2t64 libdbus-glib-1-2 libxt6t64
-      - run: xvfb-run -a -s "-screen 0 1920x1080x24" pytest -m browser
+      # From npm, because this repository runs no actions but GitHub's own. The version is the one package.json names.
+      - run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run build
 
   gate:
     name: gate
     runs-on: ubuntu-latest
-    needs: [unit, browser]
+    needs: [unit, web]
     if: always()
     steps:
-      - run: test "${{ needs.unit.result }}" = success && test "${{ needs.browser.result }}" = success
+      - run: test "${{ needs.unit.result }}" = success && test "${{ needs.web.result }}" = success
