@@ -6,61 +6,43 @@ use crate::resume::TailoredState;
 use crate::shape::{names, shape};
 use crate::text::Typed;
 use crate::time::Time;
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
 
 names! {
-    Workplace { Remote, Hybrid, Onsite }
-    Level { Internship, Entry, Mid, Senior }
-    Employment { FullTime, PartTime, Contract }
+    Workplace { Remote = "remote", Hybrid = "hybrid", Onsite = "onsite" }
+    Level { Internship = "internship", Entry = "entry", Mid = "mid", Senior = "senior" }
+    Employment { FullTime = "full_time", PartTime = "part_time", Contract = "contract" }
     Field {
-        Software,
-        Data,
-        Product,
-        Design,
-        It,
-        Engineering,
-        Research,
-        Marketing,
-        Sales,
-        Operations,
-        People,
-        Finance,
-        Consulting,
-        Legal,
-        Healthcare,
-        Education,
+        Software = "software",
+        Data = "data",
+        Product = "product",
+        Design = "design",
+        It = "it",
+        Engineering = "engineering",
+        Research = "research",
+        Marketing = "marketing",
+        Sales = "sales",
+        Operations = "operations",
+        People = "people",
+        Finance = "finance",
+        Consulting = "consulting",
+        Legal = "legal",
+        Healthcare = "healthcare",
+        Education = "education",
     }
-    Sort { Relevance, Newest }
-}
-
-/// What a salary is counted in.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "UPPERCASE")]
-#[schemars(description = "")]
-pub enum Currency {
-    #[default]
-    Usd,
-    Eur,
-    Gbp,
-    Cad,
-    Aud,
-    Chf,
-    Inr,
-    Sgd,
-}
-
-impl Currency {
-    pub const ALL: [Self; 8] = [
-        Self::Usd,
-        Self::Eur,
-        Self::Gbp,
-        Self::Cad,
-        Self::Aud,
-        Self::Chf,
-        Self::Inr,
-        Self::Sgd,
-    ];
+    #[derive(Default)]
+    Sort { #[default] Relevance = "relevance", Newest = "newest" }
+    /// What a salary is counted in.
+    #[derive(Default)]
+    Currency {
+        #[default] Usd = "USD",
+        Eur = "EUR",
+        Gbp = "GBP",
+        Cad = "CAD",
+        Aud = "AUD",
+        Chf = "CHF",
+        Inr = "INR",
+        Sgd = "SGD",
+    }
 }
 
 shape! {

@@ -10,10 +10,10 @@ use serde::{Deserialize, Serialize};
 
 names! {
     /// Money is in one currency.
-    Dollars { Usd }
+    Dollars { Usd = "usd" }
     /// What a person has to add before the first application.
-    MissingPart { Resume, Details }
-    PurchaseStatus { Pending, Paid, Refunded }
+    MissingPart { Resume = "resume", Details = "details" }
+    PurchaseStatus { Pending = "pending", Paid = "paid", Refunded = "refunded" }
 }
 
 shape! {

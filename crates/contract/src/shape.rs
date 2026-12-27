@@ -85,18 +85,26 @@ macro_rules! only_from_an_object {
     };
 }
 
-/// One of a few names, written in snake_case.
+/// One of a few names, with what each is called in JSON, in the database and in an address.
 macro_rules! names {
-    ($($(#[$about:meta])* $name:ident { $($(#[$meta:meta])* $one:ident),* $(,)? })*) => { $(
+    ($($(#[$about:meta])* $name:ident { $($(#[$meta:meta])* $one:ident = $text:tt),* $(,)? })*) => { $(
         $(#[$about])*
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
-        #[serde(rename_all = "snake_case")]
         #[schemars(description = "")]
-        pub enum $name { $($(#[$meta])* $one),* }
+        pub enum $name { $($(#[$meta])* #[serde(rename = $text)] $one),* }
 
         impl $name {
             /// All of them, in the order they are shown.
             pub const ALL: &[Self] = &[$(Self::$one),*];
+
+            pub const fn as_str(self) -> &'static str {
+                match self { $(Self::$one => $text),* }
+            }
+
+            /// None for a name this version does not know.
+            pub fn named(name: &str) -> Option<Self> {
+                Self::ALL.iter().copied().find(|one| one.as_str() == name)
+            }
         }
     )* };
 }

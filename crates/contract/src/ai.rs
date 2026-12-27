@@ -10,12 +10,12 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 names! {
-    AiPlan { Chatgpt, Claude }
-    AiProviderId { ChatgptPlan, ClaudePlan }
+    AiPlan { Chatgpt = "chatgpt", Claude = "claude" }
+    AiProviderId { ChatgptPlan = "chatgpt_plan", ClaudePlan = "claude_plan" }
     /// How a plan stands on a computer.
-    PlanState { Ready, SignedOut, Limit }
-    AiTaskKind { ScoreJobs, TailorResume, DraftAnswers }
-    AiTaskState { Waiting, Working, Done, Failed }
+    PlanState { Ready = "ready", SignedOut = "signed_out", Limit = "limit" }
+    AiTaskKind { ScoreJobs = "score_jobs", TailorResume = "tailor_resume", DraftAnswers = "draft_answers" }
+    AiTaskState { Waiting = "waiting", Working = "working", Done = "done", Failed = "failed" }
 }
 
 shape! {
@@ -84,3 +84,13 @@ pub enum AiTaskInput {
     },
 }
 only_from_an_object!(AiTaskInput);
+
+impl AiTaskInput {
+    pub fn kind(&self) -> AiTaskKind {
+        match self {
+            Self::ScoreJobs { .. } => AiTaskKind::ScoreJobs,
+            Self::TailorResume { .. } => AiTaskKind::TailorResume,
+            Self::DraftAnswers { .. } => AiTaskKind::DraftAnswers,
+        }
+    }
+}

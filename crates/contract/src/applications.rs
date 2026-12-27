@@ -10,18 +10,25 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 names! {
-    ApplicationStatus { Sending, NeedsReview, NeedsAnswers, Sent, NotConfirmed, Failed }
-    QuestionKind { Text, Choice, Choices, YesNo, Date }
+    ApplicationStatus {
+        Sending = "sending",
+        NeedsReview = "needs_review",
+        NeedsAnswers = "needs_answers",
+        Sent = "sent",
+        NotConfirmed = "not_confirmed",
+        Failed = "failed",
+    }
+    QuestionKind { Text = "text", Choice = "choice", Choices = "choices", YesNo = "yes_no", Date = "date" }
     /// Why a job was not started.
     ApplyRefusal {
-        NoApplicationsLeft,
-        AlreadyApplied,
-        JobClosed,
-        NotSupported,
-        NotReviewable,
-        OnHold,
-        TryLater,
-        Refused,
+        NoApplicationsLeft = "no_applications_left",
+        AlreadyApplied = "already_applied",
+        JobClosed = "job_closed",
+        NotSupported = "not_supported",
+        NotReviewable = "not_reviewable",
+        OnHold = "on_hold",
+        TryLater = "try_later",
+        Refused = "refused",
     }
 }
 
@@ -170,7 +177,7 @@ shape! {
         answers: Vec<Answer>,
     }
 
-    /// The person's answer to one question. A date is written 2026-12-24, yes or no as `true` or `false`.
+    /// The person's answer to one question: "Yes" or "No" for one that asks only that, and a date as 2026-12-24.
     Answer {
         #[garde(length(chars, min = 1, max = 400))]
         question_id: QuestionId,

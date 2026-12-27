@@ -6,12 +6,12 @@ use crate::time::Time;
 
 names! {
     #[derive(Default)]
-    Template { #[default] Classic, Modern, Compact, Timeline }
+    Template { #[default] Classic = "classic", Modern = "modern", Compact = "compact", Timeline = "timeline" }
     #[derive(Default)]
-    Paper { #[default] Letter, A4 }
+    Paper { #[default] Letter = "letter", A4 = "a4" }
     #[derive(Default)]
-    Language { #[default] En, De }
-    TailoredState { Proposed, Approved }
+    Language { #[default] En = "en", De = "de" }
+    TailoredState { Proposed = "proposed", Approved = "approved" }
 }
 
 shape! {
