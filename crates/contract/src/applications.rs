@@ -155,6 +155,7 @@ shape! {
 
     ApplyInput {
         #[garde(custom(crate::values::uuid))]
+        #[schemars(extend("format" = "uuid"))]
         request_id: RequestId,
         /// True, the default: fill in the form, then wait for the person to read and approve it.
         review?: bool,

@@ -37,6 +37,7 @@ shape! {
 
     SignInVerifyInput {
         #[garde(custom(crate::values::uuid))]
+        #[schemars(extend("format" = "uuid"))]
         sign_in_id: SignInId,
         #[garde(dive)]
         code: Typed<4, 12>,
