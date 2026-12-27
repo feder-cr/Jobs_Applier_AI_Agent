@@ -1,5 +1,6 @@
 //! The list of applications: whose turn it is, what is under way, what was sent and what was not.
 use super::follow::{Mine, use_mine};
+use super::said::is_said;
 use crate::answer::Head;
 use crate::data::applications::my_applications;
 use crate::route::Route;
@@ -62,12 +63,13 @@ pub fn Beside() -> Element {
         return rsx! { Nothing {} };
     }
     let path = route.to_string();
+    let opened = open_id(&route).unwrap_or_default().to_owned();
     rsx! {
         main { class: "two", id: "page",
             List { mine, route }
             // Another one is another form, with nothing left of the last one.
-            for path in [path] {
-                ErrorBoundary { key: "{path}", handle_error: |error: ErrorContext| rsx! { Broken { error } },
+            for (path , opened) in [(path, opened)] {
+                ErrorBoundary { key: "{path}", handle_error: move |error: ErrorContext| rsx! { Broken { error, id: opened.clone() } },
                     SuspenseBoundary { fallback: |_| rsx! { Coming {} },
                         // By this it finds its place again after it has waited, as in `lost.rs`.
                         i { hidden: true }
@@ -104,7 +106,7 @@ fn Nothing() -> Element {
 
 /// One application that did not open. The list beside it stays.
 #[component]
-fn Broken(error: ErrorContext) -> Element {
+fn Broken(error: ErrorContext, id: String) -> Element {
     #[cfg(feature = "server")]
     if let Some(error) = error.error() {
         FullstackContext::commit_error_status(error);
@@ -114,8 +116,13 @@ fn Broken(error: ErrorContext) -> Element {
         super::Aside { title: "This did not open",
             div { role: "alert",
                 p { class: "lead",
-                    "Something on our side did not answer. Nothing was sent or changed because of it. If it happens again, wait a \
-                     minute."
+                    if is_said(&id) {
+                        "Something on our side did not answer, so we do not know yet what came of your yes. It is never sent twice. Look \
+                         again in a minute."
+                    } else {
+                        "Something on our side did not answer. Nothing was sent or changed because of it. If it happens again, wait a \
+                         minute."
+                    }
                 }
             }
             div { class: "btns",

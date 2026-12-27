@@ -30,9 +30,14 @@ pub fn use_said() {
     });
 }
 
+/// Whether the person said yes to it from this tab, whatever came of that.
+pub fn is_said(id: &str) -> bool {
+    SAID.read().contains(id)
+}
+
 /// Whether one that is on its way was read and sent by the person, as far as this tab knows.
 pub fn is_going(id: &ApplicationId, status: ApplicationStatus) -> bool {
-    status == ApplicationStatus::Sending && SAID.read().contains(id.as_str())
+    status == ApplicationStatus::Sending && is_said(id.as_str())
 }
 
 /// The yes was given, or it was taken back because it did not arrive.
