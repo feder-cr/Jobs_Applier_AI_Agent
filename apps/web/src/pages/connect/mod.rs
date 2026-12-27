@@ -6,13 +6,14 @@ pub mod link;
 pub use consent::Consent;
 pub use link::LinkComputer;
 
+use crate::answer::sign_in_here;
 use crate::data::connect::devices;
 use crate::frame::Person;
 use crate::when::use_now;
 use contract::{DeviceKey, Time};
 use dioxus::prelude::*;
 use rules::links::{CLAUDE_CODE, CLAUDE_URL, CODEX, CURSOR_URL, FIRST_WORDS, MCP_URL, POWERSHELL, SITE_URL, TERMINAL};
-use ui::{Back, Brand, CopyButton, Icon, Logo, Look, Sign, Size, Tick};
+use ui::{Back, Brand, CopyButton, Hawk, Icon, Logo, Look, Sign, Size, StartStyle, Tick};
 
 /// What something may do, and what stays with the person.
 #[component]
@@ -165,10 +166,18 @@ pub fn Connect() -> Element {
             }
         } else {
             a { class: "skip", href: "#page", "Skip to the page" }
-            div { class: "alone",
-                a { class: "brand", href: "/", "AIHawk" }
-                main { class: "one-in", id: "page", {page} }
+            // As the start page has it. Its links are ordinary ones, because that page comes without the program.
+            StartStyle {}
+            header { class: "top wrap",
+                a { class: "brand", href: "/",
+                    Hawk { size: 32 }
+                    span { "AIHawk" }
+                }
+                nav { "aria-label": "This site",
+                    a { class: "btn btn-bare sign", href: sign_in_here(), "Sign in" }
+                }
             }
+            main { class: "one-in", id: "page", {page} }
         }
     }
 }

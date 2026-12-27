@@ -80,18 +80,31 @@ fn use_start_at(id: &'static str) {
 #[component]
 fn Yes(asked: AsksToLink, email: String, plans: String, ondone: EventHandler<Step>) -> Element {
     use_start_at(ASKS);
-    let AskToLink { ask, is_busy, trouble } = use_ask_to_link(asked.code.clone(), move |answer| {
-        ondone.call(match answer {
-            Ok(()) => Step::Linked,
-            Err(late) => Step::Code(Some(late)),
-        });
-    });
+    let act = use_act();
+    let mut trouble = use_signal(|| None::<String>);
+    let code = asked.code.clone();
+    let link = move |_| {
+        let code = code.clone();
+        async move {
+            if act.is_busy() {
+                return;
+            }
+            trouble.set(None);
+            let answer = act.run(async { link_computer(code).await.map_err(ApiError::from) });
+            match answer.await {
+                Ok(()) => ondone.call(Step::Linked),
+                Err(refusal) if refusal.code == "code_expired" => ondone.call(Step::Code(Some(refusal.message))),
+                // Nobody knows yet, or it did not work now. The same yes can be said again.
+                Err(refusal) => trouble.set(Some(refusal.message)),
+            }
+        }
+    };
     rsx! {
         AboutComputer { asked, plans }
         p { class: "fine", "You are signed in as {email}." }
-        Trouble { words: trouble }
+        Trouble { words: trouble() }
         div { class: "btns",
-            Button { look: Look::Main, size: Size::Big, busy: is_busy.then_some("Linking it"), onclick: move |_| ask.call(()), "Link this computer" }
+            Button { look: Look::Main, size: Size::Big, busy: act.is_busy().then_some("Linking it"), onclick: link, "Link this computer" }
             ButtonLink { size: Size::Big, to: "/ai", "Don’t link it" }
         }
     }
@@ -229,43 +242,6 @@ pub fn CodeForm(
                 }
             }
         }
-    }
-}
-
-/// The person's yes to a computer, on its way.
-pub struct AskToLink {
-    pub ask: Callback<()>,
-    pub is_busy: bool,
-    /// Why nobody knows yet, or it did not work now. The same yes can be said again.
-    pub trouble: Option<String>,
-}
-
-/// Links the computer behind `code` when it is asked to. `then` hears that it is, or in words that the code is over.
-pub fn use_ask_to_link(code: String, then: impl FnMut(Result<(), String>) + 'static) -> AskToLink {
-    let act = use_act();
-    let mut trouble = use_signal(|| None::<String>);
-    let then = use_callback(then);
-    let ask = use_callback(move |()| {
-        let code = code.clone();
-        spawn(async move {
-            if act.is_busy() {
-                return;
-            }
-            trouble.set(None);
-            match act
-                .run(async { link_computer(code).await.map_err(ApiError::from) })
-                .await
-            {
-                Ok(()) => then.call(Ok(())),
-                Err(refusal) if refusal.code == "code_expired" => then.call(Err(refusal.message)),
-                Err(refusal) => trouble.set(Some(refusal.message)),
-            }
-        });
-    });
-    AskToLink {
-        ask,
-        is_busy: act.is_busy(),
-        trouble: trouble(),
     }
 }
 

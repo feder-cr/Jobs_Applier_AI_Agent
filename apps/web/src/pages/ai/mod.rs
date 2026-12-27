@@ -5,8 +5,8 @@ pub mod work;
 
 use crate::answer::Head;
 use crate::data::ai::{Proposal, YourAi as Page, disconnect_app, forget_computer, your_ai};
-use crate::data::connect::AsksToLink;
-use crate::pages::connect::link::{AboutComputer, AskToLink, CodeForm, go_back, use_ask_to_link};
+use crate::data::connect::{AsksToLink, link_computer};
+use crate::pages::connect::link::{AboutComputer, CodeForm, go_back};
 use crate::pages::connect::{Line, Numbered};
 use crate::when::{Now, use_now};
 use contract::{AiPlan, ApiError, Computer, ComputerId, DeviceKey, KeyId, Offered, PlanState};
@@ -155,10 +155,7 @@ pub fn YourAi() -> Element {
         Stand::Ready(_) => {
             "It scores jobs, fits your resume to one and drafts answers when you press the button for it."
         }
-        _ => {
-            "It scores jobs, fits your resume to one and drafts answers, on the plan you already pay for. AIHawk takes \
-             nothing for it."
-        }
+        _ => "It scores jobs, fits your resume to one and drafts answers, on the plan you have already.",
     };
     let plans = rsx! {
         Plans {
@@ -253,11 +250,9 @@ pub fn YourAi() -> Element {
             }
         }
         Asks {
-            asking: asking(),
+            asking,
             plans: rules::ai_work::offered_words(&status.offered),
-            onclose: move |()| asking.set(None),
             ondone: move |linked| {
-                asking.set(None);
                 if linked {
                     waits.set(true);
                 }
@@ -505,123 +500,97 @@ fn Gets() -> Element {
 
 /// The question over the page, one at a time. `ondone` hears whether a computer was linked by it.
 #[component]
-fn Asks(asking: Option<Asking>, plans: String, onclose: EventHandler<()>, ondone: EventHandler<bool>) -> Element {
-    match asking {
-        Some(Asking::Link(asked)) => rsx! {
-            LinkIt { asked, plans, onclose, ondone }
-        },
-        Some(Asking::Forget(computer, name, plan)) => rsx! {
-            LetGo {
-                title: "Forget {name}?",
-                says: "It gets no more work from AIHawk. To use it again, press Connect {plan_name(plan)} on this page from that computer.",
-                press: "Forget it",
-                done: "{name} is forgotten.",
-                gone: Gone::Computer(computer),
-                onclose,
-                ondone,
-            }
-        },
-        Some(Asking::Disconnect(key, name)) => rsx! {
-            LetGo {
-                title: "Disconnect {name}?",
-                says: "It can no longer use AIHawk for you. To use it again, connect it there once more.",
-                press: "Disconnect it",
-                done: "{name} is disconnected.",
-                gone: Gone::App(key),
-                onclose,
-                ondone,
-            }
-        },
-        None => rsx! {},
-    }
-}
-
-/// The same yes as on the page at `/link`.
-#[component]
-fn LinkIt(asked: AsksToLink, plans: String, onclose: EventHandler<()>, ondone: EventHandler<bool>) -> Element {
-    let after = go_back(&plans);
-    let mut late = use_signal(|| None::<String>);
-    let AskToLink { ask, is_busy, trouble } = use_ask_to_link(asked.code.clone(), move |answer| match answer {
-        Ok(()) => {
-            say(after.clone());
-            ondone.call(true);
-        }
-        Err(over) => late.set(Some(over)),
-    });
-    let is_over = late.read().is_some();
-    rsx! {
-        Dialog {
-            id: "link",
-            open: true,
-            title: "Link this computer?",
-            onclose,
-            onsubmit: move |()| if !is_over { ask.call(()) },
-            foot: rsx! {
-                if !is_over {
-                    Button { look: Look::Main, size: Size::Big, submit: true, busy: is_busy.then_some("Linking it"), "Link this computer" }
-                }
-                Button { look: Look::Bare, size: Size::Big, onclick: move |_| onclose.call(()), if is_over { "Close" } else { "Don’t link it" } }
-            },
-            AboutComputer { asked, plans }
-            Trouble { words: late().or(trouble) }
-        }
-    }
-}
-
-#[derive(Clone, PartialEq)]
-enum Gone {
-    Computer(ComputerId),
-    App(KeyId),
-}
-
-#[component]
-fn LetGo(
-    title: String,
-    says: String,
-    press: &'static str,
-    /// Said once it is done.
-    done: String,
-    gone: Gone,
-    onclose: EventHandler<()>,
-    ondone: EventHandler<bool>,
-) -> Element {
+fn Asks(asking: Signal<Option<Asking>>, plans: String, ondone: EventHandler<bool>) -> Element {
+    let mut asking = asking;
     let act = use_act();
-    let mut trouble = use_signal(|| None::<String>);
-    let let_go = move |()| {
-        let (gone, done) = (gone.clone(), done.clone());
-        async move {
-            if act.is_busy() {
-                return;
-            }
+    let mut trouble = use_signal(|| None::<ApiError>);
+    let close = use_callback(move |()| {
+        asking.set(None);
+        trouble.set(None);
+    });
+    let after = go_back(&plans);
+    // Nobody can say yes again to a code that is over.
+    let is_over = trouble
+        .read()
+        .as_ref()
+        .is_some_and(|refusal| refusal.code == "code_expired");
+    let yes = move |()| {
+        let Some(asked) = asking().filter(|_| !act.is_busy() && !is_over) else {
+            return;
+        };
+        let done = match &asked {
+            Asking::Link(_) => after.clone(),
+            Asking::Forget(_, name, _) => format!("{name} is forgotten."),
+            Asking::Disconnect(_, name) => format!("{name} is disconnected."),
+        };
+        spawn(async move {
+            let what = asked.clone();
             let answer = act.run(async {
-                match gone {
-                    Gone::Computer(computer) => forget_computer(computer).await,
-                    Gone::App(key) => disconnect_app(key).await,
+                match what {
+                    Asking::Link(asked) => link_computer(asked.code).await,
+                    Asking::Forget(computer, ..) => forget_computer(computer).await,
+                    Asking::Disconnect(key, _) => disconnect_app(key).await,
                 }
                 .map_err(ApiError::from)
             });
             match answer.await {
                 Ok(()) => {
+                    if asking.peek().as_ref() == Some(&asked) {
+                        close.call(());
+                    }
                     say(done);
-                    ondone.call(false);
+                    ondone.call(matches!(asked, Asking::Link(_)));
                 }
-                Err(refusal) => trouble.set(Some(refusal.message)),
+                // Also when it was closed meanwhile: then it comes back to say so.
+                Err(refusal) => {
+                    asking.set(Some(asked));
+                    trouble.set(Some(refusal));
+                }
             }
-        }
+        });
+    };
+    let asked = asking();
+    let (title, press, busy, keep) = match &asked {
+        None => (String::new(), "", "", ""),
+        Some(Asking::Link(_)) => (
+            "Link this computer?".to_owned(),
+            "Link this computer",
+            "Linking it",
+            "Don’t link it",
+        ),
+        Some(Asking::Forget(_, name, _)) => (format!("Forget {name}?"), "Forget it", "One moment", "Keep it"),
+        Some(Asking::Disconnect(_, name)) => (format!("Disconnect {name}?"), "Disconnect it", "One moment", "Keep it"),
+    };
+    let look = if matches!(asked, Some(Asking::Link(_))) {
+        Look::Main
+    } else {
+        Look::Bad
     };
     rsx! {
+        // It is always there, because only a dialog that closes gives the keyboard back to the button that opened it.
         Dialog {
-            id: "let-go",
-            open: true,
+            id: "asks",
+            open: asked.is_some(),
             title,
-            onclose,
-            onsubmit: let_go,
+            onclose: close,
+            onsubmit: yes,
             foot: rsx! {
-                Button { look: Look::Bad, size: Size::Big, submit: true, busy: act.is_busy().then_some("One moment"), {press} }
-                Button { look: Look::Bare, size: Size::Big, onclick: move |_| onclose.call(()), "Keep it" }
+                if !is_over {
+                    Button { look, size: Size::Big, submit: true, busy: act.is_busy().then_some(busy), {press} }
+                }
+                Button { look: Look::Bare, size: Size::Big, onclick: move |_| close.call(()), if is_over { "Close" } else { {keep} } }
             },
-            p { "{says}" }
-            Trouble { words: trouble() }
+            match asked {
+                Some(Asking::Link(asked)) => rsx! { AboutComputer { asked, plans } },
+                Some(Asking::Forget(_, _, plan)) => rsx! {
+                    p { "It gets no more work from AIHawk. To use it again, press Connect {plan_name(plan)} on this page from that computer." }
+                },
+                Some(Asking::Disconnect(..)) => rsx! {
+                    p { "It can no longer use AIHawk for you. To use it again, connect it there once more." }
+                },
+                None => rsx! {},
+            }
+            Trouble { words: trouble().map(|refusal| refusal.message) }
         }
     }
 }
