@@ -435,19 +435,21 @@ mod tests {
 
     #[test]
     fn a_folded_entry_says_what_it_is_and_when_it_was() {
-        let mut document = ResumeDocument::default();
-        document.work = vec![Work {
-            name: "Tidepool Software".into(),
-            position: "Software Engineer".into(),
-            start_date: Some("2020-06".into()),
-            end_date: Some("2023-02".into()),
-            ..Work::default()
-        }];
-        document.education = vec![School {
-            institution: "Example University".into(),
-            start_date: Some("2018".into()),
-            ..School::default()
-        }];
+        let mut document = ResumeDocument {
+            work: vec![Work {
+                name: "Tidepool Software".into(),
+                position: "Software Engineer".into(),
+                start_date: Some("2020-06".into()),
+                end_date: Some("2023-02".into()),
+                ..Work::default()
+            }],
+            education: vec![School {
+                institution: "Example University".into(),
+                start_date: Some("2018".into()),
+                ..School::default()
+            }],
+            ..ResumeDocument::default()
+        };
         let row = |list, at| row_words(list, &document, at);
         let more = "Tidepool Software, June 2020 to February 2023";
         assert_eq!(row(List::Work, 0), ("Software Engineer".into(), more.into()));
