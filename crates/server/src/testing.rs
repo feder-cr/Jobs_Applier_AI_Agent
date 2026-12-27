@@ -1,7 +1,7 @@
 //! For tests: a server with a Postgres database of its own, the service behind it invented, and the companies it writes
 //! to on this computer.
 //!
-//! ```ignore
+//! ```text
 //! let test = TestServer::new().await;
 //! let jane = test.signed_in("jane.doe@example.com").await;
 //! jane.api.account().await

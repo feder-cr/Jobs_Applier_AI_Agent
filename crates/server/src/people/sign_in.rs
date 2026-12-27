@@ -98,7 +98,7 @@ pub async fn verify_sign_in(server: &Server, input: SignInVerifyInput, visitor: 
     let_in(server, &mailbox, visitor).await?;
     let mut tx = server.db.begin().await?;
     // Of two devices with the right code, one gets here first.
-    let used = sqlx::query("DELETE FROM sign_ins WHERE id::text = $1")
+    let used = sqlx::query("DELETE FROM sign_ins WHERE id = $1::uuid")
         .bind(input.sign_in_id.as_str())
         .execute(&mut tx)
         .await?;

@@ -101,7 +101,8 @@ async fn a_code_goes_to_the_address_and_typing_it_makes_a_person() {
     );
     assert!(!key.is_empty());
     let kept: Vec<u8> = test.one("SELECT code FROM sign_ins").await;
-    assert_eq!(kept.len(), 32);
+    let known = format!("{}:{code}", started.sign_in_id);
+    assert_eq!(kept, test.server.settings.secret.sign_in_hash(&known));
 
     let typed = format!(" {} {}", &code[..3], &code[3..]);
     let signed_in = test.verify(&started.sign_in_id, &typed).await.unwrap();

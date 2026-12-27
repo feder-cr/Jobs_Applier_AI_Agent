@@ -110,6 +110,44 @@ async fn an_application_names_the_member_and_their_inbox_and_no_customer() {
     assert_eq!(header(request, "x-tsenta-customer"), None);
 }
 
+/// The service refuses a repeated call that is not the same as the first, and what is refused is given back.
+#[tokio::test]
+async fn an_application_that_the_other_version_stored_is_repeated_as_it_was_first_sent() {
+    let there = There::answering(json!({ "applicationId": "app_1", "status": "QUEUED" })).await;
+    let person = json!({
+        "firstName": "Zoë",
+        "lastName": "Doe",
+        "email": "zoe@inbox.example.com",
+        "phone": "+49 30 5550123",
+        "country": "DE",
+        "postalCode": "10115",
+        "city": "Berlin",
+        "links": { "github": "https://github.com/zoe" },
+        "workAuthorizations": [{ "country": "DE", "authorized": true, "needsSponsorship": false }],
+        // Someone who still works there, and a job without an end. The two are not the same.
+        "workHistory": [
+            { "employer": "Kiefernwerk", "title": "Baker", "start": "2024-02", "end": null, "description": "- Bread" },
+            { "employer": "Tidewater", "title": "Baker" },
+        ],
+        "education": [{ "school": "TU Berlin", "degree": "BSc", "field": "Physics", "current": true }],
+        "skills": [],
+    });
+    let jobs = [
+        json!({ "listingId": "job_austin" }),
+        json!({ "jobUrl": "https://jobs.example.com/1?a=b&c" }),
+    ];
+    for (at, mut stored) in jobs.into_iter().enumerate() {
+        stored["reviewBeforeSubmit"] = json!(at == 0);
+        stored["candidate"] = person.clone();
+        let read: ApplicationBody = serde_json::from_value(stored.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&read).unwrap(), stored);
+        there.jane(None).apply(&read, ids()).await.unwrap();
+        stored["externalUserId"] = json!(format!("{JANE}.me"));
+        stored["mailSource"] = json!("tsenta_inbox");
+        assert_eq!(there.company.heard()[at].body, stored);
+    }
+}
+
 #[tokio::test]
 async fn the_mail_of_everyone_comes_with_whose_it_is() {
     let members = [

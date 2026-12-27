@@ -1,7 +1,9 @@
 //! The server's settings, listed in `.env.example`. Read once and checked together, so that a wrong deployment stops
 //! at its start and says why.
-use std::{fmt, str::FromStr};
+use std::fmt;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use url::Url;
 
 use crate::seal::Secret;
@@ -111,7 +113,7 @@ impl Settings {
                 url: from.address("PAYMENTS_API_URL", "https://live.dodopayments.com"),
                 key: from.optional("PAYMENTS_API_KEY", 1).map(Hidden),
                 product: from.optional("PAYMENTS_PRODUCT_ID", 1),
-                webhook_secret: from.optional("PAYMENTS_WEBHOOK_SECRET", 1).map(Hidden),
+                webhook_secret: from.webhook_secret("PAYMENTS_WEBHOOK_SECRET").map(Hidden),
             },
             production,
         };
@@ -151,12 +153,28 @@ impl<Find: Fn(&str) -> Option<String>> Reader<Find> {
         None
     }
 
+    /// Without its `http://`, `localhost:3000` is an address too, of the kind that `mailto:` is.
     fn address(&mut self, name: &str, usual: &str) -> Url {
+        let web = |text: &str| {
+            let address = Url::parse(text).ok();
+            address.filter(|address| matches!(address.scheme(), "http" | "https"))
+        };
         let given = (self.find)(name);
-        Url::from_str(given.as_deref().unwrap_or(usual)).unwrap_or_else(|_| {
+        web(given.as_deref().unwrap_or(usual)).unwrap_or_else(|| {
             self.wrong.push(format!("{name} is not a web address"));
-            Url::from_str(usual).expect("the addresses above are addresses")
+            web(usual).expect("the addresses above are addresses")
         })
+    }
+
+    /// With one that cannot be read every refund and every dispute would be turned away, and nobody would know.
+    fn webhook_secret(&mut self, name: &str) -> Option<String> {
+        let secret = self.optional(name, 1)?;
+        let key = STANDARD.decode(secret.strip_prefix("whsec_").unwrap_or(&secret));
+        if key.is_ok_and(|key| !key.is_empty()) {
+            return Some(secret);
+        }
+        self.wrong.push(format!("{name} is not the secret of a webhook"));
+        None
     }
 
     fn switch(&mut self, name: &str) -> bool {
@@ -213,12 +231,15 @@ mod tests {
             ("SITE_URL", "nowhere"),
             ("CRON_SECRET", "short"),
             ("CLAUDE_PLAN_LINK", "maybe"),
+            ("EMAIL_API_URL", "localhost:3000"),
+            ("PAYMENTS_WEBHOOK_SECRET", "whsec_no secret"),
         ]);
         assert_eq!(
             wrong.unwrap_err().to_string(),
             "The server's settings are wrong. DATABASE_URL is missing. AIHAWK_SECRET needs 32 bytes or more. \
              TSENTA_API_KEY is empty. SITE_URL is not a web address. CRON_SECRET needs 16 bytes or more. \
-             CLAUDE_PLAN_LINK is on or off."
+             CLAUDE_PLAN_LINK is on or off. EMAIL_API_URL is not a web address. \
+             PAYMENTS_WEBHOOK_SECRET is not the secret of a webhook."
         );
     }
 }
