@@ -1,0 +1,118 @@
+name: release
+
+# Every change of the program that reaches main becomes the newest release: run.sh and run.ps1 compare hashes at each start.
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/terminal/**
+      - crates/client/**
+      - crates/contract/**
+      - crates/rules/**
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.on }}
+    strategy:
+      matrix:
+        include:
+          - { name: aihawk-linux-x64, on: ubuntu-24.04, target: x86_64-unknown-linux-musl }
+          - { name: aihawk-linux-arm64, on: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+          - { name: aihawk-macos-x64, on: macos-26-intel, target: x86_64-apple-darwin }
+          - { name: aihawk-macos-arm64, on: macos-26, target: aarch64-apple-darwin }
+          - { name: aihawk-windows-x64.exe, on: windows-2025, target: x86_64-pc-windows-msvc }
+          - { name: aihawk-windows-arm64.exe, on: windows-11-arm, target: aarch64-pc-windows-msvc }
+    env:
+      CARGO_INCREMENTAL: 0
+      # Small, because everyone downloads each version. A panic unwinds, so that a Claude Code that runs is stopped.
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: z
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+      CARGO_PROFILE_RELEASE_STRIP: symbols
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+      # Nothing to install on Windows: the C runtime is inside.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+      CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+      AWS_LC_SYS_PREBUILT_NASM: 1
+      BUILT: target/${{ matrix.target }}/release/aihawk${{ startsWith(matrix.on, 'windows') && '.exe' || '' }}
+      NAME: ${{ matrix.name }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq musl-tools
+      - run: rustup toolchain install && rustup target add ${{ matrix.target }}
+      - run: cargo test --locked --target ${{ matrix.target }} -p aihawk -p client -p contract -p rules
+      - run: cargo build --locked --release --target ${{ matrix.target }} -p aihawk
+      - run: mkdir out && cp "$BUILT" "out/$NAME"
+      - name: Sign it, once there is a certificate
+        if: runner.os == 'macOS'
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          KEY_FILE: ${{ secrets.APPLE_API_KEY_P8 }}
+          KEY_ID: ${{ secrets.APPLE_API_KEY }}
+          ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          [ -n "$CERTIFICATE" ] || exit 0
+          password=$(openssl rand -hex 16); keys="$RUNNER_TEMP/aihawk.keychain-db"
+          printf %s "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keys"
+          security unlock-keychain -p "$password" "$keys"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keys" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keys" > /dev/null
+          security list-keychains -d user -s "$keys" login.keychain-db
+          codesign --sign "Developer ID Application" --options runtime --timestamp "out/$NAME"
+          printf %s "$KEY_FILE" > "$RUNNER_TEMP/key.p8"
+          ditto -c -k "out/$NAME" "$RUNNER_TEMP/aihawk.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/aihawk.zip" --key "$RUNNER_TEMP/key.p8" --key-id "$KEY_ID" --issuer "$ISSUER" --wait
+      - name: It starts
+        run: '"out/$NAME" --version'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: out
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      # The hashes are those of the programs, not of the packed files: run.sh compares them with what is on the computer.
+      - run: cd out && sha256sum aihawk-* > SHA256SUMS && cat SHA256SUMS && test "$(wc -l < SHA256SUMS)" = 6
+      # `gh attestation verify` then says for each program from which commit and by which workflow it was built.
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-checksums: out/SHA256SUMS
+      - run: gzip -9 out/aihawk-linux-* out/aihawk-macos-*
+      # A draft until every file is in it, so nobody gets half a release.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="v$(date -u +%Y.%m.%d)-${GITHUB_SHA::8}"
+          gh release create "$tag" out/* --draft --target "$GITHUB_SHA" --title "$tag" --generate-notes
+          gh release edit "$tag" --draft=false --latest

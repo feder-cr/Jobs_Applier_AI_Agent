@@ -289,6 +289,11 @@ fn logout_that_nobody_heard_says_what_is_left_to_do() {
         .run(&["logout"])
         .says(0, "also remove this computer on the website");
     assert_eq!(computer.read("account"), None);
+    // One that was ended on the website is forgotten there already.
+    let computer = Computer::new();
+    computer.site.state().key = "ahk_another".into();
+    computer.run(&["logout"]).is(0, "", "Signed out.\n");
+    assert_eq!(computer.read("account"), None);
 }
 
 #[test]
@@ -802,6 +807,21 @@ fn an_approval_that_nobody_answered_is_looked_at_and_never_sent_twice() {
     ];
     computer.run(&send).is(0, "", "On its way to Northwind Robotics.\n");
     assert_eq!(computer.site.called("POST", APPROVE).len(), 1);
+}
+
+#[test]
+fn an_approval_that_never_arrived_is_not_made_again_by_itself() {
+    let computer = Computer::new();
+    computer.site.add("lst_0", "needs_review");
+    computer.site.instead(&format!("POST {APPROVE}"), [Instead::Lost]);
+    let set = ["review", "app_1", "--set", "start=Later"];
+    let ended = computer.run(&[&set[..], &["--send", "--form", "rev_app_1_1", "--json"]].concat());
+    let message = "AIHawk got no answer, so it is not known yet whether this one went. It is not sent again by itself: look \
+                   at it again in a minute.";
+    assert_eq!(ended.error(), json!({ "code": "unknown_outcome", "message": message }));
+    assert_eq!(computer.site.called("POST", APPROVE).len(), 1);
+    // It was looked at three times before that was said.
+    assert_eq!(computer.site.called("GET", "/applications/app_1").len(), 3);
 }
 
 #[test]
