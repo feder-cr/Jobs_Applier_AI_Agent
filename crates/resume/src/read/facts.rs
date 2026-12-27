@@ -2,10 +2,10 @@
 //! sure says nothing.
 
 use super::{LONGEST_LINE, MOST_CHARACTERS, PdfText, cut};
-use crate::document::{clean_text, length};
+use crate::document::length;
 use crate::pattern::patterns;
 use crate::words::{is_capital, is_letter};
-use contract::Suggestions;
+use contract::{Suggestions, is_blank};
 use url::Url;
 
 const MONTH: &str = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mär|mai|okt|dez)[a-zäé]*\.?";
@@ -65,7 +65,7 @@ pub fn web_address(typed: &str, home: Option<&str>) -> Option<String> {
 }
 
 pub fn facts_of(read: &PdfText) -> Suggestions {
-    let to_read = |line: &str| clean_text(cut(line, LONGEST_LINE));
+    let to_read = |line: &str| clean_line(cut(line, LONGEST_LINE));
     let text = cut(&read.text, MOST_CHARACTERS);
     let lines: Vec<_> = text.split('\n').map(to_read).filter(|line| !line.is_empty()).collect();
     let links: Vec<_> = read.links.iter().take(MOST_LINKS).map(|link| to_read(link)).collect();
@@ -91,6 +91,17 @@ pub fn facts_of(read: &PdfText) -> Suggestions {
         website: links.iter().find_map(|link| own_site(link)),
         titles: Some(titles_in(&lines)).filter(|titles| !titles.is_empty()),
     }
+}
+
+/// Not as a document is cleaned: a letter without a name leaves no gap in its word.
+fn clean_line(line: &str) -> String {
+    let unseen = |one: char| {
+        one.is_control() && !is_blank(one)
+            || matches!(one, '\u{b}' | '\u{c}' | '\u{200b}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
+    };
+    let seen = line.replace(unseen, "");
+    let words: Vec<_> = seen.split(is_blank).filter(|word| !word.is_empty()).collect();
+    words.join(" ")
 }
 
 /// What comes after the scheme of the links that have it, such as "mailto:".

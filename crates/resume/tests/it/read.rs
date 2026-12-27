@@ -2,7 +2,7 @@
 //! templates look, printed by a browser and written by LibreOffice.
 
 use contract::{ResumeDocument, School, Skill, Spoken, WebProfile, Work};
-use resume::read::{ReadResume, read_lines, read_resume, read_text};
+use resume::read::{ReadResume, facts_of, read_lines, read_resume, read_text};
 use resume::samples::{buyer, engineer, nurse};
 use std::time::{Duration, Instant};
 
@@ -175,6 +175,14 @@ fn hebrew_and_arabic_come_out_as_they_were_written() {
     assert_eq!(lines[5], "Dana Whitlock");
     // On a page that runs from the left, the full stop stands at the right.
     assert_eq!(lines[6], "הדרכתי שלושה מהנדסים.");
+}
+
+/// A browser that draws the accent of a letter apart may leave it without a name, in the middle of the word.
+#[test]
+fn an_accent_without_a_name_does_not_cut_the_word_it_stands_in() {
+    let read = read_text(file("raised-accent")).unwrap();
+    assert_eq!(read.text, "ΓΙΩΡΓΟΣ ΝΙΚΟΛΑΙ\0ΔΗΣ");
+    assert_eq!(facts_of(&read).last_name.unwrap(), "Νικολαιδης");
 }
 
 /// LaTeX draws some fonts as pictures without saying which letter each one is, and many files name a font that they do not

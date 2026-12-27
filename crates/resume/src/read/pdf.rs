@@ -175,10 +175,11 @@ impl Pen {
             self.spaced = true;
             return;
         }
-        // An accent stands on the letter before it, whatever room its font gives it.
+        // An accent stands on the letter before it, whatever room its font gives it. One that has no name takes none.
         let is_accent = |one: char| one.general_category() == GeneralCategory::NonspacingMark;
-        if text.chars().all(is_accent)
-            && let Some(last) = self.items.last_mut()
+        if let Some(last) = self.items.last_mut()
+            && (text.chars().all(is_accent)
+                || width == 0.0 && (last.x..last.right()).contains(&at.x) && (last.y - at.y).abs() < last.height)
         {
             last.text += text;
             return;
