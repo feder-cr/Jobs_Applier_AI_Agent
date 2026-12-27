@@ -277,7 +277,7 @@ pub(super) fn skills_of(written: &[&str]) -> Vec<Skill> {
             out.push(skill(item(&group[1]), &listed(&group[2])));
         } else if !SEPARATOR.is_match(line) {
             if length(line) <= 40 && lines.get(at + 1).is_some_and(|next| SEPARATOR.is_match(next)) {
-                pending = Some(item(line));
+                pending = Some(item(line)).filter(|name| !name.is_empty());
             } else {
                 out.push(pending.map_or_else(|| skill(item(line), &[]), |name| skill(name, &[item(line)])));
             }

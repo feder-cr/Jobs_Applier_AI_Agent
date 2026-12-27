@@ -45,9 +45,13 @@ pub struct PdfText {
     pub links: Vec<String>,
 }
 
+fn open(bytes: Vec<u8>) -> Option<Pdf> {
+    Pdf::new(bytes).ok().filter(|pdf| !pdf.pages().is_empty())
+}
+
 /// None when the file is damaged, locked with a password, or no PDF at all.
 pub fn read_text(bytes: Vec<u8>) -> Option<PdfText> {
-    let pdf = Pdf::new(bytes).ok()?;
+    let pdf = open(bytes)?;
     let mut text = String::new();
     for (at, page) in read(&pdf).enumerate() {
         text += if at > 0 { "\n" } else { "" };
@@ -65,7 +69,7 @@ pub fn read_text(bytes: Vec<u8>) -> Option<PdfText> {
 
 /// The pieces of every page. None as above.
 pub(super) fn pages(bytes: Vec<u8>) -> Option<Vec<Vec<Item>>> {
-    let pdf = Pdf::new(bytes).ok()?;
+    let pdf = open(bytes)?;
     Some(read(&pdf).collect())
 }
 
@@ -93,7 +97,7 @@ fn links_on(page: &Page) -> Vec<String> {
     let address = |note: Dict<'_>| {
         let written = note.get::<Dict<'_>>("A")?.get::<PdfString<'_>>("URI")?;
         let address = Url::parse(&String::from_utf8_lossy(written.as_bytes())).ok()?;
-        matches!(address.scheme(), "http" | "https" | "mailto" | "tel").then(|| address.into())
+        matches!(address.scheme(), "http" | "https" | "ftp" | "mailto" | "tel").then(|| address.into())
     };
     notes
         .iter()
@@ -212,24 +216,51 @@ fn typed(text: &str) -> String {
     out
 }
 
-/// A PDF draws Hebrew and Arabic from left to right, letter by letter. This turns them back, as PDF.js does.
+/// A PDF draws every line from left to right, Hebrew and Arabic too, letter by letter. This turns those back.
 fn in_reading_order(drawn: String) -> String {
-    let from_right = drawn
-        .chars()
-        .filter(|one| matches!(bidi_class(*one), BidiClass::R | BidiClass::AL))
-        .count();
-    if from_right == 0 {
+    let from_right = |one: &char| matches!(bidi_class(*one), BidiClass::R | BidiClass::AL);
+    let letters: Vec<_> = drawn.chars().collect();
+    let count = letters.iter().filter(|one| from_right(one)).count();
+    if count == 0 {
         return drawn;
     }
-    let all = drawn.chars().count();
-    let level = if from_right * 10 < all * 3 && all > 4 {
-        Level::ltr()
-    } else {
-        Level::rtl()
-    };
-    let info = BidiInfo::new(&drawn, Some(level));
-    info.paragraphs
+    // It begins at the right when a letter from there stands at that end, and it has more than a few: "Name: יעל" begins at
+    // the left.
+    let last = letters
         .iter()
-        .map(|part| info.reorder_line(part, part.range.clone()))
-        .collect()
+        .rfind(|one| from_right(one) || bidi_class(**one) == BidiClass::L);
+    let few = count * 10 < letters.len() * 3 && letters.len() > 4;
+    let begins = if last.is_some_and(from_right) && !few {
+        Level::rtl()
+    } else {
+        Level::ltr()
+    };
+    let info = BidiInfo::new(&drawn, Some(begins));
+    let Some(line) = info.paragraphs.first() else {
+        return drawn;
+    };
+    let levels = info.reordered_levels_per_char(line, 0..drawn.len());
+    // What opens a bracket from the right is drawn as one that closes.
+    let written = |at: usize| {
+        if levels[at].is_rtl() {
+            mirrored(letters[at])
+        } else {
+            letters[at]
+        }
+    };
+    BidiInfo::reorder_visual(&levels).into_iter().map(written).collect()
+}
+
+fn mirrored(one: char) -> char {
+    match one {
+        '(' => ')',
+        ')' => '(',
+        '[' => ']',
+        ']' => '[',
+        '<' => '>',
+        '>' => '<',
+        '«' => '»',
+        '»' => '«',
+        _ => one,
+    }
 }
