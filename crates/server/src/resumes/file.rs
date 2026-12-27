@@ -15,8 +15,8 @@ use store::text::clean_line;
 use store::{PersonId, Tx, hold_person};
 use uuid::Uuid;
 
-use super::erase_resumes;
 use super::reading::pdf_text;
+use super::{aside, erase_resumes};
 use crate::people::{Known, Person, change_profile, patched};
 use crate::{Result, Server};
 
@@ -40,7 +40,8 @@ pub async fn put_resume(server: &Server, person: &Person, file: File) -> Result<
                      written in.";
         return Err(ApiError::new(422, "resume_no_text", words).into());
     }
-    let suggestions = facts_of(&read);
+    // A text made for it keeps this busy for a while.
+    let suggestions = aside(move || facts_of(&read)).await;
 
     let mut tx = server.db.begin().await?;
     hold_person(&mut tx, person.id).await?;

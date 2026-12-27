@@ -19,7 +19,7 @@ use super::aside;
 use crate::{Error, Result};
 
 /// A file made to be slow takes five seconds, and an installed terminal waits a minute for its answer.
-const PATIENCE: Duration = Duration::from_secs(30);
+const PATIENCE: Duration = Duration::from_secs(45);
 
 static LINE: LazyLock<Line> = LazyLock::new(Line::default);
 /// Whether this program can be started again to read a file, because its `main` asked [`child`] first.
@@ -150,4 +150,77 @@ impl Drop for Place<'_> {
 struct Turn<'a> {
     _reader: SemaphorePermit<'a>,
     _place: Place<'a>,
+}
+
+#[cfg(test)]
+mod tests {
+    use futures_util::future::{join, join_all};
+    use tokio::time::sleep;
+
+    use super::*;
+
+    const SLOW: Duration = Duration::from_secs(5);
+
+    fn person(number: u128) -> PersonId {
+        PersonId(Uuid::from_u128(number))
+    }
+
+    /// When someone's file is read, and how long that takes.
+    async fn read_in(line: &Line, whose: u128, long: Duration) -> Duration {
+        let start = Instant::now();
+        let _turn = line.turn(person(whose)).await;
+        sleep(long).await;
+        start.elapsed()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn whoever_sends_ten_slow_files_holds_up_the_others_by_one() {
+        let line = Line::default();
+        let slow = join_all((0..10).map(|_| read_in(&line, 1, SLOW)));
+        let others = join(read_in(&line, 2, Duration::ZERO), read_in(&line, 3, Duration::ZERO));
+        let (mut slow, others) = join(slow, others).await;
+        assert_eq!(others, (SLOW, SLOW));
+        slow.sort();
+        assert_eq!(slow, (1..=10).map(|at| at * SLOW).collect::<Vec<_>>());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn whoever_leaves_the_line_holds_up_nobody() {
+        let line = Line::default();
+        let reading = line.turn(person(1)).await;
+        for _ in 0..3 {
+            assert!(timeout(SLOW, line.turn(person(2))).await.is_err());
+        }
+        drop(reading);
+        assert_eq!(read_in(&line, 2, Duration::ZERO).await, Duration::ZERO);
+        assert!(line.people.borrow().is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_file_whose_turn_does_not_come_is_not_called_a_bad_one() {
+        let _reading = LINE.turn(person(1)).await;
+        let Err(Error::Refused(refused)) = pdf_text(person(2), Arc::default()).await else {
+            panic!("it was read")
+        };
+        assert_eq!((refused.status, refused.code.as_str()), (503, "unavailable"));
+    }
+
+    #[test]
+    fn the_log_says_why_a_file_was_given_up_and_nothing_of_what_is_in_it() {
+        let quoting = serde_json::from_str::<u8>(r#""jane.doe@example.com""#).unwrap_err();
+        let kinds = [
+            GivenUp::Slow,
+            GivenUp::Cut(quoting),
+            GivenUp::NotStarted(std::io::ErrorKind::OutOfMemory.into()),
+        ];
+        let facts = kinds.map(|why| json!(NotRead(why).facts()));
+        assert_eq!(
+            facts,
+            [
+                json!({ "error": "reader_too_slow" }),
+                json!({ "error": "reader_said_too_much" }),
+                json!({ "error": "reader_not_started", "cause": "OutOfMemory" }),
+            ]
+        );
+    }
 }
