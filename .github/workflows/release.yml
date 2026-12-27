@@ -3,16 +3,7 @@ name: release
 # Every change of the program that reaches main becomes the newest release: run.sh and run.ps1 compare hashes at each start.
 on:
   push:
-    branches: [main]
-    paths:
-      - apps/terminal/**
-      - crates/client/**
-      - crates/contract/**
-      - crates/rules/**
-      - Cargo.toml
-      - Cargo.lock
-      - rust-toolchain.toml
-      - .github/workflows/release.yml
+    branches: [first-release]
   workflow_dispatch:
 
 permissions:
