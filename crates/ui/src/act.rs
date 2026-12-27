@@ -42,3 +42,48 @@ impl Act {
         answer
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::Page;
+    use std::time::Duration;
+
+    #[component]
+    fn Asks(code: &'static str) -> Element {
+        let act = use_act();
+        let press = move |_| async move {
+            let work = async {
+                dioxus_timers::sleep(Duration::from_secs(1)).await;
+                Err::<(), _>(ApiError::new(401, code, "No."))
+            };
+            _ = act.run(work).await;
+        };
+        rsx! {
+            button { onclick: press, "{code}" }
+            if act.is_busy() { p { class: "busy" } }
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn only_who_is_signed_out_goes_to_sign_in() {
+        fn app() -> Element {
+            let mut away = use_signal(|| false);
+            let signed_out = use_callback(move |()| away.set(true));
+            use_context_provider(|| SignedOut(signed_out));
+            rsx! {
+                Asks { code: "rate_limited" }
+                Asks { code: "signed_out" }
+                if away() { p { class: "sign-in" } }
+            }
+        }
+        let mut page = Page::open(app).await;
+        for (code, goes) in [("rate_limited", false), ("signed_out", true)] {
+            page.press(code).await;
+            assert!(page.has(".busy"));
+            page.wait(1_000).await;
+            assert!(!page.has(".busy"));
+            assert_eq!(page.has(".sign-in"), goes, "{code}");
+        }
+    }
+}

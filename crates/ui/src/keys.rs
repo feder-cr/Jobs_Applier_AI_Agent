@@ -61,3 +61,60 @@ pub(crate) fn KeyList() -> Element {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::Page;
+    use std::cell::RefCell;
+
+    thread_local!(static PRESSED: RefCell<Vec<String>> = const { RefCell::new(vec![]) });
+
+    fn app() -> Element {
+        let mut there = use_signal(|| true);
+        rsx! {
+            if there() {
+                Listens {}
+            }
+            Button { onclick: move |_| there.set(false), "Go on" }
+            KeyList {}
+        }
+    }
+
+    #[component]
+    fn Listens() -> Element {
+        use_keys(&[("J K", "The next job, and the one before")], |key| {
+            PRESSED.with_borrow_mut(|all| all.push(key.to_owned()));
+            key == "j"
+        });
+        rsx! {}
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_page_has_its_keys_as_long_as_it_is_there() {
+        let mut page = Page::open(app).await;
+        assert!(page.key("j").await);
+        assert!(!page.key("x").await, "it is not one of its own");
+        PRESSED.with_borrow(|all| assert_eq!(*all, ["j", "x"]));
+        page.press("Go on").await;
+        assert!(!page.key("j").await);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_question_mark_shows_the_keys_of_the_page() {
+        let mut page = Page::open(app).await;
+        assert!(!page.has(".keys"));
+        page.key("?").await;
+        assert_eq!(
+            page.says_at(".keys"),
+            "JKThe next job, and the one before?Show this list"
+        );
+        assert!(!page.key("j").await, "they rest while it is open");
+        page.press("Close").await;
+        page.cancel(".dialog").await;
+        assert!(!page.has(".keys"));
+        page.press("Go on").await;
+        page.key("?").await;
+        assert_eq!(page.says_at(".keys"), "?Show this list");
+    }
+}

@@ -194,6 +194,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "async-once-cell"
+version = "0.5.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4288f83726785267c6f2ef073a3d83dc3f9b81464e9f99898240cced85fce35a"
+
+[[package]]
 name = "async-stream"
 version = "0.3.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1127,10 +1133,12 @@ dependencies = [
  "dioxus-cli-config",
  "dioxus-config-macro",
  "dioxus-core",
+ "dioxus-devtools",
  "dioxus-fullstack",
  "dioxus-fullstack-macro",
  "dioxus-history",
  "dioxus-liveview",
+ "dioxus-logger",
  "dioxus-router",
  "dioxus-server",
  "dioxus-web",
@@ -4317,6 +4325,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
+name = "signal-hook-registry"
+version = "1.4.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e8688983a5d291cd2220e0f2823aa7b29a2c221ae7066b5815408ea3a3808a34"
+dependencies = [
+ "errno",
+ "libc",
+]
+
+[[package]]
 name = "signature"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4353,13 +4371,37 @@ checksum = "cec46f711611ccc34f2e73b2c8a1ae785dc993c84467a374c7f9f70cc30acfb5"
 name = "site"
 version = "0.1.0"
 dependencies = [
+ "axum",
+ "base64 0.23.1",
+ "bytes",
  "contract",
  "dioxus",
+ "dioxus-timers",
+ "futures-util",
+ "http-body",
+ "http-body-util",
+ "invented",
+ "percent-encoding",
+ "rand 0.10.5",
+ "regex",
  "rules",
  "screens",
  "serde",
  "serde_json",
+ "server",
+ "sha2 0.11.3",
+ "store",
+ "thiserror 2.0.24",
+ "tokio",
+ "tokio-util",
+ "tower",
+ "tower-http 0.7.1",
+ "tower-service",
  "ui",
+ "vercel_runtime",
+ "wasm-bindgen-futures",
+ "wasm-splitter",
+ "web-sys",
 ]
 
 [[package]]
@@ -4941,6 +4983,7 @@ dependencies = [
  "libc",
  "mio",
  "pin-project-lite",
+ "signal-hook-registry",
  "socket2",
  "tokio-macros",
  "windows-link 0.101.0",
@@ -5218,6 +5261,7 @@ dependencies = [
  "axum",
  "contract",
  "dioxus",
+ "dioxus-html",
  "dioxus-timers",
  "futures-util",
  "gloo-events",
@@ -5344,6 +5388,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
 
 [[package]]
+name = "vercel_runtime"
+version = "2.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3721700ab7190d585557944a5ba789c8e81ffdb8ce049a514a27a309e138609c"
+dependencies = [
+ "base64 0.22.1",
+ "http-body",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "lazy_static",
+ "libc",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-stream",
+ "tokio-util",
+ "tower",
+]
+
+[[package]]
 name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5457,6 +5522,30 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dade1fafdb9d96e4fe7a4797eab844745770c213fed7782d44f9315167bc87b4"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "wasm-split-macro"
+version = "0.8.0-alpha.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3c19720dd2bf949cfaff7ff20737236d1fc3dee6635cbc9e2e8268b6331abebc"
+dependencies = [
+ "base16",
+ "digest 0.10.7",
+ "proc-macro2",
+ "quote",
+ "sha2 0.10.9",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "wasm-splitter"
+version = "0.8.0-alpha.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cd64c1882ed218fbb09f783db92dcefc5f274a402bc461fe469576bd7a709430"
+dependencies = [
+ "async-once-cell",
+ "wasm-split-macro",
 ]
 
 [[package]]

@@ -194,6 +194,7 @@ pub(crate) fn InFlight() -> Element {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::Page;
 
     #[test]
     fn what_plays_once_ends_and_the_rest_goes_on() {
@@ -202,5 +203,44 @@ mod tests {
             assert!(!does.is_once(), "{does:?}");
         }
         assert!(once.into_iter().all(Does::is_once));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn news_is_told_once_also_from_before_the_hawk_was_there() {
+        fn app() -> Element {
+            let mut there = use_signal(|| false);
+            rsx! {
+                button { onclick: move |_| there.toggle(), "Go" }
+                if there() { HearingHawk {} }
+            }
+        }
+        let mut page = Page::open(app).await;
+        page.inside(|| tell_hawk(News::Found));
+        page.press("Go").await;
+        assert!(page.has(".does-hop"));
+        page.press("Go").await;
+        page.press("Go").await;
+        assert!(page.has(".hawk-alive") && !page.has(".does-hop"));
+        page.inside(|| tell_hawk(News::Looking));
+        page.wait(0).await;
+        assert!(page.has(".does-look"));
+        page.inside(|| tell_hawk(News::Nothing));
+        page.wait(0).await;
+        assert!(!page.has(".does-look"));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_hop_ends_and_the_next_one_is_a_hop_again() {
+        fn app() -> Element {
+            rsx! { HearingHawk {} }
+        }
+        let mut page = Page::open(app).await;
+        for _ in 0..2 {
+            page.inside(|| tell_hawk(News::Done));
+            page.wait(0).await;
+            assert!(page.has(".does-hop"));
+            page.animated(".hawk").await;
+            assert!(page.has(".hawk-alive") && !page.has(".does-hop"));
+        }
     }
 }

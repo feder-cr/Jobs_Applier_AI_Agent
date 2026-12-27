@@ -94,6 +94,7 @@ pub fn CompanyLogo(name: String, logo: Option<String>, #[props(default)] size: S
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::Page;
 
     #[test]
     fn a_company_without_a_logo_has_its_first_letters() {
@@ -110,5 +111,24 @@ mod tests {
         ] {
             assert_eq!(initials(name), letters, "{name}");
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_letters_stand_there_until_the_logo_is() {
+        fn app() -> Element {
+            let mut name = use_signal(|| "Quill and Post");
+            rsx! {
+                CompanyLogo { name: name(), logo: "https://logos.example/{name}" }
+                button { onclick: move |_| name.set("Northwind"), "Another" }
+            }
+        }
+        let mut page = Page::open(app).await;
+        assert_eq!(page.says_at(".co"), "QP");
+        page.hands.picture.set(Some(Picture::Whole));
+        page.loaded("<img>").await;
+        assert_eq!(page.says_at(".co-whole"), "");
+        page.hands.picture.set(None);
+        page.press("Another").await;
+        assert_eq!(page.says_at(".co-letters"), "N");
     }
 }

@@ -451,6 +451,7 @@ pub fn Drop(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::Page;
 
     #[test]
     fn a_place_keeps_its_comma_and_a_title_ends_at_one() {
@@ -494,5 +495,56 @@ mod tests {
     fn what_is_too_long_is_cut() {
         assert_eq!(separate("Northwind Traders", false, 9), ["Northwind"]);
         assert_eq!(separate("a, b, Go", true, 120), ["Go"], "a single letter is no word");
+    }
+
+    fn tags() -> Element {
+        let mut words = use_signal(|| vec!["Berlin".to_owned()]);
+        rsx! {
+            Tags { label: "Places", add: "Add a place", most: 3, words: words(), onchange: move |all| words.set(all) }
+            p { class: "all", {words.read().join("|")} }
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn enter_a_comma_and_leaving_each_keep_a_word() {
+        let mut page = Page::open(tags).await;
+        page.write("Add a place", "Rome").await;
+        assert_eq!(page.says_at(".all"), "Berlin", "it is still written");
+        page.key_at("Add a place", NamedKey::Enter).await;
+        assert_eq!(page.says_at(".all"), "Berlin|Rome");
+        assert_eq!(page.attribute("Add a place", "value"), Some(""));
+        page.write("Add a place", "rome,").await;
+        assert_eq!(page.says_at(".all"), "Berlin|Rome", "it is there already");
+        assert_eq!(page.attribute("Add a place", "value"), Some(""));
+        page.write("Add a place", "Oslo").await;
+        page.leave("Add a place").await;
+        assert_eq!(page.says_at(".all"), "Berlin|Rome|Oslo");
+        assert_eq!(page.attribute("Add a place", "disabled"), Some("true"), "three at most");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_x_takes_a_word_out_and_backspace_the_last_one() {
+        let mut page = Page::open(tags).await;
+        page.write("Add a place", "Rome,").await;
+        page.press("Take out Berlin").await;
+        assert_eq!(page.says_at(".all"), "Rome");
+        page.write("Add a place", "O").await;
+        page.key_at("Add a place", NamedKey::Backspace).await;
+        assert_eq!(page.says_at(".all"), "Rome", "it takes the letter first");
+        page.write("Add a place", "").await;
+        page.key_at("Add a place", NamedKey::Backspace).await;
+        assert_eq!(page.says_at(".all"), "");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn what_is_wrong_is_said_to_who_cannot_see_it() {
+        fn app() -> Element {
+            rsx! { Field { id: "mail", label: "Email", value: "x", hint: "Where we write.", wrong: "That is no address.", oninput: |_| {} } }
+        }
+        let page = Page::open(app).await;
+        assert_eq!(page.attribute("Email", "aria-invalid"), Some("true"));
+        assert_eq!(page.attribute("Email", "aria-describedby"), Some("mail-wrong"));
+        assert_eq!(page.attribute(".wrong", "id"), Some("mail-wrong"));
+        assert!(!page.has(".hint"), "one line at a time");
     }
 }

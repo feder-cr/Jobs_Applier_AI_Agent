@@ -130,3 +130,44 @@ pub fn CopyButton(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::Page;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_button_at_work_keeps_the_focus_and_hears_no_second_press() {
+        fn app() -> Element {
+            let mut pressed = use_signal(|| 0);
+            let busy = (pressed() > 0).then_some("Sending");
+            rsx! {
+                Button { class: "send", busy, onclick: move |_| pressed += 1, "Send" }
+                p { class: "pressed", "{pressed}" }
+            }
+        }
+        let mut page = Page::open(app).await;
+        page.press("Send").await;
+        page.press(".send").await;
+        assert_eq!(page.says_at(".pressed"), "1");
+        assert_eq!(page.attribute(".send", "aria-disabled"), Some("true"));
+        assert_eq!(
+            page.attribute(".send", "disabled"),
+            None,
+            "that would take the focus away"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn what_is_copied_is_on_the_clipboard() {
+        fn app() -> Element {
+            rsx! { CopyButton { words: "ada.rossi@inbox.example.com" } }
+        }
+        let mut page = Page::open(app).await;
+        page.press("Copy").await;
+        assert_eq!(
+            page.hands.copied.borrow().as_deref(),
+            Some("ada.rossi@inbox.example.com")
+        );
+    }
+}

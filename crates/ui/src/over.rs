@@ -104,3 +104,64 @@ pub fn Dialog(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::press::Button;
+    use crate::testing::Page;
+
+    fn app() -> Element {
+        let mut open = use_signal(|| false);
+        let mut done = use_signal(|| 0);
+        rsx! {
+            Button { onclick: move |_| open.set(true), "Delete my data" }
+            p { class: "done", "{done}" }
+            Dialog {
+                id: "delete",
+                open: open(),
+                title: "Delete all of it?",
+                onclose: move |()| open.set(false),
+                onsubmit: move |()| done += 1,
+                foot: rsx! {
+                    Button { submit: true, "Delete it" }
+                    Button { onclick: move |_| open.set(false), "Keep it" }
+                },
+                label { class: "words", input { value: "typed" } "Type the words" }
+            }
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn each_way_out_of_a_dialog_closes_it() {
+        let mut page = Page::open(app).await;
+        assert!(!page.has("Keep it"), "nobody reads what is closed");
+        page.press("Delete my data").await;
+        page.press("Keep it").await;
+        assert!(!page.has("Keep it"));
+        page.press("Delete my data").await;
+        page.cancel(".dialog").await;
+        assert!(!page.has("Keep it"), "Escape");
+        page.press("Delete my data").await;
+        page.press(".dialog").await;
+        assert!(!page.has("Keep it"), "a press beside it");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_main_button_answers_it_once() {
+        let mut page = Page::open(app).await;
+        page.press("Delete my data").await;
+        page.press("Delete it").await;
+        assert_eq!(page.says_at(".done"), "1");
+        assert!(page.has("Keep it"), "whoever asked closes it");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn words_marked_out_of_a_dialog_do_not_close_it() {
+        let mut page = Page::open(app).await;
+        page.press("Delete my data").await;
+        page.press(".words").await;
+        page.drag("Type the words", ".dialog").await;
+        assert!(page.has("Keep it"));
+    }
+}

@@ -179,7 +179,8 @@ pub fn use_device() -> Rc<dyn Device> {
 
 /// The same for what is not a hook, as something that happens after a press.
 pub(crate) fn device() -> Rc<dyn Device> {
-    try_consume_context().unwrap_or_else(|| {
+    // With its type, or the compiler looks for a device of the kind below, and finds nobody's.
+    try_consume_context::<Rc<dyn Device>>().unwrap_or_else(|| {
         #[cfg(target_arch = "wasm32")]
         return Rc::new(browser::Browser);
         #[cfg(not(target_arch = "wasm32"))]
@@ -197,4 +198,49 @@ pub fn use_listening(start: impl FnOnce(&dyn Device) -> Listening + 'static) {
             kept.replace(Some(start(&*device)));
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{Hands, Page};
+
+    #[component]
+    fn Below() -> Element {
+        rsx! { {use_device().kept("name", Keeping::Always)} }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_app_brings_its_own_device() {
+        fn app() -> Element {
+            use_device_provider(|| {
+                let phone = Hands::default();
+                phone.keep("name", Some("of this phone"), Keeping::Always);
+                Rc::new(phone)
+            });
+            rsx! { Below {} }
+        }
+        assert_eq!(Page::open(app).await.says(), "of this phone");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn nothing_is_heard_once_its_listener_is_gone() {
+        #[component]
+        fn Hears() -> Element {
+            let heard = use_callback(|_: Moment| false);
+            use_listening(move |device| device.on_moment(heard));
+            rsx! {}
+        }
+        fn app() -> Element {
+            let mut there = use_signal(|| true);
+            rsx! {
+                if there() { Hears {} }
+                button { onclick: move |_| there.set(false), "Go on" }
+            }
+        }
+        let mut page = Page::open(app).await;
+        assert!(!page.moment(Moment::Leaving).await);
+        page.press("Go on").await;
+        assert!(page.moment(Moment::Leaving).await);
+    }
 }

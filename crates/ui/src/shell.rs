@@ -358,6 +358,7 @@ pub fn Back(#[props(into)] to: NavigationTarget, children: Element) -> Element {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::Page;
 
     #[test]
     fn each_address_belongs_to_one_place() {
@@ -379,5 +380,55 @@ mod tests {
         assert_eq!(left_words(0), "0 applications left");
         assert_eq!(left_words(1000), "1,000 applications left");
         assert_eq!(left_words(12045), "12,045 applications left");
+    }
+
+    #[derive(Routable, Clone, PartialEq)]
+    enum Route {
+        #[route("/")]
+        Start {},
+        #[route("/inbox")]
+        Inbox {},
+    }
+
+    #[component]
+    fn Start() -> Element {
+        rsx! {
+            Shell { here: None, waiting: 1, mail: 0, left: 1, name: "Ada Rossi", main { id: "page" } }
+        }
+    }
+
+    #[component]
+    fn Inbox() -> Element {
+        rsx! {
+            Shell { here: Place::Inbox, waiting: 1, mail: 0, name: "Ada Rossi", main { id: "page" } }
+        }
+    }
+
+    fn app() -> Element {
+        let keep = use_callback(|_| Box::pin(async { Ok(()) }) as crate::device::Later<_>);
+        crate::dark::use_dark_provider(false, keep);
+        rsx! { Router::<Route> {} }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_place_one_is_in_is_marked_and_what_waits_is_read_out() {
+        let mut page = Page::open(app).await;
+        assert!(page.has("1 application left"));
+        assert_eq!(page.attribute("Inbox", "aria-current"), None);
+        page.press("Inbox").await;
+        assert_eq!(page.attribute("Inbox", "aria-current"), Some("page"));
+        assert_eq!(page.attribute("Jobs", "aria-current"), None);
+        assert!(page.has("Applications, 1 waits for you"));
+        assert!(page.has("Packs"), "how many are left is not known");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_side_stays_as_it_was_folded() {
+        let mut page = Page::open(app).await;
+        assert_eq!(page.attribute(".app", "data-side"), None, "the width decides");
+        page.press("Fold the sidebar").await;
+        assert_eq!(page.attribute(".app", "data-side"), Some("folded"));
+        page.press("Inbox").await;
+        assert_eq!(page.attribute(".app", "data-side"), Some("folded"));
     }
 }

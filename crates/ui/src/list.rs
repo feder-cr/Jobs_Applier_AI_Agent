@@ -317,3 +317,65 @@ pub fn Go(#[props(into)] to: NavigationTarget, #[props(default)] out: bool, chil
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shell::Back;
+    use crate::testing::Page;
+    use dioxus::history::{History, MemoryHistory};
+
+    #[derive(Routable, Clone, PartialEq)]
+    enum Route {
+        #[route("/jobs?:seen")]
+        Jobs { seen: String },
+        #[route("/jobs/:id")]
+        Job { id: u8 },
+    }
+
+    #[component]
+    fn Jobs(seen: String) -> Element {
+        rsx! {
+            for id in 1..4 {
+                Row { key: "{id}", to: Route::Job { id }, title: "Job {id}", company: "Northwind" }
+            }
+        }
+    }
+
+    #[component]
+    fn Job(id: u8) -> Element {
+        rsx! {
+            Back { to: "/jobs", "Jobs" }
+            PaneHead { id: "title", title: "Job {id}", company: "Northwind" }
+        }
+    }
+
+    async fn open(at: &str) -> (Page, Rc<MemoryHistory>) {
+        fn app() -> Element {
+            use_hook(|| dioxus::history::provide_history_context(consume_context::<Rc<MemoryHistory>>()));
+            rsx! { Router::<Route> {} }
+        }
+        let history = Rc::new(MemoryHistory::with_initial_path(at));
+        (Page::open_with(app, history.clone()).await, history)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn after_a_press_in_the_list_its_title_has_the_focus_and_the_way_back_is_a_step_back() {
+        let (mut page, history) = open("/jobs?seen=2").await;
+        page.press("NJob 2Northwind").await;
+        assert_eq!(history.current_route(), "/jobs/2");
+        assert_eq!(*page.hands.focused.borrow(), "#title");
+        page.press("Jobs").await;
+        assert_eq!(history.current_route(), "/jobs?seen=2", "the list as it was");
+        assert!(history.can_go_forward());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn what_was_opened_by_its_address_takes_no_focus_and_goes_back_to_the_list() {
+        let (mut page, history) = open("/jobs/2").await;
+        assert_eq!(*page.hands.focused.borrow(), "");
+        page.press("Jobs").await;
+        assert!(history.current_route().starts_with("/jobs"));
+        assert!(history.can_go_back(), "it is a page after it, not before");
+    }
+}

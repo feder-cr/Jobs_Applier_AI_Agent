@@ -86,6 +86,7 @@ impl Dark {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::Page;
 
     #[test]
     fn dark_is_only_for_who_switched_it_on() {
@@ -94,5 +95,43 @@ mod tests {
         assert!(!is_dark("__Host-aihawk-dark=0"));
         assert!(!is_dark("x__Host-aihawk-dark=1; other=__Host-aihawk-dark=1"));
         assert!(!is_dark(""));
+    }
+
+    /// Keeps it the first time, and never again.
+    fn app() -> Element {
+        let mut asked = use_signal(|| 0);
+        let keep = use_callback(move |_: bool| {
+            asked += 1;
+            let answer = if asked() == 1 {
+                Ok(())
+            } else {
+                Err(ApiError::new(0, "unreached", "AIHawk did not answer."))
+            };
+            Box::pin(async { answer }) as Later<_>
+        });
+        use_dark_provider(false, keep);
+        rsx! { Switch {} }
+    }
+
+    #[component]
+    fn Switch() -> Element {
+        let dark = use_dark();
+        rsx! {
+            crate::DarkSwitch { class: "nav", "Dark mode" }
+            crate::Trouble { words: dark.trouble() }
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_page_is_dark_at_once_and_light_again_when_it_was_not_kept() {
+        let mut page = Page::open(app).await;
+        assert_eq!(page.attribute("Dark mode", "aria-checked"), Some("false"));
+        page.press("Dark mode").await;
+        assert_eq!(page.attribute("Dark mode", "aria-checked"), Some("true"));
+        assert!(page.hands.dark.get());
+        page.press("Dark mode").await;
+        assert_eq!(page.attribute("Dark mode", "aria-checked"), Some("true"));
+        assert!(page.hands.dark.get(), "it is as it was kept");
+        assert_eq!(page.says_at(".wrong"), "AIHawk did not answer.");
     }
 }

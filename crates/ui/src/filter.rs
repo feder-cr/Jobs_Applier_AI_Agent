@@ -105,6 +105,7 @@ pub fn Filter(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::Page;
 
     #[test]
     fn two_are_named_and_more_are_counted() {
@@ -113,5 +114,21 @@ mod tests {
         assert_eq!(words(&["Last 7 days"]), "Last 7 days");
         assert_eq!(words(&["Mid", "Senior"]), "Mid, Senior");
         assert_eq!(words(&["Remote", "Hybrid", "On site"]), "Remote and 2 more");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn what_is_chosen_stands_in_the_place_of_the_name_and_has_its_way_out() {
+        fn app() -> Element {
+            let mut chosen = use_signal(|| vec!["Mid".to_owned(), "Senior".to_owned()]);
+            rsx! {
+                Filter { id: "f-level", name: "Level", chosen: chosen(), onclear: move |()| chosen.set(vec![]), "Which ones" }
+            }
+        }
+        let mut page = Page::open(app).await;
+        assert_eq!(page.says_at(".filter-open"), "Level: Mid, Senior");
+        page.press("Clear Level").await;
+        assert_eq!(page.says_at(".filter-open"), "Level");
+        assert!(!page.has(".is-on"));
+        assert_eq!(*page.hands.focused.borrow(), "[popovertarget=f-level]");
     }
 }

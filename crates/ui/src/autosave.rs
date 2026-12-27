@@ -233,200 +233,159 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::device::{Device, Nowhere, use_device_provider};
-    use dioxus::core::NoOpMutations;
+    use crate::testing::Page;
     use std::collections::VecDeque;
+    use tokio::sync::oneshot;
 
-    type Asked = tokio::sync::oneshot::Sender<Result<(), ApiError>>;
-
-    /// A page with one text on it, and a server that answers when it is told to.
+    /// A server that answers when it is told to.
     #[derive(Clone, Default)]
     struct Desk {
-        written: Rc<RefCell<(String, bool)>>,
         sent: Rc<RefCell<Vec<String>>>,
-        asked: Rc<RefCell<VecDeque<Asked>>>,
-        autosave: Rc<RefCell<Option<Autosave>>>,
-        is_open: Rc<RefCell<bool>>,
-    }
-
-    impl PartialEq for Desk {
-        fn eq(&self, other: &Self) -> bool {
-            Rc::ptr_eq(&self.written, &other.written)
-        }
+        asked: Rc<RefCell<VecDeque<oneshot::Sender<Result<(), ApiError>>>>>,
     }
 
     #[component]
-    fn Text(desk: Desk, written: String, on: bool) -> Element {
-        let own = desk.clone();
-        let autosave = use_autosave(written, on, move |written| {
-            own.sent.borrow_mut().push(written);
-            let (answer, asked) = tokio::sync::oneshot::channel();
-            own.asked.borrow_mut().push_back(answer);
+    fn Text(on: bool) -> Element {
+        let desk = use_context::<Desk>();
+        let mut written = use_signal(|| "a".to_owned());
+        let saving = use_autosave(written(), on, move |written| {
+            desk.sent.borrow_mut().push(written);
+            let (answer, asked) = oneshot::channel();
+            desk.asked.borrow_mut().push_back(answer);
             async move { asked.await.expect("the desk answers all of them") }
         });
-        desk.autosave.replace(Some(autosave));
-        let saved = autosave.saved();
-        rsx! { "{saved.words()} {saved.why().unwrap_or_default()}" }
-    }
-
-    fn page(desk: Desk) -> Element {
-        use_device_provider(|| Rc::new(Nowhere) as Rc<dyn Device>);
-        let (written, on) = desk.written.borrow().clone();
+        let saved = saving.saved();
         rsx! {
-            if *desk.is_open.borrow() {
-                Text { desk: desk.clone(), written, on }
-            }
+            input { "aria-label": "Text", value: "{written}", oninput: move |event| written.set(event.value()) }
+            p { class: "saved", {saved.words()} }
+            p { class: "why", {saved.why().unwrap_or_default()} }
         }
     }
 
-    struct Browser {
-        desk: Desk,
-        dom: VirtualDom,
+    fn app() -> Element {
+        let mut there = use_signal(|| true);
+        let mut on = use_signal(|| true);
+        rsx! {
+            if there() { Text { on: on() } }
+            button { onclick: move |_| there.set(false), "Go on" }
+            button { onclick: move |_| on.set(false), "Sent" }
+        }
     }
 
-    impl Browser {
-        async fn open() -> Self {
-            let desk = Desk::default();
-            desk.written.replace(("a".into(), true));
-            desk.is_open.replace(true);
-            let mut dom = VirtualDom::new_with_props(page, desk.clone());
-            dom.rebuild_in_place();
-            let mut browser = Self { desk, dom };
-            browser.wait(0).await;
-            browser
-        }
+    async fn open() -> (Page, Desk) {
+        let desk = Desk::default();
+        (Page::open_with(app, desk.clone()).await, desk)
+    }
 
-        /// Lets time pass. It costs none.
-        async fn wait(&mut self, ms: u64) {
-            let all = async {
-                loop {
-                    self.dom.wait_for_work().await;
-                    self.dom.render_immediate(&mut NoOpMutations);
-                }
-            };
-            _ = tokio::time::timeout(Duration::from_millis(ms + 1), all).await;
-        }
-
-        async fn draw(&mut self) {
-            self.dom.mark_dirty(ScopeId::APP);
-            self.dom.render_immediate(&mut NoOpMutations);
-            self.wait(0).await;
-        }
-
-        async fn write(&mut self, text: &str) {
-            self.desk.written.borrow_mut().0 = text.into();
-            self.draw().await;
-        }
-
-        async fn answer(&mut self, answer: Result<(), ApiError>) {
-            let asked = self.desk.asked.borrow_mut().pop_front().expect("something was asked");
-            asked.send(answer).expect("it still waits");
-            self.wait(0).await;
-        }
-
+    impl Desk {
         fn sent(&self) -> Vec<String> {
-            self.desk.sent.borrow().clone()
+            self.sent.borrow().clone()
         }
 
-        fn says(&self) -> String {
-            dioxus::ssr::render(&self.dom).trim().to_owned()
+        async fn answer(&self, page: &mut Page, answer: Result<(), ApiError>) {
+            let asked = self.asked.borrow_mut().pop_front().expect("something was asked");
+            asked.send(answer).expect("it still waits");
+            page.wait(0).await;
         }
     }
 
     #[tokio::test(start_paused = true)]
     async fn half_a_second_after_the_last_key_it_is_saved() {
-        let mut browser = Browser::open().await;
-        browser.wait(9_000).await;
-        assert_eq!(browser.sent(), [""; 0], "nothing was written");
-        assert_eq!(browser.says(), "");
-        browser.write("ab").await;
-        browser.wait(400).await;
-        browser.write("abc").await;
-        browser.wait(400).await;
-        assert_eq!(browser.sent(), [""; 0]);
-        assert_eq!(browser.says(), "Saving");
-        browser.wait(200).await;
-        assert_eq!(browser.sent(), ["abc"]);
-        browser.answer(Ok(())).await;
-        assert_eq!(browser.says(), "Saved");
+        let (mut page, desk) = open().await;
+        page.wait(9_000).await;
+        assert_eq!(desk.sent(), [""; 0], "nothing was written");
+        assert_eq!(page.says_at(".saved"), "");
+        page.write("Text", "ab").await;
+        page.wait(400).await;
+        page.write("Text", "abc").await;
+        page.wait(400).await;
+        assert_eq!(desk.sent(), [""; 0]);
+        assert_eq!(page.says_at(".saved"), "Saving");
+        page.wait(200).await;
+        assert_eq!(desk.sent(), ["abc"]);
+        desk.answer(&mut page, Ok(())).await;
+        assert_eq!(page.says_at(".saved"), "Saved");
     }
 
     #[tokio::test(start_paused = true)]
     async fn one_save_waits_for_the_other_and_what_was_written_meanwhile_follows() {
-        let mut browser = Browser::open().await;
-        browser.write("ab").await;
-        browser.wait(600).await;
-        browser.write("abc").await;
-        browser.wait(600).await;
-        assert_eq!(browser.sent(), ["ab"]);
-        browser.answer(Ok(())).await;
-        assert_eq!(browser.sent(), ["ab", "abc"]);
-        assert_eq!(
-            browser.says(),
-            "Saving",
-            "nothing is called saved while newer words wait"
-        );
-        browser.answer(Ok(())).await;
-        assert_eq!(browser.says(), "Saved");
+        let (mut page, desk) = open().await;
+        page.write("Text", "ab").await;
+        page.wait(600).await;
+        page.write("Text", "abc").await;
+        page.wait(600).await;
+        assert_eq!(desk.sent(), ["ab"]);
+        desk.answer(&mut page, Ok(())).await;
+        assert_eq!(desk.sent(), ["ab", "abc"]);
+        assert_eq!(page.says_at(".saved"), "Saving");
+        desk.answer(&mut page, Ok(())).await;
+        assert_eq!(page.says_at(".saved"), "Saved");
     }
 
     #[tokio::test(start_paused = true)]
     async fn nothing_is_called_saved_while_newer_words_wait() {
-        let mut browser = Browser::open().await;
-        browser.write("ab").await;
-        browser.wait(600).await;
-        browser.write("abc").await;
-        browser.answer(Ok(())).await;
-        assert_eq!(browser.sent(), ["ab"]);
-        assert_eq!(browser.says(), "Saving");
+        let (mut page, desk) = open().await;
+        page.write("Text", "ab").await;
+        page.wait(600).await;
+        page.write("Text", "abc").await;
+        desk.answer(&mut page, Ok(())).await;
+        assert_eq!(desk.sent(), ["ab"]);
+        assert_eq!(page.says_at(".saved"), "Saving");
     }
 
     #[tokio::test(start_paused = true)]
     async fn a_save_without_an_answer_is_tried_again_and_a_refusal_is_not() {
-        let mut browser = Browser::open().await;
-        browser.write("ab").await;
-        browser.wait(600).await;
-        browser
-            .answer(Err(ApiError::new(0, "unreached", "AIHawk did not answer.")))
+        let (mut page, desk) = open().await;
+        page.write("Text", "ab").await;
+        page.wait(600).await;
+        desk.answer(&mut page, Err(ApiError::new(0, "unreached", "AIHawk did not answer.")))
             .await;
+        assert_eq!(page.says_at(".saved"), "Not saved");
         assert_eq!(
-            browser.says(),
-            "Not saved AIHawk did not answer. We try again by ourselves."
+            page.says_at(".why"),
+            "AIHawk did not answer. We try again by ourselves."
         );
-        browser.wait(5_100).await;
-        assert_eq!(browser.sent(), ["ab", "ab"]);
-        browser
-            .answer(Err(ApiError::new(400, "resume_too_long", "Shorten it.")))
+        page.wait(5_100).await;
+        assert_eq!(desk.sent(), ["ab", "ab"]);
+        desk.answer(&mut page, Err(ApiError::new(400, "resume_too_long", "Shorten it.")))
             .await;
-        assert_eq!(browser.says(), "Not saved Shorten it.");
-        browser.wait(60_000).await;
-        assert_eq!(browser.sent().len(), 2);
+        assert_eq!(page.says_at(".why"), "Shorten it.");
+        page.wait(60_000).await;
+        assert_eq!(desk.sent().len(), 2);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_page_that_is_left_is_saved_at_once() {
-        let mut browser = Browser::open().await;
-        browser.write("ab").await;
-        browser.desk.is_open.replace(false);
-        browser.draw().await;
-        assert_eq!(browser.sent(), ["ab"]);
-        let all = browser.dom.in_scope(ScopeId::ROOT, || UNDERWAY.peek().clone());
-        assert!(
-            all.iter().any(|round| round.peek().is_none()),
-            "the next page can wait for it"
-        );
-        browser.answer(Ok(())).await;
-        assert!(all.iter().all(|round| round.peek() == Some(&true)));
+    async fn a_page_that_is_left_is_saved_at_once_and_the_next_one_can_wait_for_it() {
+        let (mut page, desk) = open().await;
+        page.write("Text", "ab").await;
+        page.press("Go on").await;
+        assert_eq!(desk.sent(), ["ab"]);
+        let mut all = Box::pin(page.inside(|| async { all_saved().await }));
+        assert!(page.inside(|| all.as_mut().now_or_never()).is_none());
+        desk.answer(&mut page, Ok(())).await;
+        assert!(page.inside(|| all.as_mut().now_or_never()).is_some());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_page_nobody_sees_any_more_is_saved_at_once_and_one_that_closes_asks_first() {
+        let (mut page, desk) = open().await;
+        assert!(page.moment(Moment::Leaving).await, "nothing was written");
+        page.write("Text", "ab").await;
+        page.moment(Moment::Hidden).await;
+        assert_eq!(desk.sent(), ["ab"]);
+        assert!(!page.moment(Moment::Leaving).await);
+        desk.answer(&mut page, Ok(())).await;
+        assert!(page.moment(Moment::Leaving).await);
+        assert_eq!(desk.sent().len(), 1);
     }
 
     #[tokio::test(start_paused = true)]
     async fn nothing_is_saved_once_saving_is_off() {
-        let mut browser = Browser::open().await;
-        browser.desk.written.borrow_mut().1 = false;
-        browser.write("ab").await;
-        browser.wait(9_000).await;
-        browser.desk.is_open.replace(false);
-        browser.draw().await;
-        assert_eq!(browser.sent(), [""; 0]);
+        let (mut page, desk) = open().await;
+        page.press("Sent").await;
+        page.write("Text", "ab").await;
+        page.wait(9_000).await;
+        page.press("Go on").await;
+        assert_eq!(desk.sent(), [""; 0]);
     }
 }

@@ -37,6 +37,7 @@ async-trait = "0.1.95"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 url = { version = "2", features = ["serde"] }
+percent-encoding = "2"
 regex = "1"
 unicode-normalization = "0.1.26"
 unicode-bidi = "0.3.18"
@@ -45,6 +46,9 @@ unicode-properties = "0.1.5"
 # The pages
 dioxus = { version = "=0.8.0-alpha.4", default-features = false, features = ["launch", "macro", "html", "signals", "hooks", "mounted", "document", "asset", "cli-config", "router", "fullstack"] }
 dioxus-timers = "=0.8.0-alpha.4"
+wasm-splitter = "=0.8.0-alpha.4"
+# For tests alone: events that no browser made.
+dioxus-html = { version = "=0.8.0-alpha.4", default-features = false, features = ["serialize"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["std", "async-await-macro"] }
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"

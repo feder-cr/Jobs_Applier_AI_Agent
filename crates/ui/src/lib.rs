@@ -22,6 +22,8 @@ mod say;
 mod shell;
 mod signs;
 mod style;
+#[cfg(all(any(test, feature = "testing"), not(target_arch = "wasm32")))]
+pub mod testing;
 
 pub use act::{Act, use_act};
 pub use autosave::{Autosave, Saved, all_saved, use_autosave};

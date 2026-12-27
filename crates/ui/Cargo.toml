@@ -13,6 +13,8 @@ workspace = true
 # For the page of all parts alone (examples/gallery): `dx` turns on one for the browser and the other for the server.
 web = ["dioxus/web"]
 server = ["dioxus/server"]
+# `ui::testing`, a page without a browser, for the tests of crates that draw with this one.
+testing = ["dep:dioxus-html", "dep:tokio"]
 
 [[example]]
 name = "gallery"
@@ -22,6 +24,10 @@ contract.workspace = true
 dioxus.workspace = true
 dioxus-timers.workspace = true
 futures-util.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dioxus-html = { workspace = true, optional = true }
+tokio = { workspace = true, features = ["time"], optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # It is only ever here for `dioxus::web`, which says what an event was in the browser.
@@ -44,5 +50,6 @@ serde.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 axum.workspace = true
 dioxus = { workspace = true, features = ["ssr"] }
+dioxus-html.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "sync", "test-util", "time"] }
 tower-http.workspace = true
