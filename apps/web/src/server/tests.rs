@@ -8,6 +8,7 @@ use super::*;
 use ::server::testing::TestServer;
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
+use dioxus::server::ServerFunction;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -404,16 +405,17 @@ async fn aihawk_is_light_until_someone_who_is_signed_in_switches_dark_mode_on_an
 async fn nothing_changes_for_a_page_of_another_site() {
     let mut browser = Browser::new();
     browser.origin = "https://evil.example".into();
-    for path in [
-        "/data/sign-in/start",
-        "/data/sign-in/verify",
-        "/data/sign-out",
-        "/data/look",
-    ] {
+    let all = ServerFunction::collect();
+    // Elsewhere nobody looks where a change comes from.
+    assert!(all.iter().all(|one| one.path().starts_with("/data/")));
+    let changes: Vec<_> = all.iter().filter(|one| one.method() != Method::GET).collect();
+    assert!(changes.iter().any(|one| one.path() == "/data/application/approve"));
+    for one in changes {
         assert_eq!(
-            browser.call(path, json!({})).await.refusal(),
+            browser.call(one.path(), json!({})).await.refusal(),
             (403, json!("other_site")),
-            "{path}"
+            "{}",
+            one.path()
         );
     }
 }
