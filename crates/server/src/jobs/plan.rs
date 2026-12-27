@@ -350,3 +350,228 @@ fn spots_of(search: &Search) -> Vec<Spot> {
     }
     spots
 }
+
+#[cfg(test)]
+mod tests {
+    use rules::search::empty_search;
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::service::twin::invented_job;
+
+    fn wish(filters: Value) -> Wish {
+        let mut all = json!({ "sort": "relevance" });
+        for more in [json!(empty_search()), filters] {
+            let more = more.as_object().unwrap().clone();
+            all.as_object_mut().unwrap().extend(more);
+        }
+        serde_json::from_value(all).unwrap()
+    }
+
+    /// What a plan asks for, without what is the same in each of its searches.
+    fn asked(filters: Value) -> Vec<Value> {
+        let plain = |step: Step| {
+            let mut query: Value = serde_json::from_str(&written(&step.query)).unwrap();
+            let fields = query.as_object_mut().unwrap();
+            assert_eq!(fields.remove("canApply"), Some(json!(true)));
+            fields.remove("postedWithinDays");
+            fields.remove("sort");
+            query
+        };
+        plan_of(&wish(filters)).into_iter().map(plain).collect()
+    }
+
+    #[test]
+    fn each_title_is_looked_for_in_each_place_the_first_ones_first() {
+        assert_eq!(
+            asked(json!({ "titles": ["Nurse", "Midwife"], "places": ["Austin, TX", "Germany"] })),
+            [
+                json!({ "q": "Nurse", "city": "Austin", "state": "TX", "country": "US" }),
+                json!({ "q": "Midwife", "city": "Austin", "state": "TX", "country": "US" }),
+                json!({ "q": "Nurse", "country": "DE" }),
+                json!({ "q": "Midwife", "country": "DE" }),
+            ]
+        );
+    }
+
+    #[test]
+    fn remote_adds_remote_jobs_in_the_same_countries_and_means_anywhere_without_a_place() {
+        assert_eq!(
+            asked(json!({ "titles": ["Nurse"], "places": ["Berlin"], "remote": true })),
+            [
+                json!({ "q": "Nurse", "city": "Berlin", "country": "DE" }),
+                json!({ "q": "Nurse", "country": "DE", "workplaceType": "REMOTE" }),
+            ]
+        );
+        assert_eq!(
+            asked(json!({ "titles": ["Nurse"], "places": ["Germany"], "remote": true })),
+            [json!({ "q": "Nurse", "country": "DE" })]
+        );
+        for places in [json!([]), json!(["remote"])] {
+            assert_eq!(
+                asked(json!({ "titles": ["Nurse"], "places": places, "remote": true })),
+                [json!({ "q": "Nurse", "workplaceType": "REMOTE" })]
+            );
+        }
+    }
+
+    #[test]
+    fn without_a_title_a_city_is_enough_and_a_country_is_read_level_by_level() {
+        assert_eq!(
+            asked(json!({ "places": ["Berlin", "berlin"] })),
+            [json!({ "city": "Berlin", "country": "DE" })]
+        );
+        let levels = asked(json!({ "places": ["Germany"] }));
+        let levels: Vec<_> = levels.iter().map(|query| query["jobType"].as_str().unwrap()).collect();
+        assert_eq!(levels, ["MID_LEVEL", "EXPERIENCED", "ENTRY_LEVEL", "INTERNSHIP"]);
+        assert_eq!(asked(json!({})).len(), 4);
+    }
+
+    #[test]
+    fn a_way_of_working_is_looked_for_in_the_places_and_remote_in_their_countries() {
+        let whereabouts = |mut filters: Value| {
+            filters["titles"] = json!(["Nurse"]);
+            let mut queries = asked(filters);
+            for query in &mut queries {
+                query.as_object_mut().unwrap().remove("q");
+            }
+            queries
+        };
+        let all = ["remote", "hybrid", "onsite"];
+        for (filters, queries) in [
+            (
+                json!({ "places": ["Berlin"], "workplace": ["remote"] }),
+                vec![json!({ "country": "DE", "workplaceType": "REMOTE" })],
+            ),
+            (
+                json!({ "places": ["Berlin"], "workplace": ["onsite", "remote"] }),
+                vec![
+                    json!({ "city": "Berlin", "country": "DE", "workplaceType": "ONSITE" }),
+                    json!({ "country": "DE", "workplaceType": "REMOTE" }),
+                ],
+            ),
+            (
+                json!({ "workplace": ["hybrid"] }),
+                vec![json!({ "workplaceType": "HYBRID" })],
+            ),
+            (
+                json!({ "workplace": ["hybrid", "remote"] }),
+                vec![
+                    json!({ "workplaceType": "HYBRID" }),
+                    json!({ "workplaceType": "REMOTE" }),
+                ],
+            ),
+            // All of them is every job there is, also when `remote` was saved with it.
+            (json!({ "workplace": all }), vec![json!({})]),
+            (json!({ "workplace": all, "remote": true }), vec![json!({})]),
+            // Beside a place it is also the remote ones of its country.
+            (
+                json!({ "places": ["Berlin"], "workplace": all }),
+                whereabouts(json!({ "places": ["Berlin"], "remote": true })),
+            ),
+            // What was ticked says more than a word among the places.
+            (
+                json!({ "places": ["Remote, Germany"], "workplace": ["onsite"] }),
+                vec![json!({ "country": "DE", "workplaceType": "ONSITE" })],
+            ),
+        ] {
+            assert_eq!(whereabouts(filters.clone()), queries, "{filters}");
+        }
+        // A place nobody knows is still asked for, or nobody would hear that it is unknown.
+        let plan = plan_of(&wish(
+            json!({ "titles": ["Nurse"], "places": ["Atlantis"], "workplace": ["remote"] }),
+        ));
+        assert_eq!(plan[0].query.city.as_deref(), Some("Atlantis"));
+        assert_eq!(plan[0].query.workplace_type, Some(WorkplaceType::Remote));
+        assert_eq!(plan[0].unknown_place.as_deref(), Some("Atlantis"));
+    }
+
+    #[test]
+    fn each_choice_is_a_search_of_its_own_and_all_of_them_are_the_same_as_none() {
+        for (filters, queries) in [
+            (
+                json!({ "titles": ["Nurse"], "level": ["entry", "senior"], "employment": ["contract"] }),
+                vec![
+                    json!({ "q": "Nurse", "jobType": "ENTRY_LEVEL", "employmentType": "CONTRACT" }),
+                    json!({ "q": "Nurse", "jobType": "EXPERIENCED", "employmentType": "CONTRACT" }),
+                ],
+            ),
+            (
+                json!({
+                    "titles": ["Nurse"],
+                    "level": ["internship", "entry", "mid", "senior"],
+                    "employment": ["full_time", "part_time", "contract"],
+                }),
+                vec![json!({ "q": "Nurse" })],
+            ),
+            // A field, a company or a level is enough to look for: no title is needed then.
+            (
+                json!({ "field": ["data"] }),
+                vec![json!({ "roleFamily": "DATA_SCIENCE" }), json!({ "roleFamily": "DATA" })],
+            ),
+            (
+                json!({ "company": ["Harborlight"] }),
+                vec![json!({ "companyName": "Harborlight" })],
+            ),
+            (json!({ "level": ["mid"] }), vec![json!({ "jobType": "MID_LEVEL" })]),
+            (
+                json!({ "titles": ["Nurse"], "visa": true, "noClearance": true }),
+                vec![
+                    json!({ "q": "Nurse", "employerH1b": true, "excludeClearance": true, "excludeCitizenOnly": true }),
+                ],
+            ),
+        ] {
+            assert_eq!(asked(filters.clone()), queries, "{filters}");
+        }
+    }
+
+    #[test]
+    fn pay_is_asked_for_a_year_and_by_the_hour_or_the_month_as_people_there_say_it() {
+        assert_eq!(
+            asked(json!({ "titles": ["Nurse"], "payFrom": 104_000, "payCurrency": "USD" })),
+            [
+                json!({ "q": "Nurse", "salaryMin": 104_000, "salaryCurrency": "USD", "salaryPeriod": "yearly" }),
+                json!({ "q": "Nurse", "salaryMin": 50, "salaryCurrency": "USD", "salaryPeriod": "hourly" }),
+            ]
+        );
+        let monthly = &asked(json!({ "titles": ["Nurse"], "payFrom": 60_000, "payCurrency": "EUR" }))[1];
+        assert_eq!(
+            (&monthly["salaryMin"], &monthly["salaryPeriod"]),
+            (&json!(5000), &json!("monthly"))
+        );
+    }
+
+    #[test]
+    fn the_longest_wish_is_a_plan_of_a_few_hundred_searches_and_what_it_leaves_out_is_looked_at_here() {
+        let words = |what: &str| (0..8).map(|at| format!("{what} {at}")).collect::<Vec<_>>();
+        let everything = wish(json!({
+            "titles": words("Nurse"),
+            "places": words("Town"),
+            "workplace": ["remote", "hybrid"],
+            "field": ["data", "engineering"],
+            "level": ["entry", "mid"],
+            "employment": ["contract", "part_time"],
+            "company": ["Harborlight", "Kiefernwerk"],
+            "payFrom": 50_000,
+        }));
+        let plan = plan_of(&everything);
+        assert!(plan.len() <= MOST, "{}", plan.len());
+        assert!(plan.iter().all(|step| step.query.salary_min.is_some()));
+
+        let job = |change: fn(&mut CatalogJob)| {
+            let mut job: CatalogJob = serde_json::from_value(json!(invented_job("one"))).unwrap();
+            job.role_family = Some(RoleFamily::Data);
+            job.job_type = JobType::EntryLevel;
+            job.employment_type = Some(CatalogEmploymentType::Contract);
+            change(&mut job);
+            fits(&job, &everything.search)
+        };
+        assert!(job(|_| {}));
+        assert!(!job(|job| job.role_family = Some(RoleFamily::Sales)));
+        assert!(!job(|job| job.role_family = None));
+        assert!(!job(|job| job.job_type = JobType::Experienced));
+        assert!(!job(|job| job.employment_type = Some(CatalogEmploymentType::FullTime)));
+        assert!(!job(|job| job.employment_type = None));
+        assert!(!job(|job| job.company_name = "Paper Lantern".into()));
+    }
+}

@@ -5,6 +5,8 @@ mod places;
 mod plan;
 mod progress;
 mod search;
+#[cfg(test)]
+mod tests;
 mod ways;
 mod words;
 

@@ -151,6 +151,8 @@ fn sign_of(currency: &str) -> String {
         "XAF" => "FCFA\u{a0}",
         "XOF" => "F\u{202f}CFA\u{a0}",
         "XPF" => "CFPF\u{a0}",
+        "XCG" => "Cg.\u{a0}",
+        "XXX" => "¤",
         code if code.len() == 3 && code.bytes().all(|one| one.is_ascii_uppercase()) => {
             return format!("{code}\u{a0}");
         }
