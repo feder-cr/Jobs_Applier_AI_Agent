@@ -1,7 +1,7 @@
 //! Opens a file a stranger made in a process of its own, with a limit on its memory and its time. A small file can unpack
 //! to gigabytes, and a thread in Rust cannot be ended from outside.
 //!
-//! The process is this same program, started again with [`CHILD`]: its `main` calls [`child`] before anything else.
+//! The process is this same program, started again with `--read-pdf`: its `main` calls [`child`] before anything else.
 
 use super::{PdfText, ReadResume, read_resume, read_text};
 use serde::Serialize;
