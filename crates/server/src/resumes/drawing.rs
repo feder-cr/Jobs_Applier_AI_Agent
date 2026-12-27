@@ -1,7 +1,7 @@
 //! Resumes as pages. Someone who tries the templates one after the other gets each from memory the second time.
 
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use chrono::Utc;
@@ -50,7 +50,7 @@ pub(super) async fn draw(
         document,
         look,
     };
-    let drawn = kept(&wanted);
+    let drawn = kept(&mut all_kept(), &wanted);
     let new = async || {
         count_against(&server.db, Limit::Resume, person.id).await?;
         let Wanted { document, look, .. } = wanted.clone();
@@ -59,24 +59,26 @@ pub(super) async fn draw(
     let drawing = drawn.get_or_try_init(new).await;
     if drawing.is_err() {
         // Nothing worth its place.
-        let mut kept = KEPT.lock().unwrap_or_else(PoisonError::into_inner);
-        kept.retain(|one| !Arc::ptr_eq(&one.drawn, &drawn));
+        all_kept().retain(|one| !Arc::ptr_eq(&one.drawn, &drawn));
     }
     drawing.cloned()
 }
 
-fn kept(wanted: &Wanted) -> Drawn {
-    let mut kept = KEPT.lock().unwrap_or_else(PoisonError::into_inner);
+fn all_kept() -> MutexGuard<'static, VecDeque<Kept>> {
+    KEPT.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn kept(all: &mut VecDeque<Kept>, wanted: &Wanted) -> Drawn {
     let now = Instant::now();
-    kept.retain(|one| one.until > now);
-    if let Some(one) = kept.iter().find(|one| one.of == *wanted) {
+    all.retain(|one| one.until > now);
+    if let Some(one) = all.iter().find(|one| one.of == *wanted) {
         return one.drawn.clone();
     }
-    if kept.len() == MOST_KEPT {
-        kept.pop_front();
+    if all.len() == MOST_KEPT {
+        all.pop_front();
     }
     let drawn = Drawn::default();
-    kept.push_back(Kept {
+    all.push_back(Kept {
         of: wanted.clone(),
         until: now + KEPT_FOR,
         drawn: drawn.clone(),
@@ -106,4 +108,26 @@ pub(super) async fn pdf_to_send(
         return Err(ApiError::new(422, "resume_unfinished", words).into());
     }
     Ok(pdf(draw(server, person, document.clone(), look).await?).await)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn the_last_thirty_are_kept_and_none_of_them_for_longer_than_five_minutes() {
+        let wanted = |person| Wanted {
+            person: PersonId(uuid::Uuid::from_u128(person)),
+            document: ResumeDocument::default(),
+            look: ResumeLook::default(),
+        };
+        let mut all = VecDeque::new();
+        let drawn: Vec<_> = (0..31).map(|person| kept(&mut all, &wanted(person))).collect();
+        assert_eq!(all.len(), 30);
+        assert!(Arc::ptr_eq(&kept(&mut all, &wanted(1)), &drawn[1]));
+        assert!(!Arc::ptr_eq(&kept(&mut all, &wanted(0)), &drawn[0]));
+        tokio::time::advance(KEPT_FOR).await;
+        assert!(!Arc::ptr_eq(&kept(&mut all, &wanted(30)), &drawn[30]));
+        assert_eq!(all.len(), 1);
+    }
 }

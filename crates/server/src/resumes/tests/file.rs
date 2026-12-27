@@ -116,6 +116,21 @@ async fn another_persons_resume_does_not_mix_two_names() {
 }
 
 #[tokio::test]
+async fn a_guess_that_does_not_fit_is_left_out_and_the_rest_is_taken() {
+    let test = TestServer::new().await;
+    let me = test.signed_in("jane.doe@example.com").await.api;
+    let long = format!("J{}", "a".repeat(28));
+    let name = format!("{long} {long} {long} {long} Doe");
+    let file = File {
+        bytes: pdf_saying(&[&name]),
+        file_name: "long.pdf".into(),
+    };
+    me.put_resume(file).await.unwrap();
+    let details = me.profile().await.unwrap().details;
+    assert_eq!((&*details.first_name, &*details.last_name), ("", "Doe"));
+}
+
+#[tokio::test]
 async fn the_same_file_again_is_the_same_version_and_a_new_one_replaces_the_old() {
     let test = TestServer::new().await;
     let jane = test.signed_in("jane.doe@example.com").await;
@@ -144,6 +159,7 @@ async fn an_application_on_its_way_keeps_its_copy_until_it_is_sent() {
     .await;
     me.put_resume(other_words()).await.unwrap();
     assert_eq!(versions(&test, &jane).await, ["sent.pdf", "three.pdf"]);
+    assert_eq!(me.get_resume().await.unwrap(), other_words());
     me.delete_resume().await.unwrap();
     assert_eq!(versions(&test, &jane).await, ["sent.pdf"]);
     let pdf = resume_version(&test.server, id, version).await.unwrap();

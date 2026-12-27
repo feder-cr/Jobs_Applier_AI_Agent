@@ -1,13 +1,15 @@
 use std::time::Duration;
 
-use contract::{Basics, File, Location, PersonApi, ResumeDocument, ResumeDraftInput, ResumeLook, Time, WebProfile};
+use contract::{
+    Basics, File, Location, Paper, PersonApi, ResumeDocument, ResumeDraftInput, ResumeLook, Time, WebProfile, Work,
+};
 use resume::read::read_resume;
 use resume::samples::{buyer, engineer, nurse};
 use serde_json::json;
 
 use super::{LOOK, as_told, better, counted, drawn, input, json, refused, reworded, with_draft, with_upload};
 use crate::resumes::{draft_pictures, fields, structured_for};
-use crate::service::Candidate;
+use crate::service::{Candidate, CandidateLinks};
 use crate::testing::{SignedIn, TestServer, pdf_saying};
 
 async fn fields_of(test: &TestServer, someone: &SignedIn) -> Candidate {
@@ -59,6 +61,35 @@ async fn without_a_resume_the_draft_is_empty_with_what_they_told_us_about_themse
         })
     );
     assert_eq!(refused(me.resumes().read_upload().await), as_told(404, "no_resume"));
+}
+
+#[tokio::test]
+async fn what_the_pdf_says_of_its_owner_stands_before_what_they_told_us() {
+    let test = TestServer::new().await;
+    let me = test.signed_in("dana@example.com").await.api;
+    let told = json!({ "details": {
+        "phone": "+1 312 555 0199", "website": "other.example", "country": "US", "city": "Chicago",
+        "linkedin": "linkedin.com/in/other", "github": "github.com/other",
+    } });
+    me.update_profile(serde_json::from_value(told).unwrap()).await.unwrap();
+    let file = File {
+        bytes: drawn(&engineer()),
+        file_name: "mine.pdf".into(),
+    };
+    me.put_resume(file).await.unwrap();
+    let read = read_resume(drawn(&engineer())).unwrap().document.basics;
+    assert_eq!(me.resumes().draft().await.unwrap().document.basics, read);
+}
+
+#[tokio::test]
+async fn a_country_alone_is_no_place_to_live_and_still_says_which_paper() {
+    let test = TestServer::new().await;
+    let me = test.signed_in("dana@example.com").await.api;
+    let told = json!({ "details": { "country": "US" } });
+    me.update_profile(serde_json::from_value(told).unwrap()).await.unwrap();
+    let draft = me.resumes().draft().await.unwrap();
+    assert_eq!(draft.document.basics.location, Location::default());
+    assert_eq!(draft.look.paper, Paper::Letter);
 }
 
 #[tokio::test]
@@ -357,6 +388,29 @@ fn the_fields_say_what_the_resume_says_in_the_shapes_the_service_takes() {
 }
 
 #[test]
+fn no_more_is_said_than_the_service_takes_and_nothing_without_what_it_needs() {
+    let mut document = nurse();
+    let nameless = |mut work: Work| {
+        work.name.clear();
+        work
+    };
+    let job = document.work[0].clone();
+    document.work = [vec![nameless(job.clone())], vec![job; 25]].concat();
+    let school = document.education[0].clone();
+    let (mut nowhere, mut nothing) = (school.clone(), school.clone());
+    nowhere.institution.clear();
+    (nothing.study_type, nothing.area) = (None, None);
+    document.education = [vec![nowhere, nothing], vec![school; 12]].concat();
+    let mut candidate = Candidate::default();
+    fields::fill_in(&document, &mut candidate);
+    let (work, education) = (candidate.work_history.unwrap(), candidate.education.unwrap());
+    assert_eq!((work.len(), education.len()), (20, 10));
+    assert_eq!(work[0].employer.as_ref(), Some(&document.work[1].name));
+    assert_eq!(education[0].school, document.education[1].institution);
+    assert!(education[0].field.is_some());
+}
+
+#[test]
 fn a_link_the_person_gave_themselves_stays_and_one_to_another_site_is_no_profile() {
     let mut document = engineer();
     document.basics.profiles[0].url = "https://notlinkedin.com/in/example-zofia".into();
@@ -368,4 +422,13 @@ fn a_link_the_person_gave_themselves_stays_and_one_to_another_site_is_no_profile
         (links.linkedin, links.github.as_deref()),
         (None, Some("https://github.com/zofia"))
     );
+    let own = CandidateLinks {
+        linkedin: Some("https://linkedin.com/in/zofia".into()),
+        github: links.github,
+        website: Some("https://zofia.example".into()),
+        ..CandidateLinks::default()
+    };
+    candidate.links = Some(own.clone());
+    fields::fill_in(&engineer(), &mut candidate);
+    assert_eq!(candidate.links, Some(own));
 }
