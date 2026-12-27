@@ -188,8 +188,15 @@ mod tests {
         assert_eq!(status("a"), Some(ApplicationStatus::Sending));
         assert_eq!(status("b"), Some(ApplicationStatus::Sent));
         assert_eq!(status("c"), None);
-        learned.moved(ListingId::new("a"), ApplicationId::new("app"), ApplicationStatus::NeedsReview);
-        assert_eq!(learned.now(job("a")).application.map(|now| now.status), Some(ApplicationStatus::NeedsReview));
+        learned.moved(
+            ListingId::new("a"),
+            ApplicationId::new("app"),
+            ApplicationStatus::NeedsReview,
+        );
+        assert_eq!(
+            learned.now(job("a")).application.map(|now| now.status),
+            Some(ApplicationStatus::NeedsReview)
+        );
 
         let mut scored = job("c");
         scored.score = Some(contract::Score {

@@ -107,7 +107,11 @@ mod tests {
         ];
         let going = on_their_way(jobs.iter());
         let ids: Vec<_> = going.iter().map(|(job, _)| job.as_str()).collect();
-        assert_eq!(ids, ["a", "b"], "each once, in an order that does not change with the list");
+        assert_eq!(
+            ids,
+            ["a", "b"],
+            "each once, in an order that does not change with the list"
+        );
 
         let at = "2026-12-23T08:00:00.000Z";
         let now = everything(vec![
