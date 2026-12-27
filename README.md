@@ -1,13 +1,11 @@
 <div align="center">
 <picture>
-  <source media="(max-width: 1239px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-phone-dark.gif">
   <source media="(max-width: 1239px)" srcset="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-phone-light.gif">
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-dark.gif">
   <img alt="A short film of AIHawk's website. In a list of jobs for Backend Engineer in Berlin and Amsterdam, one is picked, and AIHawk prepares the application. The company's form comes back filled in, with one question left for the person, who answers it and presses send. The hawk at the side flies off with the application, and the list shows it as sent and confirmed. The person and the companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-light.gif" width="100%">
 </picture>
 <h3 align="center">An AI job application bot: automated job search, then it fills in the applications to the jobs that match your resume. You read each one and press send.</h3>
 
-<a href="https://aihawk.app"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-banner-dark.png"><img alt="AIHawk. The hawk does the forms. You press send. Every job is free to browse. So are your first 25 applications." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-banner-light.png" width="760"></picture></a>
+<a href="https://aihawk.app"><img alt="AIHawk. The hawk does the forms. You press send. Every job is free to browse. So are your first 25 applications." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-banner-light.png" width="760"></a>
 
 <a href="https://tsenta.com"><img alt="Tsenta, the API behind AIHawk's jobs and applications (sponsored)" src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/sponsor-tsenta.webp" width="560"></a>
 
@@ -36,10 +34,7 @@ One account, and three ways to use it. What you start in one shows up in the oth
 - **The terminal**: an app for the keyboard, and [commands](docs/cli.md) for scripts and coding agents.
 - **The app you already use**: Claude, ChatGPT, Codex or Cursor, through [AIHawk's MCP server](docs/connect.md).
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/website-jobs-dark.png">
-  <img alt="The website, on one screen. At the side are the hawk and every place: jobs, applications, inbox, resume, profile and your AI. Beside it a list of jobs for Backend Engineer and Platform Engineer, each with how well it fits, and at the right the open one, with a button to prepare the application. People and companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/website-jobs-light.png" width="100%">
-</picture>
+<img alt="The website, on one screen. At the side are the hawk and every place: jobs, applications, inbox, resume, profile and your AI. Beside it a list of jobs for Backend Engineer and Platform Engineer, each with how well it fits, and at the right the open one, with a button to prepare the application. People and companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/website-jobs-light.png" width="100%">
 
 ## How it works
 
@@ -129,10 +124,7 @@ Finding jobs and applying need no AI key. An AI of yours adds three things: it s
 
 AIHawk never asks for your Claude or ChatGPT password, or for a token of theirs.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/website-review-dark.png">
-  <img alt="Reading a filled form on the website, beside the list of what waits. Two questions, each with the hawk's eye beside it, wait for an answer. Under one of them is an answer that the person's AI suggests, what it is based on, and a button to use it. At the foot: Next question, and Don't send. People and companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/website-review-light.png" width="100%">
-</picture>
+<img alt="Reading a filled form on the website, beside the list of what waits. Two questions, each with the hawk's eye beside it, wait for an answer. Under one of them is an answer that the person's AI suggests, what it is based on, and a button to use it. At the foot: Next question, and Don't send. People and companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/website-review-light.png" width="100%">
 
 ## What it costs
 
@@ -174,7 +166,4 @@ Written by the AIHawk team:
 
 [Commands](docs/cli.md) · [Configuration](docs/configuration.md) · [Connect an app](docs/connect.md) · [The website's code](web/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=feder-cr/Jobs_Applier_AI_Agent&type=Date&theme=dark">
-  <img alt="Star history of AIHawk" src="https://api.star-history.com/svg?repos=feder-cr/Jobs_Applier_AI_Agent&type=Date" width="100%">
-</picture>
+<img alt="Star history of AIHawk" src="https://api.star-history.com/svg?repos=feder-cr/Jobs_Applier_AI_Agent&type=Date" width="100%">
