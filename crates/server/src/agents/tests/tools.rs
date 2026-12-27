@@ -4,8 +4,8 @@ use contract::{ApplyInput, PersonApi, RequestId, WhichJob};
 use serde_json::{Value, json};
 
 use super::App;
-use crate::service::ServiceError;
 use crate::service::twin::{Asked, Call, Mishap, invented_form};
+use crate::service::{FieldOption, ServiceError};
 use crate::testing::TestServer;
 
 const SITE: &str = "https://aihawk.example.com";
@@ -298,4 +298,43 @@ async fn an_app_that_asks_without_end_is_told_when_to_come_back() {
             .parse::<u32>()
             .is_ok_and(|seconds| seconds > 0)
     );
+}
+
+#[tokio::test]
+async fn what_would_fill_an_agents_memory_is_cut_and_the_list_of_an_open_question_is_not() {
+    let test = TestServer::new().await;
+    let jane = test.ready("jane.doe@example.com").await;
+    let app = App::new(&test, &jane).await;
+    let long = "word ".repeat(5000);
+    jane.service
+        .change_jobs(|jobs| jobs[0].description = Some(format!("<p>{long}</p>")));
+    let job = app.gives("get_job", json!({ "listingId": "job_austin" })).await;
+    assert_eq!(job["description"].as_str().unwrap().len(), 20_000);
+
+    app.gives("prepare_applications", json!({ "listingIds": ["job_austin"] }))
+        .await;
+    let sent_id: String = test.one("SELECT sent_id FROM applications").await;
+    let options = |many: usize| {
+        let option = |at: usize| FieldOption {
+            label: format!("Land {at}"),
+            value: at.to_string(),
+        };
+        Some((0..many).map(option).collect())
+    };
+    let mut form = invented_form();
+    form[0].options = options(31);
+    form[1].options = options(30);
+    form[4].options = options(31);
+    jane.service.ask_review(&sent_id, form);
+    let id: String = test.one("SELECT id::text FROM applications").await;
+    let read = app.gives("read_review", json!({ "applicationId": id })).await;
+    let shown = [0, 1, 4].map(|field| read["fields"][field]["options"].as_array().map(Vec::len));
+    assert_eq!(shown, [None, Some(30), Some(31)]);
+
+    let letter = jane.service.receive(|letter| letter.text = Some(long.clone()));
+    app.gives("list_messages", json!({})).await;
+    let read = app
+        .gives("read_message", json!({ "messageId": letter.message.message_id }))
+        .await;
+    assert_eq!(read["text"].as_str().unwrap().len(), 20_000);
 }

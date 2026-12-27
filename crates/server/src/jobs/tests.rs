@@ -624,12 +624,12 @@ async fn what_the_person_applied_to_is_marked_unless_it_failed_and_so_is_how_wel
 async fn when_nothing_is_found_it_says_which_filter_to_let_go_of() {
     let test = TestServer::new().await;
     let jane = test.signed_in("jane.doe@example.com").await;
-    let paid = with(many(1, "Nurse"), |job| {
+    let paid = with(many(4, "Nurse"), |job| {
         job.salary_min = Some(90_000.0);
         job.salary_currency = Some("USD".into());
         job.salary_period = Some("yearly".into());
     });
-    let hybrid = with(many(4, "Night Nurse"), |job| job.workplace_type = WorkplaceType::Hybrid);
+    let hybrid = with(many(1, "Night Nurse"), |job| job.workplace_type = WorkplaceType::Hybrid);
     jane.has_jobs([paid, hybrid].concat());
     let asked = json!({
         "title": ["Nurse"],
@@ -661,12 +661,12 @@ async fn when_nothing_is_found_it_says_which_filter_to_let_go_of() {
     let way = |without, jobs, more| WayOut { without, jobs, more };
     assert_eq!(
         ways,
-        [way(Filter::PayFrom, 4, false), way(Filter::Workplace, 1, true)],
-        "and pay is asked for in two ways, so there can be more"
+        [way(Filter::Workplace, 4, true), way(Filter::PayFrom, 1, false)],
+        "the most first, and pay is asked for in two ways, so there can be more"
     );
     assert_eq!(
         json!(ways[0]),
-        json!({ "without": "payFrom", "jobs": 4, "more": false })
+        json!({ "without": "workplace", "jobs": 4, "more": true })
     );
 }
 

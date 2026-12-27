@@ -297,6 +297,7 @@ async fn what_opens_a_door_of_one_opens_the_same_door_of_the_other() {
 async fn an_app_is_answered_at_the_same_address_however_it_writes_it() {
     let both = Both::new().await;
     let jane = both.test.signed_in("jane.doe@example.com").await;
+    let code = Regex::new("code=[^&]+").unwrap();
     let mut taken = 0;
     for address in [
         "HTTPS://App.Example.com/CallBack",
@@ -339,7 +340,6 @@ async fn an_app_is_answered_at_the_same_address_however_it_writes_it() {
         let (Some(ours), Some(theirs)) = ids else { continue };
         taken += 1;
         // Each is asked about the app that the other registered.
-        let code = Regex::new("code=[^&]+").unwrap();
         let ours = both.allows(There, &jane, &asks_at(&ours, address)).await;
         let theirs = both.allows(Here, &jane, &asks_at(&theirs, address)).await;
         assert_eq!(code.replace(&ours, "code"), code.replace(&theirs, "code"), "{address}");
@@ -385,6 +385,9 @@ async fn every_tool_says_the_same_of_the_same_person() {
     let (_, by_us) = both.lets_in(Here, There, &jane).await;
     let gives = async |tool: &str, input: Value| both.gives(&tokens, tool, input).await;
 
+    let long = "<p>Grüße &amp; <b>mehr</b>.</p> ".repeat(2000);
+    jane.service.change_jobs(|jobs| jobs[1].description = Some(long));
+    gives("get_job", json!({ "listingId": "job_berlin" })).await;
     gives("get_profile", json!({})).await;
     let mut document = gives("get_resume_text", json!({})).await["document"].take();
     let search =

@@ -8,7 +8,7 @@ use std::time::Duration;
 use http::{StatusCode, header};
 use regex::Regex;
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
-use reqwest::{Certificate, Client, redirect, retry};
+use reqwest::{Certificate, Client, ClientBuilder, redirect, retry};
 use serde_json::Value;
 use store::log::{Facts, Failure, facts};
 use tokio::net::lookup_host;
@@ -101,20 +101,25 @@ pub(super) async fn read_document(from: &Client, address: Url) -> Result<Value, 
     serde_json::from_slice(&read).map_err(|_| NotRead::NotJson)
 }
 
-/// A client that connects to the public internet and nowhere else.
+/// A client that goes where it is sent, once, and nowhere from there.
+fn straight() -> ClientBuilder {
+    Client::builder()
+        .redirect(redirect::Policy::none())
+        .retry(retry::never())
+        // It would look up the name in our place.
+        .no_proxy()
+}
+
+/// The same for the public internet alone.
 pub(super) fn public_only() -> reqwest::Result<Client> {
     let trusted = webpki_root_certs::TLS_SERVER_ROOT_CERTS
         .iter()
         .map(|certificate| Certificate::from_der(certificate))
         .collect::<reqwest::Result<Vec<_>>>()?;
-    Client::builder()
+    straight()
         .tls_certs_only(trusted)
         .dns_resolver(Arc::new(PublicNames))
-        .redirect(redirect::Policy::none())
-        .retry(retry::never())
         .https_only(true)
-        // It would look up the name in our place.
-        .no_proxy()
         .build()
 }
 
@@ -184,7 +189,7 @@ mod tests {
     /// Reads from this computer, in place of the https one that the address of a document names.
     async fn read(answer: impl Fn() -> Response + Clone + Send + Sync + 'static) -> (Result<Value, NotRead>, usize) {
         let company = Company::new(move |_| std::future::ready(answer())).await;
-        let client = Client::builder().redirect(redirect::Policy::none()).build().unwrap();
+        let client = straight().build().unwrap();
         let read = read_document(&client, company.url.clone()).await;
         (read, company.heard().len())
     }
