@@ -54,12 +54,13 @@ fn text(words: impl Into<String>) -> Option<FieldValue> {
     Some(FieldValue::Text(words.into()))
 }
 
-fn options(labels: &[&str]) -> Option<Vec<Choice>> {
-    let choice = |(label, number): (&&str, usize)| Choice {
-        label: (*label).into(),
+/// Labels with commas between them. A company sends their numbers.
+fn options(labels: &str) -> Option<Vec<Choice>> {
+    let choice = |(label, number): (&str, usize)| Choice {
+        label: label.into(),
         value: number.to_string(),
     };
-    Some(labels.iter().zip(1..).map(choice).collect())
+    Some(labels.split(", ").zip(1..).map(choice).collect())
 }
 
 fn draft(value: &str, basis: &str) -> AnswerDraft {
@@ -160,13 +161,7 @@ fn long(fields: &mut Vec<ReviewField>, job: &JobDetail, profile: &Profile, form:
         ReviewField {
             value: text("3"),
             shown: Some("A job board".into()),
-            options: options(&[
-                "A friend",
-                "Someone at the company",
-                "A job board",
-                "Social media",
-                "An event",
-            ]),
+            options: options("A friend, Someone at the company, A job board, Social media, An event"),
             required: false,
             ..field(
                 "q_heard",
@@ -190,26 +185,10 @@ fn consent(fields: &mut Vec<ReviewField>, job: &JobDetail, profile: &Profile, fo
         ReviewField {
             value: text("8"),
             shown: Some("Germany".into()),
-            options: options(&[
-                "Austria",
-                "Belgium",
-                "Czechia",
-                "Denmark",
-                "Estonia",
-                "Finland",
-                "France",
-                "Germany",
-                "Ireland",
-                "Italy",
-                "Netherlands",
-                "Norway",
-                "Poland",
-                "Portugal",
-                "Spain",
-                "Sweden",
-                "Switzerland",
-                "United Kingdom",
-            ]),
+            options: options(
+                "Austria, Belgium, Czechia, Denmark, Estonia, Finland, France, Germany, \
+                 Ireland, Italy, Netherlands, Norway, Poland, Portugal, Spain, Sweden, Switzerland, United Kingdom",
+            ),
             ..field("country", YOU, "Country you live in", "single_select")
         },
         resume(job, profile),
@@ -223,17 +202,7 @@ fn consent(fields: &mut Vec<ReviewField>, job: &JobDetail, profile: &Profile, fo
         ReviewField {
             value: Some(FieldValue::List(used.into())),
             shown: Some("Python, Go, PostgreSQL".into()),
-            options: options(&[
-                "Python",
-                "Go",
-                "Rust",
-                "Java",
-                "PostgreSQL",
-                "MySQL",
-                "Kafka",
-                "Kubernetes",
-                "Terraform",
-            ]),
+            options: options("Python, Go, Rust, Java, PostgreSQL, MySQL, Kafka, Kubernetes, Terraform"),
             required: false,
             ..field(
                 "q_langs",
@@ -344,13 +313,7 @@ fn permits(form: Form) -> impl Iterator<Item = ReviewField> {
 fn notice(form: Form) -> ReviewField {
     ReviewField {
         shown: form.complete.then(|| "One month".into()),
-        options: options(&[
-            "I can start now",
-            "One month",
-            "Two months",
-            "Three months",
-            "More than three months",
-        ]),
+        options: options("I can start now, One month, Two months, Three months, More than three months"),
         ..question("q_notice", "What is your notice period?", "single_select", "2", form)
     }
 }
