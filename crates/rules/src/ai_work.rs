@@ -165,6 +165,15 @@ mod tests {
     }
 
     #[test]
+    fn what_is_done_says_what_is_left_to_the_person() {
+        let words = AiTaskKind::ALL.iter().map(|kind| done_words(*kind));
+        let words: Vec<_> = words.collect();
+        assert!(words.iter().all(|words| words.starts_with("Your AI has ")));
+        assert!(done_words(AiTaskKind::TailorResume).ends_with("only once you approve it."));
+        assert!(done_words(AiTaskKind::DraftAnswers).ends_with("beside the questions."));
+    }
+
+    #[test]
     fn the_plans_go_by_their_own_names_in_plain_words() {
         for (plan, provider) in AiPlan::ALL.iter().zip(AiProviderId::ALL) {
             assert_eq!(name_of(*provider), format!("Your {} plan", plan_name(*plan)));

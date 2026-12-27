@@ -95,7 +95,7 @@ pub(crate) fn uuid(id: &impl AsRef<str>, (): &()) -> Checked {
         "00000000-0000-0000-0000-000000000000",
         "ffffffff-ffff-ffff-ffff-ffffffffffff",
     ];
-    fits(shaped || plain.contains(&id), "This is no UUID.")
+    fits(shaped || plain.contains(&id), "This is not a UUID.")
 }
 
 pub(crate) const MONTH: &str = r"^\d{4}(-\d{2})?$";
@@ -109,7 +109,7 @@ pub(crate) fn month(date: &Option<String>, (): &()) -> Checked {
                 .enumerate()
                 .all(|(at, one)| if at == 4 { one == b'-' } else { one.is_ascii_digit() })
     });
-    fits(good, "This is no year and month.")
+    fits(good, "This is not a year and month.")
 }
 
 /// A moment in UTC to the second at least: "2026-12-24T09:30:00.000Z".
@@ -122,7 +122,7 @@ pub(crate) fn moment(at: &Option<Option<Time>>, (): &()) -> Checked {
         && text.as_bytes()[10] == b'T'
         && &text[17..19] != "60"
         && text.ends_with('Z');
-    fits(written && at.utc().is_some(), "This is no moment in UTC.")
+    fits(written && at.utc().is_some(), "This is not a moment in UTC.")
 }
 
 /// What a person changed in a form.
@@ -146,7 +146,7 @@ fn long(text: &str, most: usize) -> Checked {
 }
 
 fn listed(texts: &[String], most: usize, longest: usize) -> Checked {
-    fits(texts.len() <= most, "These are too many.")?;
+    fits(texts.len() <= most, "There are too many.")?;
     texts.iter().try_for_each(|text| long(text, longest))
 }
 
@@ -187,6 +187,6 @@ impl JsonSchema for JobUrl {
 }
 
 pub(crate) fn address(url: &JobUrl, (): &()) -> Checked {
-    fits(url::Url::parse(url.as_str()).is_ok(), "This is no web address.")?;
+    fits(url::Url::parse(url.as_str()).is_ok(), "This is not a web address.")?;
     long(url.as_str(), 2048)
 }

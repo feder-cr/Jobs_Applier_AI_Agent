@@ -83,6 +83,7 @@ mod tests {
         for other in others {
             assert_eq!(safe_next(other), None, "{other}");
         }
+        assert!(safe_next(&long[..4000]).is_some());
     }
 
     #[test]

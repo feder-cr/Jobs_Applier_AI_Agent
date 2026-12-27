@@ -377,14 +377,10 @@ impl Editing {
     pub fn tidied(&self) -> Self {
         let mut tidy = self.clone();
         for Section { list, .. } in &SECTIONS {
-            let entries = json(&tidy.document)[list.as_str()].take();
-            let entries = entries.as_array().map(Vec::as_slice).unwrap_or_default();
-            let full: Vec<_> = (0..entries.len())
-                .filter(|&at| !texts(&entries[at]).is_empty())
-                .collect();
-            if full.len() < entries.len() {
-                tidy.arrange(list.as_str(), &full);
-            }
+            let entries = &json(&tidy.document)[list.as_str()];
+            let mut full = tidy.places(list.as_str());
+            full.retain(|&at| !texts(&entries[at]).is_empty());
+            tidy.arrange(list.as_str(), &full);
         }
         for job in &mut tidy.document.work {
             job.highlights.retain(|point| !trimmed(point).is_empty());
@@ -683,6 +679,7 @@ mod tests {
         let mut now = editing(&[], &[]);
         now.add(List::Work);
         assert_eq!(now.open, ["work.2"]);
+        assert_eq!(now.document.work[2].highlights, [""], "a point to write in");
         now.shift("work", 2, Way::Up);
         now.shift("work", 1, Way::Up);
         assert_eq!(now.open, ["work.0"]);
@@ -766,6 +763,27 @@ mod tests {
     }
 
     #[test]
+    fn a_folded_school_is_called_by_its_degree_or_by_its_name() {
+        let mut document = ResumeDocument::default();
+        let mut says = |study_type: Option<&str>, area: Option<&str>| {
+            document.education = vec![School {
+                institution: "Example College".into(),
+                study_type: study_type.map(Into::into),
+                area: area.map(Into::into),
+                end_date: Some("2020".into()),
+                ..School::default()
+            }];
+            List::Education.says(&document, 0).unwrap()
+        };
+        assert_eq!(
+            says(Some("BSc"), Some("Nursing")),
+            ["BSc Nursing", "Example College, 2020"]
+        );
+        assert_eq!(says(None, Some("Nursing")), ["Nursing", "Example College, 2020"]);
+        assert_eq!(says(None, None), ["Example College", "2020"]);
+    }
+
+    #[test]
     fn every_place_of_a_resume_has_a_name_a_person_knows() {
         for (path, _) in texts(&engineer()) {
             assert_ne!(place_words(&engineer(), &path), "", "{path}");
@@ -782,6 +800,13 @@ mod tests {
             ("hobbies.0", ""),
         ] {
             assert_eq!(place_words(&nurse(), path), words);
+        }
+        for list in SECTIONS.iter().map(|section| section.list) {
+            for at in 0..list.len(&engineer()) {
+                let words = list.says(&engineer(), at).unwrap();
+                assert!(words.iter().all(|line| !line.is_empty()), "{words:?}");
+            }
+            assert_eq!(list.says(&engineer(), list.len(&engineer())), None);
         }
         assert_eq!(places_of(&nurse(), &["é".into()]), [""; 0]);
         let found = places_of(&nurse(), &["$".into(), "%".into(), "3".into()]);

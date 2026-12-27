@@ -131,6 +131,24 @@ mod tests {
     }
 
     #[test]
+    fn no_field_keeps_the_blanks_around_it() {
+        let all = |text: &str, link: &str| Details {
+            first_name: text.into(),
+            last_name: text.into(),
+            phone: text.into(),
+            country: "DE".into(),
+            postal_code: text.into(),
+            city: Some(text.into()),
+            state: Some(text.into()),
+            linkedin: Some(link.into()),
+            github: Some(link.into()),
+            website: Some(link.into()),
+            ..empty_details(text)
+        };
+        assert_eq!(tidy(all(" x\t", " x.example ")), all("x", "https://x.example"));
+    }
+
+    #[test]
     fn what_the_server_finds_wrong_lands_on_its_field() {
         let fields = [
             ("details.phone", "Too short."),
