@@ -39,13 +39,14 @@ fn alike(schema: &Value) -> Value {
                 names.sort_unstable();
                 plain.insert(name.clone(), names.into());
             }
-            "anyOf" => {
+            // Only one of the shapes can fit where their `ok` differs, so both words say the same.
+            "anyOf" | "oneOf" => {
                 let ways = value.as_array().expect("ways").iter().map(alike);
                 let flat = ways.flat_map(|way| match way["anyOf"].as_array() {
                     Some(inner) => inner.clone(),
                     None => vec![way],
                 });
-                plain.insert(name.clone(), flat.collect());
+                plain.insert("anyOf".into(), flat.collect());
             }
             _ => _ = plain.insert(name.clone(), value.clone()),
         }
@@ -63,7 +64,7 @@ fn alike(schema: &Value) -> Value {
 #[test]
 fn says_what_zods_says() {
     let zod: Map<String, Value> = serde_json::from_str(include_str!("schemas.json")).expect("the schemas are JSON");
-    let ours: [(&str, Value); 16] = [
+    let ours: [(&str, Value); 18] = [
         ("searchSchema", made::<Search>()),
         ("jobSearchInput", made::<JobSearch>()),
         ("jobPageSchema", made::<JobPage>()),
@@ -80,6 +81,8 @@ fn says_what_zods_says() {
         ("pageInput", made::<PageInput>()),
         ("messagePageSchema", made::<MessagePage>()),
         ("messageDetailSchema", made::<MessageDetail>()),
+        ("profilePatchInput", made::<ProfilePatch>()),
+        ("applyResultSchema", made::<ApplyResult>()),
     ];
     assert_eq!(zod.len(), ours.len());
     for (name, ours) in ours {

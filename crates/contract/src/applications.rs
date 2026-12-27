@@ -229,6 +229,7 @@ pub enum Applied {
             skip_serializing_if = "Option::is_none",
             deserialize_with = "crate::shape::given"
         )]
+        #[schemars(description = "", transform = crate::shape::never_null)]
         application: Option<Box<Application>>,
     },
 }

@@ -90,6 +90,7 @@ fn a_moment_is_written_as_javascript_does_and_kept_as_it_came() {
     let foreign = Time::new("2026-08-24T11:30:00+02:00");
     assert_eq!(foreign.utc(), Some(at));
     assert_eq!(json!(foreign), json!("2026-08-24T11:30:00+02:00"));
+    assert_eq!(foreign.to_string(), foreign.as_str());
     assert_eq!(Time::new("soon").utc(), None);
 }
 
@@ -103,4 +104,15 @@ fn a_key_does_not_show_itself() {
     };
     assert!(!format!("{signed_in:?}").contains("secret"));
     assert_eq!(json!(signed_in)["apiKey"], "ahk_secret");
+    assert_eq!(signed_in.api_key.secret(), "ahk_secret");
+}
+
+#[test]
+fn a_typed_line_is_held_without_its_blanks_and_within_its_length() {
+    let title: Typed<2, 5> = Typed::new("  Chef\u{feff}").unwrap();
+    assert_eq!(
+        (title.len(), &*title, title.clone().into_string()),
+        (4, "Chef", "Chef".to_owned())
+    );
+    assert_eq!([" C ", "Doctor"].map(Typed::<2, 5>::new), [None, None]);
 }
