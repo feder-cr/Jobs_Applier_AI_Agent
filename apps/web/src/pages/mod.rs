@@ -4,6 +4,7 @@ mod applications;
 pub mod connect;
 mod files;
 mod inbox;
+mod jobs;
 mod lost;
 mod person;
 mod sign_in;
@@ -24,6 +25,7 @@ use crate::split::split;
 use dioxus::prelude::*;
 
 split! {
+    Jobs = "jobs" jobs::Jobs, jobs_page(query: Query), JOBS;
     SignIn = "sign_in" sign_in::SignIn, sign_in_page(next: Option<Said>), SIGN_IN;
     Applications = "applications" applications::Applications, applications_page(), APPLICATIONS;
     AllApplications = "all_applications" applications::AllApplications, all_applications_page(status: Option<Said>, cursor: Option<Said>), ALL_APPLICATIONS;

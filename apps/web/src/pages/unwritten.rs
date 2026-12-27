@@ -1,5 +1,4 @@
 //! Pages that are not written yet. While one works on the site they say so, and on the real one there is no such page.
-use crate::address::{Query, Said};
 use crate::answer::{Head, status};
 use dioxus::prelude::*;
 
@@ -16,7 +15,6 @@ macro_rules! unwritten {
 }
 
 unwritten! {
-    Jobs { query: Query }
     Resume {}
     ResumeForJob { listing: String }
 }

@@ -4,6 +4,7 @@ pub mod ai;
 pub mod applications;
 pub mod connect;
 pub mod inbox;
+pub mod jobs;
 pub mod person;
 
 use contract::{ApiError, Details, SignInId, SignInStarted};
