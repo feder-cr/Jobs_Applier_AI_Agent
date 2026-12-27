@@ -3,6 +3,8 @@
 
 mod client;
 mod outcome;
+#[cfg(test)]
+mod tests;
 #[cfg(any(test, feature = "testing"))]
 pub mod twin;
 
