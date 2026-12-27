@@ -30,8 +30,9 @@ const { backend } = await import("./backend");
 const { act, actAsPerson } = await import("./act");
 const { person, requirePerson, SESSION_COOKIE, SESSION_OPTIONS } = await import("./session");
 const { startSignIn, verifySignIn } = await import("./actions/sign-in");
-const { deleteData, setDark, signOut } = await import("./actions/account");
+const { deleteData, signOut } = await import("./actions/account");
 const { DARK_COOKIE, isDark } = await import("./look");
+const { POST: keepLook } = await import("@/app/data/look/route");
 const { saveAiKey } = await import("./actions/ai");
 const { dataFor } = await import("./data");
 const { saveResume, sendWithApplications } = await import("./actions/resume");
@@ -104,6 +105,8 @@ test("signing out forgets the cookie, also when the server cannot be told", asyn
 });
 
 test("AIHawk is light until someone who is signed in switches dark mode on, and again when they sign out", async () => {
+  const setDark = async (body: object) =>
+    (await keepLook(new Request("https://x.example", { method: "POST", body: JSON.stringify(body) }))).json();
   await signIn();
   expect(await isDark()).toBe(false);
   written = [];
@@ -118,6 +121,16 @@ test("AIHawk is light until someone who is signed in switches dark mode on, and 
   // This browser still knows it when they come back.
   await signIn();
   expect(await isDark()).toBe(true);
+  // Signed out from another device: the key is still in this browser, and opens nothing.
+  const key = jar.get(SESSION_COOKIE) ?? "";
+  jar.set(SESSION_COOKIE, "ahk_nothing");
+  expect(await isDark()).toBe(false);
+  jar.set(SESSION_COOKIE, key);
+  expect(await setDark({ on: "yes" })).toMatchObject({ ok: false, code: "invalid" });
+  sent.origin = "https://evil.example";
+  expect(await setDark({ on: false })).toMatchObject({ ok: false, code: "other_site" });
+  expect(await isDark()).toBe(true);
+  sent = { ...HERE };
   expect(await setDark({ on: false })).toMatchObject({ ok: true });
   expect(await isDark()).toBe(false);
   expect(jar.has(DARK_COOKIE)).toBe(false);

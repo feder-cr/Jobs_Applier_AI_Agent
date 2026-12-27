@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { setDark } from "@/site/actions/account";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cx } from "./cx";
 import { Dialog } from "./dialog";
 import { Switch } from "./field";
@@ -38,23 +37,38 @@ interface Dark {
   flip: () => void;
 }
 
-/** Dark mode. The page changes at once, and changes back if this browser could not keep it. */
+const page = () => document.documentElement;
+const isDarkNow = () => page().dataset.look === "dark";
+function whenLookChanges(changed: () => void) {
+  const watch = new MutationObserver(changed);
+  watch.observe(page(), { attributeFilter: ["data-look"] });
+  return () => watch.disconnect();
+}
+
+/**
+ * Dark mode. The page changes at once, and changes back if this browser could not keep it. Whether it is on is read from
+ * the page itself, which also changes when it was switched in another tab and this one asks the server again.
+ */
 function useDark(startsDark: boolean): Dark {
-  const [on, setOn] = useState(startsDark);
+  const on = useSyncExternalStore(whenLookChanges, isDarkNow, () => startsDark);
   const { busy, run } = useAct();
   const say = useSay();
   const show = (dark: boolean) => {
-    setOn(dark);
-    if (dark) document.documentElement.dataset.look = "dark";
-    else delete document.documentElement.dataset.look;
+    if (dark) page().dataset.look = "dark";
+    else delete page().dataset.look;
+    // The browser's own bar around the page.
+    const ground = getComputedStyle(page()).getPropertyValue("--ground").trim();
+    document.querySelector("meta[name=theme-color]")?.setAttribute("content", ground);
   };
   const flip = async () => {
     if (busy) return;
     show(!on);
-    const answer = await run(() => setDark({ on: !on }));
-    if (answer.ok) return;
+    const kept = await run<void>(async () =>
+      (await fetch("/data/look", { method: "POST", body: JSON.stringify({ on: !on }) })).json(),
+    );
+    if (kept.ok) return;
     show(on);
-    say(answer.message, { bad: true });
+    say(kept.message, { bad: true });
   };
   return { on, flip };
 }
