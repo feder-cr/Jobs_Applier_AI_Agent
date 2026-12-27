@@ -23,14 +23,16 @@ futures-util.workspace = true
 http.workspace = true
 miniz_oxide.workspace = true
 paper.workspace = true
+percent-encoding.workspace = true
 rand.workspace = true
 regex.workspace = true
 reqwest.workspace = true
-resume.workspace = true
+resume = { workspace = true, features = ["read"] }
 rules.workspace = true
 rustls.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 sqlx.workspace = true
 standardwebhooks.workspace = true
 store.workspace = true

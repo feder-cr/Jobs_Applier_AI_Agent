@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use axum::Router;
 use axum::body::Bytes;
 use axum::response::{IntoResponse, Json, Response};
-use contract::ApiKey;
+use contract::{ApiKey, File, PersonApi};
 use http::{HeaderMap, Method, StatusCode, Uri};
 use serde_json::{Value, json};
 use store::later::AtOnce;
@@ -120,6 +120,23 @@ impl TestServer {
         self.on_another_device(id).await
     }
 
+    /// Someone who can apply: with details and a resume.
+    pub async fn ready(&self, email: &str) -> SignedIn {
+        let someone = self.signed_in(email).await;
+        let patch = json!({ "details": {
+            "firstName": "Jane",
+            "lastName": "Doe",
+            "phone": "+1 312 555 0123",
+            "country": "US",
+            "postalCode": "60616",
+        } });
+        let patch = serde_json::from_value(patch).expect("this changes details");
+        someone.api.update_profile(patch).await.expect("these details fit");
+        let resume = someone.api.put_resume(invented_resume()).await;
+        resume.expect("this is a resume");
+        someone
+    }
+
     /// Someone who is in the database already, on one more device.
     pub async fn on_another_device(&self, id: PersonId) -> SignedIn {
         let key = create_key(&self.server.db, id, "A test", Scope::Person).await;
@@ -133,6 +150,49 @@ impl TestServer {
             api_key,
         }
     }
+}
+
+/// The invented Jane Doe's resume, as she would upload it.
+pub fn invented_resume() -> File {
+    let lines = [
+        "Jane Doe",
+        "jane.doe@example.com | +1 312 555 0123 | linkedin.com/in/jane-doe-example",
+        "Experience",
+        "Backend Engineer, Harborlight, Jan 2021 - Present",
+        "- Built the booking service that 40 teams use every day.",
+        "Software Developer, Paper Lantern, Jun 2017 - Dec 2020",
+        "- Kept the print queue running through three moves.",
+    ];
+    File {
+        bytes: pdf_saying(&lines),
+        file_name: "Jane-Doe.pdf".into(),
+    }
+}
+
+/// A PDF of one page with these lines on it.
+pub fn pdf_saying(lines: &[&str]) -> Vec<u8> {
+    let escaped = |line: &str| line.replace('\\', r"\\").replace('(', r"\(").replace(')', r"\)");
+    let lines: String = lines
+        .iter()
+        .map(|line| format!("({}) Tj T*\n", escaped(line)))
+        .collect();
+    let page = format!("BT /F1 11 Tf 14 TL 60 740 Td {lines}ET");
+    let objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+        &format!("<< /Length {} >>\nstream\n{page}\nendstream", page.len()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ];
+    let (mut file, mut table) = (String::from("%PDF-1.4\n"), String::new());
+    for (number, object) in (1..).zip(objects) {
+        table += &format!("{:010} 00000 n \n", file.len());
+        file += &format!("{number} 0 obj\n{object}\nendobj\n");
+    }
+    let start = file.len();
+    file += &format!("xref\n0 6\n0000000000 65535 f \n{table}trailer\n<< /Size 6 /Root 1 0 R >>\n");
+    file += &format!("startxref\n{start}\n%%EOF\n");
+    file.into_bytes()
 }
 
 /// A company out in the world: it answers as the test says, and remembers what it was asked.

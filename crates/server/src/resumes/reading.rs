@@ -1,0 +1,153 @@
+//! Opens the files of strangers, one after the other, each in a process of its own.
+
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock};
+use std::time::Duration;
+
+use contract::ApiError;
+use resume::read::guard::{self, GivenUp};
+use resume::read::{PdfText, ReadResume, read_resume, read_text};
+use serde_json::json;
+use store::PersonId;
+use store::log::{Facts, Failure, facts, log_failure};
+use tokio::sync::{Semaphore, SemaphorePermit, watch};
+use tokio::time::{Instant, timeout};
+use uuid::Uuid;
+
+use super::aside;
+use crate::{Error, Result};
+
+/// A file made to be slow takes five seconds, and an installed terminal waits a minute for its answer.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+static LINE: LazyLock<Line> = LazyLock::new(Line::default);
+/// Whether this program can be started again to read a file, because its `main` asked [`child`] first.
+static HAS_READER: AtomicBool = AtomicBool::new(false);
+
+/// Whether this process was started to read one file. Then that is done, and `main` returns at once: it calls this
+/// before anything else, because each file is read by this same program, started again.
+pub fn child() -> bool {
+    HAS_READER.store(true, Ordering::Relaxed);
+    guard::child()
+}
+
+/// What a PDF says, line by line, and the addresses behind its words. None when the file is damaged, locked with a
+/// password, made to be slow, or no PDF at all.
+pub async fn pdf_text(person: PersonId, pdf: Arc<Vec<u8>>) -> Result<Option<PdfText>> {
+    read(person, pdf, guard::text_of, read_text).await
+}
+
+/// The same from someone who does not say whose file it is, and so does not hear either when it was not read at all.
+pub async fn read_pdf(pdf: Vec<u8>) -> Option<PdfText> {
+    let whose = PersonId(Uuid::new_v4());
+    pdf_text(whose, Arc::new(pdf)).await.ok().flatten()
+}
+
+/// The parts of the resume in it. None as above, and when it does not read as a resume.
+pub(super) async fn pdf_resume(person: PersonId, pdf: Arc<Vec<u8>>) -> Result<Option<ReadResume>> {
+    read(person, pdf, guard::resume_of, read_resume).await
+}
+
+async fn read<T: Send + 'static>(
+    person: PersonId,
+    pdf: Arc<Vec<u8>>,
+    guarded: fn(&[u8]) -> Result<Option<T>, GivenUp>,
+    here: fn(Vec<u8>) -> Option<T>,
+) -> Result<Option<T>> {
+    let Ok(turn) = timeout(PATIENCE, LINE.turn(person)).await else {
+        let words = "AIHawk has many files to read right now. Try again in a minute.";
+        return Err(ApiError::new(503, "unavailable", words).into());
+    };
+    let (bytes, started) = (pdf.len(), Instant::now());
+    let read = aside(move || {
+        // With the file, so that whoever hangs up in the middle does not let the next one in.
+        let _turn = turn;
+        if HAS_READER.load(Ordering::Relaxed) {
+            guarded(&pdf)
+        } else if cfg!(any(test, feature = "testing")) {
+            // The `main` of a test is not ours.
+            Ok(here(pdf.to_vec()))
+        } else {
+            Err(GivenUp::NotStarted(std::io::ErrorKind::Unsupported.into()))
+        }
+    });
+    match read.await.map_err(NotRead) {
+        Ok(read) => Ok(read),
+        Err(ours @ NotRead(GivenUp::NotStarted(_))) => Err(Error::broken(&ours)),
+        Err(theirs) => {
+            let milliseconds = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+            log_failure(
+                "pdf_stopped",
+                &theirs,
+                json!({ "milliseconds": milliseconds, "bytes": bytes }),
+            );
+            Ok(None)
+        }
+    }
+}
+
+struct NotRead(GivenUp);
+
+impl Failure for NotRead {
+    fn facts(&self) -> Facts {
+        let (error, cause) = match &self.0 {
+            GivenUp::Slow => ("reader_too_slow", None),
+            GivenUp::Ended(status) => ("reader_ended", Some(status.to_string())),
+            GivenUp::NotStarted(error) => ("reader_not_started", Some(format!("{:?}", error.kind()))),
+            GivenUp::Cut(_) => ("reader_said_too_much", None),
+        };
+        facts([("error", Some(error.into())), ("cause", cause.map(Into::into))])
+    }
+}
+
+/// The line in front of the reader. Everyone has one file in it at a time, so whoever sends ten of them, each made to be
+/// slow, holds up the others by one.
+struct Line {
+    people: watch::Sender<HashSet<PersonId>>,
+    reader: Semaphore,
+}
+
+impl Default for Line {
+    fn default() -> Self {
+        Self {
+            people: watch::Sender::default(),
+            // Each reader may take 600 MB, on a server that has 2 GB.
+            reader: Semaphore::new(1),
+        }
+    }
+}
+
+impl Line {
+    async fn turn(&self, person: PersonId) -> Turn<'_> {
+        let mut changes = self.people.subscribe();
+        while !self.people.send_if_modified(|people| people.insert(person)) {
+            changes
+                .changed()
+                .await
+                .expect("the line is there for as long as someone stands in it");
+        }
+        let place = Place { line: self, person };
+        let reader = self.reader.acquire().await.expect("nobody closes it");
+        Turn {
+            _reader: reader,
+            _place: place,
+        }
+    }
+}
+
+struct Place<'a> {
+    line: &'a Line,
+    person: PersonId,
+}
+
+impl Drop for Place<'_> {
+    fn drop(&mut self) {
+        self.line.people.send_if_modified(|people| people.remove(&self.person));
+    }
+}
+
+struct Turn<'a> {
+    _reader: SemaphorePermit<'a>,
+    _place: Place<'a>,
+}

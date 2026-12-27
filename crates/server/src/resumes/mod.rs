@@ -1,64 +1,24 @@
 //! The PDF that goes with applications, uploaded or built here, and the versions of it for single jobs.
-#![expect(unused_variables, reason = "what is `todo!()` is still to be written")]
 
-use contract::{
-    File, ListingId, ResumeDocument, ResumeDraft, ResumeDraftInput, ResumeUploaded, TailoredResume, TailoredState,
-};
+mod draft;
+mod drawing;
+mod fields;
+mod file;
+mod reading;
+mod tailored;
+#[cfg(test)]
+mod tests;
+
 use store::{PersonId, Tx};
-use uuid::Uuid;
 
-use crate::people::Person;
-use crate::service::Candidate;
-use crate::{Result, Server};
-
-pub async fn put_resume(server: &Server, person: &Person, file: File) -> Result<ResumeUploaded> {
-    todo!()
-}
-
-/// Refuses with 404 `no_resume` when there is none.
-pub async fn get_resume(server: &Server, person: &Person) -> Result<File> {
-    todo!()
-}
-
-/// Erases the resume and everything made from it. An application on its way keeps its copy until it is sent.
-pub async fn delete_resume(server: &Server, person: &Person) -> Result<()> {
-    todo!()
-}
-
-/// Keeps a file for an application and returns its version. The same bytes stay the same version.
-pub async fn keep_resume(server: &Server, tx: &mut Tx, person: PersonId, file: &File) -> Result<Uuid> {
-    todo!()
-}
-
-/// The bytes of one version, for an application that is waiting to be sent with it.
-pub async fn resume_version(server: &Server, person: PersonId, version: Uuid) -> Result<Option<Vec<u8>>> {
-    todo!()
-}
-
-/// Versions that no profile and no application needs any more.
-pub async fn drop_unused(tx: &mut Tx, person: PersonId) -> Result<(), sqlx::Error> {
-    todo!()
-}
-
-/// The resume the person approved for this job, to send instead of their usual one.
-pub async fn approved_resume_for(server: &Server, person: &Person, listing: &ListingId) -> Result<Option<File>> {
-    todo!()
-}
-
-/// Whether there is a resume made for this job, and whether the person approved it.
-pub async fn tailored_state_for(
-    server: &Server,
-    person: &Person,
-    listing: &ListingId,
-) -> Result<Option<TailoredState>> {
-    todo!()
-}
-
-/// Writes into the application what the resume in use says in fields: work, education, skills and links. Only for one
-/// built here, because the person has checked those.
-pub async fn structured_for(server: &Server, person: &Person, candidate: &mut Candidate) -> Result<()> {
-    todo!()
-}
+pub use draft::draft_pictures;
+pub(crate) use draft::{read_draft, read_upload, render, save_draft, use_draft};
+pub use fields::structured_for;
+pub use file::{delete_resume, drop_unused, get_resume, keep_resume, put_resume, resume_version, too_large};
+pub use reading::{child, pdf_text, read_pdf};
+pub use resume::read::PdfText;
+pub(crate) use tailored::{approve_tailored, delete_tailored, list_tailored, propose, render_tailored};
+pub use tailored::{approved_resume_for, not_there, tailored_pictures, tailored_state_for};
 
 /// Deletes the draft and every tailored version, in the transaction that deletes the resume or all of the data.
 pub async fn erase_resumes(tx: &mut Tx, person: PersonId) -> Result<(), sqlx::Error> {
@@ -72,64 +32,11 @@ pub async fn erase_resumes(tx: &mut Tx, person: PersonId) -> Result<(), sqlx::Er
     Ok(())
 }
 
-/// What a PDF says, line by line, and the addresses behind its words.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PdfText {
-    pub text: String,
-    pub links: Vec<String>,
-}
-
-/// None when the file is damaged, locked with a password, made to be slow, or no PDF at all.
-pub async fn read_pdf(bytes: Vec<u8>) -> Option<PdfText> {
-    todo!()
-}
-
-pub(crate) async fn read_draft(server: &Server, person: &Person) -> Result<ResumeDraft> {
-    todo!()
-}
-
-pub(crate) async fn read_upload(server: &Server, person: &Person) -> Result<ResumeDraft> {
-    todo!()
-}
-
-pub(crate) async fn save_draft(server: &Server, person: &Person, input: ResumeDraftInput) -> Result<ResumeDraft> {
-    todo!()
-}
-
-pub(crate) async fn render(server: &Server, person: &Person, input: ResumeDraftInput) -> Result<Vec<u8>> {
-    todo!()
-}
-
-pub(crate) async fn use_draft(server: &Server, person: &Person) -> Result<ResumeUploaded> {
-    todo!()
-}
-
-pub(crate) async fn list_tailored(server: &Server, person: &Person) -> Result<Vec<TailoredResume>> {
-    todo!()
-}
-
-pub(crate) async fn propose(
-    server: &Server,
-    person: &Person,
-    listing: &ListingId,
-    document: ResumeDocument,
-) -> Result<TailoredResume> {
-    todo!()
-}
-
-pub(crate) async fn approve_tailored(
-    server: &Server,
-    person: &Person,
-    listing: &ListingId,
-    document: ResumeDocument,
-) -> Result<TailoredResume> {
-    todo!()
-}
-
-pub(crate) async fn delete_tailored(server: &Server, person: &Person, listing: &ListingId) -> Result<()> {
-    todo!()
-}
-
-pub(crate) async fn render_tailored(server: &Server, person: &Person, listing: &ListingId) -> Result<Vec<u8>> {
-    todo!()
+/// Work that keeps a processor busy, on a thread where it holds up nobody else.
+async fn aside<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+    match tokio::task::spawn_blocking(work).await {
+        Ok(done) => done,
+        // It panicked, and that is this request's own, as if there were no other thread.
+        Err(error) => std::panic::resume_unwind(error.into_panic()),
+    }
 }
