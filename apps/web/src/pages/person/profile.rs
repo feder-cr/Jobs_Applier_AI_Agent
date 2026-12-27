@@ -5,7 +5,7 @@ use super::resume::ResumeCard;
 use super::search::SearchFields;
 use super::writing::use_writing;
 use crate::answer::Head;
-use crate::data::person::profile;
+use crate::data::person::{Own, profile};
 use contract::MissingPart;
 use dioxus::prelude::*;
 use ui::{Button, CopyButton, Icon, Look, Mark, One, Sign, Size, State, Trouble, say};
@@ -32,13 +32,14 @@ fn missing_words(missing: &[MissingPart]) -> Option<&'static str> {
 }
 
 #[component]
-fn Forms(first: contract::Profile) -> Element {
+fn Forms(first: Own) -> Element {
     let writing = use_writing(first);
     let saved = writing.saved.read();
     let missing = &saved.ready.missing;
     let has_resume = saved.resume.is_some();
     // One yellow button: without a resume it is the one that chooses it, until something else was begun.
-    let saves = has_resume || writing.is_touched();
+    let is_touched = writing.is_touched();
+    let saves = has_resume || is_touched;
     let save = {
         let writing = writing.clone();
         move |event: FormEvent| {
@@ -111,7 +112,9 @@ fn Forms(first: contract::Profile) -> Element {
                         busy: writing.is_busy().then_some("Saving"),
                         "Save"
                     }
-                    p { class: "soft", "What was sent before stays as it was." }
+                    p { class: "soft",
+                        if is_touched { "What you changed is not saved yet." } else { "What was sent before stays as it was." }
+                    }
                 }
                 Trouble { words: writing.trouble.cloned() }
             }

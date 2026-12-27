@@ -253,6 +253,7 @@ fn Builder(desk: Desk, onnew: EventHandler<Desk>) -> Element {
         saves.written = written;
         saves.keep();
     });
+    let mut signed_out = use_signal(|| false);
     let of_autosave = saves.clone();
     let saving = use_autosave(written(), true, move |written| {
         let saves = of_autosave.clone();
@@ -262,6 +263,9 @@ fn Builder(desk: Desk, onnew: EventHandler<Desk>) -> Element {
             }
             let answer = save(saves, written, false).await;
             // The page may be gone by now.
+            if let Ok(mut signed_out) = signed_out.try_write() {
+                *signed_out = answer.as_ref().is_err_and(|refusal| refusal.code == "signed_out");
+            }
             if answer.as_ref().is_err_and(is_changed)
                 && let Ok(mut asking) = asking.try_write()
             {
@@ -435,7 +439,7 @@ fn Builder(desk: Desk, onnew: EventHandler<Desk>) -> Element {
         }
     };
     rsx! {
-        TwoSides { sides, title: "Resume", says: saved_words(&saved, was_saved), trouble: why, page,
+        TwoSides { sides, title: "Resume", says: saved_words(&saved, was_saved), trouble: why, signed_out: signed_out(), page,
             Source { in_use, is_used, busy: act.is_busy(), trouble: of_file(), onread: move |()| ask.call(Asking::Read), onfile: move |file| take_file.call(file) }
             if guesses > 0 {
                 p { class: "ask-line",

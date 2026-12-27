@@ -76,6 +76,9 @@ impl Device for Hands {
     fn kept(&self, name: &str, _: Keeping) -> Option<String> {
         self.kept.borrow().get(name).cloned()
     }
+    fn forget_visit(&self) {
+        self.kept.borrow_mut().clear();
+    }
     fn copy(&self, words: String) -> Later<bool> {
         self.copied.replace(Some(words));
         Box::pin(async { true })

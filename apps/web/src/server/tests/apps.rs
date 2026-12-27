@@ -171,6 +171,9 @@ async fn a_computer_is_linked_with_a_yes_on_our_own_page_and_its_key_opens_nothi
             .status,
         401
     );
+    let mut computer = Browser::with(&test);
+    computer.jar.push((SESSION.into(), key.clone()));
+    assert_eq!(computer.open("/data/signed-in").await.text, "false");
     let hello = |version: u32| {
         let body = json!({ "tasksVersion": version, "plan": "claude", "state": "ready" }).to_string();
         asks(&site, "POST", "/api/v1/link/hello", Some(&key), body)
@@ -235,6 +238,7 @@ async fn a_resume_is_shown_only_to_whose_it_is() {
         (signed_out.status.as_u16(), signed_out.text.as_str()),
         (401, "Sign in to see your resume.")
     );
+    assert_eq!(signed_out.header("cache-control"), "no-store");
     let shown = Browser::of(&test, &jane).open("/profile/resume.pdf").await;
     assert_eq!(shown.status, 200);
     assert!(shown.text.starts_with("%PDF-"));
@@ -248,7 +252,7 @@ async fn a_resume_is_shown_only_to_whose_it_is() {
         assert_eq!(shown.header(name), value, "{name}");
     }
     let none = Browser::of(&test, &john).open("/profile/resume.pdf").await;
-    assert_eq!(none.status, 404);
+    assert_eq!((none.status.as_u16(), none.header("cache-control")), (404, "no-store"));
     assert!(!none.text.contains("%PDF-"));
     let no_version = Browser::of(&test, &jane)
         .open("/resume/for/job_austin/resume.pdf")

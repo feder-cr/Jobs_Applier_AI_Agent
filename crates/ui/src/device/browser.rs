@@ -114,6 +114,10 @@ impl Device for Browser {
         storage(how_long)?.get_item(name).ok()?
     }
 
+    fn forget_visit(&self) {
+        _ = storage(Keeping::Visit).map(|storage| storage.clear());
+    }
+
     fn copy(&self, words: String) -> Later<bool> {
         let written = window().navigator().clipboard().write_text(&words);
         Box::pin(async move { JsFuture::from(written).await.is_ok() })

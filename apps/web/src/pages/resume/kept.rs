@@ -1,9 +1,10 @@
 //! What was written and is not on the server yet, kept in the tab: a reload, a page that was left and a connection that is
 //! gone lose none of it.
-use contract::{ResumeDocument, ResumeDraft, ResumeLook, Time};
-use resume::clean_document;
+use contract::{ResumeChange, ResumeDocument, ResumeDraft, ResumeLook, Time};
+use resume::{change_key, clean_document};
+use rules::resume_form::with_value;
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 /// Where the draft is kept.
 pub const DRAFT: &str = "aihawk-resume";
@@ -99,9 +100,31 @@ pub fn choices_left(
     })
 }
 
+/// The proposal with the words that are still being written for its changes, as their places name them. What is unticked
+/// stays as it was, and a field that was emptied says nothing.
+pub fn with_words(
+    proposal: &ResumeDocument,
+    changes: &[ResumeChange],
+    dropped: &HashSet<String>,
+    words: &BTreeMap<String, String>,
+) -> ResumeDocument {
+    let taken = |change: &&ResumeChange| change.after.is_some() && !dropped.contains(&change_key(change));
+    changes.iter().filter(taken).fold(proposal.clone(), |document, change| {
+        match words.get(&change.path).map(|words| on_one_line(words)) {
+            Some(words) if !words.is_empty() => with_value(&document, &change.path, &words),
+            _ => document,
+        }
+    })
+}
+
+pub fn on_one_line(words: &str) -> String {
+    words.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use resume::changes_between;
     use resume::samples::{engineer, nurse};
 
     fn at(minute: u32) -> Time {
@@ -127,6 +150,27 @@ mod tests {
         kept.written.document.basics.name = "Ada".into();
         change(&mut kept);
         serde_json::to_string(&kept).unwrap()
+    }
+
+    #[test]
+    fn words_still_being_written_count_unless_unticked_or_emptied() {
+        let own = nurse();
+        let mut proposal = own.clone();
+        proposal.basics.label = Some("Head nurse".into());
+        proposal.basics.summary = Some("Runs a ward.".into());
+        let changes = changes_between(&own, &proposal);
+        let written = |typed: &str| BTreeMap::from([("basics.label".to_owned(), typed.to_owned())]);
+        let of = |dropped: &[&str], typed: &str| {
+            let dropped = dropped.iter().map(|key| (*key).to_owned()).collect();
+            with_words(&proposal, &changes, &dropped, &written(typed)).basics
+        };
+        assert_eq!(of(&[], " Senior\nnurse ").label.as_deref(), Some("Senior nurse"));
+        assert_eq!(of(&[], " Senior nurse ").summary.as_deref(), Some("Runs a ward."));
+        assert_eq!(of(&[], "  ").label.as_deref(), Some("Head nurse"));
+        assert_eq!(
+            of(&["+basics.label"], "Senior nurse").label.as_deref(),
+            Some("Head nurse")
+        );
     }
 
     fn found(kept: &str, saved: &ResumeDraft) -> Option<(String, Option<Time>)> {

@@ -39,9 +39,13 @@ pub fn parts(text: &str) -> Vec<Part<'_>> {
     parts
 }
 
-/// Who a link leads to, as a browser reads it: what stands before an @ is no part of the host.
+/// Who a link leads to, as a browser reads it: what stands before an @ is no part of the host, and a slash too many is
+/// passed over.
 pub fn host(link: &str) -> &str {
-    let link = link.strip_prefix(SECURE).unwrap_or(link);
+    let link = link
+        .strip_prefix(SECURE)
+        .unwrap_or(link)
+        .trim_start_matches(['/', '\\']);
     let end = link.find(['/', '?', '#', '\\']).unwrap_or(link.len());
     link[..end].rsplit('@').next().unwrap_or_default()
 }
@@ -83,5 +87,9 @@ mod tests {
         assert_eq!(host("https://kestrel.example@elsewhere.example/x"), "elsewhere.example");
         assert_eq!(host("https://elsewhere.example\\@kestrel.example"), "elsewhere.example");
         assert_eq!(host("https://a.example?to=b.example/@c"), "a.example");
+        assert_eq!(
+            host("https:///\\elsewhere.example/kestrel.example"),
+            "elsewhere.example"
+        );
     }
 }

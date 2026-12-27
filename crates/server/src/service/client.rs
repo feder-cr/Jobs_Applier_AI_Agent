@@ -237,6 +237,10 @@ impl Service for Member {
                 .member(self.member())
         })
         .await?;
+        // The service looks whose it is. Should it once not, nobody reads the mail of someone else here.
+        if detail.external_user_id != self.member() {
+            return Err(ServiceError::Unreadable);
+        }
         Ok(Letter {
             message: InboxMessage {
                 message_id: detail.message_id,

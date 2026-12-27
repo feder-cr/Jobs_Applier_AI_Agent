@@ -1,13 +1,17 @@
 //! What someone is writing about themselves, beside what the server has of it.
-use super::forms::{About, Mistakes, as_asked, found_wrong, kept, to_send};
+use super::forms::{About, Mistakes, Unsaved, as_asked, found_wrong, is_touched, kept, left_over, to_send};
 use crate::data::full_name;
-use crate::data::person::save_profile;
+use crate::data::person::{Own, save_profile};
 use crate::frame::Person;
 use contract::{Details, Profile, ProfilePatch, Search};
 use dioxus::prelude::*;
-use rules::details::tidy;
+use std::cell::Cell;
 use std::rc::Rc;
+use ui::device::Keeping;
 use ui::{Act, Device, use_act, use_device};
+
+/// Where what was typed and not saved is kept in the tab.
+const TYPED: &str = "aihawk-details";
 
 #[derive(Clone, PartialEq)]
 pub struct Writing {
@@ -31,18 +35,42 @@ impl PartialEq for Hands {
     }
 }
 
-pub fn use_writing(first: Profile) -> Writing {
-    let details = use_signal(|| first.details.clone());
-    let search = use_signal(|| as_asked(&first.search));
+pub fn use_writing(first: Own) -> Writing {
+    let Own { who, profile: first } = first;
+    let mut details = use_signal(|| first.details.clone());
+    let mut search = use_signal(|| as_asked(&first.search));
+    let saved = use_signal(|| first);
+    let device = use_device();
+    let tab = device.clone();
+    let is_first = use_hook(|| Rc::new(Cell::new(true)));
+    use_effect(move || {
+        let (saved, typed) = (saved.read(), (details(), search()));
+        let before = (saved.details.clone(), as_asked(&saved.search));
+        if is_first.replace(false)
+            && let Some(left) = left_over(tab.kept(TYPED, Keeping::Visit).as_deref(), &who, &saved)
+        {
+            // What was typed here before the program was there is newer.
+            details.set(kept(&typed.0, &before.0, &left.0));
+            search.set(kept(&typed.1, &before.1, &left.1));
+            return;
+        }
+        let unsaved = is_touched(&saved, &typed.0, &typed.1).then(|| Unsaved {
+            who: who.clone(),
+            before,
+            typed,
+        });
+        let unsaved = unsaved.and_then(|unsaved| serde_json::to_string(&unsaved).ok());
+        tab.keep(TYPED, unsaved.as_deref(), Keeping::Visit);
+    });
     Writing {
-        saved: use_signal(|| first),
+        saved,
         details,
         search,
         wrong: use_signal(Mistakes::new),
         trouble: use_signal(|| None),
         act: use_act(),
         person: use_context(),
-        device: Hands(use_device()),
+        device: Hands(device),
     }
 }
 
@@ -53,8 +81,7 @@ impl Writing {
 
     /// Whether something was changed and is not saved.
     pub fn is_touched(&self) -> bool {
-        let saved = self.saved.read();
-        tidy(self.details.cloned()) != tidy(saved.details.clone()) || *self.search.read() != as_asked(&saved.search)
+        is_touched(&self.saved.read(), &self.details.read(), &self.search.read())
     }
 
     /// The server knows something new: a resume was read, or is gone. What is being written stays.

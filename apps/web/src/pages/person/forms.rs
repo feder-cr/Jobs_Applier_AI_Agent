@@ -4,8 +4,8 @@ use contract::{Details, Extra, Profile, ProfilePatch, Search};
 use rules::countries::has_postal_codes;
 use rules::details::{mistakes_in, tidy};
 use rules::search::Wanted;
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
@@ -49,6 +49,35 @@ pub fn kept<T: Serialize + DeserializeOwned>(typed: &T, before: &T, now: &T) -> 
 /// The saved search as the form has it. "Remote jobs too" of the terminal is one of the ways to work here.
 pub fn as_asked(search: &Search) -> Search {
     Wanted::saved(search.clone()).to_save()
+}
+
+/// Whether something was changed and is not saved.
+pub fn is_touched(saved: &Profile, details: &Details, search: &Search) -> bool {
+    tidy(details.clone()) != tidy(saved.details.clone()) || *search != as_asked(&saved.search)
+}
+
+/// What was typed and is not saved, as the tab keeps it: a page that was left, a reload and a sign-in that ended lose none
+/// of it.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct Unsaved {
+    /// Whose it is: the address they sign in with.
+    pub who: String,
+    /// What was saved as they typed, to tell what they changed.
+    pub before: (Details, Search),
+    pub typed: (Details, Search),
+}
+
+/// What to go on with when the page opens: what they changed, over what is saved by now. None when nothing is left, or it
+/// is somebody else's.
+pub fn left_over(text: Option<&str>, who: &str, saved: &Profile) -> Option<(Details, Search)> {
+    let left: Unsaved = serde_json::from_str(text?).ok()?;
+    let ((details, search), (had, asked)) = (left.typed, left.before);
+    (left.who == who).then(|| {
+        (
+            kept(&details, &had, &saved.details),
+            kept(&search, &asked, &as_asked(&saved.search)),
+        )
+    })
 }
 
 /// What every form asks for and is still empty.
@@ -215,6 +244,39 @@ mod tests {
             ..details()
         };
         assert_eq!(kept(&emptied, &details(), &read).phone, "");
+    }
+
+    #[test]
+    fn what_was_typed_and_not_saved_is_there_again_over_what_is_saved_by_now() {
+        let before = profile(details(), &["Baker"]);
+        let typed = Details {
+            phone: "+1 312 555 0143".into(),
+            ..details()
+        };
+        let left = Unsaved {
+            who: "ada".into(),
+            before: (before.details.clone(), as_asked(&before.search)),
+            typed: (typed, as_asked(&before.search)),
+        };
+        let text = serde_json::to_string(&left).unwrap();
+        // Another device saved a city and a title meanwhile.
+        let mut now = before.clone();
+        now.details.city = Some("Lyon".into());
+        now.search.titles.push("Cook".into());
+        let (details, search) = left_over(Some(&text), "ada", &now).expect("it is theirs");
+        assert_eq!(
+            (details.phone.as_str(), details.city.as_deref()),
+            ("+1 312 555 0143", Some("Lyon"))
+        );
+        assert_eq!(search.titles, ["Baker", "Cook"]);
+        assert!(is_touched(&now, &details, &search));
+        // It was saved, and only the answer never came.
+        now.details.phone = "+1 312 555 0143".into();
+        let (details, search) = left_over(Some(&text), "ada", &now).expect("it is theirs");
+        assert!(!is_touched(&now, &details, &search));
+        assert_eq!(left_over(Some(&text), "bea", &now), None);
+        assert_eq!(left_over(Some("{}"), "ada", &now), None);
+        assert_eq!(left_over(None, "ada", &now), None);
     }
 
     #[test]
