@@ -12,6 +12,11 @@ pub(crate) fn is_capital(one: char) -> bool {
     one.general_category() == GeneralCategory::UppercaseLetter
 }
 
+#[cfg(feature = "read")]
+pub(crate) fn is_small(one: char) -> bool {
+    one.general_category() == GeneralCategory::LowercaseLetter
+}
+
 /// A letter, or a digit of any script.
 pub(crate) fn is_solid(one: char) -> bool {
     is_letter(one) || one.is_numeric()

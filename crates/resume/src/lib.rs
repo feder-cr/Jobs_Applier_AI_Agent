@@ -6,6 +6,8 @@ mod countries;
 mod document;
 mod names;
 mod pattern;
+#[cfg(feature = "read")]
+pub mod read;
 pub mod samples;
 mod tailored;
 mod words;

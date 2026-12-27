@@ -9,11 +9,24 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Resumes out of PDFs, which is work for a server: the pages do without its size.
+read = ["dep:hayro-cmap", "dep:hayro-interpret", "dep:hayro-syntax", "dep:kurbo", "dep:rustix", "dep:thiserror", "dep:unicode-bidi"]
+
 [dependencies]
 contract.workspace = true
+hayro-cmap = { workspace = true, optional = true }
+hayro-interpret = { workspace = true, optional = true }
+hayro-syntax = { workspace = true, optional = true }
+kurbo = { workspace = true, optional = true }
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thiserror = { workspace = true, optional = true }
+unicode-bidi = { workspace = true, optional = true }
 unicode-normalization.workspace = true
 unicode-properties.workspace = true
 url.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, optional = true }

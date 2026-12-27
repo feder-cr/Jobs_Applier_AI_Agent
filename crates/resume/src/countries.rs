@@ -3,7 +3,7 @@
 use crate::Language;
 
 /// `code|English|German`, and the long names of both where they are others: `US|US|USA|United States|Vereinigte Staaten`.
-const TABLE: &str = include_str!("countries.txt");
+pub(crate) const TABLE: &str = include_str!("countries.txt");
 
 /// The short name, "UK" and not "United Kingdom". None for a code that is no country's.
 pub fn country_name(code: &str, language: Language) -> Option<&'static str> {
