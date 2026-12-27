@@ -33,12 +33,12 @@ patterns! {
     HOST = r"(?i)^[^.].*\.[a-z\d-]{2,}$";
 }
 
-pub fn is_email(text: &str) -> bool {
+fn is_email(text: &str) -> bool {
     length(text) <= 254 && WHOLE_EMAIL.is_match(text)
 }
 
 /// "linkedin.com/in/jane" as a whole address, or None when it is none, or not on the site it should be on.
-pub fn web_address(typed: &str, home: Option<&str>) -> Option<String> {
+fn web_address(typed: &str, home: Option<&str>) -> Option<String> {
     let typed = typed.trim();
     let address = if WITH_SCHEME.is_match(typed) {
         typed.to_owned()
@@ -114,10 +114,8 @@ fn linked<'a>(links: &'a [String], scheme: &str) -> impl Iterator<Item = &'a str
 
 /// A link at the very end of a domain is someone's own page. A longer one is more likely a project or an employer.
 fn own_site(link: &str) -> Option<String> {
-    let is_web = ["http:", "https:"]
-        .iter()
-        .any(|scheme| linked(&[link.to_owned()], scheme).next().is_some());
-    let address = web_address(link, None).filter(|_| is_web && !NOT_OWN.is_match(link))?;
+    let is_own = WITH_SCHEME.is_match(link) && !NOT_OWN.is_match(link);
+    let address = web_address(link, None).filter(|_| is_own)?;
     let path = Url::parse(&address).ok()?.path().len();
     (path <= 1).then_some(address)
 }

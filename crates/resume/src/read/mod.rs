@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 use unicode_properties::{GeneralCategoryGroup, UnicodeGeneralCategory};
 
-pub use facts::{facts_of, is_email, web_address};
+pub use facts::facts_of;
 pub use pdf::{PdfText, read_text};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
