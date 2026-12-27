@@ -78,6 +78,8 @@ pub trait Device {
     /// Keeps a small value in this browser or app. None takes it away.
     fn keep(&self, name: &str, value: Option<&str>, how_long: Keeping);
     fn kept(&self, name: &str, how_long: Keeping) -> Option<String>;
+    /// Takes away all that is kept for this visit: they sign out here, or want nothing of theirs to stay.
+    fn forget_visit(&self) {}
 
     /// Puts words on the clipboard. False when that was not allowed.
     fn copy(&self, words: String) -> Later<bool>;
