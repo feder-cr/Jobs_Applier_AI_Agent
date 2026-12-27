@@ -317,7 +317,9 @@ fn only_place(place: &str, way: Workplace) -> &str {
     let starts = place.char_indices().map(|(at, _)| at);
     let mut before = starts.filter_map(|at| match ends(at) {
         Some("") => before_break(&place[..at]),
-        Some(")") => place[..at].strip_suffix('(').map(|place| place.trim_end_matches(is_blank)),
+        Some(")") => place[..at]
+            .strip_suffix('(')
+            .map(|place| place.trim_end_matches(is_blank)),
         _ => None,
     });
     before.next().unwrap_or(place)
