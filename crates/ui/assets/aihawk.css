@@ -501,6 +501,15 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .act-say span { font-size: var(--t-sm); color: var(--soft); }
 .act-say .wrong { margin: 0; color: var(--bad); }
 .act-in > .btn-bare { margin-right: -14px; }
+/* Beside a list in a smaller window: what is said has a line of its own, above the buttons. */
+@container (max-width: 640px) {
+  .pane-in, .act-in { padding-inline: var(--s8); }
+  .act-in { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px var(--s2); }
+  .act-in > .btn-main { grid-area: 2 / 1 / auto / 3; justify-self: start; }
+  .act-in > .btn-bare { grid-row: 2; }
+  .perch { margin: 0; }
+  .act-say { grid-column: 2 / -1; }
+}
 .sent .lead { margin-top: var(--s1); }
 .sent .btns { margin-top: var(--s5); }
 .sent h2 { margin-top: var(--s3); outline: none; }
