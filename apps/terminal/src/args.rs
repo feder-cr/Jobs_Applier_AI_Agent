@@ -1,6 +1,7 @@
 //! What can be typed after `aihawk`: docs/cli.md says what each command prints. What is wrong with it is said in the words
 //! the version in Python had, because people and agents have learned them.
 
+use crate::help::{help, usage};
 use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand};
@@ -8,22 +9,20 @@ use contract::{AiPlan, ApplicationStatus, PackSize};
 use std::path::{Path, PathBuf};
 
 /// Find the jobs that fit you, and apply from your terminal.
+///
+/// Alone, it opens AIHawk's website, which has the same account.
 #[derive(Parser)]
 #[command(
     name = "aihawk",
     version,
     args_override_self = true,
     disable_help_subcommand = true,
-    disable_help_flag = true,
     disable_version_flag = true
 )]
 struct Typed {
     /// Show the version and exit.
     #[arg(long, action = ArgAction::Version)]
     version: (),
-    /// Show this message and exit.
-    #[arg(short = 'h', long, global = true, action = ArgAction::Help)]
-    help: (),
     #[command(subcommand)]
     command: Option<Command>,
 }
@@ -247,30 +246,6 @@ fn pack() -> impl TypedValueParser<Value = PackSize> {
     })
 }
 
-/// What a command takes, as its help and its errors show it.
-fn usage(command: Option<&str>) -> &'static str {
-    match command {
-        Some("answer") => "answer [OPTIONS] ID",
-        Some("account") => "account [OPTIONS]",
-        Some("applications") => "applications [OPTIONS] [ID]",
-        Some("apply") => "apply [OPTIONS] ID...",
-        Some("buy") => "buy [OPTIONS] [100|250|1000]",
-        Some("connect") => "connect [OPTIONS] [claude|codex|cursor]",
-        Some("inbox") => "inbox [OPTIONS] [ID]",
-        Some("job") => "job [OPTIONS] ID",
-        Some("jobs") => "jobs [OPTIONS] [TITLE]...",
-        Some("link") => "link [OPTIONS] [chatgpt|claude]",
-        Some("login") => "login [OPTIONS]",
-        Some("logout") => "logout [OPTIONS]",
-        Some("mail") => "mail [OPTIONS]",
-        Some("profile") => "profile [OPTIONS]",
-        Some("resume") => "resume [OPTIONS] [FILE]",
-        Some("review") => "review [OPTIONS] ID",
-        Some("web") => "web [OPTIONS]",
-        _ => "[OPTIONS] [COMMAND] [ARGS]...",
-    }
-}
-
 /// What was asked for.
 pub enum Asked {
     /// `aihawk` alone, or with a resume.
@@ -303,13 +278,9 @@ pub fn read(program: &str, typed: &[String]) -> Asked {
             Asked::Wrong(wrong_use(program, None, &words))
         };
     }
-    let known = known
-        .override_usage(format!("{program} {}", usage(None)))
-        .mut_subcommands(|command| {
-            let usage = format!("{program} {}", usage(Some(command.get_name())));
-            command.override_usage(usage)
-        });
-    let read = known.try_get_matches_from([program].into_iter().chain(typed.iter().map(String::as_str)));
+    let read = known
+        .clone()
+        .try_get_matches_from([program].into_iter().chain(typed.iter().map(String::as_str)));
     let found = read.and_then(|found| Ok((Typed::from_arg_matches(&found)?.command, found)));
     match found {
         Ok((None, _)) => Asked::Alone(None),
@@ -324,18 +295,21 @@ pub fn read(program: &str, typed: &[String]) -> Asked {
         Err(error) if error.kind() == ErrorKind::DisplayVersion => {
             Asked::ToSee(format!("{program}, version {}", env!("CARGO_PKG_VERSION")))
         }
-        Err(error) if !error.use_stderr() => Asked::ToSee(error.to_string().trim_end().into()),
+        Err(error) if error.kind() == ErrorKind::DisplayHelp => Asked::ToSee(help(program, command_of(&known, named))),
         Err(error) => Asked::Wrong(words_of(&error, program, named)),
     }
+}
+
+fn command_of<'a>(known: &'a clap::Command, name: Option<&str>) -> &'a clap::Command {
+    name.and_then(|name| known.find_subcommand(name)).unwrap_or(known)
 }
 
 /// How the command is written, and what was wrong.
 pub fn wrong_use(program: &str, command: Option<&str>, words: &str) -> String {
     let asked = command.map_or_else(|| program.to_owned(), |command| format!("{program} {command}"));
-    format!(
-        "Usage: {program} {}\nTry '{asked} --help' for help.\n\nError: {words}",
-        usage(command)
-    )
+    let known = Typed::command();
+    let usage = usage(command_of(&known, command));
+    format!("Usage: {program} {usage}\nTry '{asked} --help' for help.\n\nError: {words}")
 }
 
 /// What clap found wrong.
@@ -374,13 +348,15 @@ fn words_of(error: &clap::Error, program: &str, command: Option<&str>) -> String
                 known.join(", ")
             )
         }
-        ErrorKind::ValueValidation => {
-            let most = if name == "--days" { 30 } else { 100 };
-            match value.parse::<i64>() {
-                Ok(_) => format!("Invalid value for '{name}': {value} is not in the range 1<=x<={most}."),
-                Err(_) => format!("Invalid value for '{name}': '{value}' is not a valid integer range."),
+        ErrorKind::ValueValidation => match value.parse::<i64>() {
+            Ok(_) => {
+                let range = argument
+                    .split_once(" <")
+                    .map_or("", |(_, range)| range.trim_end_matches('>'));
+                format!("Invalid value for '{name}': {value} is not in the range {range}.")
             }
-        }
+            Err(_) => format!("Invalid value for '{name}': '{value}' is not a valid integer range."),
+        },
         _ => error.to_string().trim_start_matches("error: ").trim_end().into(),
     };
     wrong_use(program, command, &words)

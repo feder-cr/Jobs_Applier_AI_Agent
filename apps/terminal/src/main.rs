@@ -6,6 +6,7 @@ mod commands;
 mod countries;
 mod ending;
 mod forms;
+mod help;
 mod home;
 mod json;
 mod locks;

@@ -12,8 +12,32 @@ pub fn open(address: &str) {
         })
     {
         // The address is on the screen already, so there is nothing to say when this fails.
-        let _ = webbrowser::open(address);
+        let _ = show(address);
     }
+}
+
+/// In a group of its own: Ctrl+C here does not close the browser that this started.
+#[cfg(target_os = "linux")]
+fn show(address: &str) -> std::io::Result<()> {
+    use std::os::unix::process::CommandExt;
+    use std::process::{Command, Stdio};
+    let theirs = env::var("BROWSER").unwrap_or_default();
+    // The third opens Windows' browser from a Linux inside of it.
+    let mut openers = [theirs.as_str(), "xdg-open", "wslview", "x-www-browser"].into_iter();
+    let opener = openers.find_map(|name| which::which(name).ok()).unwrap_or_default();
+    let mut opener = Command::new(opener);
+    opener.arg(address).process_group(0);
+    opener
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn show(address: &str) -> std::io::Result<()> {
+    webbrowser::open(address)
 }
 
 fn is_the_webs(address: &str) -> bool {

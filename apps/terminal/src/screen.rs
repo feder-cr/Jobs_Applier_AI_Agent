@@ -179,7 +179,8 @@ fn length(text: &str) -> usize {
     text.chars().count()
 }
 
-fn width() -> usize {
+/// Of the terminal, in letters.
+pub fn width() -> usize {
     let said = std::env::var("COLUMNS").ok().and_then(|columns| columns.parse().ok());
     let seen = || {
         crossterm::terminal::size()
