@@ -1,13 +1,11 @@
 //! The document itself, and how its parts are written for people.
 
 use crate::countries::country_name;
+use crate::letters::{is_gap, is_mark, is_unseen, joined, parted};
 use contract::ApiError;
 use serde::Serialize;
 use serde_json::Value;
 use std::borrow::Cow;
-use unicode_normalization::UnicodeNormalization;
-use unicode_normalization::char::is_combining_mark;
-use unicode_properties::{GeneralCategory, GeneralCategoryGroup as Group, UnicodeGeneralCategory};
 
 pub use contract::{
     Basics, Certificate, Language, Location, Paper, Project, ResumeDocument, ResumeLook, School, Skill, Spoken,
@@ -23,14 +21,13 @@ pub(crate) fn length(text: &str) -> usize {
 pub fn clean_text(text: &str) -> String {
     let mut clean = String::with_capacity(text.len());
     let mut apart = false;
-    for letter in text.nfc() {
-        if letter.general_category() == GeneralCategory::Control || letter.general_category_group() == Group::Separator
-        {
+    for letter in joined(text) {
+        if is_gap(letter) {
             apart = true;
             continue;
         }
         let picks_a_picture = matches!(letter, '\u{180b}'..='\u{180d}' | '\u{180f}' | '\u{fe00}'..='\u{fe0f}' | '\u{e0100}'..='\u{e01ef}');
-        if picks_a_picture || letter.general_category_group() == Group::Other {
+        if picks_a_picture || is_unseen(letter) {
             continue;
         }
         if std::mem::take(&mut apart) && !clean.is_empty() {
@@ -260,7 +257,7 @@ pub fn file_name_for(document: &ResumeDocument) -> String {
             'Æ' => name.push_str("Ae"),
             'œ' => name.push_str("oe"),
             'Œ' => name.push_str("Oe"),
-            _ => name.extend(letter.nfd().filter(|part| !is_combining_mark(*part))),
+            _ => name.extend(parted(letter).filter(|part| !is_mark(*part))),
         }
     }
     // A name in another script has none of these letters, and half of one is worse than none.

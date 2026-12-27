@@ -1,8 +1,8 @@
 //! Dates as resumes write them, in the languages people send.
 
 use super::plain;
+use crate::letters::is_capital;
 use crate::pattern::patterns;
-use crate::words::is_capital;
 use regex::{Captures, Regex};
 use std::sync::LazyLock;
 

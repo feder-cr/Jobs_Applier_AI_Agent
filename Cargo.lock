@@ -4176,6 +4176,7 @@ dependencies = [
  "hayro-cmap",
  "hayro-interpret",
  "hayro-syntax",
+ "js-sys",
  "kurbo",
  "miniz_oxide 0.9.1",
  "regex",

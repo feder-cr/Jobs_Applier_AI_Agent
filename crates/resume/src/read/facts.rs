@@ -3,8 +3,8 @@
 
 use super::{LONGEST_LINE, MOST_CHARACTERS, PdfText, cut};
 use crate::document::length;
+use crate::letters::{is_capital, is_letter};
 use crate::pattern::patterns;
-use crate::words::{is_capital, is_letter};
 use contract::{Suggestions, is_blank};
 use url::Url;
 

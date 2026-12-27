@@ -115,7 +115,7 @@ pub(super) fn split_place(line: &str, is_company: impl Fn(&str) -> bool) -> Opti
         }
     }
     let name = parts[..from].join(", ");
-    name.contains(crate::words::is_letter).then(|| Placed {
+    name.contains(crate::letters::is_letter).then(|| Placed {
         name,
         location: parts[from..].join(", "),
     })

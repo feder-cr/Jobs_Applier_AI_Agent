@@ -5,13 +5,13 @@
 use crate::amounts::{Amount, Bound, amounts_of};
 use crate::changes::origins;
 use crate::document::{clean_text, each_text, json, texts};
+use crate::letters::{self, is_capital};
 use crate::names::{ALSO_WORDS, CLAIMS, TOOLS, opens};
 use crate::pattern::patterns;
-use crate::words::{Word, comes_from, is_capital, key_of, stems_of, words_of};
+use crate::words::{Word, comes_from, key_of, stems_of, words_of};
 use contract::{Place, Problem, ResumeDocument, Work};
 use serde::Serialize;
 use std::collections::HashSet;
-use unicode_normalization::UnicodeNormalization;
 
 /// Everything in `proposed` that `base` does not say. An empty list means that it can be shown to the person.
 pub fn check_tailored(base: &ResumeDocument, proposed: &ResumeDocument) -> Vec<Problem> {
@@ -46,9 +46,8 @@ fn problem(path: impl Into<String>, message: impl Into<String>) -> Problem {
     }
 }
 
-/// Without the other ways that Unicode has to write a letter or a digit: "４０" is 40 and "½" is 1/2.
 fn plain(document: &ResumeDocument) -> ResumeDocument {
-    each_text(document, |text| clean_text(text).nfkc().collect())
+    each_text(document, |text| letters::plain(&clean_text(text)))
 }
 
 // ---------------------------------------------------------------- what a resume says

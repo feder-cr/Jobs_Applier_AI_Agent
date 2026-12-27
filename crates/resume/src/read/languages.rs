@@ -1,8 +1,8 @@
 //! Spoken languages.
 
 use crate::document::Spoken;
+use crate::letters::is_letter;
 use crate::pattern::patterns;
-use crate::words::is_letter;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 

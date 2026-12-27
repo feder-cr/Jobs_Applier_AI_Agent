@@ -24,9 +24,15 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror = { workspace = true, optional = true }
 unicode-bidi = { workspace = true, optional = true }
+url.workspace = true
+
+# A browser has these tables: src/letters.rs asks it.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 unicode-normalization.workspace = true
 unicode-properties.workspace = true
-url.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 rustix = { workspace = true, optional = true }

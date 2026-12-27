@@ -4,8 +4,8 @@ use super::basics::{is_title, with_scheme};
 use super::dates::{dates, last_month, year};
 use super::unmarked;
 use crate::document::{Certificate, Project, length};
+use crate::letters::{is_capital, is_small};
 use crate::pattern::patterns;
-use crate::words::{is_capital, is_small};
 use std::ops::Range;
 
 patterns! {

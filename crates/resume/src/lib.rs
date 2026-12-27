@@ -4,6 +4,7 @@ mod amounts;
 mod changes;
 mod countries;
 mod document;
+mod letters;
 mod names;
 mod pattern;
 #[cfg(feature = "read")]

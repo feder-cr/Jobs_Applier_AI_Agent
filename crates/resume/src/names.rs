@@ -1,7 +1,8 @@
 //! Words that the checks on a tailored resume treat in their own way.
 
+use crate::letters::is_letter;
 use crate::pattern::pattern;
-use crate::words::{is_letter, key_of};
+use crate::words::key_of;
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;

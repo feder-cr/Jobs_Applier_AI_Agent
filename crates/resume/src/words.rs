@@ -1,21 +1,8 @@
 //! How a text is seen when two resumes are compared: its words, and where they come from.
 
+use crate::letters::{is_capital, is_letter};
 use std::collections::HashSet;
 use std::sync::LazyLock;
-use unicode_properties::{GeneralCategory, GeneralCategoryGroup, UnicodeGeneralCategory};
-
-pub(crate) fn is_letter(one: char) -> bool {
-    one.general_category_group() == GeneralCategoryGroup::Letter
-}
-
-pub(crate) fn is_capital(one: char) -> bool {
-    one.general_category() == GeneralCategory::UppercaseLetter
-}
-
-#[cfg(feature = "read")]
-pub(crate) fn is_small(one: char) -> bool {
-    one.general_category() == GeneralCategory::LowercaseLetter
-}
 
 /// A letter, or a digit of any script.
 pub(crate) fn is_solid(one: char) -> bool {

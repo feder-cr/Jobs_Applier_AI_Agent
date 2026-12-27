@@ -1,7 +1,8 @@
 //! The numbers a text states, in digits or in words, so that the same number is the same however it is written.
 
+use crate::letters::is_letter;
 use crate::pattern::patterns;
-use crate::words::{is_letter, is_solid};
+use crate::words::is_solid;
 use regex::Captures;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

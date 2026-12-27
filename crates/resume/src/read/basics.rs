@@ -2,8 +2,8 @@
 
 use super::places::{is_place, is_place_word, split_place};
 use crate::document::length;
+use crate::letters::is_capital;
 use crate::pattern::patterns;
-use crate::words::is_capital;
 use contract::WebProfile;
 use regex::Regex;
 use std::ops::Range;

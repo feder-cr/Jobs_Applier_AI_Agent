@@ -5,8 +5,8 @@ use super::dates::{Dates, dates, since};
 use super::places::split_place;
 use super::unmarked;
 use crate::document::{Work, length};
+use crate::letters::is_small;
 use crate::pattern::patterns;
-use crate::words::is_small;
 
 patterns! {
     COMPANY = r"(?i)\b(ltd|inc|llc|gmbh|corp|co\.|company|group|labs|technologies|hospital|bank|university|council|agency|partners|studio|plc|sa|ag)\b";
