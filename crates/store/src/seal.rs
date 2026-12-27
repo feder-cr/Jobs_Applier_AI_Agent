@@ -3,12 +3,14 @@
 //! A sealed value is one byte for the way of sealing, 12 bytes of nonce, 16 bytes of tag, and then the data, encrypted
 //! with AES-256-GCM.
 use std::fmt;
+use std::sync::LazyLock;
 
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use hmac::{Hmac, Mac};
+use regex::Regex;
 use serde::{Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
@@ -174,7 +176,8 @@ impl Secret {
         owner: impl Into<Owner>,
         sealed: &[u8],
     ) -> Result<T, OpenError> {
-        Ok(serde_json::from_slice(&self.open(purpose, owner, sealed)?)?)
+        let json = self.open(purpose, owner, sealed)?;
+        Ok(serde_json::from_slice(&json).or_else(|_| serde_json::from_str(&whole_letters(&json)))?)
     }
 
     /// For an emailed code. Eight digits can be guessed: without the secret a copy of the database does not tell them.
@@ -183,6 +186,14 @@ impl Secret {
         mac.update(value.as_bytes());
         mac.finalize().into_bytes().into()
     }
+}
+
+/// JavaScript cuts a text also through the middle of a letter, and writes the half that stays as an escape. Rust has no
+/// such text, so the half goes too. Neither version writes a whole letter that way.
+fn whole_letters(json: &[u8]) -> String {
+    static HALF: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(\\\\)|\\ud[89a-f][0-9a-f]{2}").expect("the pattern is a constant"));
+    HALF.replace_all(&String::from_utf8_lossy(json), "$1").into_owned()
 }
 
 /// 256 random bits in letters that fit a header and an address.
@@ -231,6 +242,21 @@ mod tests {
             secret.open_json::<u8>(Purpose::OauthClient, Owner::Nobody, &names),
             Err(OpenError::Strange(_))
         ));
+    }
+
+    /// `{"reason":"Good \ud83e...","other":"\udd85 \\ud83e 🦅 \ud800"}`, by the other version under 32 times `s`.
+    #[test]
+    fn half_a_letter_that_javascript_cut_does_not_keep_the_rest_from_opening() {
+        let sealed = "AdjM/f/1U7Adf/jaWP4Wf9cTDTUWRBZQTgLu9yVptDRgYW+gxEoQUFOZgs2nO9VIkgIjck92rQ5nx5UGZ6KeVSCg4sPcKm9FEEoFOtJ\
+            c3mFrZwouzVKmA8z1H5Bv";
+        let sealed = base64::engine::general_purpose::STANDARD.decode(sealed).unwrap();
+        let opened: serde_json::Value = Secret::new("s".repeat(32))
+            .open_json(Purpose::Score, jane(), &sealed)
+            .unwrap();
+        assert_eq!(
+            opened,
+            serde_json::json!({ "reason": "Good ...", "other": r" \ud83e 🦅 " })
+        );
     }
 
     /// Each was sealed by the other version of the site under a secret of 32 times `s`, and holds its purpose's name.

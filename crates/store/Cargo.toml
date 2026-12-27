@@ -38,4 +38,4 @@ zeroize.workspace = true
 
 [dev-dependencies]
 store = { path = ".", features = ["testing"] }
-tokio = { workspace = true, features = ["macros", "test-util"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "test-util"] }

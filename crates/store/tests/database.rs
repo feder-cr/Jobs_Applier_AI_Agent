@@ -1,4 +1,7 @@
 //! What the database itself promises, on a real one.
+use std::time::Duration;
+
+use futures_util::future::join_all;
 use serde_json::json;
 use sqlx::Error;
 use store::log::log_failure;
@@ -6,6 +9,7 @@ use store::migrations::migrate;
 use store::seal::hash_secret;
 use store::testing::{TestDatabase, heard};
 use store::{Db, PersonId, hold_person};
+use tokio::net::{TcpListener, TcpStream};
 use uuid::Uuid;
 
 async fn person(db: &Db, name: &str) -> PersonId {
@@ -76,7 +80,7 @@ async fn whoever_holds_a_person_makes_the_next_one_wait() {
             .unwrap()
     };
     let spend = async {
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
         sqlx::query("UPDATE people SET spent = 7")
             .execute(&mut first)
             .await
@@ -84,6 +88,42 @@ async fn whoever_holds_a_person_makes_the_next_one_wait() {
         first.commit().await.unwrap();
     };
     assert_eq!(tokio::join!(next, spend).0, 7);
+}
+
+#[tokio::test]
+async fn queries_that_were_given_up_do_not_keep_the_places_of_the_next_ones() {
+    let home = TestDatabase::empty().await;
+    let stuck = (0..5).map(|_| {
+        let query = sqlx::query("SELECT pg_sleep(60)").execute(&home.db);
+        tokio::time::timeout(Duration::from_millis(300), query)
+    });
+    assert!(join_all(stuck).await.iter().all(Result::is_err));
+    let next: i32 = sqlx::query_scalar("SELECT 1").fetch_one(&home.db).await.unwrap();
+    assert_eq!(next, 1);
+}
+
+#[tokio::test]
+async fn a_commit_that_nobody_answers_is_given_up() {
+    let home = TestDatabase::empty().await;
+    // Between the server and its database, until the way is cut without a word to either.
+    let way = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let there = home.options();
+    let options = there.clone().host("127.0.0.1").port(way.local_addr().unwrap().port());
+    let (cut, is_cut) = tokio::sync::oneshot::channel::<()>();
+    tokio::spawn(async move {
+        let (mut near, _) = way.accept().await.unwrap();
+        let mut far = TcpStream::connect((there.get_host(), there.get_port())).await.unwrap();
+        tokio::select! {
+            _ = tokio::io::copy_bidirectional(&mut near, &mut far) => {}
+            _ = is_cut => std::future::pending().await,
+        }
+    });
+    let mut tx = Db::new(options).begin().await.unwrap();
+    sqlx::query("SELECT 1").execute(&mut tx).await.unwrap();
+    cut.send(()).unwrap();
+    tokio::time::pause();
+    let given_up = tokio::time::timeout(Duration::from_secs(60), tx.commit()).await;
+    assert!(matches!(given_up, Ok(Err(Error::Io(_)))), "{given_up:?}");
 }
 
 fn breaks(done: Result<impl Sized, Error>) -> Option<String> {

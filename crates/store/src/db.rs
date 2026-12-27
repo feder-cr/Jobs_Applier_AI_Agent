@@ -1,14 +1,16 @@
 //! The database: a pool that gives up on what takes too long, transactions, and one person at a time.
 use std::time::Duration;
 
-use futures_util::{FutureExt, StreamExt, future::BoxFuture, stream, stream::BoxStream};
+use futures_util::{FutureExt, StreamExt, TryFutureExt, future::BoxFuture, stream, stream::BoxStream};
 use serde::Deserialize;
 use serde::de::{IntoDeserializer, value};
 use sqlx::error::BoxDynError;
 use sqlx::postgres::{
     PgConnectOptions, PgPoolOptions, PgQueryResult, PgRow, PgSslMode, PgStatement, PgTypeInfo, PgValueRef,
 };
-use sqlx::{Decode, Describe, Either, Error, Execute, Executor, PgPool, PgTransaction, Postgres, SqlStr, Type};
+use sqlx::{
+    Connection, Decode, Describe, Either, Error, Execute, Executor, PgPool, PgTransaction, Postgres, SqlStr, Type,
+};
 use tokio::time::{Instant, timeout_at};
 use uuid::Uuid;
 
@@ -16,6 +18,8 @@ use crate::settings::Hidden;
 
 /// Counted here and not by Postgres: connection poolers refuse `statement_timeout` as a connection setting.
 const LONGEST_QUERY: Duration = Duration::from_secs(20);
+/// A connection whose query was given up answers nothing until that query has ended. It does not keep its place so long.
+const LONGEST_RETURN: Duration = Duration::from_secs(2);
 
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, sqlx::Type, serde::Serialize, serde::Deserialize,
@@ -76,13 +80,17 @@ impl Db {
             // Every running instance of the server has a pool of its own, and Postgres has one limit for all of them.
             .max_connections(5)
             .idle_timeout(Duration::from_secs(10))
-            .acquire_timeout(Duration::from_secs(10));
+            .acquire_timeout(Duration::from_secs(10))
+            .after_release(|connection, _| {
+                let answers = connection.ping().map_ok(|()| true).boxed();
+                within(LONGEST_RETURN, answers)
+            });
         Self(pool.connect_lazy_with(options))
     }
 
     /// Undone unless it is committed.
     pub async fn begin(&self) -> Result<Tx, Error> {
-        self.0.begin().await.map(Tx)
+        soon(self.0.begin().map_ok(Tx).boxed()).await
     }
 
     pub async fn close(&self) {
@@ -96,7 +104,7 @@ pub struct Tx(PgTransaction<'static>);
 
 impl Tx {
     pub async fn commit(self) -> Result<(), Error> {
-        self.0.commit().await
+        soon(self.0.commit().boxed()).await
     }
 }
 
@@ -156,7 +164,11 @@ fn too_slow() -> Error {
 }
 
 fn soon<'e, T: 'e>(answer: BoxFuture<'e, Result<T, Error>>) -> BoxFuture<'e, Result<T, Error>> {
-    tokio::time::timeout(LONGEST_QUERY, answer)
+    within(LONGEST_QUERY, answer)
+}
+
+fn within<'e, T: 'e>(time: Duration, answer: BoxFuture<'e, Result<T, Error>>) -> BoxFuture<'e, Result<T, Error>> {
+    tokio::time::timeout(time, answer)
         .map(|answer| answer.unwrap_or_else(|_| Err(too_slow())))
         .boxed()
 }
