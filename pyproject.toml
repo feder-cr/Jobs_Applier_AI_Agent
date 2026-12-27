@@ -33,7 +33,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6", "duckdb>=1.1", "pyarrow>=15"]  # duckdb and pyarrow: the pipeline
+dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
 aihawk = "aihawk.cli:run"
