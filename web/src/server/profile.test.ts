@@ -10,7 +10,7 @@ test("a new profile is empty, says what is missing, and starts with the email th
   const { api } = await signedInPerson();
   const profile = await api.profile();
   expect(profile.details).toMatchObject({ firstName: "", email: "jane.doe@example.com", city: null });
-  expect(profile.search).toMatchObject({ titles: [], places: [], postedWithinDays: 14 });
+  expect(profile.search).toMatchObject({ titles: [], places: [], postedWithinDays: 14, level: [], payFrom: 0 });
   expect(profile.mail).toEqual({ address: null });
   expect(profile.ready.missing).toEqual(["resume", "details"]);
 });

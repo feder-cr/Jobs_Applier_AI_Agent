@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { randomUUID } from "node:crypto";
+import { deflateRawSync } from "node:zlib";
 import * as ai from "./ai";
+import { seal } from "./crypto";
 import { db } from "./db";
-import { planOf, type Wish } from "./job-plan";
+import { EMPTY_SEARCH } from "./details";
+import { fits, planOf, type Wish } from "./job-plan";
 import { inventedJob, readyPerson, refusal, signedInPerson, testServer } from "./testing";
 import type { CatalogJobsQuery } from "./tsenta/client";
 import type { FakeService } from "./tsenta/fake";
@@ -14,15 +17,7 @@ const out = spyOn(console, "log").mockImplementation(() => {});
 beforeEach(() => db().query("TRUNCATE catalog"));
 afterEach(() => out.mockClear());
 
-const wish = (more: Partial<Wish>): Wish => ({
-  titles: [],
-  places: [],
-  exclude: [],
-  remote: false,
-  postedWithinDays: 14,
-  sort: "relevance",
-  ...more,
-});
+const wish = (more: Partial<Wish>): Wish => ({ ...EMPTY_SEARCH, sort: "relevance", ...more });
 const asked = (more: Partial<Wish>) =>
   planOf(wish(more)).map(({ query: { canApply, postedWithinDays, sort, ...query } }) => query);
 const searches = (service: FakeService) => service.made("searchJobs") as CatalogJobsQuery[];
@@ -70,6 +65,133 @@ test("without a title a city is enough, and a country is read level by level", (
     "INTERNSHIP",
   ]);
   expect(planOf(wish({})).every(({ query }) => query.canApply)).toBe(true);
+});
+
+test("a way of working is looked for in the places, and remote in their countries", () => {
+  const where = (more: Partial<Wish>) => asked({ titles: ["Nurse"], ...more }).map(({ q: _, ...query }) => query);
+  expect(where({ places: ["Berlin"], workplace: ["remote"] })).toEqual([{ country: "DE", workplaceType: "REMOTE" }]);
+  expect(where({ places: ["Berlin"], workplace: ["onsite", "remote"] })).toEqual([
+    { city: "Berlin", country: "DE", workplaceType: "ONSITE" },
+    { country: "DE", workplaceType: "REMOTE" },
+  ]);
+  expect(where({ workplace: ["hybrid"] })).toEqual([{ workplaceType: "HYBRID" }]);
+  // All of them is every job there is, and beside a place also the remote ones of its country.
+  expect(where({ workplace: ["remote", "hybrid", "onsite"] })).toEqual([{}]);
+  expect(where({ places: ["Berlin"], workplace: ["remote", "hybrid", "onsite"] })).toEqual(
+    where({ places: ["Berlin"], remote: true }),
+  );
+  // What was ticked says more than a word among the places.
+  expect(where({ places: ["Remote, Germany"], workplace: ["onsite"] })).toEqual([
+    { country: "DE", workplaceType: "ONSITE" },
+  ]);
+  // A place nobody knows is still asked for, or nobody would hear that it is unknown.
+  expect(planOf(wish({ titles: ["Nurse"], places: ["Atlantis"], workplace: ["remote"] }))[0]).toMatchObject({
+    query: { city: "Atlantis", workplaceType: "REMOTE" },
+    unknownPlace: "Atlantis",
+  });
+});
+
+test("each choice is a search of its own, and all of them are the same as none", () => {
+  expect(asked({ titles: ["Nurse"], level: ["entry", "senior"], employment: ["contract"] })).toEqual([
+    { q: "Nurse", jobType: "ENTRY_LEVEL", employmentType: "CONTRACT" },
+    { q: "Nurse", jobType: "EXPERIENCED", employmentType: "CONTRACT" },
+  ]);
+  const all = { level: ["internship", "entry", "mid", "senior"], employment: ["full_time", "part_time", "contract"] };
+  expect(asked({ titles: ["Nurse"], ...(all as Partial<Wish>) })).toEqual([{ q: "Nurse" }]);
+  // A field, a company or a level is enough to look for: no title is needed then.
+  expect(asked({ field: ["data"] })).toEqual([{ roleFamily: "DATA_SCIENCE" }, { roleFamily: "DATA" }]);
+  expect(asked({ company: ["Harborlight"] })).toEqual([{ companyName: "Harborlight" }]);
+  expect(asked({ level: ["mid"] })).toEqual([{ jobType: "MID_LEVEL" }]);
+  expect(asked({ titles: ["Nurse"], visa: true, noClearance: true })).toEqual([
+    { q: "Nurse", employerH1b: true, excludeClearance: true, excludeCitizenOnly: true },
+  ]);
+});
+
+test("pay is asked for a year, and by the hour or the month as people there say it", () => {
+  expect(asked({ titles: ["Nurse"], payFrom: 104_000, payCurrency: "USD" })).toEqual([
+    { q: "Nurse", salaryMin: 104_000, salaryCurrency: "USD", salaryPeriod: "yearly" },
+    { q: "Nurse", salaryMin: 50, salaryCurrency: "USD", salaryPeriod: "hourly" },
+  ]);
+  expect(asked({ titles: ["Nurse"], payFrom: 60_000, payCurrency: "EUR" })[1]).toMatchObject({
+    salaryMin: 5000,
+    salaryPeriod: "monthly",
+  });
+});
+
+test("the longest wish of all is still a plan of a few hundred searches, and what it leaves out is looked at here", async () => {
+  const words = (what: string) => Array.from({ length: 8 }, (_, at) => `${what} ${at}`);
+  const everything = wish({
+    titles: words("Nurse"),
+    places: words("Town"),
+    workplace: ["remote", "hybrid"],
+    field: ["data", "engineering"],
+    level: ["entry", "mid"],
+    employment: ["contract", "part_time"],
+    company: ["Harborlight", "Kiefernwerk"],
+    payFrom: 50_000,
+  });
+  const plan = planOf(everything);
+  expect(plan.length).toBeLessThanOrEqual(300);
+  expect(plan.every(({ query }) => query.salaryMin)).toBe(true);
+  const job = inventedJob({
+    listingId: "one",
+    roleFamily: "DATA",
+    jobType: "ENTRY_LEVEL",
+    employmentType: "CONTRACT",
+  });
+  expect(fits(job, everything)).toBe(true);
+  for (const other of [
+    { roleFamily: "SALES" },
+    { roleFamily: null },
+    { jobType: "EXPERIENCED" },
+    { employmentType: "FULL_TIME" },
+    { employmentType: null },
+    { companyName: "Paper Lantern" },
+  ] as const) {
+    expect(fits({ ...job, ...other }, everything)).toBe(false);
+  }
+});
+
+test("filters hold for every job that is shown, whatever page it is on", async () => {
+  const { api, service } = await signedInPerson();
+  service.jobs = [
+    ...many(30, "Nurse", { jobType: "ENTRY_LEVEL", workplaceType: "HYBRID" }),
+    ...many(30, "Night Nurse", { jobType: "EXPERIENCED" }),
+    ...many(3, "Head Nurse", { jobType: "ENTRY_LEVEL", workplaceType: "REMOTE" }),
+  ];
+  const search = { title: ["Nurse"], place: ["Austin, TX"], level: ["entry" as const], limit: 20 };
+  const found: string[] = [];
+  let page = await api.searchJobs({ ...search, workplace: ["remote", "hybrid"] });
+  for (; ; page = await api.searchJobs({ cursor: page.nextCursor, limit: 20 })) {
+    found.push(...ids(page));
+    if (!page.nextCursor) break;
+  }
+  expect(found.toSorted()).toEqual(
+    [...many(30, "Nurse"), ...many(3, "Head Nurse")].map(({ listingId }) => listingId).toSorted(),
+  );
+});
+
+test("companies are left out by whole words, and so are those that say no to a visa", async () => {
+  const { api, service } = await signedInPerson();
+  const filings = { hasFilings: true, certifiedLcaCount: 3, latestFiscalYear: 2026 };
+  service.jobs = [
+    inventedJob({ listingId: "yes", companyName: "Metalworks", employerH1b: filings }),
+    inventedJob({ listingId: "no", companyName: "Paper Lantern", employerH1b: filings, sponsorship: "NO_SPONSORSHIP" }),
+    inventedJob({ listingId: "never", companyName: "Tidewater" }),
+    inventedJob({ listingId: "not_there", companyName: "Meta Systems", employerH1b: filings }),
+  ];
+  const title = ["Backend Engineer"];
+  expect(ids(await api.searchJobs({ title, visa: true, excludeCompany: ["meta"] }))).toEqual(["yes"]);
+  expect(ids(await api.searchJobs({ title, company: ["lantern", "tide"] })).toSorted()).toEqual(["never", "no"]);
+});
+
+test("a search that began before there were filters goes on", async () => {
+  const { api, service, person } = await signedInPerson();
+  service.jobs = many(3, "Nurse");
+  const wish = { titles: ["Nurse"], places: [], exclude: [], remote: false, postedWithinDays: 14, sort: "relevance" };
+  const plain = deflateRawSync(JSON.stringify({ wish, open: [], next: 0, seen: "" }));
+  const cursor = seal("jobs-cursor", person.id, plain).toString("base64url");
+  expect(ids(await api.searchJobs({ cursor }))).toHaveLength(3);
 });
 
 test("a job in the words a person reads", async () => {

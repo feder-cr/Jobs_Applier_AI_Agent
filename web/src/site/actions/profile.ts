@@ -4,23 +4,21 @@ import { z } from "zod";
 import { ApiError } from "@/contract/errors";
 import { MAX_RESUME_BYTES, profilePatchInput, searchSchema } from "@/contract/schema";
 import { actAsPerson } from "../act";
-import type { Wanted } from "../job-search";
+import { toSave, type Wanted } from "../job-search";
 
 export async function saveProfile(input: z.input<typeof profilePatchInput>) {
   return actAsPerson(profilePatchInput, input, (me, patch) => me.updateProfile(patch));
 }
 
-const wantedInput = z.object({
+const wantedInput = searchSchema.omit({ titles: true, places: true, remote: true }).extend({
   title: searchSchema.shape.titles,
   place: searchSchema.shape.places,
-  exclude: searchSchema.shape.exclude,
-  remote: z.boolean(),
-  postedWithinDays: z.number().int().min(1).max(30),
+  sort: z.enum(["relevance", "newest"]),
 });
 
 export async function saveSearch(input: Wanted) {
-  return actAsPerson(wantedInput, input, async (me, { title, place, ...rest }) => {
-    await me.updateProfile({ search: { titles: title, places: place, ...rest } });
+  return actAsPerson(wantedInput, input, async (me, wanted) => {
+    await me.updateProfile({ search: toSave(wanted) });
   });
 }
 

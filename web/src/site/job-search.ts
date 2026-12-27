@@ -1,58 +1,112 @@
-import { type JobSearch, jobSearchInput, type Search } from "@/contract/schema";
+import {
+  EMPLOYMENTS,
+  FIELDS,
+  type JobSearch,
+  jobSearchInput,
+  LEVELS,
+  type Search,
+  WORKPLACES,
+} from "@/contract/schema";
 
 /** What the job page is looking for: the saved search, or the one in its address, so a search can be kept as a link. */
-export interface Wanted {
+export interface Wanted extends Omit<Search, "titles" | "places" | "remote"> {
   title: string[];
   place: string[];
-  exclude: string[];
-  remote: boolean;
-  postedWithinDays: number;
   sort: "relevance" | "newest";
 }
 
 export const DAYS = [1, 3, 7, 14, 30];
 
-export function savedSearch(search: Search): Wanted {
-  const { titles, places, exclude, remote, postedWithinDays } = search;
-  return { title: titles, place: places, exclude, remote, postedWithinDays, sort: "relevance" };
+/** No filter at all. The titles, the places, the days and the order are not among them. */
+export const NO_FILTERS = {
+  workplace: [],
+  level: [],
+  employment: [],
+  field: [],
+  payFrom: 0,
+  company: [],
+  excludeCompany: [],
+  exclude: [],
+  visa: false,
+  noClearance: false,
+} satisfies Partial<Wanted>;
+
+const LISTS = ["title", "place", "exclude", "company", "excludeCompany"] as const;
+const CHOICES = { workplace: WORKPLACES, level: LEVELS, employment: EMPLOYMENTS, field: FIELDS } as const;
+const YES = ["visa", "noClearance"] as const;
+
+/** "Remote jobs too" was a box of its own once, and is one still in the terminal and in old links. */
+const withRemote = ({ workplace, ...wanted }: Wanted): Wanted => ({
+  ...wanted,
+  workplace: workplace.length > 0 ? workplace : wanted.place.length > 0 ? [...WORKPLACES] : ["remote"],
+});
+
+export function savedSearch({ titles, places, remote, ...search }: Search): Wanted {
+  const wanted: Wanted = { ...search, title: titles, place: places, sort: "relevance" };
+  return remote ? withRemote(wanted) : wanted;
+}
+
+/** What is saved of it. The terminal reads only the "remote" of it. */
+export function toSave({ title, place, sort: _, ...wanted }: Wanted): Search {
+  return { ...wanted, titles: title, places: place, remote: wanted.workplace.includes("remote") };
 }
 
 /** The search in the address, or null when it names none. What does not fit is left out, never an error. */
 export function readSearch(params: URLSearchParams): Wanted | null {
-  const words = (name: "title" | "place" | "exclude") => {
-    const { success, data } = jobSearchInput.shape[name].safeParse(params.getAll(name).filter((one) => one.trim()));
+  const { shape } = jobSearchInput;
+  const names = [...LISTS, ...Object.keys(CHOICES), ...YES, "payFrom", "payCurrency", "remote", "postedWithinDays"];
+  if (![...names, "sort"].some((name) => params.has(name))) return null;
+  const words = (name: (typeof LISTS)[number]) => {
+    const { success, data } = shape[name].safeParse(params.getAll(name).filter((one) => one.trim()));
     return (success && data) || [];
   };
+  const chosen = <One extends string>(name: string, all: readonly One[]) =>
+    all.filter((one) => params.getAll(name).includes(one));
   const days = Number(params.get("postedWithinDays"));
-  const names = ["title", "place", "exclude", "remote", "postedWithinDays", "sort"];
-  if (!names.some((name) => params.has(name))) return null;
-  return {
+  const wanted: Wanted = {
     title: words("title"),
     place: words("place"),
     exclude: words("exclude"),
-    remote: params.get("remote") === "true",
+    company: words("company"),
+    excludeCompany: words("excludeCompany"),
+    workplace: chosen("workplace", WORKPLACES),
+    level: chosen("level", LEVELS),
+    employment: chosen("employment", EMPLOYMENTS),
+    field: chosen("field", FIELDS),
+    payFrom: shape.payFrom.catch(0).parse(Number(params.get("payFrom"))) ?? 0,
+    payCurrency: shape.payCurrency.catch("USD").parse(params.get("payCurrency") ?? "USD") ?? "USD",
+    visa: params.get("visa") === "true",
+    noClearance: params.get("noClearance") === "true",
     postedWithinDays: DAYS.includes(days) ? days : 30,
     sort: params.get("sort") === "newest" ? "newest" : "relevance",
   };
+  return params.get("remote") === "true" ? withRemote(wanted) : wanted;
 }
 
 export function writeSearch(wanted: Wanted): URLSearchParams {
   const params = new URLSearchParams();
-  for (const name of ["title", "place", "exclude"] as const) for (const one of wanted[name]) params.append(name, one);
-  if (wanted.remote) params.set("remote", "true");
+  for (const name of LISTS) for (const one of wanted[name]) params.append(name, one);
+  // In one order, whichever was ticked first, so that the same search is the same address.
+  for (const [name, all] of Object.entries(CHOICES)) {
+    const ticked: readonly string[] = wanted[name as keyof typeof CHOICES];
+    for (const one of all) if (ticked.includes(one)) params.append(name, one);
+  }
+  if (wanted.payFrom > 0) {
+    params.set("payFrom", String(wanted.payFrom));
+    params.set("payCurrency", wanted.payCurrency);
+  }
+  for (const name of YES) if (wanted[name]) params.set(name, "true");
   params.set("postedWithinDays", String(wanted.postedWithinDays));
   if (wanted.sort === "newest") params.set("sort", "newest");
   return params;
 }
 
-/** What the server is asked. Empty lists are left out: they would be read as "no such title". */
-export function askFor(wanted: Wanted): JobSearch {
-  const { title, place, exclude, remote, postedWithinDays, sort } = wanted;
+/** What the server is asked. What asks for nothing is left out: an empty list would be read as "no such title". */
+export function askFor({ postedWithinDays, sort, payFrom, payCurrency, ...wanted }: Wanted): JobSearch {
+  const asked = Object.entries(wanted).filter(([, value]) => (Array.isArray(value) ? value.length > 0 : value));
   return {
-    ...(title.length > 0 && { title }),
-    ...(place.length > 0 && { place }),
-    ...(exclude.length > 0 && { exclude }),
-    ...(remote && { remote }),
+    ...Object.fromEntries(asked),
+    ...(payFrom > 0 && { payFrom, payCurrency }),
     postedWithinDays,
     sort,
     limit: 50,

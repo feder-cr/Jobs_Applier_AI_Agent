@@ -4,7 +4,23 @@ import type { Details, ProfilePatch, Search } from "../contract/schema";
 import { countryName, NO_POSTAL_CODES, ZIP_COUNTRIES } from "./places";
 import { cleanLine } from "./text";
 
-export const EMPTY_SEARCH: Search = { titles: [], places: [], remote: false, exclude: [], postedWithinDays: 14 };
+export const EMPTY_SEARCH: Search = {
+  titles: [],
+  places: [],
+  remote: false,
+  exclude: [],
+  postedWithinDays: 14,
+  workplace: [],
+  level: [],
+  employment: [],
+  field: [],
+  payFrom: 0,
+  payCurrency: "USD",
+  company: [],
+  excludeCompany: [],
+  visa: false,
+  noClearance: false,
+};
 
 export const emptyDetails = (email: string): Details => ({
   firstName: "",
@@ -101,7 +117,8 @@ export function webAddress(typed: string, home: string | null): string | null {
 }
 
 function patchSearch(now: Search, patch: Partial<Search>, problems: Problems): Search {
-  const words = (field: "titles" | "places" | "exclude", most: number, shortest: number, longest: number) => {
+  type Words = "titles" | "places" | "exclude" | "company" | "excludeCompany";
+  const words = (field: Words, most: number, shortest: number, longest: number) => {
     const typed = patch[field];
     if (!typed) return now[field];
     const lines: string[] = [];
@@ -116,11 +133,22 @@ function patchSearch(now: Search, patch: Partial<Search>, problems: Problems): S
   };
   const postedWithinDays = patch.postedWithinDays ?? now.postedWithinDays;
   if (postedWithinDays < 1 || postedWithinDays > 30) problems["search.postedWithinDays"] = "From 1 to 30 days.";
+  const chosen = <One>(now: One[], next: One[] | undefined) => [...new Set(next ?? now)];
   return {
     titles: words("titles", 8, 2, 120),
     places: words("places", 8, 2, 120),
     exclude: words("exclude", 20, 1, 60),
     remote: patch.remote ?? now.remote,
     postedWithinDays,
+    workplace: chosen(now.workplace, patch.workplace),
+    level: chosen(now.level, patch.level),
+    employment: chosen(now.employment, patch.employment),
+    field: chosen(now.field, patch.field),
+    payFrom: patch.payFrom ?? now.payFrom,
+    payCurrency: patch.payCurrency ?? now.payCurrency,
+    company: words("company", 5, 2, 80),
+    excludeCompany: words("excludeCompany", 20, 2, 80),
+    visa: patch.visa ?? now.visa,
+    noClearance: patch.noClearance ?? now.noClearance,
   };
 }

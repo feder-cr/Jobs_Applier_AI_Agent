@@ -7,7 +7,8 @@ import { saveSearch } from "@/site/actions/profile";
 import { DAYS, savedSearch } from "@/site/job-search";
 import { Button } from "../button";
 import { ChipsInput } from "../chips";
-import { Field, FieldError, Select, Tick } from "../field";
+import { Field, FieldError, Select } from "../field";
+import { Workplace } from "../search-parts";
 import { useSay } from "../toast";
 import { useAct } from "../use-act";
 
@@ -85,10 +86,13 @@ export function SearchForm({ search }: { search: Search }) {
               </Select>
             )}
           </Field>
-          <Tick checked={wanted.remote} onChange={(event) => setWanted({ ...wanted, remote: event.target.checked })}>
-            Remote jobs too
-          </Tick>
         </div>
+        <fieldset className="@min-[44rem]:col-span-2">
+          <legend className="mb-1.5">
+            Workplace <span className="text-muted">(optional)</span>
+          </legend>
+          <Workplace wanted={wanted} change={(part) => setWanted({ ...wanted, ...part })} row />
+        </fieldset>
       </div>
       {trouble && (
         <div role="alert" className="sr-only">

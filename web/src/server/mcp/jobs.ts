@@ -18,7 +18,7 @@ export function addJobTools(server: McpServer, agent: Agent): void {
   addTool(server, "find_jobs", {
     title: "Find jobs",
     description:
-      "Lists open jobs. Without title, place, exclude, remote or postedWithinDays it uses the search the person saved. " +
+      "Lists open jobs. With no title, place or filter at all it uses the search the person saved. " +
       "Each job says whether they applied already and how well it was scored. To go on in the same list, call it again " +
       `with nextCursor as cursor. ${FROM_COMPANIES}`,
     effect: "read",

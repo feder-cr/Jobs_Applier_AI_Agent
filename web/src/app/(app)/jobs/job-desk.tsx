@@ -17,7 +17,7 @@ import type { handOff } from "@/ai-tasks/links";
 import type { Account, ApplyResult, Job, JobDetail, JobPage } from "@/contract/schema";
 import { saveSearch } from "@/site/actions/profile";
 import { type Answer, patiently, readJson, refusal } from "@/site/answer";
-import { type Wanted, writeSearch } from "@/site/job-search";
+import { NO_FILTERS, type Wanted, writeSearch } from "@/site/job-search";
 import { plural } from "@/site/words";
 import { useWhenDone } from "@/ui/ai-tasks";
 import { Button, ButtonLink } from "@/ui/button";
@@ -31,7 +31,7 @@ import { tellHawk } from "@/ui/mascot";
 import { useSay } from "@/ui/toast";
 import { useAct } from "@/ui/use-act";
 import { ApplyDialog } from "./apply-dialog";
-import { Filters, goToTitles, MoreFilters } from "./filters";
+import { countFilters, Filters, goToTitles, MoreFilters } from "./filters";
 import { JobActions, JobDetails } from "./job-details";
 import { JobRow } from "./job-row";
 import { BAR_RULE, BarLine, ListLine } from "./picked-line";
@@ -344,6 +344,7 @@ export function JobDesk({
           problem={found.ok ? null : found.message}
           noResume={noResume}
           onRetry={() => startSearch(() => router.refresh())}
+          more={more ? { busy: later.busy, problem: later.problem, load: later.load } : null}
           bar={bar}
         />
       ) : (
@@ -436,6 +437,7 @@ function NoJobs({
   problem,
   noResume,
   onRetry,
+  more,
   bar,
 }: {
   wanted: Wanted;
@@ -446,10 +448,14 @@ function NoJobs({
   problem: string | null;
   noResume: boolean;
   onRetry: () => void;
+  /** The search is not at its end: what it read so far had nothing that fits every filter. */
+  more: { busy: boolean; problem: string | null; load: () => void } | null;
   /** What was picked in another search and can still be prepared. */
   bar: ReactNode;
 }) {
   const days = wanted.postedWithinDays < 30;
+  const filters = countFilters(wanted);
+  const remoteToo = wanted.place.length > 0 && wanted.workplace.length === 0;
   // Their resume says which titles to look for.
   const unsaid = noResume && wanted.title.length === 0;
   return (
@@ -467,7 +473,9 @@ function NoJobs({
             {unknown.length > 0 && <b>No place here is called {unknown.join(" or ")}. </b>}
             {unknown.length > 0
               ? "Try a city, a state or a country."
-              : "Try a shorter title, another place, or more days."}
+              : filters > 0
+                ? "Try fewer filters, a shorter title, another place, or more days."
+                : "Try a shorter title, another place, or more days."}
           </p>
         )}
         <div className="mt-5 flex flex-wrap gap-3">
@@ -481,18 +489,34 @@ function NoJobs({
               Add your resume
             </ButtonLink>
           )}
+          {!problem && more && (
+            <Button look={bar || unsaid ? "plain" : "main"} busy={more.busy} onClick={more.load}>
+              Look further
+            </Button>
+          )}
+          {!problem && filters > 0 && (
+            <Button
+              look={bar || unsaid || more ? "plain" : "main"}
+              onClick={() => onChange({ ...wanted, ...NO_FILTERS })}
+            >
+              Clear the {plural(filters, "filter")}
+            </Button>
+          )}
           {!problem && days && (
             <Button
-              look={bar || unsaid ? "plain" : "main"}
+              look={bar || unsaid || more || filters > 0 ? "plain" : "main"}
               onClick={() => onChange({ ...wanted, postedWithinDays: 30 })}
             >
               Look back 30 days
             </Button>
           )}
-          {!problem && !wanted.remote && (
-            <Button onClick={() => onChange({ ...wanted, remote: true })}>Add remote jobs</Button>
+          {!problem && remoteToo && (
+            <Button onClick={() => onChange({ ...wanted, workplace: ["remote", "hybrid", "onsite"] })}>
+              Add remote jobs
+            </Button>
           )}
         </div>
+        {more?.problem && <p className="mt-3 text-bad">{more.problem}</p>}
         {bar && <div className="mt-8 max-w-md">{bar}</div>}
       </div>
     </section>

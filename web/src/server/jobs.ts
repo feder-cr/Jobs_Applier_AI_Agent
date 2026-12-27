@@ -6,8 +6,9 @@ import { scoresFor } from "./ai";
 import { applicationsFor } from "./applications/read";
 import { jobNow, pageOfJobs } from "./catalog";
 import { open, seal } from "./crypto";
+import { EMPTY_SEARCH } from "./details";
 import { inTurn } from "./in-turn";
-import { planOf, type Step, type Wish } from "./job-plan";
+import { fits, planOf, type Step, type Wish } from "./job-plan";
 import { jobOf } from "./job-words";
 import type { Person } from "./keys";
 import { logFailure } from "./log";
@@ -71,7 +72,7 @@ export async function searchJobs(person: Person, search: JobSearch): Promise<Job
         if (failure instanceof ApiError || outcomeOf(failure) !== "refused") progress.open.push([step, cursor]);
       }
     }
-    found.push(...fresh(inOrder(lists, progress.wish.sort), progress.wish.exclude, seen));
+    found.push(...fresh(inOrder(lists, progress.wish.sort), progress.wish, seen));
     if (failure) break;
   }
   if (!answered && failure) throw tooMany(failure) ?? failure;
@@ -94,17 +95,10 @@ function tooMany(error: unknown): ApiError | null {
 }
 
 async function begun(person: Person, search: JobSearch): Promise<Progress> {
-  const { title, place, exclude, remote, postedWithinDays, sort = "relevance" } = search;
-  const given = [title, place, exclude, remote, postedWithinDays].some((value) => value !== undefined);
-  const wish = given
-    ? {
-        titles: title ?? [],
-        places: place ?? [],
-        exclude: exclude ?? [],
-        remote: remote ?? false,
-        postedWithinDays: postedWithinDays ?? 14,
-      }
-    : (await readProfile(person)).search;
+  const { title, place, sort = "relevance", limit: _, cursor: __, ...others } = search;
+  const asked = Object.entries({ titles: title, places: place, ...others }).filter(([, value]) => value !== undefined);
+  const wish =
+    asked.length > 0 ? { ...EMPTY_SEARCH, ...Object.fromEntries(asked) } : (await readProfile(person)).search;
   return { wish: { ...wish, sort }, open: [], next: 0, seen: [] };
 }
 
@@ -115,12 +109,12 @@ function inOrder(lists: CatalogJob[][], sort: Wish["sort"]): CatalogJob[] {
   return Array.from({ length: longest }, (_, rank) => lists.flatMap((list) => list[rank] ?? [])).flat();
 }
 
-/** Leaves out what was shown already, also as another listing of the same job in the same place, and unwanted titles. */
-function fresh(jobs: CatalogJob[], exclude: string[], seen: Set<string>): CatalogJob[] {
+/** Leaves out what was shown already, also as another listing of the same job in the same place, and what is not wanted. */
+function fresh(jobs: CatalogJob[], wish: Wish, seen: Set<string>): CatalogJob[] {
   return jobs.filter((job) => {
     const name = `${job.companyName}|${job.title}`.toLowerCase();
     const keys = [job, ...(job.otherListings ?? [])].map(({ locations }) => shortHash(name, locations));
-    if (unwanted(job.title, exclude) || seen.has(keys[0] as string)) return false;
+    if (!fits(job, wish) || seen.has(keys[0] as string)) return false;
     for (const key of keys) seen.add(key);
     return true;
   });
@@ -129,16 +123,6 @@ function fresh(jobs: CatalogJob[], exclude: string[], seen: Set<string>): Catalo
 function shortHash(name: string, locations: string[]): string {
   const words = `${name}|${locations.toSorted().join("|").toLowerCase()}`;
   return createHash("sha256").update(words).digest("base64url").slice(0, 6);
-}
-
-/** Whole words, so that "intern" does not leave out "Internal Auditor". */
-function unwanted(title: string, exclude: string[]): boolean {
-  const words = (text: string) =>
-    ` ${text
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}+#]+/gu, " ")
-      .trim()} `;
-  return exclude.some((one) => words(one).trim() !== "" && words(title).includes(words(one)));
 }
 
 async function withTheirs(person: Person, jobs: Omit<Job, "application" | "score">[]): Promise<Job[]> {
@@ -177,8 +161,9 @@ function sealed(person: Person, progress: Progress): string | null {
 function opened(person: Person, cursor: string): Progress {
   try {
     const plain = inflateRawSync(open("jobs-cursor", person.id, Buffer.from(cursor, "base64url")));
-    const { seen, ...progress } = JSON.parse(plain.toString());
-    return { ...progress, seen: seen.match(/.{6}/g) ?? [] };
+    const { seen, wish, ...progress } = JSON.parse(plain.toString());
+    // One made by the version before this one may not know every filter.
+    return { ...progress, wish: { ...EMPTY_SEARCH, ...wish }, seen: seen.match(/.{6}/g) ?? [] };
   } catch {
     throw outOfDate();
   }
