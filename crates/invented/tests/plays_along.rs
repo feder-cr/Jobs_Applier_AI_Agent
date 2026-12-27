@@ -694,16 +694,28 @@ async fn the_job_says_what_became_of_the_resume_made_for_it() {
     assert_eq!(state().await, Some(TailoredState::Proposed));
     let made = ada.resumes().tailored().await.unwrap();
     let made = made.into_iter().find(|made| made.listing_id == listing).unwrap();
-    let count = ada.resumes().tailored().await.unwrap().len();
     ada.resumes().approve_tailored(&listing, made.document).await.unwrap();
     assert_eq!(state().await, Some(TailoredState::Approved));
-    assert_eq!(
-        ada.resumes().tailored().await.unwrap().len(),
-        count,
-        "in the place of the proposed one"
-    );
+    // The one for the other job is left alone by all of it.
+    let other = ListingId::new("lst_002");
+    let all = async || {
+        let all = ada.resumes().tailored().await.unwrap().into_iter();
+        all.map(|made| made.listing_id).collect::<BTreeSet<_>>()
+    };
+    assert_eq!(all().await, BTreeSet::from([other.clone(), listing.clone()]));
     ada.resumes().delete_tailored(&listing).await.unwrap();
     assert_eq!(state().await, None);
+    assert_eq!(all().await, BTreeSet::from([other]));
+    let own = ada.resumes().draft().await.unwrap().document;
+    let refused = ada.resumes().approve_tailored(&listing, own.clone()).await;
+    assert_eq!(code(refused), "tailored_resume_not_found");
+    let mut boast = own;
+    boast.work[0].name = "NASA".into();
+    let refused = ada.resumes().propose(&listing, boast).await.unwrap_err();
+    assert_eq!(
+        (refused.code.as_str(), refused.extra.problems.len()),
+        ("not_in_resume", 1)
+    );
     ada.delete_data().await.unwrap();
     assert_eq!(ada.resumes().tailored().await.unwrap(), []);
     assert_eq!(ada.resumes().draft().await.unwrap().document.work, []);
