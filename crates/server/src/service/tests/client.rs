@@ -51,7 +51,11 @@ fn header<'a>(request: &'a Request, name: &str) -> Option<&'a str> {
 
 #[tokio::test]
 async fn every_call_is_made_with_our_one_key_and_is_about_this_person_alone() {
-    let there = There::answering(json!({ "applicationId": "app_1", "address": "jane@inbox.example.com" })).await;
+    let member = format!("{JANE}.me");
+    let there = There::answering(
+        json!({ "applicationId": "app_1", "address": "jane@inbox.example.com", "externalUserId": member }),
+    )
+    .await;
     let jane = there.jane(None);
     jane.application("app_1").await.unwrap();
     jane.answer("app_1", vec![]).await.unwrap();
@@ -68,7 +72,6 @@ async fn every_call_is_made_with_our_one_key_and_is_about_this_person_alone() {
     jane.job(&"job_austin".into()).await.unwrap();
     let asked = there.company.heard();
     assert_eq!(asked.len(), 8);
-    let member = format!("{JANE}.me");
     for (at, request) in asked.iter().enumerate() {
         assert_eq!(header(request, "authorization"), Some("Bearer sk_test_aihawk"));
         assert_eq!(header(request, "x-tsenta-customer"), Some(JANE));
@@ -76,6 +79,23 @@ async fn every_call_is_made_with_our_one_key_and_is_about_this_person_alone() {
         assert_eq!(header(request, "x-tsenta-member"), (at < 6).then_some(member.as_str()));
     }
     assert!(asked[3].uri.path().contains(&format!("/{member}/")), "{}", asked[3].uri);
+}
+
+#[tokio::test]
+async fn a_letter_to_someone_else_is_not_passed_on() {
+    for (whose, is_janes) in [(JANE, true), ("0b9d1c5e-6f43-4a0e-9b5e-2f6a1c7d8e90", false)] {
+        let letter = json!({ "messageId": "msg_1", "externalUserId": format!("{whose}.me"), "text": "Hello" });
+        let there = There::answering(letter).await;
+        let read = there.jane(None).message(&"msg_1".into()).await;
+        assert_eq!(
+            read.map(|letter| letter.text),
+            if is_janes {
+                Ok(Some("Hello".into()))
+            } else {
+                Err(ServiceError::Unreadable)
+            }
+        );
+    }
 }
 
 #[tokio::test]
