@@ -4,7 +4,6 @@ use crate::address::Query;
 use crate::data::Refusal;
 use crate::route::Route;
 use contract::{JobPage, ListingId};
-use dioxus::fullstack::Loading;
 use percent_encoding::percent_decode_str;
 use rules::links::encoded;
 use rules::search::Wanted;
@@ -53,15 +52,6 @@ impl Found {
     }
 }
 
-/// What was loaded, or None while it is on its way. The server waits for it. In the browser the page shows meanwhile what
-/// it looks like while it loads.
-pub fn come<T>(loaded: Result<T, Loading>) -> Result<Option<T>, Loading> {
-    match loaded {
-        Err(Loading::Pending(_)) if cfg!(target_arch = "wasm32") => Ok(None),
-        loaded => loaded.map(Some),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -102,7 +92,7 @@ mod tests {
         assert_eq!(read("/jobs"), (None, None));
         assert_eq!(read("/jobs?job=lst_1"), (None, Some(ListingId::new("lst_1"))));
         assert_eq!(read("/jobs?job=&utm_source=mail"), (None, None));
-        assert_eq!(at(&None, None).to_string(), "/jobs?");
+        assert_eq!(at(&None, None).to_string(), "/jobs");
     }
 
     #[test]

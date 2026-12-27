@@ -5,6 +5,7 @@ mod answer;
 mod app;
 mod data;
 mod frame;
+mod load;
 mod pages;
 mod route;
 #[cfg(feature = "server")]
