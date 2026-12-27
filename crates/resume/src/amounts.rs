@@ -42,7 +42,7 @@ patterns! {
     LOOSE = r"(?ix)\b(?:
         (?<many>dozens|hundreds|thousands|millions|billions|dutzende|hunderte|tausende|\w+fold
             |(?:a|one|two|three|ein|zwei|drei)[\s-](?:thirds?|drittel|viertel))(?:[^\w-]|$)
-        |(?<quarters>(?:a|one|two|three|ein|zwei|drei)[\s-]quarters?)\ of\b)";
+        |(?<quarters>(?:a|one|two|three|ein|zwei|drei)[\s-]quarters?)\ of)";
 }
 
 /// "seventeen", "forty", "dutzend". Not "one", because "one of the" says no number.

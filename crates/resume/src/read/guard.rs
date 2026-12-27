@@ -6,6 +6,7 @@
 use super::{PdfText, ReadResume, read_resume, read_text};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use std::ffi::OsStr;
 use std::io::{self, Read, Write};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Mutex, PoisonError};
@@ -47,14 +48,16 @@ pub fn resume_of(pdf: &[u8]) -> Result<Option<ReadResume>, GivenUp> {
 
 /// Whether this process was started to read a file, which is then done: `main` returns.
 pub fn child() -> bool {
-    let mut asked = std::env::args().skip(1);
-    if asked.next().as_deref() != Some(CHILD) {
+    // Not `args`, which ends every program whose arguments are not all text.
+    let mut asked = std::env::args_os().skip(1);
+    if asked.next().is_none_or(|first| first != CHILD) {
         return false;
     }
     limit();
     let mut pdf = Vec::new();
     let read = io::stdin().read_to_end(&mut pdf);
-    let answered = match (read, asked.next().as_deref()) {
+    let what = asked.next();
+    let answered = match (read, what.as_deref().and_then(OsStr::to_str)) {
         (Ok(_), Some(TEXT)) => answer(&read_text(pdf)),
         (Ok(_), Some(RESUME)) => answer(&read_resume(pdf)),
         _ => false,
@@ -73,8 +76,10 @@ fn answer(found: &impl Serialize) -> bool {
 fn limit() {
     #[cfg(unix)]
     {
-        use rustix::process::{Resource, Rlimit, setrlimit};
+        use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
         let most = |resource, most| {
+            // Where the server itself may have less, that stays: nobody may ask for more again.
+            let most = getrlimit(resource).maximum.map_or(most, |has| has.min(most));
             let limit = Rlimit {
                 current: Some(most),
                 maximum: Some(most),
@@ -92,7 +97,12 @@ fn ask<Found: DeserializeOwned>(what: &str, pdf: &[u8]) -> Result<Option<Found>,
     // One file at a time, so that many together cannot take what the server itself needs.
     static TURN: Mutex<()> = Mutex::new(());
     let _turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut child = Command::new(std::env::current_exe()?)
+    // On Linux the program that runs, also when a newer one has taken its place on the disk.
+    #[cfg(target_os = "linux")]
+    let program = "/proc/self/exe";
+    #[cfg(not(target_os = "linux"))]
+    let program = std::env::current_exe()?;
+    let mut child = Command::new(program)
         .args([CHILD, what])
         .env_clear()
         .stdin(Stdio::piped())

@@ -3,14 +3,25 @@
 use miniz_oxide::deflate::core::{CompressorOxide, TDEFLFlush, compress};
 use resume::read::guard::{GivenUp, child, resume_of, text_of};
 use std::time::{Duration, Instant};
+use std::{env, fs};
 
 const MB: usize = 1024 * 1024;
+/// Set for a program that is to read one file and end.
+const ONCE: &str = "READ_ONCE";
 
 fn main() {
     if child() {
         return;
     }
+    if let Some(program) = env::var_os(ONCE) {
+        if program == "gone" {
+            fs::remove_file(env::current_exe().unwrap()).unwrap();
+        }
+        return a_pdf_is_read_its_text_and_its_parts();
+    }
     a_pdf_is_read_its_text_and_its_parts();
+    #[cfg(target_os = "linux")]
+    it_reads_however_the_program_was_started();
     a_damaged_pdf_is_no_text_and_the_next_one_is_read_as_ever();
     a_file_that_unpacks_without_end_is_stopped();
     many_at_once_are_all_read();
@@ -80,6 +91,22 @@ fn a_pdf_is_read_its_text_and_its_parts() {
     let resume = resume_of(&invented()).unwrap().unwrap();
     assert_eq!(resume.document.basics.name, "Jane Doe");
     assert_eq!(resume.document.work[0].position, "Backend Engineer");
+}
+
+#[cfg(target_os = "linux")]
+fn it_reads_however_the_program_was_started() {
+    for start in [
+        // With less than the reader asks for.
+        r#"ulimit -v 500000 && exec "$0""#,
+        // With an argument that is no text.
+        r#"exec "$0" "$(printf '\377')""#,
+        // From a file that a newer program has replaced since.
+        r#"cp "$0" "$0.copy" && READ_ONCE=gone exec "$0.copy""#,
+    ] {
+        let mut shell = std::process::Command::new("sh");
+        shell.args(["-c", start]).arg(env::current_exe().unwrap());
+        assert!(shell.env(ONCE, "yes").status().unwrap().success(), "{start}");
+    }
 }
 
 fn a_damaged_pdf_is_no_text_and_the_next_one_is_read_as_ever() {

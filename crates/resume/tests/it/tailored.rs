@@ -234,6 +234,13 @@ fn a_number_the_person_did_not_write_is_refused() {
             "a third",
         ),
         (
+            engineer,
+            3,
+            0,
+            "Moved a quarter offline, then a reporting stack of 212 queries into a tested pipeline.",
+            "a quarter",
+        ),
+        (
             nurse,
             0,
             0,
