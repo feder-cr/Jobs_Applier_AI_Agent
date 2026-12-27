@@ -15,9 +15,9 @@ use std::time::Duration;
 use ui::device::Moment;
 use ui::{Mark, News, tell_hawk, use_listening};
 
-/// How long until the list is read again: 3 seconds, then more slowly while nothing changes, up to a minute.
+/// How long until the applications are read again: 3 seconds, then more slowly while nothing changes, up to a minute.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Pace(u64);
+pub struct Pace(u64);
 
 impl Default for Pace {
     fn default() -> Self {
@@ -26,7 +26,7 @@ impl Default for Pace {
 }
 
 impl Pace {
-    fn next(&mut self) -> Duration {
+    pub fn next(&mut self) -> Duration {
         let now = self.0;
         self.0 = (now * 7 / 5).min(60_000);
         Duration::from_millis(now)

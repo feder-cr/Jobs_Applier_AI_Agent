@@ -185,7 +185,7 @@ pub fn Privacy() -> Element {
                         "such as Claude or ChatGPT, can read your details, resume, applications and mail until you disconnect it."
                     }
                     Line { about: "PostHog,",
-                        "if you use the terminal app, gets how the app is used, without your name, your answers or your jobs."
+                        "if you use the terminal app in a version before 1.1, gets how the app is used, without your name, your answers or your jobs."
                     }
                 }
             }
