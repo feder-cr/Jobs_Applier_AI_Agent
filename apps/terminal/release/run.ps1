@@ -14,7 +14,9 @@ function Get-HashOf($file) { (Get-FileHash $file -Algorithm SHA256).Hash }
 # The list of hashes says what the newest version is. Without a connection the copy already here starts as it is: AIHawk
 # must not need GitHub to open.
 New-Item -ItemType Directory -Force $here | Out-Null
-$hashes = try { (Invoke-WebRequest "$from/SHA256SUMS" -UseBasicParsing -TimeoutSec 20).Content } catch { $null }
+$hashes = $null
+try { $hashes = (Invoke-WebRequest "$from/SHA256SUMS" -UseBasicParsing -TimeoutSec 20).Content } catch { }
+# GitHub does not call it a text, and then it comes as bytes.
 if ($hashes -is [byte[]]) { $hashes = [Text.Encoding]::UTF8.GetString($hashes) }
 if ($hashes) {
     $wanted = if ($hashes -match "(?m)^([0-9a-f]{64})  $([regex]::Escape($name))\r?$") { $Matches[1] }
@@ -42,7 +44,7 @@ if (Test-Path $program) {
     & $program @args
 } else {
     Say "AIHawk could not be installed: check your connection and run this again."
-    $LASTEXITCODE = 1
+    $global:LASTEXITCODE = 1
 }
 # As a file, which is how uv keeps it. In the person's own window this would close the window.
-if ($PSCommandPath) { exit $LASTEXITCODE }
+if ($PSCommandPath) { exit $global:LASTEXITCODE }
