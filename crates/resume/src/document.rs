@@ -1,103 +1,18 @@
 //! The document itself, and how its parts are written for people.
 
 use crate::countries::country_name;
-use serde::{Deserialize, Serialize};
+use contract::{ApiError, length};
+use serde::Serialize;
 use serde_json::Value;
 use std::borrow::Cow;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 use unicode_properties::{GeneralCategory, GeneralCategoryGroup as Group, UnicodeGeneralCategory};
 
-macro_rules! parts {
-    ($($(#[$about:meta])* $name:ident { $($field:ident : $type:ty),* $(,)? })*) => { $(
-        $(#[$about])*
-        #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        pub struct $name { $(pub $field: $type),* }
-    )* };
-}
-
-parts! {
-    /// A part of JSON Resume (jsonresume.org), so it can be taken elsewhere.
-    ResumeDocument {
-        basics: Basics,
-        work: Vec<Work>,
-        education: Vec<School>,
-        skills: Vec<Skill>,
-        projects: Vec<Project>,
-        certificates: Vec<Certificate>,
-        languages: Vec<Spoken>,
-    }
-    Basics {
-        name: String,
-        label: Option<String>,
-        email: Option<String>,
-        phone: Option<String>,
-        url: Option<String>,
-        summary: Option<String>,
-        location: Location,
-        profiles: Vec<WebProfile>,
-    }
-    Location { city: Option<String>, region: Option<String>, country_code: Option<String> }
-    WebProfile { network: String, url: String }
-    /// Dates are "2022-03" or "2022".
-    Work {
-        name: String,
-        position: String,
-        location: Option<String>,
-        start_date: Option<String>,
-        end_date: Option<String>,
-        highlights: Vec<String>,
-    }
-    School {
-        institution: String,
-        study_type: Option<String>,
-        area: Option<String>,
-        start_date: Option<String>,
-        end_date: Option<String>,
-        score: Option<String>,
-    }
-    /// A group of skills. Those without a group share one without a name.
-    Skill { name: String, keywords: Vec<String> }
-    Project { name: String, url: Option<String>, date: Option<String>, description: Option<String> }
-    Certificate { name: String, issuer: Option<String>, date: Option<String> }
-    Spoken { language: String, fluency: Option<String> }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Template {
-    Classic,
-    Modern,
-    Compact,
-    Timeline,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Paper {
-    Letter,
-    A4,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Language {
-    En,
-    De,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ResumeLook {
-    pub template: Template,
-    pub paper: Paper,
-    pub language: Language,
-}
-
-/// How JavaScript counts, in UTF-16, so that every limit stays where it was.
-fn length(text: &str) -> usize {
-    text.encode_utf16().count()
-}
+pub use contract::{
+    Basics, Certificate, Language, Location, Paper, Project, ResumeDocument, ResumeLook, School, Skill, Spoken,
+    Template, WebProfile, Work,
+};
 
 /// One line of plain text: what a PDF or a paste leaves behind (joined letters, icons, invisible marks) is gone.
 pub fn clean_text(text: &str) -> String {
@@ -188,17 +103,16 @@ pub fn length_of(document: &ResumeDocument) -> usize {
 
 const MOST_CHARACTERS: usize = 30_000;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[error("This resume is longer than ten pages. Shorten it and try again.")]
-pub struct TooLong;
-
 /// About ten pages. The contract's limits for each field allow far more together, which would take seconds to draw.
-pub fn refuse_too_long(document: &ResumeDocument) -> Result<(), TooLong> {
-    if length_of(document) > MOST_CHARACTERS {
-        Err(TooLong)
-    } else {
-        Ok(())
+pub fn refuse_too_long(document: &ResumeDocument) -> Result<(), ApiError> {
+    if length_of(document) <= MOST_CHARACTERS {
+        return Ok(());
     }
+    Err(ApiError::new(
+        422,
+        "resume_too_long",
+        "This resume is longer than ten pages. Shorten it and try again.",
+    ))
 }
 
 /// The words a template writes itself.
@@ -399,7 +313,7 @@ mod tests {
             };
             30
         ];
-        assert_eq!(refuse_too_long(&long), Err(TooLong));
+        assert_eq!(refuse_too_long(&long).unwrap_err().code, "resume_too_long");
     }
 
     #[test]
