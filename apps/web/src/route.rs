@@ -67,6 +67,7 @@ pub enum Route {
 impl Route {
     /// Pages of words and links. They are whole without the program, so the browser is sent there without it, and to go
     /// there from the app is to load them.
+    #[cfg(feature = "server")]
     pub fn is_still(&self) -> bool {
         matches!(self, Self::Start {} | Self::Terms {} | Self::Privacy {})
     }

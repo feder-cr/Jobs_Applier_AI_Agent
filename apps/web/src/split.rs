@@ -16,7 +16,7 @@ macro_rules! split {
             #[component]
             pub fn $page($($arg: $kind),*) -> Element {
                 #[cfg(feature = "split")]
-                return use_split(&$static, ($($arg,)*));
+                return crate::split::use_split(&$static, ($($arg,)*));
                 #[cfg(not(feature = "split"))]
                 { use $inner as Page; rsx! { Page { $($arg),* } } }
             }
@@ -34,4 +34,32 @@ macro_rules! split {
 pub(crate) use split;
 
 #[cfg(feature = "split")]
-pub use crate::pages::fetch;
+pub use lazy::use_split;
+
+#[cfg(feature = "split")]
+mod lazy {
+    use dioxus::CapturedError;
+    use dioxus::prelude::*;
+    use futures_util::future::{Either, select};
+    use futures_util::{FutureExt, pin_mut};
+    use std::time::Duration;
+    use wasm_splitter::LazyLoader;
+
+    const PATIENCE: Duration = Duration::from_secs(10);
+
+    /// Draws a page out of its file, and until that is here, leaves what was there before.
+    pub fn use_split<A: 'static>(file: &'static LazyLoader<A, Element>, args: A) -> Element {
+        let is_here = use_hook(|| file.load().now_or_never() == Some(true));
+        // One that fails never says so (Dioxus #5993), and the page would stay empty: after this long it has not arrived.
+        let fetched = use_resource(move || async move {
+            let (load, late) = (file.load(), dioxus_timers::sleep(PATIENCE));
+            pin_mut!(load, late);
+            is_here || matches!(select(load, late).await, Either::Left((true, _)))
+        });
+        if !is_here && !fetched.suspend()?() {
+            return Err(CapturedError::from_display("a part of this page did not arrive").into());
+        }
+        file.call(args)
+            .unwrap_or_else(|why| Err(CapturedError::from_display(why).into()))
+    }
+}

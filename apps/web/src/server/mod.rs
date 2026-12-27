@@ -118,13 +118,18 @@ fn router(site: Site) -> Router {
         .route("/sitemap.xml", get(others::sitemap))
         // The start page has no program to keep an address in the tab, so its form brings it.
         .route("/sign-in", get(render_handler).post(others::with_email));
-    let config = ServeConfig::new().enable_out_of_order_streaming();
+    let pages = pages.register_server_functions();
     // Behind a CDN, and in a test, there are no files beside the program.
     let pages = if host::has_files() {
-        pages.serve_dioxus_application(config, App)
+        pages.serve_static_assets()
     } else {
-        pages.serve_api_application(config, App)
+        pages
     };
+    // A page goes out whole. In pieces, its head and status would be sent before it is known whether
+    // it opens, and without scripts its pieces would never come together.
+    let pages = pages
+        .fallback(get(headers::page_or_nothing))
+        .with_state(FullstackState::new(ServeConfig::new(), App));
     pages
         // A resume may have 4 MB, and the form around it takes a little more.
         .layer(DefaultBodyLimit::max(contract::MAX_RESUME_BYTES + 400_000))

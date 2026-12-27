@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "command -v rustup || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none; PATH=$HOME/.cargo/bin:$PATH rustup toolchain install",
+  "buildCommand": "PATH=$HOME/.cargo/bin:$PATH CARGO_TARGET_DIR=$PWD/node_modules/.cache/target cargo xtask vercel"
+}

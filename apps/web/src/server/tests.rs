@@ -426,6 +426,25 @@ async fn what_is_nowhere_is_a_404_in_words() {
 }
 
 #[tokio::test]
+async fn a_file_that_is_not_there_is_a_404_and_no_page() {
+    let mut browser = Browser::new();
+    for path in [
+        "/assets/old-dxh1.js",
+        "/old.png",
+        "/.well-known/nothing",
+        "/data/nothing",
+    ] {
+        let answer = browser.open(path).await;
+        assert_eq!(
+            (answer.status.as_u16(), answer.text.as_str()),
+            (404, "There is nothing here."),
+            "{path}"
+        );
+        assert!(answer.header(header::CONTENT_TYPE).starts_with("text/plain"), "{path}");
+    }
+}
+
+#[tokio::test]
 async fn a_page_that_cannot_be_made_says_so_in_words() {
     let test = TestServer::new().await;
     let jane = test.signed_in("jane.doe@example.com").await;
@@ -472,4 +491,44 @@ async fn search_engines_find_the_pages_that_are_for_everyone() {
     for path in ["</loc>", "/connect</loc>", "/terms</loc>", "/privacy</loc>"] {
         assert!(map.text.contains(path), "{path}");
     }
+}
+
+#[tokio::test]
+async fn what_one_agrees_to_before_a_code_is_sent_is_said_in_full_with_both_links() {
+    let page = Browser::new().open("/sign-in").await.text;
+    let says = "Your resume, your details and your applications are kept by AIHawk, which fills in the companies’ forms \
+                for you.";
+    assert!(page.contains(says));
+    assert!(page.contains("href=\"/terms\"") && page.contains("href=\"/privacy\""));
+}
+
+#[tokio::test]
+async fn the_two_legal_pages_carry_the_date_that_is_stored_with_everyone_who_accepts_them() {
+    let mut browser = Browser::new();
+    for path in ["/terms", "/privacy"] {
+        let page = browser.open(path).await.text;
+        let date = format!("datetime=\"{}\"", rules::offer::TERMS_VERSION);
+        assert!(page.contains(&date), "{path}");
+        assert_eq!(page.matches("Inc.").count(), 1, "{path} says who runs this, once");
+    }
+}
+
+#[tokio::test]
+async fn the_start_page_says_what_it_costs_and_leads_in() {
+    let mut browser = Browser::new();
+    let page = browser.open("/").await.text;
+    for words in [
+        "In packs: $6 for 100, $15 for 250 or $60 for 1,000.",
+        "your first 25 applications",
+        "each one is 6 cents",
+        "action=\"/sign-in\" method=\"post\"",
+        "content=\"https://aihawk.app/",
+        "property=\"og:image\"",
+        "rel=\"canonical\" href=\"https://aihawk.app\"",
+    ] {
+        assert!(page.contains(words), "{words}");
+    }
+    browser.sign_in("ada@example.com").await;
+    let page = browser.open("/").await.text;
+    assert!(page.contains("Open AIHawk") && !page.contains("action=\"/sign-in\"") && !page.contains("Sign in<"));
 }

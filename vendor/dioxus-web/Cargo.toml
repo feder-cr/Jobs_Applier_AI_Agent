@@ -14,7 +14,7 @@ edition = "2024"
 name = "dioxus-web"
 version = "0.8.0-alpha.4"
 authors = ["Jonathan Kelley"]
-build = "build.rs"
+build = false
 autolib = false
 autobins = false
 autoexamples = false
@@ -233,5 +233,3 @@ version = "0.2.0"
 [dev-dependencies.wasm-bindgen-test]
 version = "0.3.77"
 
-[build-dependencies.lazy-js-bundle]
-version = "=0.8.0-alpha.4"

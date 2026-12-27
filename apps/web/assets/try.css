@@ -1,0 +1,18 @@
+/* The application on the start page. The page has no program: its fields remember what was pressed, and this shows what follows. */
+.try-in:not(:has([name="notice"]:checked)) .is-answered,
+.try-in:has([name="notice"]:checked) :is(.is-asked, .dot),
+.try-in:has(#try-sent:checked) .try-open,
+.try-in:not(:has(#try-sent:checked)) .gone { display: none; }
+.try-in:has(#try-sent:focus-visible) label.is-answered { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* Before the answer there is nothing to send, and in the end nothing more. */
+.try-in:not(:has([name="notice"]:checked)) #try-sent, .try-in:has(#try-sent:checked) #try-sent { visibility: hidden; }
+.edit-says { display: none; }
+.edit:has(.box:not(:checked)) .edit-says { display: inline; }
+/* The title in the window is no heading of this page, but looks like the one it stands for. */
+.window .list-title { margin: 0 auto 0 0; font-size: var(--t-h1); line-height: 1.75rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .try:has([name="notice"]:checked) .hawk-bird { animation: hop 0.72s both; }
+  .try:has([name="notice"]:checked) .hawk-wing { animation: flutter 0.72s both; }
+  .try:has(#try-sent:checked) .hawk { animation: land 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+}

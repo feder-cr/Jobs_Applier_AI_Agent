@@ -51,7 +51,7 @@ pub fn take_over() {
     #[cfg(feature = "split")]
     wasm_bindgen_futures::spawn_local(async move {
         if let Some(route) = address.and_then(|address| address.parse().ok()) {
-            crate::split::fetch(&route).await;
+            crate::pages::fetch(&route).await;
         }
         dioxus::launch(App);
     });

@@ -3,12 +3,7 @@ use crate::address::once;
 #[cfg(feature = "server")]
 use dioxus::fullstack::{FullstackContext, HeaderValue, http::header::LOCATION};
 use dioxus::prelude::*;
-use rules::links::SITE_URL;
 use rules::next::sign_in_path;
-
-/// The picture that other sites show beside a link to this one.
-const PICTURE: Asset = asset!("/assets/opengraph.png");
-const PICTURE_SHOWS: &str = include_str!("../assets/opengraph.alt.txt");
 
 /// What the content policy asks of a style in this answer. Only the server knows it; what the browser adds later comes
 /// from code that was let in.
@@ -70,30 +65,5 @@ pub fn Head(title: String) -> Element {
     rsx! {
         document::Title { "{title} · AIHawk" }
         document::Meta { name: "robots", content: "noindex, nofollow" }
-    }
-}
-
-/// The head of a page anyone can find: what a search engine and a shared link show of it.
-#[component]
-pub fn PublicHead(
-    /// The start page alone has a title without the name after it.
-    title: String,
-    path: &'static str,
-    about: &'static str,
-) -> Element {
-    rsx! {
-        document::Title { "{title}" }
-        document::Link { rel: "canonical", href: "{SITE_URL}{path}" }
-        document::Meta { name: "description", content: about }
-        document::Meta { property: "og:type", content: "website" }
-        document::Meta { property: "og:site_name", content: "AIHawk" }
-        document::Meta { property: "og:title", content: "{title}" }
-        document::Meta { property: "og:description", content: about }
-        document::Meta { property: "og:url", content: "{SITE_URL}{path}" }
-        document::Meta { property: "og:image", content: "{SITE_URL}{PICTURE}" }
-        document::Meta { property: "og:image:width", content: "1200" }
-        document::Meta { property: "og:image:height", content: "630" }
-        document::Meta { property: "og:image:alt", content: PICTURE_SHOWS.trim() }
-        document::Meta { name: "twitter:card", content: "summary_large_image" }
     }
 }

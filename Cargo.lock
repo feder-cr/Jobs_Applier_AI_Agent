@@ -5935,6 +5935,7 @@ checksum = "5a9ad9395d31fa8d98f36d24dd4385da5ddf54e17dfa2a1a95e3cc5036e9b9a2"
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "regex",
  "serde_json",
 ]
 

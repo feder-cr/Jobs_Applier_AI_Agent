@@ -114,3 +114,6 @@ impl IntoResponse for Refused {
         answer
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -14,6 +14,7 @@ use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use contract::ApiError;
 use dioxus::fullstack::AsStatusCode;
+use dioxus::server::FullstackState;
 use http_body::Frame;
 use http_body_util::BodyExt;
 use std::sync::LazyLock;
@@ -116,6 +117,15 @@ fn finish(piece: Bytes, nonce: &str, dark: bool, still: bool) -> Bytes {
         }
     }
     text.into()
+}
+
+/// What no route answers: a page, which may be the one that says there is none, or a file that is not there.
+pub async fn page_or_nothing(State(pages): State<FullstackState>, request: Request) -> Response {
+    if is_page(request.uri().path()) {
+        FullstackState::render_handler(State(pages), request).await
+    } else {
+        (StatusCode::NOT_FOUND, "There is nothing here.").into_response()
+    }
 }
 
 pub async fn around(State(site): State<Site>, mut request: Request, next: Next) -> Response {
