@@ -162,6 +162,8 @@ pub fn Select(
     #[props(into)] hint: Option<String>,
     #[props(into)] wrong: Option<String>,
     #[props(default)] whole: bool,
+    /// At the right of the name.
+    beside: Option<Element>,
     /// The name is only read out: what stands around it says it.
     #[props(default)]
     unnamed: bool,
@@ -176,6 +178,7 @@ pub fn Select(
             hint,
             wrong: wrong.clone(),
             whole,
+            beside,
             unnamed,
             select {
                 class: "field",

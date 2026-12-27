@@ -577,6 +577,9 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .label-line { display: flex; justify-content: space-between; }
 .guess { height: 20px; display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-sm); color: var(--soft); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
 .guess:hover { color: var(--ink); }
+.guesses { display: flex; gap: var(--s3); }
+.job-block + .job-block { margin-top: var(--s8); }
+.job-block > .btns { margin-top: var(--s1); }
 .points-label { margin-top: var(--s5); }
 .points { display: grid; gap: var(--s2); margin-bottom: var(--s1); }
 .points li { position: relative; }
@@ -608,6 +611,12 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .paper li::before { content: ""; position: absolute; left: 0.5cqw; top: 1.05cqw; width: 0.5cqw; height: 0.5cqw; border-radius: 50%; background: currentColor; }
 .p-line { display: flex; justify-content: space-between; }
 .paper mark { background: #ffe7a3; color: inherit; }
+/* As the server draws it, a picture for each page, which has the shape of its own paper. */
+.paper:has(> img) { aspect-ratio: auto; }
+.paper > img { display: block; width: 100%; height: auto; }
+.paper + .paper { margin-top: var(--s4); }
+/* What was drawn last, while something keeps it from being drawn again. */
+.paper-old { opacity: 0.4; }
 
 /* one version for one job */
 .tailored-for { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
@@ -619,6 +628,11 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .edit-top { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .edit-top .soft { font-size: var(--t-sm); }
 .edit-says { margin-left: auto; }
+/* Where "Stays as it was" would be, for a mouse or a keyboard that is there, and always for a finger. */
+.edit { position: relative; }
+.edit-more { position: absolute; top: 9px; right: var(--s3); font-size: var(--t-sm); color: var(--soft); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+.edit-more:hover { color: var(--ink); }
+@media (hover: hover) { .edit:not(:hover, :focus-within) .edit-more { opacity: 0; } }
 .was, .now { margin: 6px 0 0 28px; font-size: var(--t-lg); line-height: 1.5rem; }
 .was { color: var(--soft); }
 .now + .now, .was + .now { margin-top: 2px; }

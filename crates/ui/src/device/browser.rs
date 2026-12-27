@@ -288,6 +288,30 @@ impl Device for Browser {
         _ = find(css).map(|at| give_focus(&at, true));
     }
 
+    fn marked(&self) -> Option<(usize, usize)> {
+        let at = page().active_element()?;
+        let (from, to) = match (at.dyn_ref(), at.dyn_ref()) {
+            (Some(lines), _) => (
+                HtmlTextAreaElement::selection_start(lines),
+                HtmlTextAreaElement::selection_end(lines),
+            ),
+            (_, Some(line)) => (
+                HtmlInputElement::selection_start(line),
+                HtmlInputElement::selection_end(line),
+            ),
+            _ => return None,
+        };
+        Some((from.ok()?? as usize, to.ok()?? as usize))
+    }
+
+    fn how_far_down(&self) -> f64 {
+        window().scroll_y().unwrap_or_default()
+    }
+
+    fn go_down_to(&self, top: f64) {
+        window().scroll_to_with_x_and_y(0.0, top);
+    }
+
     fn keep_focus(&self) -> Listening {
         /// What had the focus last, and the part of the page it was in.
         type Had = Option<(Element, Option<Element>)>;

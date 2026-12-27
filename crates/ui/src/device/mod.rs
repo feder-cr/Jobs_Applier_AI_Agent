@@ -118,6 +118,16 @@ pub trait Device {
     fn catch_up(&self);
     /// Puts the focus on the first thing that `css` finds, also on a title, which nobody can reach with Tab.
     fn focus(&self, css: &str);
+    /// From where to where the text field that has the focus is marked, counted as browsers do, in UTF-16. Both are the place
+    /// of the caret when nothing is.
+    fn marked(&self) -> Option<(usize, usize)> {
+        None
+    }
+    /// How far down the page is, and the way back there, for a page that shows one of its sides at a time.
+    fn how_far_down(&self) -> f64 {
+        0.0
+    }
+    fn go_down_to(&self, _: f64) {}
     /// When what has the focus goes away, gives the focus to the title of the part it was in, or else to the title of the
     /// page. Without it a keyboard would start again at the top.
     fn keep_focus(&self) -> Listening;
