@@ -167,7 +167,7 @@ impl Both {
         let headers = [("cookie", &*cookie), ("origin", origin)];
         let heard = self.send(There, ("POST", "/oauth/decision"), &headers, form).await;
         assert_eq!(heard.status, 303);
-        code_in(heard.header("location"))
+        heard.header("location").to_owned()
     }
 
     async fn grants(&self, by: Version, form: String) -> Value {
@@ -180,7 +180,7 @@ impl Both {
     async fn lets_in(&self, one: Version, other: Version, someone: &SignedIn) -> (String, Value) {
         let app = self.registers(one, "Jäne's agent 🦅").await;
         let client_id = app["client_id"].as_str().unwrap().to_owned();
-        let code = self.allows(other, someone, &asks(&client_id)).await;
+        let code = code_in(&self.allows(other, someone, &asks(&client_id)).await);
         let tokens = self.grants(one, redeems(&client_id, &code)).await;
         (client_id, tokens)
     }
@@ -219,6 +219,13 @@ fn call(tool: &str, input: &Value) -> String {
     json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params }).to_string()
 }
 
+/// Takes the id out of what is said at registration, and with it the second it was made in.
+fn client_id_in(said: &mut Value) -> Option<String> {
+    let id = said.as_object_mut()?.shift_remove("client_id")?;
+    assert!(said["client_id_issued_at"].take().is_i64());
+    id.as_str().map(str::to_owned)
+}
+
 /// A cursor is sealed, and so another one each time.
 fn without_seals(body: &str) -> String {
     let cursor = Regex::new(r#"nextCursor(\\?":\\?")[\w-]+"#).unwrap();
@@ -252,7 +259,7 @@ async fn what_opens_a_door_of_one_opens_the_same_door_of_the_other() {
         assert!(lines.iter().any(|line| line.device == "Jäne's agent 🦅 (MCP)"));
 
         // A code of one is good at the other as well.
-        let code = both.allows(one, &jane, &asks(&client_id)).await;
+        let code = code_in(&both.allows(one, &jane, &asks(&client_id)).await);
         let granted = both.grants(other, redeems(&client_id, &code)).await;
         assert!(both.knows(one, &granted).await);
         let used = both
@@ -281,8 +288,63 @@ async fn what_opens_a_door_of_one_opens_the_same_door_of_the_other() {
         both.registers(Here, " An\u{202e} app ").await,
         both.registers(There, " An\u{202e} app ").await,
     ];
-    said.iter_mut().for_each(|said| said["client_id"] = Value::Null);
+    assert!(said.iter_mut().all(|said| client_id_in(said).is_some()));
     assert_eq!(said[0].to_string(), said[1].to_string());
+}
+
+#[tokio::test]
+#[ignore = "needs Bun and the other version"]
+async fn an_app_is_answered_at_the_same_address_however_it_writes_it() {
+    let both = Both::new().await;
+    let jane = both.test.signed_in("jane.doe@example.com").await;
+    let mut taken = 0;
+    for address in [
+        "HTTPS://App.Example.com/CallBack",
+        "https://app.example.com",
+        "https://app.example.com:443/a/../b?x=1&y&z=%7E+%20",
+        "https://app.example.com/a b/ü?q=ü'\"<>`{}|\\^",
+        "https://bücher.example.com/callback",
+        "https://user:secret@app.example.com/",
+        " https://app.example.com/callback\n",
+        "https:app.example.com",
+        "https:\\\\app.example.com\\callback",
+        "https://app.example.com/callback#",
+        "https://app.example.com/callback#here",
+        "https://app.example.com/callback?",
+        "http://localhost",
+        "http://LOCALHOST:3118/callback",
+        "http://localhost.:3118/callback",
+        "http://127.0.0.1/callback",
+        "http://127.1:80/callback",
+        "http://[::1]:3118/callback",
+        "http://[0:0::1]/callback",
+        "http://0.0.0.0/callback",
+        "http://127.0.0.2/callback",
+        "http://app.example.com/callback",
+        "editor://callback",
+        "data:text/html,hello",
+        "//app.example.com/callback",
+        "",
+    ] {
+        let app = json!({ "client_name": "An app", "redirect_uris": [address] }).to_string();
+        let registers = |version| both.send(version, ("POST", "/oauth/register"), &[], app.clone());
+        let (here, there) = (registers(Here).await, registers(There).await);
+        let (mut said, mut known) = (here.json(), there.json());
+        let ids = (client_id_in(&mut said), client_id_in(&mut known));
+        assert_eq!(
+            (here.status, said.to_string()),
+            (there.status, known.to_string()),
+            "{address}"
+        );
+        let (Some(ours), Some(theirs)) = ids else { continue };
+        taken += 1;
+        // Each is asked about the app that the other registered.
+        let code = Regex::new("code=[^&]+").unwrap();
+        let ours = both.allows(There, &jane, &asks_at(&ours, address)).await;
+        let theirs = both.allows(Here, &jane, &asks_at(&theirs, address)).await;
+        assert_eq!(code.replace(&ours, "code"), code.replace(&theirs, "code"), "{address}");
+    }
+    assert!(taken > 10, "{taken}");
 }
 
 #[tokio::test]
@@ -336,6 +398,27 @@ async fn every_tool_says_the_same_of_the_same_person() {
     )
     .await;
     gives("update_search", search).await;
+
+    // What one of them asked the service is not asked again by the other.
+    let headers = [("authorization", &*bearer(&by_us)), TOOLS_HEADERS[0], TOOLS_HEADERS[1]];
+    for (one, other, title, listing) in [
+        (Here, There, "Data Analyst", "job_data"),
+        (There, Here, "Senior Backend Engineer", "job_remote"),
+    ] {
+        let asks = [
+            call("find_jobs", &json!({ "title": [title] })),
+            call("get_job", &json!({ "listingId": listing })),
+        ];
+        let asked = || [Call::SearchJobs, Call::Job].map(|call| jane.service.made(call).len());
+        for (version, more) in [(one, 1), (other, 0)] {
+            let before = asked();
+            for ask in &asks {
+                let heard = both.send(version, ("POST", "/mcp"), &headers, ask.clone()).await;
+                assert!(heard.body.contains(title), "{}", heard.body);
+            }
+            assert_eq!(asked(), before.map(|before| before + more), "{version:?}");
+        }
+    }
 
     // A page at a time, and each page from the version that did not give the one before.
     let mut listed = Vec::new();
@@ -604,6 +687,41 @@ async fn input_that_is_not_taken_is_refused_in_the_same_words() {
 
 #[tokio::test]
 #[ignore = "needs Bun and the other version"]
+async fn a_message_that_is_nearly_one_is_answered_the_same() {
+    let both = Both::new().await;
+    let jane = both.test.signed_in("jane.doe@example.com").await;
+    let (_, tokens) = both.lets_in(There, Here, &jane).await;
+    let token = bearer(&tokens);
+    let headers = [("authorization", &*token), TOOLS_HEADERS[0], TOOLS_HEADERS[1]];
+    let messages: Vec<Value> = recorded()
+        .iter()
+        .filter_map(|exchange| serde_json::from_str(&exchange.body()).ok())
+        .filter(|message: &Value| message["jsonrpc"].is_string() && message["method"] != "tools/call")
+        .collect();
+    let mut random = StdRng::seed_from_u64(7);
+    for _ in 0..3000 {
+        let mut message = messages.choose(&mut random).unwrap().clone();
+        for _ in 0..random.random_range(1..3) {
+            message = spoiled(&mut random, &message);
+        }
+        let [here, there] =
+            [Here, There].map(|version| both.send(version, ("POST", "/mcp"), &headers, message.to_string()));
+        let (here, there) = (here.await, there.await);
+        both.test.run("DELETE FROM rate_limits").await;
+        // An app may begin here whatever it says of its own abilities, because nothing depends on them.
+        let only_begins_here = here.body.contains("serverInfo") && there.body.contains("-32603");
+        let is_same = (here.status, &here.body) == (there.status, &there.body);
+        assert!(
+            is_same || only_begins_here,
+            "{message}\nhere: {}\nthere: {}",
+            here.body,
+            there.body
+        );
+    }
+}
+
+#[tokio::test]
+#[ignore = "needs Bun and the other version"]
 async fn the_protocols_own_client_finds_its_way_in_and_takes_every_answer() {
     let both = Both::new().await;
     // This site is where the client can reach it.
@@ -632,7 +750,7 @@ async fn the_protocols_own_client_finds_its_way_in_and_takes_every_answer() {
     let mcp = format!("{site}/mcp");
     let first = visits(json!({ "mcp": mcp })).await;
     assert_eq!(first["said"], "Unauthorized");
-    let code = allow(&test.server, &jane, first["opened"].as_str().unwrap()).await;
+    let code = code_in(&allow(&test.server, &jane, first["opened"].as_str().unwrap()).await);
     let calls = json!([
         ["get_profile", {}],
         ["get_resume_text", {}],

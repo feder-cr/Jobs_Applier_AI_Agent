@@ -57,10 +57,14 @@ async fn register(server: &Server, app: Value) -> Heard {
 
 /// What the app opens in the browser: the question whether it may come in.
 fn asks(client_id: &str) -> String {
+    asks_at(client_id, CALLBACK)
+}
+
+fn asks_at(client_id: &str, address: &str) -> String {
     let fields = [
         ("response_type", "code"),
         ("client_id", client_id),
-        ("redirect_uri", CALLBACK),
+        ("redirect_uri", address),
         ("code_challenge", CHALLENGE),
         ("code_challenge_method", "S256"),
         ("state", "its state"),
@@ -69,12 +73,12 @@ fn asks(client_id: &str) -> String {
     Serializer::new(String::new()).extend_pairs(fields).finish()
 }
 
-/// The person reads what the app asks, and says yes. This is the code it gets.
+/// The person reads what the app asks, and says yes. This is where the browser goes with the answer.
 async fn allow(server: &Server, someone: &SignedIn, query: &str) -> String {
     let Request::Asked(asked) = read_request(server, query).await.unwrap() else {
         panic!("this can be asked")
     };
-    code_in(&let_in(server, someone.person.id, &asked).await.unwrap())
+    let_in(server, someone.person.id, &asked).await.unwrap()
 }
 
 fn code_in(address: &str) -> String {
@@ -120,7 +124,7 @@ impl App {
         let registered = register(&server, app).await;
         assert_eq!(registered.status, 201);
         let client_id = registered.json()["client_id"].as_str().unwrap().to_owned();
-        let code = allow(&server, someone, &asks(&client_id)).await;
+        let code = code_in(&allow(&server, someone, &asks(&client_id)).await);
         let mut app = Self {
             server,
             tokens: Value::Null,
