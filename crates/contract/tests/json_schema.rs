@@ -101,3 +101,13 @@ fn differing(ours: &Value, theirs: &Value, at: &str) -> Option<String> {
         _ => Some(format!("{at}\nours:  {ours}\nzod's: {theirs}")),
     }
 }
+
+/// schemars by itself writes a part once and names it, instead of repeating it.
+#[test]
+fn a_named_part_that_may_be_left_out_is_not_offered_as_null_either() {
+    let schema = schemars::schema_for!(ProfilePatch).to_value();
+    assert_eq!(
+        schema["properties"]["details"],
+        json!({ "$ref": "#/$defs/DetailsPatch" })
+    );
+}
