@@ -45,9 +45,9 @@ fn Forms(first: contract::Profile) -> Element {
             event.prevent_default();
             let mut writing = writing.clone();
             spawn(async move {
-                if writing.save(About::Changes).await {
-                    say("Saved");
-                }
+                // Said also when it was not, in the place of a "Saved" from the moment before.
+                let is_saved = writing.save(About::Changes).await;
+                say(if is_saved { "Saved" } else { "Not saved" });
             });
         }
     };
