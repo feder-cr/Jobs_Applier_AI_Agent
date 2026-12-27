@@ -49,7 +49,12 @@ pub fn NotFound(path: Vec<String>) -> Element {
 pub fn Whole() -> Element {
     rsx! {
         ErrorBoundary { handle_error: |error: ErrorContext| rsx! { Broken { error } },
-            SuspenseBoundary { fallback: |_| rsx! { Coming {} }, Outlet::<Route> {} }
+            SuspenseBoundary { fallback: |_| rsx! { Coming {} },
+                // Dioxus 0.8.0-alpha.4 forgets where a boundary stands once it has waited, and puts the next page that
+                // waits below everything. It finds the place again by what is always there.
+                i { hidden: true }
+                Outlet::<Route> {}
+            }
         }
     }
 }
