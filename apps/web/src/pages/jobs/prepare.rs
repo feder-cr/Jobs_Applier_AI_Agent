@@ -5,6 +5,7 @@ use super::words::state_words;
 use super::yes::{Outcome, Requests, blind_words, button, job_of, new_request, review_words, too_many};
 use crate::data::jobs::apply;
 use crate::data::to_its_end;
+use crate::pages::applications::set_said;
 use contract::{
     ApiError, ApplicationsLeft, Applied, ApplyInput, ApplyResult, Job, ListingId, MAX_JOBS_PER_APPLY, MissingPart,
     WhichJob,
@@ -15,6 +16,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use ui::{
     Button, ButtonLink, CompanyLogo, Cross, Dialog, Look, News, Size, State, Switch, Trouble, say, tell_hawk, use_act,
+    use_device,
 };
 
 /// Asked anew each time, so that whoever wanted one form unread once sees the next one first.
@@ -102,6 +104,14 @@ pub fn Prepare(
                     has_begun = true;
                     tell_hawk(News::Done);
                 }
+                for one in &came.results {
+                    // Without a review it goes out with the yes that was given here.
+                    if let Applied::Started { application, .. } = one
+                        && !application.review
+                    {
+                        set_said(&application.application_id, true);
+                    }
+                }
                 oncame.call(came.clone());
                 let mut outcome = Outcome::default();
                 match Question::on(&mut question.write(), &all) {
@@ -117,6 +127,15 @@ pub fn Prepare(
                 }
             }
         });
+    });
+    // What had the focus before the question went with it when the answer took its place.
+    let device = use_device();
+    let mut was_answered = use_signal(|| false);
+    use_effect(move || {
+        let is_answered = question.read().as_ref().map(|now| now.outcome.is_some());
+        if was_answered.replace(is_answered == Some(true)) && is_answered.is_none() {
+            device.focus("#job-title");
+        }
     });
     let mut close = move |()| question.set(None);
     let Some(now) = question() else {
@@ -305,7 +324,7 @@ fn Came(
             Applied::Started { .. } => None,
         };
         let state = match one {
-            Applied::Started { application, .. } => Some(state_words(application.status)),
+            Applied::Started { application, .. } => Some(state_words(application.status, !application.review)),
             Applied::NotStarted { .. } => None,
         };
         rsx! {

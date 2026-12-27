@@ -3,6 +3,7 @@ use super::follow::{Mine, name_of, use_moves};
 use super::questions::{Questions, version};
 use super::retry::Retry;
 use super::review::read_the_job;
+use super::said::is_going;
 use super::sheet::Given;
 use super::story::{Story, became, is_out};
 use crate::answer::Head;
@@ -39,7 +40,7 @@ pub fn Application(id: String) -> Element {
     };
     let app = detail.application.clone();
     let asks = app.status == ApplicationStatus::NeedsAnswers && !detail.questions.is_empty();
-    let is_out = is_out(&detail, mine.is_approved(id.as_str()));
+    let is_out = is_out(&detail, is_going(&app.application_id, app.status));
     let is_unsent = app.status == ApplicationStatus::Failed;
     let given = if is_unsent {
         "What was filled in"

@@ -1,9 +1,11 @@
 //! One job: beside the list, or over it on a phone. What is known from its row is there at once, and its text follows.
 use super::words::{Block, blocks, fit, state_words};
 use crate::pages::ai::work::{Ai, AiTrouble, Going};
+use crate::pages::applications::is_going;
 use crate::when::Now;
 use contract::{
-    AiTaskInput, AiTaskKind, ApiError, ApplicationStatus, Job, JobDetail, ListingId, TailoredState, Workplace,
+    AiTaskInput, AiTaskKind, ApiError, ApplicationId, ApplicationStatus, Job, JobDetail, ListingId, TailoredState,
+    Workplace,
 };
 use dioxus::prelude::*;
 use rules::links::encoded;
@@ -95,7 +97,7 @@ pub fn OpenJob(
                 }
                 div { class: "do",
                     if let Some(application) = applied {
-                        Applied { look, status: application.status, id: application.application_id.as_str() }
+                        Applied { look, status: application.status, id: application.application_id.clone() }
                     } else {
                         Button { look, size: Size::Big, onclick: move |_| onprepare.call(()),
                             if any_picked { "Prepare only this" } else { "Prepare application" }
@@ -136,9 +138,9 @@ pub fn OpenJob(
 }
 
 #[component]
-fn Applied(look: Look, status: ApplicationStatus, id: String) -> Element {
-    let (words, tone) = state_words(status);
-    let (does, to) = next_step(status, &id);
+fn Applied(look: Look, status: ApplicationStatus, id: ApplicationId) -> Element {
+    let (words, tone) = state_words(status, is_going(&id, status));
+    let (does, to) = next_step(status, id.as_str());
     let look = if tone == Tone::Waiting { look } else { Look::Plain };
     rsx! {
         ButtonLink { to, look, size: Size::Big, "{does}" }

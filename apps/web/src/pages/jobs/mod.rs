@@ -19,6 +19,7 @@ use crate::data::{self, Refusal};
 use crate::frame::Person;
 use crate::load::come;
 use crate::pages::ai::work::{AiTrouble, Going, use_ai_work, use_when_done};
+use crate::pages::applications::use_said;
 use crate::route::Route;
 use crate::when::use_now;
 use asked::{Asked, Found, at, job_in, search_in};
@@ -93,6 +94,7 @@ pub fn Jobs(query: Query) -> Element {
     let ai = use_ai_work();
     let (mut around, found, first_job, ai) = (come(around)?, come(found)?, come(first_job)?, come(ai)?);
 
+    use_said();
     let device = use_device();
     let now = use_now();
     let mut person = use_context::<Person>().0;

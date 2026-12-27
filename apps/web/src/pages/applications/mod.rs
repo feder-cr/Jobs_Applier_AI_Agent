@@ -14,6 +14,7 @@ mod pen;
 mod questions;
 mod retry;
 mod review;
+mod said;
 mod sheet;
 mod story;
 
@@ -22,6 +23,7 @@ pub use first::Applications;
 pub use list::Beside;
 pub use one::Application;
 pub use review::Review;
+pub use said::{is_going, set_said, use_said};
 
 use dioxus::prelude::*;
 use ui::{Back, Place, use_device};

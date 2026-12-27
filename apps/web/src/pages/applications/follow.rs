@@ -1,5 +1,6 @@
 //! The person's applications as this tab knows them: read once, followed while something moves, and told by the open form
 //! what the server does not know yet.
+use super::said::{is_going, set_said, use_said};
 use crate::data::applications::{Everything, my_applications};
 use crate::data::me;
 use crate::frame::Person;
@@ -57,18 +58,15 @@ pub fn mark(tone: Tone) -> Mark {
     }
 }
 
-/// Where an application stands, in the words of its row.
-fn stands(app: &Application, told: Option<&Since>) -> (Cow<'static, str>, Mark) {
+/// Where an application stands, in the words of its row. `is_going` when it was sent from this tab at some time.
+fn stands(app: &Application, told: Option<&Since>, is_going: bool) -> (Cow<'static, str>, Mark) {
     let waits = matches!(
         app.status,
         ApplicationStatus::NeedsReview | ApplicationStatus::NeedsAnswers
     );
     let is_behind = |since: &Time| waits && *since == app.updated_at;
     match told {
-        // What was told of it was told while it waited, so on its way it can only be after the yes.
-        Some((_, Told::Approved | Told::Checking)) if app.status == ApplicationStatus::Sending => {
-            ("Sending".into(), Mark::Work)
-        }
+        _ if is_going => ("Sending".into(), Mark::Work),
         Some((since, Told::Approved)) if is_behind(since) => ("Sending".into(), Mark::Work),
         Some((since, Told::Checking)) if is_behind(since) => ("Checking whether it went".into(), Mark::Work),
         Some((since, Told::ToGo(count))) if is_behind(since) => match i64::try_from(*count) {
@@ -136,12 +134,8 @@ impl Mine {
     }
 
     pub fn stands(self, app: &Application) -> (Cow<'static, str>, Mark) {
-        stands(app, self.told.read().get(app.application_id.as_str()))
-    }
-
-    /// Whether this tab gave the yes that sends it now.
-    pub fn is_approved(self, id: &str) -> bool {
-        matches!(self.told.read().get(id), Some((_, Told::Approved | Told::Checking)))
+        let is_going = is_going(&app.application_id, app.status);
+        stands(app, self.told.read().get(app.application_id.as_str()), is_going)
     }
 
     /// What was told of it last.
@@ -150,8 +144,12 @@ impl Mine {
         told.get(app.application_id.as_str()).map(|(_, told)| *told)
     }
 
-    /// None takes back what was told. Nothing happens once the person has left the list as well.
+    /// None takes back what was told. Once the person has left the list as well, only the yes is remembered.
     pub fn tell(mut self, app: &Application, told: Option<Told>) {
+        let is_yes = matches!(told, Some(Told::Approved | Told::Checking));
+        if is_yes || app.status == ApplicationStatus::NeedsReview {
+            set_said(&app.application_id, is_yes);
+        }
         let id = app.application_id.as_str();
         let now = told.map(|told| (app.updated_at.clone(), told));
         if self.told.try_peek().map_or(true, |all| all.get(id) == now.as_ref()) {
@@ -207,6 +205,7 @@ pub fn use_moves(mine: Mine, id: &ApplicationId, mut on: impl FnMut() + 'static)
 
 /// Keeps the list true while the page is open. It rests while nobody can see it, and looks at once when they come back.
 pub fn use_mine(list: Loader<Everything>) -> Mine {
+    use_said();
     let (mut list, mut asked) = (list, use_signal(|| 0));
     let Person(mut person) = use_context();
     let look = move || async move {
@@ -323,17 +322,21 @@ mod tests {
             ..app("app_1", ApplicationStatus::NeedsReview, at)
         };
         let since = |told| (Time::new(at), told);
-        let words = |app: &Application, told| stands(app, Some(&since(told))).0.into_owned();
-        assert_eq!(stands(&waiting, None).0, "2 questions left");
+        let words = |app: &Application, told| stands(app, Some(&since(told)), false).0.into_owned();
+        assert_eq!(stands(&waiting, None, false).0, "2 questions left");
         assert_eq!(words(&waiting, Told::ToGo(1)), "1 question left");
         assert_eq!(words(&waiting, Told::ToGo(0)), "Ready to send");
         assert_eq!(words(&waiting, Told::Checking), "Checking whether it went");
         assert_eq!(words(&waiting, Told::Approved), "Sending");
 
         let sending = app("app_1", ApplicationStatus::Sending, "2026-12-23T08:01:00.000Z");
-        assert_eq!(stands(&sending, None).0, "Filling in the form");
-        assert_eq!(words(&sending, Told::Approved), "Sending");
-        assert_eq!(words(&sending, Told::Checking), "Sending", "so it did go");
+        assert_eq!(stands(&sending, None, false).0, "Filling in the form");
+        assert_eq!(stands(&sending, None, true).0, "Sending");
+        assert_eq!(
+            stands(&sending, Some(&since(Told::Checking)), true).0,
+            "Sending",
+            "so it did go"
+        );
         // It came back with another form, and what was told is of the one before.
         let again = Application {
             updated_at: Time::new("2026-12-23T08:02:00.000Z"),
@@ -343,7 +346,10 @@ mod tests {
             assert_eq!(words(&again, told), "2 questions left");
         }
         let sent = app("app_1", ApplicationStatus::Sent, at);
-        assert_eq!(stands(&sent, Some(&since(Told::Approved))), ("Sent".into(), Mark::Sent));
+        assert_eq!(
+            stands(&sent, Some(&since(Told::Approved)), false),
+            ("Sent".into(), Mark::Sent)
+        );
     }
 
     #[test]
