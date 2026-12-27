@@ -1,4 +1,5 @@
-# AIHawk in one command: installs uv if it is missing, brings AIHawk up to date, and starts it.
+# AIHawk in one command: installs uv if it is missing, brings AIHawk up to date, and starts it. Words after it go to
+# AIHawk, when it is run as a script block: & ([scriptblock]::Create((irm <this file>))) link chatgpt
 
 # AIHawk's code as an archive, not a clone of its repository: a clone needs git, which many computers do not have, and
 # brings the whole history, 140 MB against 4.
@@ -21,8 +22,8 @@ if (-not (Get-Command uvx -ErrorAction SilentlyContinue)) {
 # here starts as it is: AIHawk must not need GitHub to open.
 uvx --python $python --refresh-package aihawk --from $source aihawk --version | Out-Null
 if ($LASTEXITCODE -eq 0) {
-    uvx --python $python --from $source aihawk
+    uvx --python $python --from $source aihawk @args
 } else {
     Write-Host "AIHawk could not check for its newest version (no connection?). Starting the one on this computer."
-    uvx --offline --python $python --from $source aihawk
+    uvx --offline --python $python --from $source aihawk @args
 }

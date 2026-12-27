@@ -4,18 +4,16 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import httpx
 import pytest
-from openai import APIConnectionError, APIStatusError, AuthenticationError
 from textual.widgets import DataTable, Input
 
 from aihawk import scored as scored_module
 from aihawk import screens
 from aihawk import tui as tui_module
-from aihawk.config import KEY_ENV, KEY_URL
+from aihawk.claude import TROUBLE, ClaudeError
 from aihawk.forms import DRAFTS
 from aihawk.screens import Choice, Confirm, Form, Inbox, JobDetails, SendBatch, SentDetails, SentList, Settings, TextPrompt, Waiting
 from aihawk.store import Store
@@ -23,7 +21,6 @@ from fake_api import ADDRESS, FakeApi, field, form, job, message
 from person import Person, at_the_app
 
 DOWN = httpx.ConnectError("no route")
-REQUEST = httpx.Request("POST", "https://api.orcarouter.ai/v1/systemone")
 
 
 @pytest.fixture(autouse=True)
@@ -33,34 +30,43 @@ def looks_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(tui_module, "SELDOM", 0.05)
 
 
+class Scorer:
+    """The person's own plan, as the list sees it: its score of a job, by the company, 3 unless a test says otherwise, and none for
+    None; what it raises, under "raise"."""
+
+    plan, name, usage_url, again, another = "claude", "Claude", "https://claude.ai/settings/usage", "", ""
+
+    def __init__(self) -> None:
+        self.given: dict[str, Any] = {}
+
+    def ready(self) -> bool:
+        return True
+
+    def resting(self) -> bool:
+        return False
+
+    def forget(self) -> None:
+        return None
+
+    async def ask(self, kind: str, data: dict[str, Any]) -> dict[str, Any]:
+        self.given["asked"] = data
+        if "raise" in self.given:
+            raise self.given["raise"]
+        valued = [(job["listingId"], self.given.get(job["company"], 3)) for job in data["jobs"]]
+        return {"scores": [{"listingId": listing, "value": value, "reason": "It fits."} for listing, value in valued if value is not None]}
+
+
 @pytest.fixture
 def sure(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
-    """The person's own AI: how sure it is of a job, by the company; what it raises, under "raise"."""
-    given: dict[str, Any] = {}
-
-    async def fits(client: Any, model: str, cv: str, jobs: list[Any], asked: str, why: Any) -> list[Any]:
-        given["asked"] = asked
-        if "raise" in given:
-            raise given["raise"]
-        return [given.get(posting.company, 0.5) for posting in jobs]
-
-    monkeypatch.setenv(KEY_ENV, "sk-orca-invented")
-    monkeypatch.setattr(scored_module, "fits", fits)
+    """The person's own AI: its scores, by the company; what it raises, under "raise"."""
+    scorer = Scorer()
+    monkeypatch.setattr(scored_module.ScoredSession, "worker", lambda self: scorer)
     monkeypatch.setattr(scored_module, "pdf_text", lambda data: "Jane Doe, Python")
-    return given
+    return scorer.given
 
 
 async def jobs_shown(person: Person) -> None:
     await person.until(lambda: person.rows(), "the jobs")
-
-
-async def to_the_key(person: Person) -> None:
-    """From the settings to the question for an OrcaRouter key."""
-    await person.press(*["down"] * 5, "enter")
-    await person.on(Choice)
-    assert "Everything else works without." in person.reads()
-    await person.press("down", "enter")
-    await person.on(TextPrompt)
 
 
 # The list.
@@ -78,15 +84,15 @@ def test_a_second_start_goes_straight_to_the_jobs_in_the_searchs_order_with_no_s
 
 
 def test_with_an_ai_of_their_own_a_page_is_scored_and_sorted_once(home: Path, fake: FakeApi, sure: dict[str, Any]) -> None:
-    sure.update({"Maple Health": 0.95, "Juniper Labs": 0.8, "Harbor Analytics": None})
+    sure.update({"Maple Health": 5, "Juniper Labs": 4, "Harbor Analytics": None})
 
     async def run() -> None:
         async with at_the_app(home) as person:
             await jobs_shown(person)
-            assert [row[1:3] for row in person.rows()[:3]] == [["4.8", "Maple Health"], ["4.2", "Juniper Labs"], ["3.0", "Northwind Robotics"]]
+            assert [row[1:3] for row in person.rows()[:3]] == [["5.0", "Maple Health"], ["4.0", "Juniper Labs"], ["3.0", "Northwind Robotics"]]
             # One it could not judge is there all the same, last.
             assert person.rows()[-1][1:3] == ["-", "Harbor Analytics"]
-            assert "Backend Engineer" in sure["asked"] and "Berlin" in sure["asked"]
+            assert sure["asked"]["resume"] == "Jane Doe, Python" and "Using Claude plan" in person.heading()
 
     asyncio.run(run())
 
@@ -94,8 +100,8 @@ def test_with_an_ai_of_their_own_a_page_is_scored_and_sorted_once(home: Path, fa
 @pytest.mark.parametrize(
     ("error", "words"),
     [
-        (APIConnectionError(request=REQUEST), "8 of 8 jobs have no score. The AI service did not answer."),
-        (APIStatusError("no credit", response=httpx.Response(402, request=REQUEST), body=None), "These jobs have no scores. Your OrcaRouter account has no credit yet."),
+        (ClaudeError("busy", TROUBLE), f"8 of 8 jobs have no score. {TROUBLE}"),
+        (RuntimeError("nobody foresaw this"), "These jobs have no scores. Something went wrong. Try again in a moment. Details are in errors.log."),
     ],
 )
 def test_scores_that_cannot_be_had_never_keep_the_jobs_from_the_person(home: Path, fake: FakeApi, sure: dict[str, Any], error: Exception, words: str) -> None:
@@ -105,34 +111,15 @@ def test_scores_that_cannot_be_had_never_keep_the_jobs_from_the_person(home: Pat
     async def run() -> None:
         async with at_the_app(home) as person:
             await jobs_shown(person)
-            await person.until(lambda: len(person.app.pages) == 2)
             assert person.rows()[0][1] == "Northwind Robotics"
+            # A plan reads a page when it is turned to.
+            await person.press("right")
+            await person.until(lambda: len(person.app.pages) == 2)
             # Said once, and not again for the page after.
             assert person.log().count("score") == 1 if "no scores" not in words else person.log().count("no scores") == 1
             assert words.replace("8 of 8", "50 of 50") in person.log()
 
     asyncio.run(run())
-
-
-def test_a_wrong_orcarouter_key_is_forgotten_and_said_and_the_account_is_not_touched(
-    home: Path, fake: FakeApi, sure: dict[str, Any], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv(KEY_ENV)
-    (home / "key").write_text("sk-orca-wrong", encoding="utf-8")
-    sure["raise"] = AuthenticationError("no", response=httpx.Response(401, request=REQUEST), body=None)
-
-    async def refused(self: Any, key: str) -> bool:
-        return False
-
-    monkeypatch.setattr(scored_module.ScoredSession, "key_accepted", refused)
-
-    async def run() -> None:
-        async with at_the_app(home) as person:
-            await jobs_shown(person)
-            assert "OrcaRouter refused the key, so AIHawk forgot it. Press e to paste a new one: the jobs have no scores until then." in person.log()
-
-    asyncio.run(run())
-    assert not (home / "key").exists() and (home / "account").exists()
 
 
 def test_the_side_arrows_turn_the_pages_and_the_next_one_is_there_before_it_is_asked_for(home: Path, fake: FakeApi) -> None:
@@ -811,7 +798,7 @@ def test_what_to_look_for_changes_in_the_settings_and_the_jobs_are_listed_anew(h
             person.app.screen.query_one("#titles", Input).value = "Data Engineer"
             await person.press("ctrl+s")
             await person.until(lambda: person.heading().startswith("AIHawk · Data Engineer · Berlin | Page 1") and person.rows())
-            assert "selected" not in person.heading() and "Data Engineer" in sure["asked"]
+            assert "selected" not in person.heading()
 
     asyncio.run(run())
     assert fake.search["postedWithinDays"] == 7
@@ -833,101 +820,6 @@ def test_what_the_api_finds_wrong_with_the_details_is_said_on_the_line_it_is_abo
 
     asyncio.run(run())
     assert fake.details["postalCode"] == "60602"
-
-
-def test_a_key_for_the_scores_is_given_in_the_settings_and_the_jobs_are_scored(home: Path, fake: FakeApi, sure: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(KEY_ENV)
-    accepted = {"sk-orca-good"}
-
-    async def tried(self: Any, key: str) -> bool:
-        return key in accepted
-
-    monkeypatch.setattr(scored_module.ScoredSession, "key_accepted", tried)
-
-    async def run() -> None:
-        async with at_the_app(home) as person:
-            await jobs_shown(person)
-            await person.press("e")
-            await person.sees("off: use your ChatGPT plan (new), or a key")
-            await to_the_key(person)
-            await person.type("sk-orca-bad")
-            assert "sk-orca-bad" not in person.reads()
-            await person.press("enter")
-            await person.sees("OrcaRouter did not accept that key. Check it and paste it again.")
-            await person.type("sk-orca-good")
-            await person.press("enter")
-            await person.until(lambda: person.rows() and person.rows()[0][1] == "3.0", "the scores")
-
-    asyncio.run(run())
-    assert (home / "key").read_text(encoding="utf-8") == "sk-orca-good" and "sk-orca" not in str(fake.calls)
-
-
-def test_the_key_question_opens_orcarouter_and_a_key_whose_account_is_empty_says_so_until_there_is_credit(
-    home: Path, fake: FakeApi, sure: dict[str, Any], opened: list[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv(KEY_ENV)
-    left = [0, 0.0, 3.5]
-
-    async def balance(path: str, cast_to: type) -> dict[str, Any]:
-        return {"success": True, "data": {"wallet_usd": 9, "spendable_usd": left.pop(0)}} if path == "/tools/balance" else {}
-
-    monkeypatch.setattr(scored_module.ScoredSession, "key_client", lambda self, key: SimpleNamespace(get=balance))
-
-    async def run() -> None:
-        async with at_the_app(home, size=(80, 24)) as person:
-            await jobs_shown(person)
-            await person.press("e")
-            await to_the_key(person)
-            assert "Ctrl+O opens it in your browser" in person.reads()
-            await person.press("ctrl+o")
-            await person.type("sk-orca-new")
-            await person.press("enter")
-            for _ in range(2):
-                await person.on(Confirm)
-                assert "This key works, but its OrcaRouter account has no credit yet." in person.reads()
-                await person.press("enter")
-                await person.until(lambda: not isinstance(person.app.screen, Confirm) or len(left) == 1)
-            await person.until(lambda: person.rows() and person.rows()[0][1] == "3.0", "the scores")
-
-    asyncio.run(run())
-    assert opened == [KEY_URL] and left == []
-
-
-def test_an_empty_account_at_orcarouter_never_keeps_the_person_from_going_on(home: Path, fake: FakeApi, sure: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(KEY_ENV)
-
-    async def empty(path: str, cast_to: type) -> dict[str, Any]:
-        return {"success": True, "data": {"spendable_usd": 0}}
-
-    monkeypatch.setattr(scored_module.ScoredSession, "key_client", lambda self, key: SimpleNamespace(get=empty))
-
-    async def run() -> None:
-        async with at_the_app(home) as person:
-            await jobs_shown(person)
-            await person.press("e")
-            await to_the_key(person)
-            await person.type("sk-orca-new")
-            await person.press("enter")
-            await person.on(Confirm)
-            await person.press("escape")
-            await jobs_shown(person)
-            assert not isinstance(person.app.screen, Confirm)
-
-    asyncio.run(run())
-    assert (home / "key").exists()
-
-
-def test_ctrl_c_on_a_key_never_copies_it(home: Path, fake: FakeApi) -> None:
-    async def run() -> None:
-        async with at_the_app(home) as person:
-            await jobs_shown(person)
-            await person.press("e")
-            await to_the_key(person)
-            await person.type("sk-orca-new")
-            await person.press("shift+home", "ctrl+c")
-            assert "sk-orca" not in person.app.clipboard
-
-    asyncio.run(run())
 
 
 def test_signing_out_asks_once_and_takes_the_list_away(home: Path, fake: FakeApi) -> None:

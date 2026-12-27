@@ -34,10 +34,9 @@ With the real server behind the pages, copy `.env.example` to `.env.local`, fill
 | Pay for a pack                                           | It is paid after a few seconds                             |
 | Open `/resume/for/lst_005`                               | Ada's AI has proposed a resume for that job                |
 | Write a name in Chinese on the resume                    | No template can print it, and the page names the letters   |
-| Add a key for an AI that ends in `empty` or `refused`    | It has no credit left, or its provider does not take it    |
-| Add one that ends in `slow`, or in anything else         | The AI takes half a minute, or a few seconds               |
 | Ask an AI for something without a resume                 | It says that there is none, with the way to add one        |
-| Start it with `CHATGPT_PLAN_LINK=on`                     | Ada has linked two computers, and one of them is on        |
+| Start it with `CHATGPT_PLAN_LINK=on`                     | Ada's laptop is linked, and a ChatGPT plan does the work   |
+| Start it with `CLAUDE_PLAN_LINK=on` as well, or alone    | Ada's desktop is linked too, with a Claude plan            |
 
 Everything is forgotten when the server restarts. `/oauth/authorize` and `/link` answer programs, so they need the real server.
 
@@ -63,6 +62,7 @@ Everything is forgotten when the server restarts. `/oauth/authorize` and `/link`
 | `PAYMENTS_API_KEY`, `PAYMENTS_PRODUCT_ID`, `PAYMENTS_WEBHOOK_SECRET` | [Dodo Payments](https://dodopayments.com)' key, the product that packs are sold as, and the secret of its webhook to `/api/payments`. Without them packs are not on sale      |
 | `LOGOS_CLIENT_ID`                                                    | [context.dev](https://context.dev/dashboard/logolink)'s public client ID, for the logos of companies. Without it a company shows with its first letters                       |
 | `CRON_SECRET`                                                        | What the call of `/api/cron/refresh`, once a minute, has to bring. Without it applications move on, and mail comes in, only while someone looks                               |
+| `CHATGPT_PLAN_LINK`, `CLAUDE_PLAN_LINK`                              | `on` lets people link a computer whose ChatGPT or Claude plan does the AI work ([the link protocol](../docs/link-protocol.md)). Both are off when left out                    |
 
 ## The server
 

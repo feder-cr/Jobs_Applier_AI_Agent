@@ -1,18 +1,20 @@
 // What the pages ask of the person's own AI, apart from how it looks.
-import type { AiKeyProvider, AiProviderId, AiTaskInput, DeviceKey, Job } from "@/contract/schema";
+import type { AiPlan, AiProviderId, AiStatus, AiTaskInput, DeviceKey, Job } from "@/contract/schema";
 
-/** What one press asks for. The person pays for every job, so there is no button for all of them. */
+/** What one press asks for. Every job counts toward the person's plan, so there is no button for all of them. */
 const MOST = 20;
 const IN_ONE_TASK = 10; // the contract's
 
-export const PROVIDERS: Record<AiKeyProvider, { name: string; keysAt: string }> = {
-  openrouter: { name: "OpenRouter", keysAt: "https://openrouter.ai/settings/keys" },
-  anthropic: { name: "Anthropic", keysAt: "https://platform.claude.com/settings/keys" },
-  openai: { name: "OpenAI", keysAt: "https://platform.openai.com/api-keys" },
-  orcarouter: { name: "OrcaRouter", keysAt: "https://www.orcarouter.ai" },
-};
+export const PLAN_NAMES: Record<AiPlan, string> = { chatgpt: "ChatGPT", claude: "Claude" };
 export const nameOf = (provider: AiProviderId) =>
-  provider === "chatgpt_plan" ? "Your ChatGPT plan" : PROVIDERS[provider].name;
+  `Your ${PLAN_NAMES[provider === "claude_plan" ? "claude" : "chatgpt"]} plan`;
+
+/** "ChatGPT", "Claude", or "ChatGPT or Claude": the plans this site takes work from. */
+export const offeredWords = (offered: AiStatus["offered"]) =>
+  (Object.keys(PLAN_NAMES) as AiPlan[])
+    .filter((plan) => offered[plan])
+    .map((plan) => PLAN_NAMES[plan])
+    .join(" or ");
 
 /** The first jobs of a list that have no score, without those that were applied to. */
 export const toScore = (jobs: Pick<Job, "listingId" | "score" | "application">[]): string[] =>

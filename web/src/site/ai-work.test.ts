@@ -1,8 +1,8 @@
 import { expect, setSystemTime, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { aiKeyProvider, aiTaskInput } from "@/contract/schema";
-import { appsIn, PROVIDERS, placeOf, scoreTasks, toScore } from "./ai-work";
+import { aiTaskInput } from "@/contract/schema";
+import { appsIn, nameOf, offeredWords, placeOf, scoreTasks, toScore } from "./ai-work";
 import { FakePerson } from "./fake/person";
 
 const job = (listingId: string, rest = {}) => ({ listingId, score: null, application: null, ...rest });
@@ -40,8 +40,12 @@ test("of the signed in devices, those that are apps go by the name they gave the
   expect(names).toEqual(["Claude", "My (own) app"]);
 });
 
-test("every provider has a place where its keys are made", () => {
-  for (const provider of aiKeyProvider.options) expect(PROVIDERS[provider].keysAt).toStartWith("https://");
+test("the plans go by their own names, in plain words", () => {
+  expect(nameOf("chatgpt_plan")).toBe("Your ChatGPT plan");
+  expect(nameOf("claude_plan")).toBe("Your Claude plan");
+  expect(offeredWords({ chatgpt: true, claude: true })).toBe("ChatGPT or Claude");
+  expect(offeredWords({ chatgpt: false, claude: true })).toBe("Claude");
+  expect(offeredWords({ chatgpt: false, claude: false })).toBe("");
 });
 
 // The host ends a request after `maxDuration`, and the work of an AI goes on after the answer of the page that asked.
@@ -59,38 +63,27 @@ test("every page and route an AI works behind is given the time for it", () => {
 
 const later = (seconds: number) => setSystemTime(Date.now() + seconds * 1000);
 
-test("the invented AI works, runs out of credit, is refused and is slow, by how its key ends", async () => {
-  const me = new FakePerson("new.person@example.com");
-  const ids = ["lst_001", "lst_002"];
-  const asked = { kind: "score_jobs" as const, listingIds: ids };
-  await expect(me.ai.start(asked)).rejects.toMatchObject({ code: "no_ai" });
-  await expect(me.ai.setKey({ provider: "openai", key: "sk-invented-refused" })).rejects.toMatchObject({
-    code: "key_refused",
-  });
-  expect((await me.ai.status()).active).toBeNull();
+test("the invented AI is a computer with a plan, which needs a resume and takes a few seconds", async () => {
+  const fresh = new FakePerson("new.person@example.com");
+  const asked = { kind: "score_jobs" as const, listingIds: ["lst_001", "lst_002"] };
+  await expect(fresh.ai.start(asked)).rejects.toMatchObject({ code: "no_ai", message: "Connect your AI first." });
+  process.env.CLAUDE_PLAN_LINK = "on";
   try {
-    const run = async (key: string, seconds: number) => {
-      const saved = await me.ai.setKey({ provider: "openai", key });
-      expect(JSON.stringify(saved)).not.toContain(key);
-      const { taskId } = await me.ai.start(asked);
-      later(seconds);
-      return me.ai.task(taskId);
-    };
-    expect(await run("sk-invented-empty", 10)).toMatchObject({
-      state: "failed",
-      message: expect.stringContaining("credit"),
+    const me = new FakePerson("ada@example.com");
+    expect(await me.ai.status()).toMatchObject({
+      active: "claude_plan",
+      offered: { chatgpt: false, claude: true },
+      computers: [{ name: "ada-desktop", plan: "claude", online: true, state: "ready" }],
     });
-    expect((await me.ai.status()).keys[0]?.problem).toContain("credit");
-    expect(await run("sk-invented-slow", 10)).toMatchObject({ state: "working" });
-    expect((await me.job(ids[0] ?? "")).score).toBeNull();
-    expect(await run("sk-invented-good", 10)).toMatchObject({
-      state: "failed",
-      message: expect.stringContaining("no resume"),
-    });
-    await me.putResume({ bytes: new TextEncoder().encode("%PDF-1.7"), fileName: "ada.pdf" });
-    expect(await run("sk-invented-good", 10)).toMatchObject({ state: "done", message: null });
-    expect((await me.job(ids[0] ?? "")).score).not.toBeNull();
+    const { taskId } = await me.ai.start(asked);
+    later(1);
+    expect(await me.ai.task(taskId)).toMatchObject({ state: "working" });
+    later(10);
+    expect(await me.ai.task(taskId)).toMatchObject({ state: "done", message: null });
+    expect((await me.job("lst_001")).score).not.toBeNull();
+    expect((await me.ai.forgetComputer("cmp_2")).active).toBeNull();
   } finally {
+    delete process.env.CLAUDE_PLAN_LINK;
     setSystemTime();
   }
 });

@@ -509,29 +509,28 @@ export const tailoredResumeSchema = z.object({
 
 // ---------------------------------------------------------------- the person's own AI
 
-/** Where the thinking happens. chatgpt_plan runs on the person's computer; the others with a key they gave. */
-export const aiProviderId = z.enum(["chatgpt_plan", "openrouter", "orcarouter", "anthropic", "openai"]);
-export const aiKeyProvider = aiProviderId.exclude(["chatgpt_plan"]);
+/** Where the thinking happens: always on the person's own computer, with the plan they pay for. */
+export const aiPlan = z.enum(["chatgpt", "claude"]);
+export const aiProviderId = z.enum(["chatgpt_plan", "claude_plan"]);
 
 export const aiStatusSchema = z.object({
-  /** What a task would use now, or null when nothing is connected. */
+  /** What a task would use now, or null when no computer can take one. */
   active: aiProviderId.nullable(),
-  keys: z.array(
-    z.object({ provider: aiKeyProvider, lastFour: z.string(), addedAt: iso, problem: z.string().nullable() }),
-  ),
   computers: z.array(
     z.object({
       computerId: z.string(),
       name: z.string(),
       online: z.boolean(),
       lastSeenAt: iso.nullable(),
-      chatgpt: z.enum(["ready", "signed_out", "limit"]),
+      /** Which plan it works with. */
+      plan: aiPlan,
+      /** How that plan stands on it. */
+      state: z.enum(["ready", "signed_out", "limit"]),
     }),
   ),
-  /** Whether this site offers the ChatGPT plan through a linked computer. */
-  chatgptPlanOffered: z.boolean(),
+  /** Which plans this site takes work from, through a linked computer. */
+  offered: z.object({ chatgpt: z.boolean(), claude: z.boolean() }),
 });
-export const aiKeyInput = z.object({ provider: aiKeyProvider, key: z.string().trim().min(8).max(400) });
 
 export const aiTaskKind = z.enum(["score_jobs", "tailor_resume", "draft_answers"]);
 export const aiTaskInput = z.discriminatedUnion("kind", [
@@ -592,8 +591,7 @@ export type ResumeDraftInput = z.infer<typeof resumeDraftInput>;
 export type ResumeChange = z.infer<typeof resumeChange>;
 export type TailoredResume = z.infer<typeof tailoredResumeSchema>;
 export type AiProviderId = z.infer<typeof aiProviderId>;
-export type AiKeyProvider = z.infer<typeof aiKeyProvider>;
+export type AiPlan = z.infer<typeof aiPlan>;
 export type AiStatus = z.infer<typeof aiStatusSchema>;
-export type AiKeyInput = z.infer<typeof aiKeyInput>;
 export type AiTaskInput = z.infer<typeof aiTaskInput>;
 export type AiTask = z.infer<typeof aiTaskSchema>;

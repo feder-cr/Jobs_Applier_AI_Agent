@@ -16,7 +16,6 @@ import pytest
 
 from aihawk import session as session_module
 from aihawk.api import ApiError
-from aihawk.config import KEY_FILE
 from aihawk.session import Session, as_request, device
 from fake_api import CODE, KEY, FakeApi
 
@@ -40,8 +39,8 @@ def run(home: Path, work: Callable[[Session], Awaitable[Any]]) -> Any:
 # Who the person is.
 
 
-def test_the_key_made_by_signing_in_is_kept_for_its_owner_alone_and_the_orcarouter_key_is_never_touched(tmp_path: Path, new: FakeApi) -> None:
-    (tmp_path / KEY_FILE).write_text("sk-orca-the-persons", encoding="utf-8")
+def test_the_key_made_by_signing_in_is_kept_for_its_owner_alone_and_the_key_an_earlier_version_kept_is_never_touched(tmp_path: Path, new: FakeApi) -> None:
+    (tmp_path / "key").write_text("sk-orca-the-persons", encoding="utf-8")
 
     async def sign_in(session: Session) -> None:
         await session.sign_in(await session.api.start_sign_in("jane@example.com"), CODE)
@@ -54,7 +53,7 @@ def test_the_key_made_by_signing_in_is_kept_for_its_owner_alone_and_the_orcarout
         assert stat.S_IMODE(kept.stat().st_mode) == 0o600
     run(tmp_path, Session.sign_out)
     assert not kept.exists() and new.called("DELETE", "/keys/current")
-    assert (tmp_path / KEY_FILE).read_text(encoding="utf-8") == "sk-orca-the-persons"
+    assert (tmp_path / "key").read_text(encoding="utf-8") == "sk-orca-the-persons"
     assert "sk-orca" not in str(new.calls)
 
 

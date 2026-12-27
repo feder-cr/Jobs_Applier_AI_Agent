@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import httpx
 import pytest
-from openai import APIConnectionError
 
 from aihawk import errors
 from aihawk.api import ApiError
 from aihawk.chatgpt import ChatGptError
+from aihawk.claude import ClaudeError
 
 
 @pytest.fixture(autouse=True)
@@ -69,8 +68,7 @@ def test_a_log_that_cannot_be_written_raises_nothing(tmp_path: Path, monkeypatch
 
 
 def test_a_known_error_is_said_in_words_and_not_logged_and_an_unknown_one_says_where_the_details_are(folder: Path) -> None:
-    request = httpx.Request("POST", "https://api.orcarouter.ai/v1/chat/completions")
-    assert errors.explained(APIConnectionError(request=request)) == "Cannot reach the AI service. Check your internet connection."
+    assert errors.explained(ClaudeError("busy", "Claude took too long.")) == "Claude took too long."
     assert not (folder / "errors.log").exists()
     assert errors.explained(raised("secret detail")) == "Something went wrong. Try again in a moment. Details are in errors.log."
     assert "secret detail" in (folder / "errors.log").read_text(encoding="utf-8")
@@ -82,3 +80,4 @@ def test_the_apis_own_words_are_said_as_they_are_and_only_its_code_is_told_to_th
     assert not (folder / "errors.log").exists()
     assert errors.named(error) == "ApiError invalid_details" and errors.named(KeyError("Jane Doe")) == "KeyError"
     assert errors.named(ChatGptError("limit", "words")) == "ChatGptError limit" and errors.explained(ChatGptError("limit", "words")) == "words"
+    assert errors.named(ClaudeError("signed_out", "words")) == "ClaudeError signed_out"

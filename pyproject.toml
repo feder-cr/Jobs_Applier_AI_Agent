@@ -23,7 +23,6 @@ dynamic = ["version"]
 dependencies = [
     "click>=8.2",
     "httpx>=0.27",
-    "openai>=1.40",
     # Checks OpenAI's signature of a sign-in with ChatGPT.
     "pyjwt[crypto]>=2.8",
     "pypdf>=4",

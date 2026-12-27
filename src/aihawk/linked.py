@@ -1,6 +1,6 @@
-"""`aihawk link`: the website's AI work, done on this computer with the person's own ChatGPT plan. This computer asks for the work and
-sends back answers. Nothing connects to it, and the website learns nothing of the sign-in to ChatGPT. What goes back and forth is in
-docs/link-protocol.md."""
+"""`aihawk link`: the website's AI work, done on this computer with the person's own ChatGPT plan or Claude plan. This computer asks for
+the work and sends back answers. Nothing connects to it, and the website learns nothing of the sign-in to ChatGPT or to Claude. What
+goes back and forth is in docs/link-protocol.md."""
 
 from __future__ import annotations
 
@@ -12,28 +12,33 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any, TypeVar
 
-from aihawk import tasks
+from aihawk import claude, tasks
 from aihawk.api import Api, ApiError, site_url
-from aihawk.chatgpt import USAGE_URL, ChatGpt, ChatGptError, ssh_words
+from aihawk.chatgpt import USAGE_URL, ChatGpt, ssh_words
+from aihawk.claude import Claude
 from aihawk.config import Config
 from aihawk.locks import Busy, locked
 from aihawk.plan import Plan
+from aihawk.worker import PlanError, Worker
 
 # The first and the longest wait between two tries when the website cannot be reached, in seconds.
 PAUSE, LONGEST_PAUSE = 1.0, 60.0
 # How long giving back the task in hand may hold up the end, in seconds.
 GOODBYE = 3.0
 
-WHAT = "While this runs, your account on AIHawk's website uses your ChatGPT plan to score jobs, to fit your resume to one, and to suggest answers."
-STAYS_HERE = "Your ChatGPT sign-in stays on this computer. The website never gets it."
+WHAT = "While this runs, your account on AIHawk's website uses your {name} plan to score jobs, to fit your resume to one, and to suggest answers."
+STAYS_HERE = {
+    "chatgpt": "Your ChatGPT sign-in stays on this computer. The website never gets it.",
+    "claude": "Claude Code does the work here, signed in as you. AIHawk never reads or gets its sign-in.",
+}
 RUNS_ALREADY = "The link already runs on this computer. Stop that one first."
-NOT_OFFERED = "The website does not offer this yet. The app can score jobs with your ChatGPT plan already: open AIHawk, then Settings, Scores."
+NOT_OFFERED = "The website does not offer this yet. The app can score jobs with your {name} plan already: open AIHawk, then Settings, Scores."
 UNLINKED = "This computer is not linked to the website any more. To link it again, run: aihawk link"
 SIGN_IN = "Sign in to ChatGPT in your browser, and allow AIHawk to use your plan:"
+CLAUDE_SIGN_IN = "Claude Code on this computer is not signed in. Sign in now, in Claude's own way, with your Claude account?"
+CLAUDE_ASKS = "Claude Code asks for your Claude account now. AIHawk sees none of it."
+CLAUDE_STAYS = "Claude Code stays signed in on this computer. To sign it out: claude auth logout"
 READY = "Ready. Leave this window open. Ctrl+C stops it."
-
-AGAIN = "To sign in to ChatGPT again, run: aihawk link"
-ANOTHER = "To use another ChatGPT account, run: aihawk link --sign-out, then: aihawk link"
 
 Say = Callable[[str], None]
 Answer = TypeVar("Answer")
@@ -48,55 +53,67 @@ class Stopped(Exception):
         self.signed_out = signed_out
 
 
-async def run(config: Config, say: Say, show: Say, sure: Callable[[str], bool]) -> None:
-    """Links this computer if it is not linked, then works until the person stops it. `show` is given the addresses to open, and `sure`
-    a question to answer with yes or no."""
+async def run(config: Config, say: Say, show: Say, sure: Callable[[str], bool], plan: str = "") -> None:
+    """Links this computer if it is not linked, then works until the person stops it, with the plan named, or else the one used here
+    before, or else ChatGPT. `show` is given the addresses to open, and `sure` a question to answer with yes or no."""
     try:
         with locked(config.data_dir / "link.lock", patience=0):
-            link = Link(config, say, show, sure)
+            link = Link(config, say, show, sure, plan or config.chosen_plan() or "chatgpt")
             try:
                 await link.run()
             finally:
                 await link.api.close()
     except Busy:
         raise Stopped(RUNS_ALREADY) from None
-    except ChatGptError as error:
+    except PlanError as error:
         raise Stopped(error.message) from None
     except asyncio.CancelledError:
         say("Stopped. This computer takes no more work.")
 
 
 async def forget(config: Config, say: Say) -> None:
-    """Signs out of ChatGPT, and forgets the link."""
+    """Signs out of ChatGPT, and forgets the link. Claude Code's sign-in is the person's own, and stays."""
     linked = config.link_key()
     config.link_file.unlink(missing_ok=True)
-    heard = await asyncio.to_thread(ChatGpt(config).sign_out)
-    say("Signed out of ChatGPT on this computer." if heard else f"Signed out of ChatGPT here, but ChatGPT did not hear of it. Remove AIHawk there too: {USAGE_URL}")
+    account = ChatGpt(config)
+    if account.signed_in() or config.chosen_plan() != "claude":
+        heard = await asyncio.to_thread(account.sign_out)
+        say("Signed out of ChatGPT on this computer." if heard else f"Signed out of ChatGPT here, but ChatGPT did not hear of it. Remove AIHawk there too: {USAGE_URL}")
+    if config.chosen_plan() == "claude":
+        say(CLAUDE_STAYS)
     if linked:
         say(f"This computer forgot its link to the website. Unlink it there too: {site_url()}")
 
 
 class Link:
-    def __init__(self, config: Config, say: Say, show: Say, sure: Callable[[str], bool]) -> None:
+    def __init__(self, config: Config, say: Say, show: Say, sure: Callable[[str], bool], plan: str = "chatgpt") -> None:
         self.config = config
         self.say = say
         self.show = show
         self.sure = sure
         self.account = ChatGpt(config)
-        self.plan = Plan(self.account)
+        self.worker: Worker = Claude() if plan == "claude" else Plan(self.account)
         self.api = Api(config.link_key())
-        # What the website was last told of the sign-in to ChatGPT.
+        # What the website was last told of the plan.
         self._told = ""
 
     async def run(self) -> None:
+        worker = self.worker
         try:
+            if isinstance(worker, Claude) and await worker.check() == "missing":
+                # Said before the website is asked for anything.
+                raise Stopped(claude.MISSING)
             if not self.config.link_key():
                 await self._pair()
             await self._tell()
-            if self.account.signed_in():
-                self.say(f"Using ChatGPT plan ({self.account.email()}). Manage usage: {USAGE_URL}")
+            # The website takes work from this plan: it is the one this computer uses from now on.
+            self.config.choose_plan(worker.plan)
+            if not worker.ready():
+                await (self._sign_in_claude() if isinstance(worker, Claude) else self._sign_in())
+            elif isinstance(worker, Claude):
+                self.say(f"Using Claude plan, through Claude Code on this computer. Manage usage: {worker.usage_url}")
             else:
-                await self._sign_in()
+                self.say(f"Using ChatGPT plan ({self.account.email()}). Manage usage: {USAGE_URL}")
             self.say(READY)
             while True:
                 await self._tell()
@@ -107,13 +124,15 @@ class Link:
                 self.config.link_file.unlink(missing_ok=True)
                 raise Stopped(UNLINKED, signed_out=True) from None
             if error.code == "not_found":
-                raise Stopped(NOT_OFFERED) from None
+                raise Stopped(NOT_OFFERED.format(name=worker.name)) from None
+            if error.code == "plan_not_offered":
+                raise Stopped(error.message) from None
             raise
 
     async def _pair(self) -> None:
         """The person types a code on the website, which shows that they sit at this computer. The key that comes back opens the
         work and nothing else."""
-        self.say(f"This is new. {WHAT} {STAYS_HERE}\n")
+        self.say(f"This is new. {WHAT.format(name=self.worker.name)} {STAYS_HERE[self.worker.plan]}\n")
         started = await self.api.start_link(platform.node()[:60] or "A computer")
         self.say(f"Type this code on AIHawk's website: {started['code'][:3]}-{started['code'][3:]}")
         self.show(f"{site_url()}/link")
@@ -136,11 +155,22 @@ class Link:
         await self.account.sign_in(show, another=bool(before) and not self.sure(f"Use the ChatGPT account of {before} again?"))
         self.say(f"You're using your ChatGPT plan ({self.account.email()}). Manage usage: {USAGE_URL}\n")
 
+    async def _sign_in_claude(self) -> None:
+        """Claude's own sign-in, in this window, when the person says yes. AIHawk reads nothing of it."""
+        assert isinstance(self.worker, Claude)
+        if self.sure(CLAUDE_SIGN_IN):
+            self.say(CLAUDE_ASKS)
+            await asyncio.to_thread(claude.sign_in)
+        if await self.worker.check() != "ready":
+            raise Stopped(claude.SIGNED_OUT, signed_out=True)
+        self.say(f"You're using your Claude plan. Manage usage: {self.worker.usage_url}\n")
+
     async def _tell(self, state: str = "") -> None:
         """Tells the website whether this computer can work, when that is something else than it was."""
-        state = state or ("signed_out" if not self.account.signed_in() else "limit" if self.plan.resting() else "ready")
+        worker = self.worker
+        state = state or ("signed_out" if not worker.ready() else "limit" if worker.resting() else "ready")
         if state != self._told:
-            await self._steady(lambda: self.api.greet_link(tasks.version(), state))
+            await self._steady(lambda: self.api.greet_link(tasks.version(), worker.plan, state))
             self._told = state
 
     async def _next(self) -> dict[str, Any] | None:
@@ -164,11 +194,11 @@ class Link:
         try:
             try:
                 data = tasks.read_input(task.get("kind"), task.get("input"))
-                output = await self.plan.ask(task["kind"], data)
+                output = await self.worker.ask(task["kind"], data)
                 result, words = {"output": output}, _done(task["kind"], output)
             except tasks.NotOurs:
                 words = "The website asked for something this version of AIHawk does not do. Nothing was done."
-            except ChatGptError as error:
+            except PlanError as error:
                 trouble, words = error, error.message
                 if error.kind in ("signed_out", "limit"):
                     result = {"problem": error.kind}
@@ -188,7 +218,7 @@ class Link:
         self.say(f"{time.strftime('%H:%M')} {words}")
         if trouble and trouble.kind in ("signed_out", "not_allowed"):
             await self._tell("signed_out")
-            raise Stopped(AGAIN if trouble.kind == "signed_out" else ANOTHER, signed_out=True)
+            raise Stopped(self.worker.again if trouble.kind == "signed_out" else self.worker.another, signed_out=True)
 
     async def _steady(self, call: Callable[[], Awaitable[Answer]]) -> Answer:
         """A call to the website, made again for as long as it does not answer or asks to wait. In between it is left alone: a

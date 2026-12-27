@@ -12,21 +12,16 @@ from typing import Any
 import yaml
 
 CONFIG_FILE = "aihawk.yaml"
-# The person's key to AIHawk, made for this computer when they sign in. In a file of its own: the file named `key` holds the
-# OrcaRouter key, which is another company's and never goes to AIHawk.
+# The person's key to AIHawk, made for this computer when they sign in. An earlier version kept another company's key in a file
+# named `key`: that file is left where it is, and nothing reads it.
 ACCOUNT_FILE = "account"
 ACCOUNT_ENV = "AIHAWK_KEY"
-KEY_FILE = "key"
 # The person's ChatGPT sign-in, which goes to OpenAI and to nobody else, and the key with which `aihawk link` takes work from the website.
 CHATGPT_FILE = "chatgpt.json"
 LINK_FILE = "link"
-DEFAULT_BASE_URL = "https://api.orcarouter.ai/v1"
-# The variable that holds the OrcaRouter key.
-KEY_ENV = "ORCAROUTER_API_KEY"
-# Where a person gets a key. A referral link, as the README says.
-KEY_URL = "https://www.orcarouter.ai/ref/ref_accd17afb78fc95ac4d7"
-# Answers, for each posting, whether it is in line with the candidate, and how sure it is: that is the posting's score.
-DEFAULT_DECISION_MODEL = "typesafe/jev-1.14"
+# Which of the person's plans this computer uses, for the scores and for `aihawk link`: "chatgpt" or "claude".
+PLAN_FILE = "plan"
+PLANS = ("chatgpt", "claude")
 # Set in the environment, this run is a trial: everything can be looked at, and no application, approval, answer or purchase is
 # sent, nor is anything counted. Read in one place, so what is sent and what is counted can never disagree about it.
 DRY_RUN_ENV = "AIHAWK_DRY_RUN"
@@ -41,7 +36,6 @@ class ConfigError(Exception):
 @dataclass(frozen=True)
 class Config:
     workspace: Path
-    decision_model: str = DEFAULT_DECISION_MODEL
 
     @property
     def data_dir(self) -> Path:
@@ -61,10 +55,6 @@ class Config:
         return self.workspace / ACCOUNT_FILE
 
     @property
-    def key_file(self) -> Path:
-        return self.workspace / KEY_FILE
-
-    @property
     def chatgpt_file(self) -> Path:
         return self.workspace / CHATGPT_FILE
 
@@ -82,15 +72,18 @@ class Config:
     def save_account(self, key: str) -> None:
         save_private(self.account_file, key.strip())
 
-    def api_key(self) -> str:
-        """The OrcaRouter key: from the environment, or the one the person typed in."""
-        return _key(KEY_ENV, self.key_file)
+    @property
+    def plan_file(self) -> Path:
+        return self.workspace / PLAN_FILE
 
-    def key_from_environment(self) -> bool:
-        return bool(os.environ.get(KEY_ENV, "").strip())
+    def chosen_plan(self) -> str:
+        """The plan the person chose on this computer, or nothing when they chose none."""
+        chosen = _kept(self.plan_file)
+        return chosen if chosen in PLANS else ""
 
-    def save_key(self, key: str) -> None:
-        save_private(self.key_file, key.strip())
+    def choose_plan(self, plan: str) -> None:
+        self.workspace.mkdir(parents=True, exist_ok=True)
+        self.plan_file.write_text(plan, encoding="utf-8")
 
     def link_key(self) -> str:
         """The key of this computer to the website's work, made when the person linked it. It opens nothing else."""
@@ -155,4 +148,6 @@ def read_settings(workspace: Path) -> dict[str, Any]:
 
 
 def load_config(workspace: Path) -> Config:
-    return Config(workspace, str(read_settings(workspace).get("decision_model") or DEFAULT_DECISION_MODEL))
+    """The folder's settings. None is read at the moment, but a file that cannot be read is still said."""
+    read_settings(workspace)
+    return Config(workspace)

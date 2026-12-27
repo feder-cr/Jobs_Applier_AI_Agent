@@ -1,4 +1,5 @@
-"""`aihawk link`: a computer that asks the website for work and does three fixed things with it, on the person's ChatGPT plan."""
+"""`aihawk link`: a computer that asks the website for work and does three fixed things with it, on the person's ChatGPT plan or
+Claude plan."""
 
 from __future__ import annotations
 
@@ -20,10 +21,12 @@ from aihawk import plan as plans
 from aihawk import tasks
 from aihawk.api import ApiError
 from aihawk.chatgpt import ChatGpt
+from aihawk.claude import MISSING
 from aihawk.config import Config
-from aihawk.linked import NOT_OFFERED, RUNS_ALREADY, UNLINKED, Stopped, forget, run
+from aihawk.linked import CLAUDE_STAYS, NOT_OFFERED, RUNS_ALREADY, UNLINKED, Stopped, forget, run
 from aihawk.locks import locked
 from fake_api import FakeApi
+from fake_claude import FakeClaude
 from fake_openai import LIMIT, FakeOpenAi, refusal
 from test_tasks import ALL
 
@@ -44,6 +47,12 @@ class Computer:
         self.said: list[str] = []
         self.shown: list[str] = []
         self.sure = True
+        self.asked: list[str] = []
+        self.plan = ""
+
+    def answer(self, question: str) -> bool:
+        self.asked.append(question)
+        return self.sure
 
     def __call__(self, until: Callable[[], Any]) -> None:
         async def both() -> None:
@@ -54,7 +63,7 @@ class Computer:
                 if "auth.openai.com" in url:
                     visits.append(asyncio.create_task(self.openai.visit(url)))
 
-            running = asyncio.create_task(run(self.config, self.said.append, show, lambda _: self.sure))
+            running = asyncio.create_task(run(self.config, self.said.append, show, self.answer, self.plan))
             async with asyncio.timeout(20):
                 while not running.done() and not until():
                     await asyncio.sleep(0.002)
@@ -173,7 +182,7 @@ def test_a_website_that_does_not_offer_it_or_wants_a_newer_program_says_so(compu
     fake.instead["POST /link/start"] = [(404, "not_found", "There is nothing at this address.")]
     with pytest.raises(Stopped) as stopped:
         computer(lambda: False)
-    assert stopped.value.message == NOT_OFFERED
+    assert stopped.value.message == NOT_OFFERED.format(name="ChatGPT") and "your ChatGPT plan already" in stopped.value.message
     fake.instead["POST /link/hello"] = [(409, "update_needed", "AIHawk on this computer is out of date.")]
     with pytest.raises(ApiError, match="out of date"):
         computer(lambda: False)
@@ -307,3 +316,88 @@ cli.run()
         assert running.wait(10) == 0 and rest == "Stopped. This computer takes no more work.\n"
     finally:
         running.kill()
+
+
+# With Claude.
+
+
+@pytest.fixture
+def with_claude(computer: Computer, claude_code: FakeClaude) -> Computer:
+    computer.plan = "claude"
+    return computer
+
+
+def test_with_claude_it_is_linked_and_works_with_claude_code_and_never_with_chatgpt(with_claude: Computer, fake: FakeApi, claude_code: FakeClaude, openai: FakeOpenAi) -> None:
+    fake.tasks = [task(1)]
+    with_claude(lambda: "t1" in fake.results)
+    assert fake.plans == ["claude"] and fake.greeted == ["ready"]
+    assert fake.results["t1"] == {"output": {"scores": [{"listingId": "lst_1", "reason": "You know what Northwind Robotics asks for.", "value": 5}]}}
+    words = "\n".join(with_claude.said)
+    assert "uses your Claude plan" in words and "AIHawk never reads or gets its sign-in" in words and "Using Claude plan" in words and "Scored 1 job." in words
+    assert not openai.calls and with_claude.config.chosen_plan() == "claude"
+    (run,) = claude_code.tasks()
+    assert json.loads(run["stdin"]) == ALL["score_jobs"]
+
+
+def test_the_next_time_it_is_claude_again_without_being_told(with_claude: Computer, fake: FakeApi, claude_code: FakeClaude) -> None:
+    with_claude(lambda: fake.greeted)
+    with_claude.plan = ""
+    fake.tasks = [task(1)]
+    with_claude(lambda: "t1" in fake.results)
+    assert fake.plans == ["claude", "claude"] and len(claude_code.tasks()) == 1
+
+
+def test_without_claude_code_it_says_where_to_get_it_before_anything_else(computer: Computer, fake: FakeApi) -> None:
+    computer.plan = "claude"
+    with pytest.raises(Stopped) as stopped:
+        computer(lambda: False)
+    assert stopped.value.message == MISSING and not fake.calls
+
+
+def test_signed_out_of_claude_code_it_offers_claudes_own_sign_in(with_claude: Computer, fake: FakeApi, claude_code: FakeClaude, monkeypatch: pytest.MonkeyPatch) -> None:
+    claude_code.set(signedIn=False)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    fake.tasks = [task(1)]
+    with_claude(lambda: "t1" in fake.results)
+    assert "Sign in now, in Claude's own way" in with_claude.asked[0] and claude_code.signed_in()
+    assert ["auth", "login", "--claudeai"] in [run["args"] for run in claude_code.runs()]
+    assert fake.greeted == ["signed_out", "ready"] and "You're using your Claude plan" in "\n".join(with_claude.said)
+
+
+def test_who_says_no_to_the_sign_in_is_told_how_to_do_it(with_claude: Computer, fake: FakeApi, claude_code: FakeClaude) -> None:
+    claude_code.set(signedIn=False)
+    with_claude.sure = False
+    with pytest.raises(Stopped, match="claude auth login") as stopped:
+        with_claude(lambda: False)
+    assert stopped.value.signed_out and ["auth", "login", "--claudeai"] not in [run["args"] for run in claude_code.runs()]
+
+
+def test_a_claude_code_signed_out_in_the_middle_ends_the_link_in_words(with_claude: Computer, fake: FakeApi, claude_code: FakeClaude) -> None:
+    with_claude(lambda: fake.greeted)
+    claude_code.set(lines=[{"type": "result", "subtype": "success", "is_error": True, "result": "Invalid API key · Please run /login"}])
+    fake.tasks = [task(1)]
+    with pytest.raises(Stopped, match="sign in to Claude again") as stopped:
+        with_claude(lambda: False)
+    assert stopped.value.signed_out and fake.results == {"t1": {"problem": "signed_out"}} and fake.greeted[-1] == "signed_out"
+
+
+def test_a_website_that_does_not_take_work_from_claude_says_so_in_its_words(with_claude: Computer, fake: FakeApi, claude_code: FakeClaude) -> None:
+    fake.offered = {"chatgpt"}
+    with pytest.raises(Stopped) as stopped:
+        with_claude(lambda: False)
+    assert stopped.value.message == "This website does not take work from your Claude plan yet." and not stopped.value.signed_out
+    assert with_claude.config.chosen_plan() == "" and not claude_code.tasks()
+
+
+def test_a_website_with_no_link_at_all_says_so_for_claude_too(with_claude: Computer, fake: FakeApi) -> None:
+    fake.instead["POST /link/start"] = [(404, "not_found", "There is nothing at this address.")]
+    with pytest.raises(Stopped) as stopped:
+        with_claude(lambda: False)
+    assert stopped.value.message == NOT_OFFERED.format(name="Claude")
+
+
+def test_signing_out_with_claude_forgets_the_link_and_leaves_claudes_own_sign_in(with_claude: Computer, fake: FakeApi, claude_code: FakeClaude, openai: FakeOpenAi) -> None:
+    with_claude(lambda: fake.greeted)
+    asyncio.run(forget(with_claude.config, with_claude.said.append))
+    assert not with_claude.config.link_key() and claude_code.signed_in() and not openai.revoked
+    assert CLAUDE_STAYS in with_claude.said and "Signed out of ChatGPT" not in "\n".join(with_claude.said)

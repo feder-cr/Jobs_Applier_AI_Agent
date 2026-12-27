@@ -23,6 +23,7 @@ from aihawk.chatgpt import ChatGpt
 from aihawk.config import Config
 from aihawk.store import Store
 from fake_api import ADDRESS, CODE, KEY, PDF, FakeApi, field, message
+from fake_claude import FakeClaude
 from fake_openai import FakeOpenAi
 from fakes import ROOT
 from terminal import CTRL_C, Terminal
@@ -691,6 +692,14 @@ def test_link_sign_out_ends_the_sign_in_to_chatgpt_and_forgets_the_link(aihawk: 
     result = aihawk("link", "--sign-out")
     assert result.exit_code == 0 and "Signed out of ChatGPT on this computer." in result.stderr and len(openai.revoked) == 1
     assert not (home / "link").exists() and not ChatGpt(Config(home)).signed_in() and (home / "account").exists()
+
+
+def test_link_takes_the_plan_by_its_name_and_says_when_the_website_does_not_take_it(aihawk: Command, home: Path, fake: FakeApi, claude_code: FakeClaude) -> None:
+    assert aihawk("link", "gemini").exit_code == 2
+    fake.offered = {"chatgpt"}
+    refused = aihawk("link", "claude")
+    assert refused.exit_code == 1 and refused.stderr.endswith("This website does not take work from your Claude plan yet.\n")
+    assert "uses your Claude plan" in refused.stderr and fake.plans == []
 
 
 def test_a_command_is_not_counted(aihawk: Command, fake: FakeApi, tracked: list[dict[str, Any]]) -> None:

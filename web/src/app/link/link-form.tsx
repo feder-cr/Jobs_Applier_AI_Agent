@@ -17,7 +17,7 @@ const INSTALL =
 type Asked = Extract<Awaited<ReturnType<typeof findComputer>>, { ok: true }>["value"];
 
 /** The code, then the computer it is for, and one yes. */
-export function LinkForm({ email, tooLate }: { email: string; tooLate: boolean }) {
+export function LinkForm({ email, plans, tooLate }: { email: string; plans: string; tooLate: boolean }) {
   const { busy, run } = useAct();
   const [problem, setProblem] = useState(tooLate ? "This code is too old or was used. Get a new one." : null);
   const [asked, setAsked] = useState<Asked | null>(null);
@@ -28,7 +28,7 @@ export function LinkForm({ email, tooLate }: { email: string; tooLate: boolean }
     if (answer.ok) setAsked(answer.value);
     else setProblem(answer.message);
   };
-  if (asked) return <Confirm asked={asked} email={email} />;
+  if (asked) return <Confirm asked={asked} email={email} plans={plans} />;
   return (
     <Alone
       title="Link your computer"
@@ -37,7 +37,7 @@ export function LinkForm({ email, tooLate }: { email: string; tooLate: boolean }
           <p>
             Run <code>aihawk link</code> in a terminal and type the code that it shows.
           </p>
-          <p>From then on your ChatGPT plan can score jobs, fit your resume and propose answers, on that computer.</p>
+          <p>From then on your {plans} plan can score jobs, fit your resume and propose answers, on that computer.</p>
         </>
       }
     >
@@ -67,7 +67,15 @@ export function LinkForm({ email, tooLate }: { email: string; tooLate: boolean }
   );
 }
 
-export function Confirm({ asked: { code, device, place, minutes }, email }: { asked: Asked; email: string }) {
+export function Confirm({
+  asked: { code, device, place, minutes },
+  email,
+  plans,
+}: {
+  asked: Asked;
+  email: string;
+  plans: string;
+}) {
   return (
     <Alone
       wide
@@ -96,8 +104,8 @@ export function Confirm({ asked: { code, device, place, minutes }, email }: { as
           never={["It can never", ["send or approve an application", "read your mail", "buy anything"]]}
         />
         <p className="mt-6 max-w-[60ch]">
-          Your ChatGPT plan does the work there, and your sign-in to ChatGPT stays there. You can forget this computer
-          under Your AI at any time.
+          Your {plans} plan does the work there, and your sign-in to {plans} stays there: AIHawk never gets it. You can
+          forget this computer under Your AI at any time.
         </p>
         <input type="hidden" name="code" value={code} />
         <Decision
@@ -120,13 +128,13 @@ export function Confirm({ asked: { code, device, place, minutes }, email }: { as
   );
 }
 
-export function Linked() {
+export function Linked({ plans }: { plans: string }) {
   return (
     <Alone title="Your computer is linked">
       <div className="flex gap-4">
         <Mark tone="done" className="size-7" />
         <p className="text-lg leading-snug">
-          Go back to your terminal, which may ask you to sign in to ChatGPT. Leave <code>aihawk link</code> running
+          Go back to your terminal, which may ask you to sign in to {plans}. Leave <code>aihawk link</code> running
           while you want to use it here.
         </p>
       </div>

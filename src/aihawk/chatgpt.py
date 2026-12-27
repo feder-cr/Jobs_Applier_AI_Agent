@@ -14,13 +14,14 @@ import time
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import Any, Literal
+from typing import Any
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
 import httpx
 
 from aihawk.config import Config, save_private
 from aihawk.locks import Busy, locked
+from aihawk.worker import PlanError
 
 ISSUER = "https://auth.openai.com"
 AUTHORIZE = f"{ISSUER}/api/accounts/authorize"
@@ -57,18 +58,8 @@ PAGE = (
     '<body style="font: 18px system-ui; max-width: 32rem; margin: 20vh auto; padding: 0 1rem"><p>{}</p>'
 )
 
-Kind = Literal["signed_out", "limit", "not_allowed", "busy", "failed"]
-
-
-class ChatGptError(Exception):
-    """ChatGPT did not do what was asked. `message` is written for the person, and `kind` is for the program: the sign-in is over
-    (signed_out), the plan is used up for now (limit), OpenAI does not let this person use their plan here (not_allowed), the same
-    may work in a moment (busy), or it will not (failed)."""
-
-    def __init__(self, kind: Kind, message: str) -> None:
-        super().__init__(message)
-        self.kind = kind
-        self.message = message
+class ChatGptError(PlanError):
+    """ChatGPT did not do what was asked, in the kinds of every plan: see PlanError."""
 
 
 class _Refused(Exception):

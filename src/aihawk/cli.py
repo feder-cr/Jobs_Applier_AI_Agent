@@ -661,11 +661,13 @@ def connect(agent: str | None) -> None:
 
 
 @command(account=False)
+@click.argument("plan", required=False, type=click.Choice(["chatgpt", "claude"]))
 @click.option("--sign-out", "over", is_flag=True, help="Sign out of ChatGPT on this computer, and forget its link to the website.")
-async def link(session: Any, over: bool) -> None:
-    """Use your ChatGPT plan on AIHawk's website (new).
+async def link(session: Any, plan: str | None, over: bool) -> None:
+    """Use your ChatGPT plan or your Claude plan on AIHawk's website (new).
 
-    The website's scores, resumes and suggested answers are then made on this computer, for as long as this runs."""
+    The website's scores, resumes and suggested answers are then made on this computer, for as long as this runs. PLAN is chatgpt or
+    claude; without it, the one used here before, or else chatgpt. Claude is the Claude Code you installed and signed in to."""
     from aihawk.linked import Stopped, forget, run
 
     if over:
@@ -677,7 +679,7 @@ async def link(session: Any, over: bool) -> None:
         # Told to end by the system, it ends as with Ctrl+C. Windows has no such signal.
         asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, running.cancel)
     try:
-        await run(session.config, note, show_link, lambda question: not attended() or ask(click.confirm, question, default=True))
+        await run(session.config, note, show_link, lambda question: not attended() or ask(click.confirm, question, default=True), plan or "")
     except Stopped as error:
         fail(error.message, SIGNED_OUT if error.signed_out else FAILED)
 

@@ -2,8 +2,6 @@
 // lives in one place and the three can never disagree. `src/server/api.ts` implements them; every refusal is an ApiError.
 import type {
   Account,
-  AiKeyInput,
-  AiKeyProvider,
   AiStatus,
   AiTask,
   AiTaskInput,
@@ -111,8 +109,6 @@ export interface ResumeApi {
 /** The person's own AI: what is connected, and the work it does for them. */
 export interface AiApi {
   status(): Promise<AiStatus>;
-  setKey(input: AiKeyInput): Promise<AiStatus>;
-  deleteKey(provider: AiKeyProvider): Promise<AiStatus>;
   forgetComputer(computerId: string): Promise<AiStatus>;
   start(input: AiTaskInput): Promise<AiTask>;
   task(taskId: string): Promise<AiTask>;

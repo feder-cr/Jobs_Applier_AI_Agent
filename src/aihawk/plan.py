@@ -13,7 +13,7 @@ from typing import Any
 import httpx
 
 from aihawk import chatgpt, tasks
-from aihawk.chatgpt import RESOURCE, SIGNED_OUT, TROUBLE, UNREACHABLE, ChatGpt, ChatGptError, code_in
+from aihawk.chatgpt import RESOURCE, SIGNED_OUT, TROUBLE, UNREACHABLE, USAGE_URL, ChatGpt, ChatGptError, code_in
 
 # How long one task may take, in seconds. The website gives a task to someone else after 240.
 PATIENCE = 200.0
@@ -39,12 +39,22 @@ class _NoShape(Exception):
 class Plan:
     """The plan of the ChatGPT account this computer is signed in to."""
 
+    plan = "chatgpt"
+    name = "ChatGPT"
+    usage_url = USAGE_URL
+    again = "To sign in to ChatGPT again, run: aihawk link chatgpt"
+    another = "To use another ChatGPT account, run: aihawk link --sign-out, then: aihawk link chatgpt"
+
     def __init__(self, account: ChatGpt) -> None:
         self.account = account
         self._models: list[tuple[str, str]] = []
         self._asks_models = asyncio.Lock()
         self._takes_shape = True
         self._rests_until = 0.0
+
+    def ready(self) -> bool:
+        """Whether this computer is signed in to ChatGPT."""
+        return self.account.signed_in()
 
     def resting(self) -> bool:
         """Whether the plan was at its limit a short time ago."""

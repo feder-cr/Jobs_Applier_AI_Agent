@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { AiStatus } from "@/contract/schema";
 import { forgetComputer } from "@/site/actions/ai";
+import { PLAN_NAMES } from "@/site/ai-work";
 import { Button } from "@/ui/button";
 import { Dialog } from "@/ui/dialog";
 import { handFocus } from "@/ui/hand-focus";
@@ -14,16 +15,24 @@ import { Row } from "./row";
 
 type Computer = AiStatus["computers"][number];
 
-const STATE = {
-  ready: "On, and signed in to ChatGPT",
-  signed_out: "On, but signed out of ChatGPT. Sign in there.",
-  limit: "On. Your ChatGPT plan is at its limit for now.",
-};
+const states = (plan: string) => ({
+  ready: `On, and using your ${plan} plan`,
+  signed_out: `On, but signed out of ${plan}. Sign in there.`,
+  limit: `On. Your ${plan} plan is at its limit for now.`,
+});
 
-const AWAY = "Not connected. Run aihawk link on it.";
+const away = (plan: string) => `Not connected. Run aihawk link ${plan} on it.`;
 
 /** A line of the list for each computer. */
-export function Computers({ computers, offered, works }: { computers: Computer[]; offered: boolean; works?: string }) {
+export function Computers({
+  computers,
+  offered,
+  works,
+}: {
+  computers: Computer[];
+  offered: AiStatus["offered"];
+  works?: string;
+}) {
   const router = useRouter();
   const say = useSay();
   const { busy, run } = useAct();
@@ -32,7 +41,7 @@ export function Computers({ computers, offered, works }: { computers: Computer[]
     if (!asking) return;
     const answer = await run(() => forgetComputer({ computerId: asking.computerId }));
     // On to where another one is linked.
-    if (answer.ok) handFocus(() => setAsking(null), "#chatgpt summary");
+    if (answer.ok) handFocus(() => setAsking(null), `#${asking.plan} summary`);
     else setAsking(null);
     say(answer.ok ? `${asking.name} is forgotten.` : answer.message, { bad: !answer.ok });
     router.refresh();
@@ -40,8 +49,9 @@ export function Computers({ computers, offered, works }: { computers: Computer[]
   return (
     <>
       {computers.map((computer) => {
-        const { computerId, name, online, lastSeenAt, chatgpt } = computer;
-        const tone = online && offered ? (chatgpt === "ready" ? "done" : "waiting") : "unsure";
+        const { computerId, name, online, lastSeenAt, plan, state } = computer;
+        const takes = offered[plan];
+        const tone = online && takes ? (state === "ready" ? "done" : "waiting") : "unsure";
         return (
           <Row
             key={computerId}
@@ -54,8 +64,12 @@ export function Computers({ computers, offered, works }: { computers: Computer[]
               </Button>
             }
           >
-            {!offered ? "Gets no work: this website does not use computers now." : online ? STATE[chatgpt] : AWAY}
-            {offered && !online && lastSeenAt && (
+            {!takes
+              ? `Gets no work: this website does not take work from a ${PLAN_NAMES[plan]} plan now.`
+              : online
+                ? states(PLAN_NAMES[plan])[state]
+                : away(plan)}
+            {takes && !online && lastSeenAt && (
               <>
                 {" "}
                 Last seen <When at={lastSeenAt} ago />.

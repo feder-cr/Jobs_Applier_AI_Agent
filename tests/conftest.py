@@ -8,11 +8,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-import httpx
 import pytest
 
-from aihawk import api, chatgpt, linked, links, plan, session, telemetry
+from aihawk import api, chatgpt, claude, linked, links, plan, session, telemetry
 from fake_api import KEY, FakeApi
+from fake_claude import FakeClaude, installed
 from fake_openai import FakeOpenAi
 
 HERE = ("127.0.0.1", "::1", "localhost")
@@ -55,8 +55,10 @@ def no_network(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 @pytest.fixture(autouse=True)
 def a_clean_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """No key and no switch of the computer the tests run on, and no waiting between two tries."""
-    for name in ("AIHAWK_KEY", "AIHAWK_API", "AIHAWK_DRY_RUN", "AIHAWK_COMMAND", "ORCAROUTER_API_KEY", "NO_COLOR"):
+    for name in ("AIHAWK_KEY", "AIHAWK_API", "AIHAWK_DRY_RUN", "AIHAWK_COMMAND", "NO_COLOR"):
         monkeypatch.delenv(name, raising=False)
+    # Claude Code of the computer the tests run on is never run: a test that wants one has the `claude` fixture.
+    monkeypatch.setattr(claude, "executable", lambda: None)
     monkeypatch.setattr(api, "PAUSES", (0.0, 0.0, 0.0))
     monkeypatch.setattr(session, "LOOKS", (0.0, 0.0, 0.0))
     monkeypatch.setattr(chatgpt, "PAUSES", (0.0, 0.0))
@@ -108,21 +110,10 @@ def opened(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return seen
 
 
-@pytest.fixture(autouse=True)
-def no_key_check_over_the_network(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A key typed in is tried against the service: in a test the service cannot be reached, which never blocks a key; its
-    account's credit is read from the balance page, which a test answers with some."""
-    from openai import APIConnectionError
-
-    from aihawk.scored import ScoredSession
-
-    async def unreachable(path: str, cast_to: type) -> dict[str, Any]:
-        if path == "/tools/balance":
-            # The balance page says what credit is left: by default the account has some, so no test is asked about it.
-            return {"success": True, "data": {"wallet_usd": 5.0, "spendable_usd": 5.0}}
-        raise APIConnectionError(request=httpx.Request("GET", "https://api.orcarouter.ai/v1" + path))
-
-    monkeypatch.setattr(ScoredSession, "key_client", lambda self, key: SimpleNamespace(get=unreachable))
+@pytest.fixture
+def claude_code(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeClaude:
+    """Claude Code, installed on this computer and signed in by the person."""
+    return installed(tmp_path / "bin", monkeypatch)
 
 
 @pytest.fixture(autouse=True)

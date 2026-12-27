@@ -7,12 +7,12 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-from textual.app import App
+from textual.app import App, SuspendNotSupported
 
-from aihawk import before, errors
+from aihawk import before, claude, errors
 from aihawk.api import ApiError
 from aihawk.chatgpt import USAGE_URL, ChatGptError, ssh_words
-from aihawk.config import ACCOUNT_ENV, KEY_ENV, KEY_URL
+from aihawk.config import ACCOUNT_ENV
 from aihawk.links import open_link
 from aihawk.profile import Line, by_line, details_lines, empty_lines, read_details, read_search, search_lines
 from aihawk.resume import ResumeError, ResumeNotFound, resume_file
@@ -32,9 +32,9 @@ NO_RESUME = "No resume yet. Press r and give the file."
 SCORES_QUESTION = "Which AI scores the jobs?"
 SCORES_BODY = (
     "Scores say how well each job fits your resume, from 1 to 5. They need an AI of your own. Everything else works without.\n\n"
-    "ChatGPT reads the jobs on the plan you have, and says why each fits. AIHawk charges nothing for it, and your sign-in stays on this computer. "
-    "It is new: tell us when something goes wrong.\n\n"
-    "OrcaRouter is a paid service. A page of jobs costs a fraction of a cent."
+    "ChatGPT or Claude reads the jobs on the plan you have, and says why each fits. AIHawk charges nothing for it. "
+    "With ChatGPT your sign-in stays on this computer. With Claude, the Claude Code you installed does the work, signed in as you. "
+    "It is new: tell us when something goes wrong."
 )
 CHATGPT_SIGN_IN = "Sign in to ChatGPT in your browser, and allow AIHawk to use your plan. Then come back here."
 USING_PLAN = "You're using your ChatGPT plan"
@@ -45,16 +45,28 @@ USING_PLAN_HINT = (
 )
 PLAN_BODY = "Signed in as {email}. The plan reads the jobs of each page you open, and AIHawk charges nothing for it."
 MODEL_BODY = "These are the models of your plan. A smaller one uses less of it."
-KEY_QUESTION = "Paste your OrcaRouter key"
-KEY_HINT = (
-    "OrcaRouter is a paid AI service. A page of jobs costs a fraction of a cent.\n"
-    f"Get a key at {KEY_URL}\n"
-    "Ctrl+O opens it in your browser · It stays on this computer\n"
-    "Enter saves · Esc goes back"
+CLAUDE_MISSING = "Claude Code is not on this computer"
+CLAUDE_MISSING_HINT = (
+    "With Claude, AIHawk uses the Claude Code you install yourself, signed in with your own Claude account.\n"
+    f"Install it from {claude.INSTALL_URL}, sign in to it, then come back here.\n\n"
+    "Enter looks again · Ctrl+O opens the page · Esc goes back"
 )
-KEY_REFUSED = "OrcaRouter did not accept that key. Check it and paste it again."
-NO_CREDIT_QUESTION = "This key works, but its OrcaRouter account has no credit yet. Add some at orcarouter.ai to see scores."
-NO_CREDIT_HINT = "Enter checks again · Ctrl+O opens orcarouter.ai · Esc goes on without"
+CLAUDE_SIGN_IN = "Sign in to Claude Code"
+CLAUDE_SIGN_IN_HINT = (
+    "Claude Code on this computer is not signed in. Enter runs Claude's own sign-in in this window: sign in with your Claude account "
+    "there. AIHawk reads none of it.\n"
+    "Or run claude auth login in another window, then press Enter here.\n\n"
+    "Enter signs in · Esc goes back"
+)
+CLAUDE_ELSEWHERE = "Run claude auth login in another window and sign in there, then choose Claude again."
+USING_CLAUDE = "You're using your Claude plan"
+USING_CLAUDE_HINT = (
+    "Claude Code on this computer reads the jobs of each page you open. Your resume and the jobs go to Anthropic for that, under your own account. "
+    "It gets no tools: it cannot open files, run commands or visit pages.\n"
+    f"To see what is used: {claude.USAGE_URL}\n\n"
+    "Enter: Got it · Ctrl+O opens Manage usage"
+)
+CLAUDE_BODY = "Claude Code on this computer reads the jobs of each page you open, signed in as you. AIHawk charges nothing for it."
 # The state that says the person was asked for a PDF and told why.
 PDF_ASKED = "pdf_asked"
 
@@ -240,9 +252,6 @@ class Steps(App[None]):
         if not saved or session.profile["search"] == old:
             return False
         session.search_again()
-        if not session.on_plan():
-            # They were given for another role, or another place. ChatGPT's are about the resume alone.
-            session.forget_scores()
         return True
 
     async def _save(self, lines: list[Line], **told: Any) -> tuple[dict[str, str], str]:
@@ -291,19 +300,21 @@ class Steps(App[None]):
     # The AI for the scores.
 
     async def ask_scores(self) -> bool:
-        """Which AI of the person's gives the scores. Whether it is another one now, and the list to be made with it."""
+        """Which plan of the person's gives the scores. Whether it is another one now, and the list to be made with it."""
         session = self.session
-        if session.on_plan():
-            await self.change_plan()
-            return False
+        worker = session.worker()
+        if worker is session.claude:
+            return await self.change_claude()
+        if worker is session.plan:
+            return await self.change_plan()
         known = session.chatgpt.email()
         choices = [("chatgpt", f"Continue with ChatGPT as {known} (new)" if known else "Continue with ChatGPT (new)")]
         if known:
             choices.append(("another", "Continue with another ChatGPT account"))
-        choices.append(("key", "Paste another OrcaRouter key" if session.config.api_key() else "Paste an OrcaRouter key"))
+        choices.append(("claude", "Use Claude on this computer (new)"))
         choice = await self.push_screen_wait(Choice(SCORES_QUESTION, SCORES_BODY, choices, "↑ ↓ choose · Enter picks · Esc goes back"))
-        if choice == "key":
-            return await self.ask_key()
+        if choice == "claude":
+            return await self.ask_claude()
         return bool(choice) and await self.ask_chatgpt(another=choice == "another")
 
     async def ask_chatgpt(self, another: bool) -> bool:
@@ -334,14 +345,54 @@ class Steps(App[None]):
             signing_in.cancel()
         session.telemetry.step("chatgpt_signed_in")
         session.plan.forget()
+        session.config.choose_plan("chatgpt")
         if session.chatgpt.email() != before:
             await self.push_screen_wait(Confirm(USING_PLAN, USING_PLAN_HINT, link=USAGE_URL))
         return True
 
-    async def change_plan(self) -> None:
-        """What the person can change of the ChatGPT plan that gives the scores."""
+    async def ask_claude(self) -> bool:
+        """The person's own Claude Code, installed and signed in by them. Whether it can give the scores now."""
         session = self.session
-        choices = [("usage", "Manage usage"), ("model", "Choose the model"), ("sign_out", "Sign out of ChatGPT")]
+        session.telemetry.step("claude_asked")
+        while True:
+            self.say("Looking at Claude Code on this computer…", again=True)
+            state = await session.claude.check()
+            if state == "ready":
+                break
+            if state == "missing":
+                session.telemetry.step("claude_missing")
+                if not await self.push_screen_wait(Confirm(CLAUDE_MISSING, CLAUDE_MISSING_HINT, link=claude.INSTALL_URL)):
+                    session.telemetry.step("claude_later")
+                    return False
+                continue
+            if not await self.push_screen_wait(Confirm(CLAUDE_SIGN_IN, CLAUDE_SIGN_IN_HINT)):
+                session.telemetry.step("claude_later")
+                return False
+            if not self.sign_in_to_claude() and await session.claude.check() != "ready":
+                self.say(CLAUDE_ELSEWHERE)
+                session.telemetry.step("claude_later")
+                return False
+        self.say("Claude Code is signed in.", again=True)
+        before = session.config.chosen_plan()
+        session.telemetry.step("claude_ready")
+        session.claude.forget()
+        session.config.choose_plan("claude")
+        if before != "claude":
+            await self.push_screen_wait(Confirm(USING_CLAUDE, USING_CLAUDE_HINT, link=claude.USAGE_URL))
+        return True
+
+    def sign_in_to_claude(self) -> bool:
+        """Claude's own sign-in in this terminal, with the app put aside while it runs. Whether it ran and ended well."""
+        try:
+            with self.suspend():
+                return claude.sign_in()
+        except SuspendNotSupported:
+            return False
+
+    async def change_plan(self) -> bool:
+        """What the person can change of the ChatGPT plan that gives the scores. Whether another plan gives them now."""
+        session = self.session
+        choices = [("usage", "Manage usage"), ("model", "Choose the model"), ("sign_out", "Sign out of ChatGPT"), ("claude", "Use Claude on this computer instead")]
         choice = await self.push_screen_wait(Choice("Using ChatGPT plan", PLAN_BODY.format(email=session.chatgpt.email()), choices, "↑ ↓ choose · Enter picks · Esc goes back"))
         if choice == "usage":
             # A limit may be another one after this.
@@ -359,32 +410,25 @@ class Steps(App[None]):
             heard = await asyncio.to_thread(session.chatgpt.sign_out)
             session.plan.forget()
             self.say("Signed out of ChatGPT." if heard else f"Signed out of ChatGPT here, but ChatGPT did not hear of it. Remove AIHawk there too: {USAGE_URL}", replace=True)
-
-    async def ask_key(self) -> bool:
-        """The OrcaRouter key, tried before it is kept. Whether there is a new one."""
-        session = self.session
-        if session.config.key_from_environment():
-            self.say(f"The key comes from the {KEY_ENV} variable, which wins over one typed here.")
-            return False
-        problem = ""
-        while key := await self.push_screen_wait(TextPrompt(KEY_QUESTION, placeholder="sk-orca-...", password=True, hint=KEY_HINT, problem=problem, link=KEY_URL)):
-            self.say("Checking the key…", again=True)
-            if await session.key_accepted(key):
-                session.save_key(key)
-                session.telemetry.step("key_saved")
-                await self._check_credit(key)
-                return True
-            problem = KEY_REFUSED
+        elif choice == "claude":
+            return await self.ask_claude()
         return False
 
-    async def _check_credit(self, key: str) -> None:
-        """A new OrcaRouter account has a key that works and no credit, and the first call would be refused. Said before it: Enter
-        looks again, Esc goes on without. Nothing is said when the service does not say."""
-        while await self.session.has_no_credit(key):
-            if not await self.push_screen_wait(Confirm(NO_CREDIT_QUESTION, NO_CREDIT_HINT, link=KEY_URL)):
-                return
-            self.say("Looking for the credit…", again=True)
-        self.say("The key works.", again=True)
+    async def change_claude(self) -> bool:
+        """What the person can change of the Claude plan that gives the scores. Whether another plan gives them now."""
+        session = self.session
+        choices = [("usage", "Manage usage"), ("chatgpt", "Use ChatGPT instead")]
+        choice = await self.push_screen_wait(Choice("Using Claude plan", CLAUDE_BODY, choices, "↑ ↓ choose · Enter picks · Esc goes back"))
+        if choice == "usage":
+            session.claude.forget()
+            if not open_link(claude.USAGE_URL):
+                self.say(claude.USAGE_URL)
+        elif choice == "chatgpt":
+            if session.chatgpt.signed_in():
+                session.config.choose_plan("chatgpt")
+                return True
+            return await self.ask_chatgpt(another=False)
+        return False
 
     # Leaving.
 

@@ -114,12 +114,12 @@ They find, compare and prepare. No tool sends an application: you do that, on th
 
 ## Connect your own AI
 
-Finding jobs and applying need no AI key. An AI of yours adds three things: it scores jobs against your resume, fits your resume to one job, and proposes answers to a company's questions. You decide on each proposal. AIHawk charges nothing for it.
+Finding jobs and applying need no AI of your own. One of yours adds three things: it scores jobs against your resume, fits your resume to one job, and proposes answers to a company's questions. You decide on each proposal. AIHawk charges nothing for it.
 
 | You have | How it works |
 |---|---|
-| **A Claude plan** | Inside Claude's own apps: [connect AIHawk to Claude](docs/connect.md#connect), and ask there. |
-| **A ChatGPT plan** | In the terminal app, with OpenAI's Sign in with ChatGPT: press `e`, then Scores. This is new, and gives you the scores only. The sign-in stays on your computer. ChatGPT and Codex can also use AIHawk [as a tool](docs/connect.md#connect). |
+| **A ChatGPT plan** | On the website: [Your AI](https://aihawk.app/ai) gives you one line for a terminal, `aihawk link chatgpt`, and your computer then does the website's AI work with OpenAI's own Sign in with ChatGPT. In the terminal app: press `e`, then Scores. The sign-in stays on your computer. ChatGPT and Codex can also use AIHawk [as a tool](docs/connect.md#connect). |
+| **A Claude plan** | Inside Claude's own apps: [connect AIHawk to Claude](docs/connect.md#connect), and ask there. In the terminal app, with Claude Code on your computer signed in by you: press `e`, then Scores. The website takes work from it with `aihawk link claude` once it offers that. |
 | **An API key** | On the website, from OpenRouter, OrcaRouter, Anthropic or OpenAI. In the terminal, from OrcaRouter ([free sign-up](https://www.orcarouter.ai/ref/ref_accd17afb78fc95ac4d7), a referral link), for scores. They bill you for it. |
 
 AIHawk never asks for your Claude or ChatGPT password, or for a token of theirs.
