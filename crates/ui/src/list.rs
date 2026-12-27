@@ -346,6 +346,7 @@ mod tests {
     fn Job(id: u8) -> Element {
         rsx! {
             Back { to: "/jobs", "Jobs" }
+            Link { to: Route::Job { id: id + 1 }, "One like it" }
             PaneHead { id: "title", title: "Job {id}", company: "Northwind" }
         }
     }
@@ -371,11 +372,20 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn from_a_page_further_on_the_way_back_is_the_list_and_not_one_step() {
+        let (mut page, history) = open("/jobs").await;
+        page.press("NJob 1Northwind").await;
+        page.press("One like it").await;
+        page.press("Jobs").await;
+        assert_eq!(path(&history.current_route()), "/jobs");
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn what_was_opened_by_its_address_takes_no_focus_and_goes_back_to_the_list() {
         let (mut page, history) = open("/jobs/2").await;
         assert_eq!(*page.hands.focused.borrow(), "");
         page.press("Jobs").await;
-        assert!(history.current_route().starts_with("/jobs"));
+        assert_eq!(path(&history.current_route()), "/jobs");
         assert!(history.can_go_back(), "it is a page after it, not before");
     }
 }

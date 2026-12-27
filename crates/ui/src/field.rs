@@ -537,6 +537,13 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn of_too_many_at_once_the_first_are_kept() {
+        let mut page = Page::open(tags).await;
+        page.write("Add a place", "Rome, Oslo, Bonn,").await;
+        assert_eq!(page.says_at(".all"), "Berlin|Rome|Oslo");
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn what_is_wrong_is_said_to_who_cannot_see_it() {
         fn app() -> Element {
             rsx! { Field { id: "mail", label: "Email", value: "x", hint: "Where we write.", wrong: "That is no address.", oninput: |_| {} } }

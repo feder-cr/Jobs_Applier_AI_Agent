@@ -118,7 +118,7 @@ mod tests {
         fn app() -> Element {
             let mut name = use_signal(|| "Quill and Post");
             rsx! {
-                CompanyLogo { name: name(), logo: "https://logos.example/{name}" }
+                CompanyLogo { name: name(), logo: (name() != "Northwind").then(|| "https://logos.example/quill".to_owned()) }
                 button { onclick: move |_| name.set("Northwind"), "Another" }
             }
         }
@@ -127,7 +127,6 @@ mod tests {
         page.hands.picture.set(Some(Picture::Whole));
         page.loaded("<img>").await;
         assert_eq!(page.says_at(".co-whole"), "");
-        page.hands.picture.set(None);
         page.press("Another").await;
         assert_eq!(page.says_at(".co-letters"), "N");
     }

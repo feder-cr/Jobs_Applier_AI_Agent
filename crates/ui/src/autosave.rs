@@ -237,11 +237,13 @@ mod tests {
     use std::collections::VecDeque;
     use tokio::sync::oneshot;
 
+    type Asked = oneshot::Sender<Result<(), ApiError>>;
+
     /// A server that answers when it is told to.
     #[derive(Clone, Default)]
     struct Desk {
         sent: Rc<RefCell<Vec<String>>>,
-        asked: Rc<RefCell<VecDeque<oneshot::Sender<Result<(), ApiError>>>>>,
+        asked: Rc<RefCell<VecDeque<Asked>>>,
     }
 
     #[component]

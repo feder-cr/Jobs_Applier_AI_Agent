@@ -519,9 +519,10 @@ impl Page {
 
     /// False: the browser would ask first.
     pub async fn moment(&mut self, moment: Moment) -> bool {
-        let all = self.hands.moments.all();
-        // Every one of them hears it.
-        let is_fine = all.into_iter().fold(true, |fine, hear| hear.call(moment) && fine);
+        let mut is_fine = true;
+        for hear in self.hands.moments.all() {
+            is_fine &= hear.call(moment);
+        }
         self.wait(0).await;
         is_fine
     }
