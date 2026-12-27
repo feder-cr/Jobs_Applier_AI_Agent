@@ -129,6 +129,13 @@ async fn an_app_is_let_in_only_by_the_person_on_our_own_page() {
         assert_eq!(refused.status, 401);
         assert!(refused.header(header::WWW_AUTHENTICATE).contains("resource_metadata="));
     }
+
+    // A yes counts as a request, because it can send this server to the document of an app, wherever that is.
+    test.run("DELETE FROM oauth_codes; UPDATE rate_limits SET count = 300 WHERE key LIKE 'person:%'")
+        .await;
+    let too_often = browser.submit("/oauth/decision", &yes).await;
+    assert_eq!(too_often.header(header::LOCATION), page);
+    assert_eq!(test.one::<i64>("SELECT count(*) FROM oauth_codes").await, 0);
 }
 
 #[tokio::test]

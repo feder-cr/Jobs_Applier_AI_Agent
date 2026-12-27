@@ -3,6 +3,8 @@ use super::asked::{Raw, read_bytes};
 use super::refused::unexpected;
 use super::*;
 use crate::server::{Background, Site, router as site_router};
+use ::server::service::ServiceError;
+use ::server::service::twin::{Call, Mishap, refusal};
 use ::server::testing::TestServer;
 use axum::body::{Body, Bytes};
 use axum::http::Request;
@@ -126,6 +128,24 @@ async fn a_refusal_carries_its_code_its_words_its_facts_and_when_to_come_back() 
 }
 
 #[tokio::test]
+async fn when_the_service_is_busy_or_away_the_answer_says_so() {
+    let test = TestServer::new().await;
+    let jane = test.signed_in("jane.doe@example.com").await;
+    let mut busy = refusal(429, "rate_limited");
+    if let ServiceError::Refused(refused) = &mut busy {
+        refused.retry_after = Some(std::time::Duration::from_secs(12));
+    }
+    let mishaps = [busy, refusal(500, "internal_error")].map(Mishap::Refused);
+    jane.service.next(Call::Job, mishaps);
+    let site = on(&test);
+    let job = || send(&site, asks("GET", "/jobs/job_austin", Some(jane.api_key.secret()), ""));
+    let busy = job().await;
+    assert_eq!(busy.refusal(), (429, "rate_limited"));
+    assert_eq!(busy.header(header::RETRY_AFTER), "12");
+    assert_eq!(job().await.refusal(), (503, "unavailable"));
+}
+
+#[tokio::test]
 async fn anything_unexpected_is_a_503_with_an_id_and_its_detail_stays_out_of_the_answer() {
     async fn breaks() {
         panic!("resume of jane.doe@example.com");
@@ -189,6 +209,26 @@ fn echo() -> Router {
     Router::new()
         .route("/api/v1/test", post(echo))
         .with_state(Site::invented(Background::here()))
+}
+
+#[tokio::test]
+async fn a_query_is_read_by_its_shape() {
+    async fn search(Asked(search): Asked<JobSearch>) -> Json<JobSearch> {
+        Json(search)
+    }
+    let site = Router::new()
+        .route("/api/v1/test", get(search))
+        .with_state(Site::invented(Background::here()));
+    let read = |query: &str| send(&site, asks("GET", &format!("/test{query}"), None, ""));
+    let wants = "?title=Nurse&title=Night+nurse&place=&remote=true&postedWithinDays=3&other=1";
+    let all = read(wants).await.body;
+    assert_eq!(all["title"], json!(["Nurse", "Night nurse"]));
+    assert_eq!((&all["remote"], &all["postedWithinDays"]), (&json!(true), &json!(3)));
+    assert_eq!(all.get("place").filter(|place| !place.is_null()), None);
+    assert_eq!(read("?remote=false").await.body["remote"], false);
+    for wrong in ["?remote=yes", "?limit=many", "?limit=0", "?sort=oldest", "?title=x"] {
+        assert_eq!(read(wrong).await.refusal(), (400, "invalid_request"), "{wrong}");
+    }
 }
 
 #[tokio::test]
