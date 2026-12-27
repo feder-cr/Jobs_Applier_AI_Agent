@@ -45,7 +45,7 @@ pub use ids::*;
 pub use jobs::*;
 pub use mail::*;
 pub use profile::*;
-pub use read::{Misfit, read};
+pub use read::{Misfit, read, whole_numbers};
 pub use resume::*;
 pub use text::{Typed, trimmed};
 pub use time::Time;

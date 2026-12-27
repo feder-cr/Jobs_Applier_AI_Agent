@@ -29,6 +29,19 @@ fn a_field_of_another_kind_is_named_with_the_refusal_of_a_request() {
 }
 
 #[test]
+fn a_whole_number_is_one_however_a_program_writes_it() {
+    let search: JobSearch = read(json!({ "limit": 10.0, "payFrom": 8e4 })).unwrap();
+    assert_eq!((search.limit, search.pay_from), (Some(10), Some(80_000)));
+    for other in [json!(10.5), json!(1e300), json!(9_007_199_254_740_993_i64)] {
+        assert!(read::<ProfilePatch>(json!({ "search": { "postedWithinDays": other } })).is_err());
+    }
+    let edit: Edit = read(json!({ "fieldId": "q_1", "value": 3.0 })).unwrap();
+    assert_eq!(json!(edit).to_string(), r#"{"fieldId":"q_1","value":3}"#);
+    let part: Edit = read(json!({ "fieldId": "q_1", "value": 0.5 })).unwrap();
+    assert_eq!(json!(part)["value"], json!(0.5));
+}
+
+#[test]
 fn null_empties_a_detail_and_leaving_it_out_changes_nothing() {
     let patch: ProfilePatch = read(json!({ "details": { "city": null } })).unwrap();
     let details = patch.details.unwrap();

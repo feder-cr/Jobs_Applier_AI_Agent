@@ -3,7 +3,7 @@
 use crate::{ApiError, Extra};
 use garde::Validate;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Number, Value};
 use std::collections::BTreeMap;
 
 /// What does not fit, by the path of the field as JSON has it: "jobs.0.listingId".
@@ -15,7 +15,8 @@ pub struct Misfit {
 
 /// Reads a value of the contract. A field of another kind than it should be stops the reading, so it is named alone;
 /// limits that are passed are all named at once.
-pub fn read<T: DeserializeOwned + Validate<Context = ()>>(input: Value) -> Result<T, Misfit> {
+pub fn read<T: DeserializeOwned + Validate<Context = ()>>(mut input: Value) -> Result<T, Misfit> {
+    whole_numbers(&mut input);
     let read: T = serde_path_to_error::deserialize(input).map_err(|error| Misfit {
         fields: [(path(&error.path().to_string()), error.inner().to_string())].into(),
     })?;
@@ -28,6 +29,25 @@ pub fn read<T: DeserializeOwned + Validate<Context = ()>>(input: Value) -> Resul
                 .collect();
             Err(Misfit { fields })
         }
+    }
+}
+
+/// 10.0 as 10. JSON has one kind of number, and programs in other languages write a whole one that way. Beyond what a
+/// double holds exactly, none counts as whole.
+pub fn whole_numbers(value: &mut Value) {
+    const MOST: f64 = 9_007_199_254_740_991.0;
+    match value {
+        Value::Array(items) => items.iter_mut().for_each(whole_numbers),
+        Value::Object(fields) => fields.values_mut().for_each(whole_numbers),
+        Value::Number(number) => {
+            let read = number.as_f64().unwrap_or(f64::INFINITY);
+            let is_whole = read.fract() == 0.0 && read.abs() <= MOST;
+            let whole = is_whole.then(|| Number::from(read as i64));
+            if let Some(read) = whole.or_else(|| Number::from_f64(read)) {
+                *number = read;
+            }
+        }
+        Value::Null | Value::Bool(_) | Value::String(_) => {}
     }
 }
 
