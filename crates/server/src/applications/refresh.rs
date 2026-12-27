@@ -151,7 +151,8 @@ pub(super) async fn read_event(
     }
 }
 
-/// Nobody can say any more how it ended. One that waited for the person was not sent. Any other may have arrived.
+/// Nobody can say any more how it ended. One that waited for the person was not sent. Any other may have arrived, and one
+/// that was sent stays sent.
 async fn close(server: &Server, person: PersonId, id: Uuid) -> Result<()> {
     let mut tx = server.db.begin().await?;
     hold_person(&mut tx, person).await?;
@@ -169,7 +170,7 @@ async fn close(server: &Server, person: PersonId, id: Uuid) -> Result<()> {
         sqlx::query(
             "UPDATE applications SET status = 'FAILED', event = CASE WHEN status = 'FAILED' THEN event ELSE $2 END,
                next_read_at = NULL, updated_at = now()
-             WHERE id = $1 AND state = 'accepted'",
+             WHERE id = $1 AND state = 'accepted' AND status <> 'SUBMITTED'",
         )
         .bind(id)
         .bind(server.settings.secret.seal_json(Purpose::Event, person, &unknown))

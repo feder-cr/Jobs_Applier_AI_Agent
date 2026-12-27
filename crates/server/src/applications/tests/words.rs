@@ -13,8 +13,13 @@ use crate::service::{Failure, FailureReason};
 
 const UNKNOWN: &str = "This application was not taken, and nothing was sent.";
 
+/// The codes an application can be refused with that no enum of the service has.
+pub(super) const REFUSALS: &str = "already_applied application_held job_closed member_unavailable missing_fields \
+    invalid_candidate invalid_resume unsupported_listing unsupported_job review_unsupported mailbox_not_configured \
+    inbox_not_created inbox_address_mismatch application_deleted aihawk_unavailable";
+
 /// The names an enum of the service's crate has.
-fn documented(name: &str) -> Vec<String> {
+pub(super) fn documented(name: &str) -> Vec<String> {
     let metadata = Command::new(env!("CARGO"))
         .args(["metadata", "--format-version=1", "--offline"])
         .current_dir(env!("CARGO_MANIFEST_DIR"))
@@ -94,12 +99,12 @@ fn what_the_form_asked_for_is_named() {
 
 #[test]
 fn each_reason_an_application_is_not_taken_for() {
-    let codes = "already_applied application_held job_closed member_unavailable missing_fields invalid_candidate \
-                 invalid_resume unsupported_listing unsupported_job review_unsupported mailbox_not_configured \
-                 inbox_not_created inbox_address_mismatch application_deleted aihawk_unavailable";
     let at_addresses = documented("JobUrlRefusal");
     assert!(at_addresses.len() > 8);
-    for code in codes.split(' ').chain(at_addresses.iter().map(String::as_str)) {
+    for code in REFUSALS
+        .split_whitespace()
+        .chain(at_addresses.iter().map(String::as_str))
+    {
         let refusal = refusal_of(Some(code));
         plain(refusal.message);
         assert_ne!(refusal.message, UNKNOWN, "{code}");

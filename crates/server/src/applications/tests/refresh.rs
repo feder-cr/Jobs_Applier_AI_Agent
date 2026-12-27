@@ -363,6 +363,23 @@ async fn of_those_the_service_does_not_know_any_more_only_one_that_waited_for_th
 }
 
 #[tokio::test]
+async fn what_was_sent_stays_sent_when_the_service_forgets_it() {
+    let test = Site::new().await;
+    let jane = test.ready(JANE).await;
+    let one = test.applied(&jane, "job_austin").await;
+    jane.service.submit(&one.sent_id, SubmissionProof::ConfirmationPage);
+    test.read_now(&one).await;
+    jane.service.delete_member().await.unwrap();
+    assert_eq!(code(jane.api.review(&one.id).await), (409, "not_waiting".into()));
+    test.is_like(
+        &jane,
+        &one,
+        json!({ "status": "sent", "confirmed": true, "charged": true }),
+    )
+    .await;
+}
+
+#[tokio::test]
 async fn a_status_newer_than_this_version_is_under_way_until_a_known_one_follows() {
     let test = Site::new().await;
     let jane = test.ready(JANE).await;

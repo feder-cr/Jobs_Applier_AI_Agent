@@ -561,40 +561,71 @@ async fn while_the_first_is_still_on_its_way_nobody_else_can_give_it_back() {
     assert_eq!(test.column(&jane, "state").await, ["accepted"]);
 }
 
-/// One of the first four jobs stops the batch. The fifth is with the service by then, by the hand of the same call made
-/// again.
+/// Two sent the same, and both write down what they heard at the same moment. The first word counts, and nothing is taken
+/// or given back twice.
+#[tokio::test]
+async fn of_two_answers_to_the_same_application_the_first_counts() {
+    let test = Site::new().await;
+    for accepted_first in [true, false] {
+        let jane = test.ready(JANE).await;
+        jane.service.next(Call::Apply, [Mishap::LostBefore]);
+        let call = yes_to(listings(&["job_austin"]));
+        jane.api.apply(call.clone()).await.unwrap();
+        let mut answers = [slow().1, refused(410, "job_closed")]; // nobody holds up the first
+        if !accepted_first {
+            answers.reverse();
+        }
+        jane.service.next(Call::Apply, answers);
+        let mut gate = test.server.db.begin().await.unwrap();
+        hold_person(&mut gate, jane.person.id).await.unwrap();
+        let second = async {
+            test.wait_until(1).await;
+            let open = async {
+                test.wait_until(2).await;
+                gate.commit().await.unwrap();
+            };
+            tokio::join!(jane.api.apply(call.clone()), open).0
+        };
+        let (first, second) = tokio::join!(jane.api.apply(call.clone()), second);
+        let (came, state, left) = match accepted_first {
+            true => ("ok", "accepted", 24),
+            false => ("job_closed", "refused", 25),
+        };
+        assert_eq!(
+            (became(&first.unwrap()), became(&second.unwrap())),
+            (vec![came], vec![came])
+        );
+        assert_eq!(
+            (test.column(&jane, "state").await, test.left(&jane).await),
+            (vec![json!(state)], left)
+        );
+    }
+}
+
+/// The first four stop the batch. At that moment the same call, made again, has just begun to send the fifth.
 #[tokio::test]
 async fn what_somebody_else_is_sending_is_not_cleared_away_with_the_rest_of_the_batch() {
     let test = Site::new().await;
     let jane = test.ready(JANE).await;
-    let ids = ["job_austin", "job_berlin", "job_remote", "job_data", "job_old"];
-    let call = yes_to(listings(&ids));
-    let (answers, answered): (Vec<_>, Vec<_>) = (0..3).map(|_| slow()).unzip();
-    let ours = refused(403, "forbidden");
-    let lost = (0..4).map(|_| Mishap::LostAfter);
+    let another_sends_it = "CREATE FUNCTION sends_it() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN UPDATE applications SET reads = 1 WHERE listing_id = 'job_old'; RETURN NULL; END $$;
+       CREATE TRIGGER sends_it AFTER UPDATE ON applications FOR EACH ROW WHEN (NEW.state = 'refused')
+         EXECUTE FUNCTION sends_it()";
+    test.run(another_sends_it).await;
     jane.service
-        .next(Call::Apply, [ours].into_iter().chain(answered).chain(lost));
-    let repeat = async {
-        // Until the refused one is gone. The repeat begins that one anew.
-        while sent_by(&jane).len() < 3 || test.rows(&jane).await.len() == 5 {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-        jane.api.apply(call.clone()).await.unwrap();
-        assert!(
-            sent_by(&jane)
-                .iter()
-                .any(|(body, _)| body.job == listings(&["job_old"])[0])
-        );
-        drop(answers);
-    };
-    let (first, ()) = tokio::join!(jane.api.apply(call.clone()), repeat);
-    let first = first.unwrap();
-    let begun = became(&first).iter().filter(|came| **came == "ok").count();
-    assert_eq!((begun, became(&first)[4]), (4, "ok"), "{first:?}");
-    assert_eq!((test.left(&jane).await, test.rows(&jane).await.len()), (20, 5));
-    test.all_due(&jane).await;
-    test.refresh().await;
-    assert_eq!(test.column(&jane, "state").await, ["accepted"; 5]);
+        .next(Call::Apply, (0..4).map(|_| refused(403, "forbidden")));
+    let ids = ["job_austin", "job_berlin", "job_remote", "job_data", "job_old"];
+    let result = jane.api.apply(yes_to(listings(&ids))).await.unwrap();
+    let ours = "try_later";
+    assert_eq!(became(&result), [ours, ours, ours, ours, "ok"]);
+    assert_eq!(
+        (
+            sent_by(&jane).len(),
+            test.rows(&jane).await.len(),
+            test.left(&jane).await
+        ),
+        (4, 1, 24)
+    );
 }
 
 #[tokio::test]

@@ -283,18 +283,21 @@ impl Call {
         Ok(tx.commit().await?)
     }
 
-    /// The application that stands in the way of another one for this job, whether it was sent by listing or by address.
+    /// The application that stands in the way of this one, whether it was sent by listing or by address. What this same
+    /// call has begun for the job, running a second time, is not in its way.
     async fn standing(&self, job: &Job) -> Result<Option<Application>> {
         let standing: Option<Row> = sqlx::query_as(concat!(
             "SELECT ",
             row!(),
             " FROM applications
-             WHERE person_id = $1 AND blocks_job AND (job_key = $2 OR listing_id = $3 OR job_url = $4) LIMIT 1"
+             WHERE person_id = $1 AND blocks_job AND (job_key = $2 OR listing_id = $3 OR job_url = $4)
+               AND NOT (request_id = $5::uuid AND job_key = $2) LIMIT 1"
         ))
         .bind(self.person.id)
         .bind(&job.key)
         .bind(job.listing())
         .bind(job.url())
+        .bind(&self.request)
         .fetch_optional(&self.server.db)
         .await?;
         let secret = &self.server.settings.secret;

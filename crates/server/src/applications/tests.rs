@@ -1,3 +1,4 @@
+mod both_versions;
 mod refresh;
 mod review;
 mod start;
@@ -66,9 +67,10 @@ impl Site {
         left.unwrap().total
     }
 
+    /// All that is not at its end.
     async fn all_due(&self, of: &SignedIn) {
-        self.change(of, "UPDATE applications SET next_read_at = now() WHERE person_id = $1")
-            .await;
+        let due = "UPDATE applications SET next_read_at = now() WHERE person_id = $1 AND next_read_at IS NOT NULL";
+        self.change(of, due).await;
     }
 
     /// Reads all that is due, as the schedule does. Returns how many.
