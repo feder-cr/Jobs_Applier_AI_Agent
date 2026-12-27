@@ -37,6 +37,7 @@ fn shown_at(app: &Application) -> &str {
 }
 
 impl Everything {
+    #[cfg(any(feature = "server", test))]
     pub fn new(
         counts: Counts,
         mut waiting: Vec<Application>,

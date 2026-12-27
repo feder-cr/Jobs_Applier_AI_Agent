@@ -47,7 +47,7 @@ fn found(texts: &[(String, String)], pattern: &str) -> Vec<String> {
 
 const NONE: [&str; 0] = [];
 
-/// Where the words are that people read. The tests at the end of a file are not read by anyone who visits.
+/// Where the words are that people read. Nobody who visits reads the tests.
 fn pages() -> Vec<(String, String)> {
     let mut pages = texts(&[
         "apps/web/src",
@@ -65,6 +65,7 @@ fn pages() -> Vec<(String, String)> {
         let words = text.find("\n#[cfg(test)]\nmod ").unwrap_or(text.len());
         text.truncate(words);
     }
+    pages.retain(|(file, _)| !file.contains("/tests/"));
     pages
 }
 
@@ -88,7 +89,7 @@ fn no_promises_nobody_can_keep_and_no_counts_that_go_stale() {
     // The invented search on the start page finds as many as it shows.
     let stale = found(&pages, counts)
         .into_iter()
-        .filter(|line| !line.contains("18 jobs"));
+        .filter(|line| !line.contains("18 jobs") && !line.contains(" /// "));
     assert_eq!(stale.collect::<Vec<_>>(), NONE);
 }
 

@@ -21,10 +21,11 @@ pub(super) const REFUSALS: &str = "already_applied application_held job_closed m
 /// The names an enum of the service's crate has.
 pub(super) fn documented(name: &str) -> Vec<String> {
     let metadata = Command::new(env!("CARGO"))
-        .args(["metadata", "--format-version=1", "--offline"])
+        .args(["metadata", "--format-version=1", "--locked"])
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()
         .unwrap();
+    assert!(metadata.status.success(), "{}", String::from_utf8_lossy(&metadata.stderr));
     let metadata: Value = serde_json::from_slice(&metadata.stdout).unwrap();
     // No other crate here has such a file.
     let types = metadata["packages"].as_array().unwrap().iter().find_map(|package| {

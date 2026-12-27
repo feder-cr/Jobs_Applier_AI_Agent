@@ -179,6 +179,7 @@ async fn give_up(server: &Server, person: Option<PersonId>) -> Result<()> {
 /// back as if nobody had taken it.
 pub(super) struct Taken {
     server: Server,
+    person: PersonId,
     task: Task,
     settled: bool,
 }
@@ -211,6 +212,7 @@ pub(super) async fn take(server: &Server, person: &Person, plan: AiPlan) -> Resu
     // From here on it may be taken, whatever becomes of the answer to the next line.
     let taken = task.map(|task| Taken {
         server: server.clone(),
+        person: person.id,
         task,
         settled: false,
     });
@@ -248,9 +250,13 @@ impl Drop for Taken {
         )
         .bind(self.task.id)
         .bind(self.task.tries);
-        let db = self.server.db.clone();
+        let (db, person) = (self.server.db.clone(), self.person);
         later(&*self.server.later, "ai_task_not_given_back", async move {
-            back.execute(&db).await.map(drop)
+            let mut tx = db.begin().await?;
+            // Whoever hung up while it was being taken: this waits until it is, or there would be nothing to give back.
+            alone(&mut tx, person).await?;
+            back.execute(&mut *tx).await?;
+            tx.commit().await
         });
     }
 }
