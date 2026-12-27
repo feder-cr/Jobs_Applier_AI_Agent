@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { TASKS_VERSION } from "../../ai-tasks/tasks";
 import { POST as postTask } from "../../app/api/v1/ai/tasks/route";
 import type { AiTaskInput, ReviewField } from "../../contract/schema";
 import { nurse } from "../../resume/samples";
@@ -327,4 +328,24 @@ test("two at once for one person, and the same work is not done twice", async ()
   for (const id of ids) expect((await jane.api.job(id)).score?.value).toBe(3);
   await jane.api.deleteData();
   expect((await db().query("SELECT 1 FROM ai_tasks WHERE person_id = $1", [jane.person.id])).rowCount).toBe(0);
+});
+
+test("pressed again after turning to the other plan, the waiting task goes to that plan", async () => {
+  const jane = await readyPerson("jane.turned@example.com");
+  const computer = await withComputer(jane, "claude");
+  const { taskId } = await jane.api.ai.start(scoreAustin);
+  const { greet } = await import("./link");
+  await greet(computer, { tasksVersion: TASKS_VERSION, plan: "chatgpt", state: "ready" });
+  expect(await jane.api.ai.start(scoreAustin)).toMatchObject({ taskId, state: "waiting" });
+  ai.replies.push({ scores: [score("job_austin", 4)] });
+  expect(await work(ai, computer)).toMatchObject({ taskId, state: "done" });
+
+  // One in hand stays with the plan that has it.
+  const { taskId: berlin } = await jane.api.ai.start({ kind: "score_jobs", listingIds: ["job_berlin"] });
+  const { nextTask } = await import("./link");
+  expect(await nextTask(computer, new AbortController().signal, 0)).toMatchObject({ taskId: berlin });
+  await greet(computer, { tasksVersion: TASKS_VERSION, plan: "claude", state: "ready" });
+  expect(await jane.api.ai.start({ kind: "score_jobs", listingIds: ["job_berlin"] })).toMatchObject({ taskId: berlin });
+  const { rows } = await db().query("SELECT provider FROM ai_tasks WHERE id = $1", [berlin]);
+  expect(rows).toEqual([{ provider: "chatgpt_plan" }]);
 });

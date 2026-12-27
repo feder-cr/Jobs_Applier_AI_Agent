@@ -115,6 +115,17 @@ def test_a_search_sends_what_it_was_given_and_nothing_it_was_not(monkeypatch: py
     assert seen[1].url.query == b""
 
 
+def test_a_chatgpt_hello_also_has_the_shape_of_a_website_from_before_the_claude_plan(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[httpx.Request] = []
+    monkeypatch.setattr(api, "transport", lambda: httpx.MockTransport(lambda request: seen.append(request) or httpx.Response(204)))
+    call(lambda client: client.greet_link(1, "chatgpt", "limit"))
+    call(lambda client: client.greet_link(1, "claude", "ready"))
+    assert [json.loads(request.content) for request in seen] == [
+        {"tasksVersion": 1, "plan": "chatgpt", "state": "limit", "chatgpt": "limit"},
+        {"tasksVersion": 1, "plan": "claude", "state": "ready"},
+    ]
+
+
 def test_a_resumes_name_goes_with_it_whatever_letters_it_has(fake: FakeApi) -> None:
     call(lambda client: client.put_resume("Žofie Nováková (1).pdf", b"%PDF-1.4"))
     assert fake.resume and fake.resume["fileName"] == "Žofie Nováková (1).pdf"

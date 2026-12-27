@@ -79,7 +79,7 @@ def test_a_job_scored_once_is_not_read_again_and_a_new_resume_scores_them_all_ag
 
 
 def test_a_plan_that_has_trouble_leaves_the_jobs_with_no_score_and_says_so_once(home: Path, fake: FakeApi, on_claude: FakeClaude) -> None:
-    on_claude.set(lines=[], exit=1)
+    on_claude.set(lines=[{"type": "result", "subtype": "success", "is_error": True, "api_error_status": 529, "result": "API Error: 529 Overloaded"}])
     said: list[str] = []
     assert page(home, said.append) == {}
     assert said == [f"8 of 8 jobs have no score. {TROUBLE}"]

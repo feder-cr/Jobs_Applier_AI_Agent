@@ -23,6 +23,7 @@ export const providerOf = (plan: AiPlan): AiProviderId => `${plan}_plan`;
 export const ONLINE = `(ai_computers.seen_at > now() - interval '1 minute' OR EXISTS (
   SELECT 1 FROM ai_tasks WHERE computer_id = ai_computers.key_id AND state = 'working' AND due_at > now()))`;
 
+/** The one linked last comes first. It does the work when it can, so that the plan in use stays put. */
 export async function listComputers(person: Person): Promise<AiStatus["computers"]> {
   const { rows } = await db().query<{
     id: string;
@@ -34,7 +35,7 @@ export async function listComputers(person: Person): Promise<AiStatus["computers
   }>(
     `SELECT key_id AS id, device, ${ONLINE} AS online, seen_at, plan, chatgpt AS state
      FROM ai_computers JOIN device_keys ON device_keys.id = key_id
-     WHERE person_id = $1 ORDER BY seen_at DESC, key_id`,
+     WHERE person_id = $1 ORDER BY device_keys.created_at DESC, key_id`,
     [person.id],
   );
   return rows.map(({ id, device, online, seen_at, plan, state }) => ({

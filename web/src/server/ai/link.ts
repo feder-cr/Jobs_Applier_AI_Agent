@@ -107,20 +107,29 @@ export async function greet(person: Person, hello: { tasksVersion: number; plan:
       tasksVersion: TASKS_VERSION,
     });
   }
-  if (!offeredPlans()[hello.plan]) {
-    const others = Object.entries(offeredPlans()).flatMap(([plan, on]) => (on ? [PLAN_NAMES[plan as AiPlan]] : []));
-    throw new ApiError(
-      409,
-      "plan_not_offered",
-      `The website does not take work from a ${PLAN_NAMES[hello.plan]} plan yet. It does from ${others.join(" and ")}.`,
-    );
-  }
+  requirePlan(hello.plan);
   // A computer that turns to another plan leaves behind what it had in hand for the one before.
   await db().query(
     `INSERT INTO ai_computers (key_id, plan, chatgpt, tasks_version) VALUES ($1, $2, $3, $4)
      ON CONFLICT (key_id) DO UPDATE SET
        plan = excluded.plan, chatgpt = excluded.chatgpt, tasks_version = excluded.tasks_version, seen_at = now()`,
     [person.keyId, hello.plan, hello.state, hello.tasksVersion],
+  );
+}
+
+/** A computer whose plan is switched off stops, and what waits for that plan ends once the computer is gone. */
+function requirePlan(plan: AiPlan): void {
+  if (offeredPlans()[plan]) return;
+  const others = Object.entries(offeredPlans()).flatMap(([one, on]) => (on ? [PLAN_NAMES[one as AiPlan]] : []));
+  throw new ApiError(
+    409,
+    "plan_not_offered",
+    [
+      `The website does not take work from a ${PLAN_NAMES[plan]} plan now.`,
+      others.length > 0 && `It does from ${others.join(" and ")}.`,
+    ]
+      .filter(Boolean)
+      .join(" "),
   );
 }
 
@@ -164,7 +173,10 @@ async function isDue({ id, keyId }: Person): Promise<AiPlan | null> {
          AND state IN ('waiting', 'working') AND due_at <= now()) AS due`,
     [id, keyId],
   );
-  if (rows[0]) return rows[0].due && offeredPlans()[rows[0].plan] ? rows[0].plan : null;
+  if (rows[0]) {
+    requirePlan(rows[0].plan);
+    return rows[0].due ? rows[0].plan : null;
+  }
   const { rowCount } = await db().query("SELECT 1 FROM device_keys WHERE id = $1", [keyId]);
   if (rowCount) throw new ApiError(409, "say_hello", "Say hello first.");
   throw new ApiError(401, "signed_out", "This computer is not linked any more. Run aihawk link again.");
@@ -175,7 +187,7 @@ type Result = { output: unknown } | { problem: "signed_out" | "limit" | "failed"
 const problems = (plan: string) => ({
   signed_out: `Your computer is no longer signed in to ${plan}. Sign in there, then try again.`,
   limit: `Your ${plan} plan is at its limit for now. Try again later.`,
-  failed: "Your computer could not finish this. Run aihawk link there and look at what it says.",
+  failed: "Your computer could not finish this. Its terminal says why.",
 });
 
 /** Sent a second time, because the answer to the first got lost, it changes nothing and says how the task stands. */

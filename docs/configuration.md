@@ -7,7 +7,7 @@ On this computer, AIHawk keeps these in its folder, `~/.aihawk`:
 | File | What it is |
 |---|---|
 | `account` | The key this computer signed in with. Only you can read it. Sign out in the app, or with `aihawk logout`, and it is gone, here and at AIHawk. |
-| `plan` | Which of your plans this computer uses, for the scores and for `aihawk link`: `chatgpt` or `claude`. |
+| `plan` | Which of your plans this computer uses, for the scores and for `aihawk link`: `chatgpt` or `claude`. Stop using Claude in the app (`e`, then Scores) or with `aihawk link --sign-out`, and it is deleted. |
 | `chatgpt.json` | Your sign-in to ChatGPT, if you score jobs with your plan. Only you can read it. It goes to OpenAI and to nobody else, AIHawk included. Sign out in the app (`e`, then Scores) or with `aihawk link --sign-out`, and it is ended at OpenAI too. |
 | `link` | The key with which [`aihawk link`](cli.md#your-chatgpt-plan-or-claude-plan) takes work from the website. It opens nothing else in your account. Unlink this computer on the website, and it is worth nothing. |
 | `applied.csv` | Every application and how it went, for a spreadsheet. AIHawk writes it again each time one changes. |
@@ -29,7 +29,7 @@ AIHawk reads no setting from it at the moment. Keys of earlier versions are left
 A score says how well a job fits your resume, from 1 to 5, with its reason. It needs a plan of your own. Without one, the jobs come in the order of the search. Press `e`, then Scores, to choose:
 
 - **Your ChatGPT plan** (new). You sign in in your browser, on ChatGPT's own page. OpenAI reads your resume and the jobs under your own account. The model is yours to choose.
-- **Your Claude plan** (new). AIHawk runs the [Claude Code](https://code.claude.com/docs/en/setup) you installed, signed in with your own Claude account. If it is not signed in, AIHawk runs Claude's own sign-in for you, in the same window, and reads none of it. Anthropic reads your resume and the jobs under your own account. Claude Code gets no tools, settings, plugins or MCP servers for this: it cannot open files, run commands or visit pages.
+- **Your Claude plan** (new). AIHawk runs the [Claude Code](https://code.claude.com/docs/en/setup) you installed, version 2.1.259 or newer, signed in with your own Claude account and its plan, not with a key or a company's cloud account. If it is not signed in, AIHawk runs Claude's own sign-in for you, in the same window, and reads none of it. Anthropic reads your resume and the jobs under your own account. Claude Code gets no tools, settings, plugins or MCP servers for this: it cannot open files, run commands or visit pages.
 
 Either way, the scores and their reasons are kept in your AIHawk account too, so the website shows them, and only the page you look at is read, because your plan has a limit. AIHawk charges nothing for it. An earlier version scored with an OrcaRouter key: it no longer does, and leaves the file `key` where it was, unread.
 

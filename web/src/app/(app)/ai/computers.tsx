@@ -21,7 +21,7 @@ const states = (plan: string) => ({
   limit: `On. Your ${plan} plan is at its limit for now.`,
 });
 
-const away = (plan: string) => `Not connected. Run aihawk link ${plan} on it.`;
+const away = (plan: string) => `Not connected. To connect it again, press Connect ${plan} below on that computer.`;
 
 /** A line of the list for each computer. */
 export function Computers({
@@ -68,7 +68,7 @@ export function Computers({
               ? `Gets no work: this website does not take work from a ${PLAN_NAMES[plan]} plan now.`
               : online
                 ? states(PLAN_NAMES[plan])[state]
-                : away(plan)}
+                : away(PLAN_NAMES[plan])}
             {takes && !online && lastSeenAt && (
               <>
                 {" "}
@@ -93,7 +93,10 @@ export function Computers({
           </>
         }
       >
-        <p>{asking?.name} gets no more work from AIHawk. To use it again, run aihawk link there and type a new code.</p>
+        <p>
+          {asking?.name} gets no more work from AIHawk. To use it again, press Connect{" "}
+          {asking ? PLAN_NAMES[asking.plan] : ""} on this page from that computer.
+        </p>
       </Dialog>
     </>
   );

@@ -423,7 +423,9 @@ class FakeApi:
         return {"state": "linked", "apiKey": self.link_key, "email": "jane@example.com"}
 
     def greet_link(self, _: httpx.Request, body: Any) -> Any:
-        assert body.keys() == {"tasksVersion", "plan", "state"} and body["state"] in ("ready", "signed_out", "limit")
+        assert body["state"] in ("ready", "signed_out", "limit")
+        # A ChatGPT computer also says its state the way websites from before the Claude plan ask for it.
+        assert body == {"tasksVersion": body["tasksVersion"], "plan": body["plan"], "state": body["state"]} | ({"chatgpt": body["state"]} if body["plan"] == "chatgpt" else {})
         if body["tasksVersion"] != 1:
             return self.refusal(409, "update_needed", "AIHawk on this computer is out of date. Update it and link it again.")
         if body["plan"] not in self.offered:

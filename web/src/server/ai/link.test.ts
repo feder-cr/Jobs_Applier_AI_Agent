@@ -13,7 +13,7 @@ import { db } from "../db";
 import { findKey } from "../keys";
 import { inventedJob, readyPerson, type SignedInPerson, signedInPerson, testServer } from "../testing";
 import { findLink, nextTask } from "./link";
-import { fakeComputers } from "./testing";
+import { fakeComputers, withComputer } from "./testing";
 
 testServer();
 fakeComputers();
@@ -155,6 +155,25 @@ test("a plan at its limit is said in its own name, and a computer can turn to th
   expect((await ask(next, { key })).body).toMatchObject({ taskId: second });
 });
 
+test("with a computer on each plan, the one linked last does the work, however often the other asks", async () => {
+  const jane = await readyPerson("jane.both@example.com");
+  const desktop = await withComputer(jane, "chatgpt");
+  await withComputer(jane, "claude");
+  await db().query("UPDATE device_keys SET created_at = created_at - interval '1 day' WHERE id = $1", [desktop.keyId]);
+  const nobody = new AbortController().signal;
+  for (let times = 0; times < 3; times += 1) {
+    expect(await nextTask(desktop, nobody, 0)).toBeNull(); // seen just now
+    expect(await jane.api.ai.status()).toMatchObject({ active: "claude_plan" });
+  }
+  // Once the newer one is gone, the other one does it.
+  await db().query(
+    `UPDATE ai_computers SET seen_at = now() - interval '2 minutes'
+     WHERE key_id IN (SELECT id FROM device_keys WHERE person_id = $1) AND key_id <> $2`,
+    [jane.person.id, desktop.keyId],
+  );
+  expect(await jane.api.ai.status()).toMatchObject({ active: "chatgpt_plan" });
+});
+
 test("a plan the website does not take work from is refused at hello, in words", async () => {
   const jane = await readyPerson("jane.offered@example.com");
   process.env.CLAUDE_PLAN_LINK = "off";
@@ -166,11 +185,41 @@ test("a plan the website does not take work from is refused at hello, in words",
     status: 409,
     body: {
       code: "plan_not_offered",
-      message: "The website does not take work from a Claude plan yet. It does from ChatGPT.",
+      message: "The website does not take work from a Claude plan now. It does from ChatGPT.",
     },
   });
   expect(await jane.api.ai.status()).toMatchObject({ active: null, offered: { chatgpt: true, claude: false } });
   await expect(jane.api.ai.start(scoreAustin)).rejects.toMatchObject({ code: "no_ai" });
+});
+
+test("a plan switched off while its computer runs stops that computer, and its task ends", async () => {
+  const jane = await readyPerson("jane.switched@example.com");
+  const key = await linked(jane, "claude");
+  const { taskId } = await jane.api.ai.start(scoreAustin);
+  process.env.CLAUDE_PLAN_LINK = "off";
+  expect(await ask(next, { key })).toMatchObject({
+    status: 409,
+    body: {
+      code: "plan_not_offered",
+      message: "The website does not take work from a Claude plan now. It does from ChatGPT.",
+    },
+  });
+  // It stops, so it is no longer seen, and what waited for its plan ends.
+  await db().query(
+    `WITH a AS (UPDATE ai_tasks SET due_at = due_at - interval '10 minutes')
+     UPDATE ai_computers SET seen_at = seen_at - interval '2 minutes'`,
+  );
+  expect(await jane.api.ai.task(taskId)).toMatchObject({
+    state: "failed",
+    message: "Your computer did not answer. Connect it again under Your AI, then try again.",
+  });
+  // With neither plan on, the message names none.
+  process.env.CHATGPT_PLAN_LINK = "off";
+  const computer = await findKey(key, "computer");
+  if (!computer) throw new Error("It is linked.");
+  await expect(nextTask(computer, new AbortController().signal, 0)).rejects.toMatchObject({
+    message: "The website does not take work from a Claude plan now.",
+  });
 });
 
 test("a task for a computer that went away ends in words", async () => {
@@ -188,12 +237,12 @@ test("a task for a computer that went away ends in words", async () => {
   await pass(2);
   expect(await jane.api.ai.task(taskId)).toMatchObject({
     state: "failed",
-    message: "Your computer did not answer. Run aihawk link there, then try again.",
+    message: "Your computer did not answer. Connect it again under Your AI, then try again.",
   });
   expect(await jane.api.ai.status()).toMatchObject({ active: null, computers: [{ online: false }] });
   await expect(jane.api.ai.start(scoreAustin)).rejects.toMatchObject({
     code: "no_ai",
-    message: "Your computer cannot take this right now. Run aihawk link there and look at what it says.",
+    message: "Your computer cannot take this right now. Your AI says why.",
   });
 });
 

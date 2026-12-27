@@ -42,7 +42,7 @@ First, and again whenever `plan` or `state` changes: only a computer that is `re
 { "taskId": "…", "kind": "score_jobs", "input": { "resume": "…", "jobs": [] }, "answerWithinSeconds": 240 }
 ```
 
-A computer that has not asked for a minute, and has no task in hand, counts as switched off. An account has at most two tasks running at once.
+A computer that has not asked for a minute, and has no task in hand, counts as switched off. An account has at most two tasks running at once. 409 `plan_not_offered`: the website stopped taking work from this computer's plan, so show the message and stop.
 
 **`POST /link/tasks/{taskId}/result`** with one of
 

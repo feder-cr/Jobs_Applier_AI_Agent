@@ -16,6 +16,12 @@ export const offeredWords = (offered: AiStatus["offered"]) =>
     .map((plan) => PLAN_NAMES[plan])
     .join(" or ");
 
+/** Whether each plan has a computer that can take work now. Only then does the one linked last decide which plan works. */
+export const bothPlansWork = ({ computers, offered }: Pick<AiStatus, "computers" | "offered">) =>
+  (Object.keys(PLAN_NAMES) as AiPlan[]).every((plan) =>
+    computers.some((one) => one.plan === plan && one.online && one.state === "ready" && offered[plan]),
+  );
+
 /** The first jobs of a list that have no score, without those that were applied to. */
 export const toScore = (jobs: Pick<Job, "listingId" | "score" | "application">[]): string[] =>
   jobs.flatMap(({ listingId, score, application }) => (score || application ? [] : [listingId])).slice(0, MOST);

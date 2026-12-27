@@ -337,6 +337,21 @@ def test_on_claude_the_person_can_go_to_chatgpt(home: Path, fake: FakeApi, opena
     assert Config(home).chosen_plan() == "chatgpt"
 
 
+def test_on_claude_the_person_can_stop_using_it(home: Path, fake: FakeApi, openai: FakeOpenAi, claude_code: FakeClaude) -> None:
+    Config(home).choose_plan("claude")
+
+    async def run() -> None:
+        async with at_the_app(home) as person:
+            await person.until(lambda: person.rows() and person.rows()[0][1] == "5.0", "the scores")
+            await to_scores(person)
+            assert "Stop using Claude" in person.reads()
+            await person.press("down", "down", "enter")
+            await person.until(lambda: steps_module.CLAUDE_STOPPED in person.log(), "Claude stopped")
+
+    asyncio.run(run())
+    assert Config(home).chosen_plan() == "" and claude_code.signed_in()
+
+
 def test_on_chatgpt_the_person_can_go_to_claude(home: Path, fake: FakeApi, openai: FakeOpenAi, on_plan: ChatGpt, claude_code: FakeClaude) -> None:
     async def run() -> None:
         async with at_the_app(home) as person:

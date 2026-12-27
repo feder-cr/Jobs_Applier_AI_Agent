@@ -24,11 +24,16 @@ plan = json.loads((here / "plan.json").read_text())
 args = sys.argv[1:]
 given = sys.stdin.read() if args[:1] == ["-p"] else ""
 run = {"args": args, "cwd": os.getcwd(), "files": sorted(os.listdir(os.getcwd())), "stdin": given, "pid": os.getpid(),
-       "env": sorted(name for name in os.environ if name.startswith("ANTHROPIC_")), "home": os.environ.get("HOME", "")}
+       "env": sorted(name for name in os.environ if name.startswith(("ANTHROPIC_", "CLAUDE_CODE_USE_"))), "home": os.environ.get("HOME", "")}
 with open(here / "runs.jsonl", "a") as out:
     out.write(json.dumps(run) + "\n")
+if args == ["--version"]:
+    print(f"{plan['version']} (Claude Code)")
+    sys.exit(0)
+if args[:2] == ["--setting-sources", ""]:
+    args = args[2:]
 if args[:2] == ["auth", "status"]:
-    print(json.dumps({"loggedIn": plan["signedIn"], "authMethod": "claude.ai" if plan["signedIn"] else "none", "email": "jane@example.com"}))
+    print(json.dumps({"loggedIn": plan["signedIn"], "authMethod": plan["authMethod"] if plan["signedIn"] else "none", "email": "jane@example.com"}))
     sys.exit(0 if plan["signedIn"] else 1)
 if args[:2] == ["auth", "login"]:
     plan["signedIn"] = plan["signsIn"]
@@ -39,6 +44,11 @@ if plan["lines"] is not None:
     lines = plan["lines"]
 elif not plan["signedIn"]:
     lines = [{"type": "result", "subtype": "success", "is_error": True, "result": "Not logged in · Please run /login"}]
+elif plan["expired"]:
+    # As the real Claude Code 2.1.357 says it when its sign-in ended and could not be renewed.
+    said = "Failed to authenticate: OAuth session expired and could not be refreshed"
+    lines = [{"type": "assistant", "error": "authentication_failed", "message": {"content": [{"type": "text", "text": said}]}},
+             {"type": "result", "subtype": "success", "is_error": True, "api_error_status": None, "result": said}]
 else:
     data = json.loads(given)
     if "jobs" in data:
@@ -47,7 +57,8 @@ else:
         answer = plan["answer"]
     lines = [{"type": "system", "subtype": "init"}, {"type": "result", "subtype": "success", "is_error": False, "result": "", "structured_output": answer}]
 for line in lines:
-    print(line if isinstance(line, str) else json.dumps(line), flush=True)
+    # {cwd} stands for the folder it runs in, which a test cannot know before.
+    print((line if isinstance(line, str) else json.dumps(line)).replace("{cwd}", os.getcwd()), flush=True)
 sys.exit(plan["exit"])
 '''
 
@@ -61,7 +72,9 @@ class FakeClaude:
         program = folder / "claude"
         program.write_text(f"#!{sys.executable}\n{SCRIPT}", encoding="utf-8")
         program.chmod(program.stat().st_mode | stat.S_IXUSR)
-        self.plan: dict[str, Any] = {"signedIn": True, "signsIn": True, "sleep": 0, "lines": None, "exit": 0, "answer": {}}
+        self.plan: dict[str, Any] = {
+            "signedIn": True, "signsIn": True, "authMethod": "claude.ai", "version": "2.1.357", "expired": False, "sleep": 0, "lines": None, "exit": 0, "answer": {},
+        }  # fmt: skip
         self.save()
 
     def save(self) -> None:

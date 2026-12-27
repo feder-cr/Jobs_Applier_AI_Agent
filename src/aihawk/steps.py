@@ -53,7 +53,7 @@ CLAUDE_MISSING_HINT = (
 )
 CLAUDE_SIGN_IN = "Sign in to Claude Code"
 CLAUDE_SIGN_IN_HINT = (
-    "Claude Code on this computer is not signed in. Enter runs Claude's own sign-in in this window: sign in with your Claude account "
+    "Claude Code on this computer is not signed in with a Claude plan. Enter runs Claude's own sign-in in this window: sign in with your Claude account "
     "there. AIHawk reads none of it.\n"
     "Or run claude auth login in another window, then press Enter here.\n\n"
     "Enter signs in · Esc goes back"
@@ -67,6 +67,9 @@ USING_CLAUDE_HINT = (
     "Enter: Got it · Ctrl+O opens Manage usage"
 )
 CLAUDE_BODY = "Claude Code on this computer reads the jobs of each page you open, signed in as you. AIHawk charges nothing for it."
+# What is said when the person stops using Claude for the scores. Claude Code's own sign-in stays.
+CLAUDE_STOPPED = "AIHawk no longer uses Claude here, and the jobs are not scored. Claude Code stays signed in: claude auth logout signs it out."
+CLAUDE_STOPPED_CHATGPT = "AIHawk no longer uses Claude here. Your ChatGPT plan scores the jobs now: press e, then Scores, to change that."
 # The state that says the person was asked for a PDF and told why.
 PDF_ASKED = "pdf_asked"
 
@@ -365,6 +368,10 @@ class Steps(App[None]):
                     session.telemetry.step("claude_later")
                     return False
                 continue
+            if state == "old":
+                self.say(claude.TOO_OLD)
+                session.telemetry.step("claude_later")
+                return False
             if not await self.push_screen_wait(Confirm(CLAUDE_SIGN_IN, CLAUDE_SIGN_IN_HINT)):
                 session.telemetry.step("claude_later")
                 return False
@@ -417,12 +424,16 @@ class Steps(App[None]):
     async def change_claude(self) -> bool:
         """What the person can change of the Claude plan that gives the scores. Whether another plan gives them now."""
         session = self.session
-        choices = [("usage", "Manage usage"), ("chatgpt", "Use ChatGPT instead")]
+        choices = [("usage", "Manage usage"), ("chatgpt", "Use ChatGPT instead"), ("stop", "Stop using Claude")]
         choice = await self.push_screen_wait(Choice("Using Claude plan", CLAUDE_BODY, choices, "↑ ↓ choose · Enter picks · Esc goes back"))
         if choice == "usage":
             session.claude.forget()
             if not open_link(claude.USAGE_URL):
                 self.say(claude.USAGE_URL)
+        elif choice == "stop":
+            session.config.forget_plan()
+            self.say(CLAUDE_STOPPED_CHATGPT if session.chatgpt.signed_in() else CLAUDE_STOPPED)
+            return True
         elif choice == "chatgpt":
             if session.chatgpt.signed_in():
                 session.config.choose_plan("chatgpt")

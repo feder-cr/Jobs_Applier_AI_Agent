@@ -21,7 +21,7 @@ from aihawk import plan as plans
 from aihawk import tasks
 from aihawk.api import ApiError
 from aihawk.chatgpt import ChatGpt
-from aihawk.claude import MISSING
+from aihawk.claude import MISSING, TOO_OLD
 from aihawk.config import Config
 from aihawk.linked import CLAUDE_STAYS, NOT_OFFERED, RUNS_ALREADY, UNLINKED, Stopped, forget, run
 from aihawk.locks import locked
@@ -381,6 +381,42 @@ def test_a_claude_code_signed_out_in_the_middle_ends_the_link_in_words(with_clau
     assert stopped.value.signed_out and fake.results == {"t1": {"problem": "signed_out"}} and fake.greeted[-1] == "signed_out"
 
 
+def test_a_claude_sign_in_that_ended_ends_the_link_in_words(with_claude: Computer, fake: FakeApi, claude_code: FakeClaude) -> None:
+    with_claude(lambda: fake.greeted)
+    claude_code.set(expired=True)
+    fake.tasks = [task(1), task(2)]
+    with pytest.raises(Stopped, match="sign in to Claude again") as stopped:
+        with_claude(lambda: False)
+    assert stopped.value.signed_out and fake.results == {"t1": {"problem": "signed_out"}} and fake.greeted[-1] == "signed_out"
+
+
+def test_past_the_plans_limit_claude_is_left_alone_and_not_paid_for(with_claude: Computer, fake: FakeApi, claude_code: FakeClaude) -> None:
+    overage = {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": 4102444800, "isUsingOverage": True}}
+    answer = {"scores": [{"listingId": "lst_1", "value": 3, "reason": "Maybe."}]}
+    claude_code.set(lines=[overage, {"type": "result", "subtype": "success", "is_error": False, "result": "", "structured_output": answer}])
+    fake.tasks = [task(1), task(2)]
+    with_claude(lambda: len(fake.results) == 2)
+    assert fake.results == {"t1": {"output": answer}, "t2": {"problem": "limit"}} and fake.greeted == ["ready", "limit"]
+    assert len(claude_code.tasks()) == 1
+
+
+def test_a_claude_code_too_old_is_told_before_anything_else(with_claude: Computer, fake: FakeApi, claude_code: FakeClaude) -> None:
+    claude_code.set(version="2.1.200")
+    with pytest.raises(Stopped) as stopped:
+        with_claude(lambda: False)
+    assert stopped.value.message == TOO_OLD and not fake.calls
+
+
+def test_a_claude_code_that_ends_without_a_word_ends_the_link_and_takes_no_more_work(with_claude: Computer, fake: FakeApi, claude_code: FakeClaude) -> None:
+    with_claude(lambda: fake.greeted)
+    claude_code.set(lines=[], exit=1)
+    fake.tasks = [task(1), task(2)]
+    with pytest.raises(Stopped) as stopped:
+        with_claude(lambda: False)
+    assert fake.results == {"t1": {"problem": "failed"}} and fake.greeted[-1] == "signed_out" and TOO_OLD in "\n".join(with_claude.said)
+    assert stopped.value.message == TOO_OLD
+
+
 def test_a_website_that_does_not_take_work_from_claude_says_so_in_its_words(with_claude: Computer, fake: FakeApi, claude_code: FakeClaude) -> None:
     fake.offered = {"chatgpt"}
     with pytest.raises(Stopped) as stopped:
@@ -401,3 +437,5 @@ def test_signing_out_with_claude_forgets_the_link_and_leaves_claudes_own_sign_in
     asyncio.run(forget(with_claude.config, with_claude.said.append))
     assert not with_claude.config.link_key() and claude_code.signed_in() and not openai.revoked
     assert CLAUDE_STAYS in with_claude.said and "Signed out of ChatGPT" not in "\n".join(with_claude.said)
+    # The app no longer scores with Claude either.
+    assert with_claude.config.chosen_plan() == ""

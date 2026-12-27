@@ -2,7 +2,7 @@ import { expect, setSystemTime, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { aiTaskInput } from "@/contract/schema";
-import { appsIn, nameOf, offeredWords, placeOf, scoreTasks, toScore } from "./ai-work";
+import { appsIn, bothPlansWork, nameOf, offeredWords, placeOf, scoreTasks, toScore } from "./ai-work";
 import { FakePerson } from "./fake/person";
 
 const job = (listingId: string, rest = {}) => ({ listingId, score: null, application: null, ...rest });
@@ -46,6 +46,32 @@ test("the plans go by their own names, in plain words", () => {
   expect(offeredWords({ chatgpt: true, claude: true })).toBe("ChatGPT or Claude");
   expect(offeredWords({ chatgpt: false, claude: true })).toBe("Claude");
   expect(offeredWords({ chatgpt: false, claude: false })).toBe("");
+});
+
+test("the computer linked last is said to decide only when a computer on each plan could do the work", () => {
+  const on = { chatgpt: true, claude: true };
+  const computer = (plan: "chatgpt" | "claude", rest = {}) => ({
+    computerId: plan,
+    name: plan,
+    online: true,
+    lastSeenAt: "",
+    plan,
+    state: "ready" as const,
+    ...rest,
+  });
+  expect(bothPlansWork({ computers: [computer("claude"), computer("chatgpt")], offered: on })).toBe(true);
+  expect(bothPlansWork({ computers: [computer("chatgpt")], offered: on })).toBe(false);
+  // The one linked last is closed, at its limit, signed out, or its plan is switched off.
+  for (const claude of [
+    computer("claude", { online: false }),
+    computer("claude", { state: "limit" }),
+    computer("claude", { state: "signed_out" }),
+  ]) {
+    expect(bothPlansWork({ computers: [claude, computer("chatgpt")], offered: on })).toBe(false);
+  }
+  expect(
+    bothPlansWork({ computers: [computer("claude"), computer("chatgpt")], offered: { chatgpt: true, claude: false } }),
+  ).toBe(false);
 });
 
 // The host ends a request after `maxDuration`, and the work of an AI goes on after the answer of the page that asked.

@@ -45,7 +45,7 @@ export const shown = ({ id, input, state, message }: Row): AiTask => ({ taskId: 
 export async function readStatus(person: Person): Promise<AiStatus> {
   const offered = offeredPlans();
   const computers = await listComputers(person);
-  // The one seen last, of those that can take work now.
+  // The one linked last, of those that can take work now.
   const working = computers.find(({ online, state, plan }) => online && state === "ready" && offered[plan]);
   return { active: working ? providerOf(working.plan) : null, computers, offered };
 }
@@ -55,7 +55,7 @@ export async function startTask(person: Person, asked: AiTaskInput): Promise<AiT
   if (!active) {
     const message =
       linkOffered() && computers.length > 0
-        ? "Your computer cannot take this right now. Run aihawk link there and look at what it says."
+        ? "Your computer cannot take this right now. Your AI says why."
         : "Connect your AI first.";
     throw new ApiError(409, "no_ai", message);
   }
@@ -68,7 +68,11 @@ export async function startTask(person: Person, asked: AiTaskInput): Promise<AiT
       [person.id, JSON.stringify(input)],
     );
     const same = rows.find((one) => one.same);
-    if (same) return same;
+    if (same) {
+      // Asked of another plan, and nobody has it in hand: it goes to the plan in use now. One in hand ends by itself.
+      await on.query("UPDATE ai_tasks SET provider = $2 WHERE id = $1 AND state = 'waiting'", [same.id, active]);
+      return same;
+    }
     if (rows.length >= MOST_WAITING) {
       throw new ApiError(429, "too_many_tasks", "Your AI has a lot to do already. Try again when some of it is done.");
     }
@@ -172,7 +176,7 @@ async function giveUp(personId: string | null): Promise<void> {
   );
   await db().query(
     `UPDATE ai_tasks SET state = 'failed',
-       message = 'Your computer did not answer. Run aihawk link there, then try again.'
+       message = 'Your computer did not answer. Connect it again under Your AI, then try again.'
      WHERE state IN ('waiting', 'working') AND due_at < now() - interval '2 minutes'
        AND ($1::uuid IS NULL OR person_id = $1)
        AND NOT EXISTS (

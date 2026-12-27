@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connectLinks } from "@/ai-tasks/links";
 import type { AiPlan, AiStatus } from "@/contract/schema";
-import { appsIn, nameOf, PLAN_NAMES } from "@/site/ai-work";
+import { appsIn, bothPlansWork, nameOf, PLAN_NAMES } from "@/site/ai-work";
 import { linkCommands } from "@/site/connect";
 import { requirePerson } from "@/site/session";
 import { buttonClass } from "@/ui/button";
@@ -71,6 +71,7 @@ export default async function AiPage() {
           {working && (
             <p className="mt-5 text-muted text-sm">
               Using {PLAN_NAMES[working.plan]} plan.{" "}
+              {bothPlansWork(status) && "With both plans connected, the computer you linked last does the work. "}
               <a href={USAGE[working.plan]} target="_blank" rel="noopener noreferrer" className="link text-ink">
                 Manage usage
               </a>

@@ -85,6 +85,9 @@ class Config:
         self.workspace.mkdir(parents=True, exist_ok=True)
         self.plan_file.write_text(plan, encoding="utf-8")
 
+    def forget_plan(self) -> None:
+        self.plan_file.unlink(missing_ok=True)
+
     def link_key(self) -> str:
         """The key of this computer to the website's work, made when the person linked it. It opens nothing else."""
         return _kept(self.link_file)

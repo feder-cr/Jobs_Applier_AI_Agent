@@ -1,6 +1,6 @@
 """`aihawk link`: the website's AI work, done on this computer with the person's own ChatGPT plan or Claude plan. This computer asks for
-the work and sends back answers. Nothing connects to it, and the website learns nothing of the sign-in to ChatGPT or to Claude. What
-goes back and forth is in docs/link-protocol.md."""
+the work and sends back answers. Nothing connects to it, and the website never gets the sign-in to ChatGPT or to Claude. What goes
+back and forth is in docs/link-protocol.md."""
 
 from __future__ import annotations
 
@@ -35,9 +35,9 @@ RUNS_ALREADY = "The link already runs on this computer. Stop that one first."
 NOT_OFFERED = "The website does not offer this yet. The app can score jobs with your {name} plan already: open AIHawk, then Settings, Scores."
 UNLINKED = "This computer is not linked to the website any more. To link it again, run: aihawk link"
 SIGN_IN = "Sign in to ChatGPT in your browser, and allow AIHawk to use your plan:"
-CLAUDE_SIGN_IN = "Claude Code on this computer is not signed in. Sign in now, in Claude's own way, with your Claude account?"
+CLAUDE_SIGN_IN = "Claude Code on this computer is not signed in with a Claude plan. Sign in now, in Claude's own way, with your Claude account?"
 CLAUDE_ASKS = "Claude Code asks for your Claude account now. AIHawk sees none of it."
-CLAUDE_STAYS = "Claude Code stays signed in on this computer. To sign it out: claude auth logout"
+CLAUDE_STAYS = "AIHawk no longer uses Claude here. Claude Code stays signed in on this computer. To sign it out: claude auth logout"
 READY = "Ready. Leave this window open. Ctrl+C stops it."
 
 Say = Callable[[str], None]
@@ -72,7 +72,7 @@ async def run(config: Config, say: Say, show: Say, sure: Callable[[str], bool], 
 
 
 async def forget(config: Config, say: Say) -> None:
-    """Signs out of ChatGPT, and forgets the link. Claude Code's sign-in is the person's own, and stays."""
+    """Signs out of ChatGPT, stops using Claude, and forgets the link. Claude Code's sign-in is the person's own, and stays."""
     linked = config.link_key()
     config.link_file.unlink(missing_ok=True)
     account = ChatGpt(config)
@@ -81,6 +81,7 @@ async def forget(config: Config, say: Say) -> None:
         say("Signed out of ChatGPT on this computer." if heard else f"Signed out of ChatGPT here, but ChatGPT did not hear of it. Remove AIHawk there too: {USAGE_URL}")
     if config.chosen_plan() == "claude":
         say(CLAUDE_STAYS)
+    config.forget_plan()
     if linked:
         say(f"This computer forgot its link to the website. Unlink it there too: {site_url()}")
 
@@ -100,9 +101,9 @@ class Link:
     async def run(self) -> None:
         worker = self.worker
         try:
-            if isinstance(worker, Claude) and await worker.check() == "missing":
+            if isinstance(worker, Claude) and (state := await worker.check()) in ("missing", "old"):
                 # Said before the website is asked for anything.
-                raise Stopped(claude.MISSING)
+                raise Stopped(claude.why_missing() if state == "missing" else claude.TOO_OLD)
             if not self.config.link_key():
                 await self._pair()
             await self._tell()
@@ -218,7 +219,10 @@ class Link:
         self.say(f"{time.strftime('%H:%M')} {words}")
         if trouble and trouble.kind in ("signed_out", "not_allowed"):
             await self._tell("signed_out")
-            raise Stopped(self.worker.again if trouble.kind == "signed_out" else self.worker.another, signed_out=True)
+            # A ChatGPT account that cannot use its plan can be another one; a Claude Code that is too old, or a plan that ended, says
+            # what to do in its own words.
+            why = self.worker.again if trouble.kind == "signed_out" else trouble.message if self.worker.plan == "claude" else self.worker.another
+            raise Stopped(why, signed_out=True)
 
     async def _steady(self, call: Callable[[], Awaitable[Answer]]) -> Answer:
         """A call to the website, made again for as long as it does not answer or asks to wait. In between it is left alone: a
