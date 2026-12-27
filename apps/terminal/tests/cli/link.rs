@@ -186,10 +186,19 @@ fn linked(tasks: usize) -> Computer {
     computer
 }
 
+/// Until so many tasks are done and the link asks for more, which it does once it has said what it did.
+#[track_caller]
+fn wait_for(computer: &Computer, results: usize) {
+    wait_until("the work is done", || {
+        let site = computer.site.state();
+        site.results.len() == results && site.calls.last().is_some_and(|call| call.path == "/link/next")
+    });
+}
+
 /// Links until so many tasks are done, and stops it then as a person does.
 fn work(computer: &Computer, results: usize) -> Ended {
     let link = computer.start(&["link", "claude"]);
-    wait_until("the work is done", || computer.site.state().results.len() == results);
+    wait_for(computer, results);
     stop(link, Signal::INT)
 }
 
@@ -256,7 +265,7 @@ fn a_computer_is_linked_with_a_code_and_then_works() {
     // The next time it is Claude again, without being told, and without a code.
     computer.site.state().tasks = [task(2)].into();
     let link = computer.start(&["link"]);
-    wait_until("the work is done", || computer.site.state().results.len() == 2);
+    wait_for(&computer, 2);
     assert!(stop(link, Signal::INT).err.starts_with(&format!("{USING}{READY}")));
     assert_eq!(computer.site.called("POST", "/link/start").len(), 1);
 }
@@ -508,7 +517,7 @@ fn claude_code_is_locked_down_and_gets_the_data_on_its_input_alone() {
     let mut environment: Vec<(&str, &str)> = not_passed.iter().map(|name| (*name, "of-someone")).collect();
     environment.push(("ANTHROPIC_MODEL", "the-persons-own-choice"));
     let link = computer.start_with(&["link", "claude"], &environment);
-    wait_until("the work is done", || computer.site.state().results.len() == 1);
+    wait_for(&computer, 1);
     stop(link, Signal::INT);
 
     let run = claude.runs().pop().unwrap();
@@ -911,7 +920,7 @@ fn signed_out_of_claude_code_it_offers_claudes_own_sign_in() {
     terminal.types("\n");
     terminal.sees("You're using your Claude plan. Manage usage: https://claude.ai/settings/usage\n\nReady.");
     assert!(claude.was_run_with("auth login --claudeai"));
-    wait_until("the work is done", || computer.site.state().results.len() == 1);
+    wait_for(&computer, 1);
     terminal.sees(" Scored 1 job.\n");
     terminal.types(CTRL_C);
     let ended = terminal.ends();
@@ -923,7 +932,7 @@ fn a_claude_code_named_from_here_is_found_by_a_task_which_runs_elsewhere() {
     let computer = linked(1);
     let _claude = ClaudeCode::of(&computer);
     let link = computer.start_with(&["link", "claude"], &[("PATH", "bin")]);
-    wait_until("the work is done", || computer.site.state().results.len() == 1);
+    wait_for(&computer, 1);
     assert_eq!(lines(&stop(link, Signal::INT)), ["Scored 1 job."]);
 }
 
