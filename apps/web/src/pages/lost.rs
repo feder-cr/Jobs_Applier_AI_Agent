@@ -1,11 +1,11 @@
-//! Where there is no page, and where one did not open.
+//! Where there is no page, where one did not open, and where one is on its way.
 use crate::answer::{Head, status};
 use crate::frame::Person;
 use crate::route::Route;
 #[cfg(feature = "server")]
 use dioxus::fullstack::FullstackContext;
 use dioxus::prelude::*;
-use ui::{Alone, Button, ButtonLink, Does, Empty, Look, Size};
+use ui::{Alone, Button, ButtonLink, Does, Empty, Look, PaneBones, Size};
 
 const TITLE: &str = "There is no page here";
 const WHY: &str = "The address may be mistyped, or what was here is gone.";
@@ -43,11 +43,25 @@ pub fn NotFound(path: Vec<String>) -> Element {
     }
 }
 
-/// Around every page: one that could not be made says so in its place, and what stands around it stays.
+/// Around every page: one that could not be made says so in its place, and so does one that takes a while. What stands
+/// around it stays.
 #[component]
 pub fn Whole() -> Element {
     rsx! {
-        ErrorBoundary { handle_error: |error: ErrorContext| rsx! { Broken { error } }, Outlet::<Route> {} }
+        ErrorBoundary { handle_error: |error: ErrorContext| rsx! { Broken { error } },
+            SuspenseBoundary { fallback: |_| rsx! { Coming {} }, Outlet::<Route> {} }
+        }
+    }
+}
+
+/// Gray lines, after a moment. A list or a form that knows what it looks like while it loads shows that instead.
+#[component]
+fn Coming() -> Element {
+    rsx! {
+        main { class: "one", id: "page", "aria-busy": "true",
+            p { class: "sr", role: "status", "Opening the page" }
+            PaneBones {}
+        }
     }
 }
 

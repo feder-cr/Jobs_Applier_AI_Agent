@@ -19,8 +19,9 @@ pub fn check() -> Result<()> {
     run(cargo("test").arg("--workspace"))
 }
 
-/// What the program for the browser may take on the way there, compressed as it is sent. Someone on a phone waits for it.
-const MOST: u64 = 700_000;
+/// What the program for the browser may take on the way there with its styles, compressed as it is sent. Someone on a phone
+/// waits for it. Past this it is time to send each page's code with the page: the feature `split` of the site.
+const MOST: u64 = 480_000;
 
 pub fn size() -> Result<()> {
     let built = build::browser()?;
