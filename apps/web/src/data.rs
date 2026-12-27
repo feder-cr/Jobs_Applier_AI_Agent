@@ -1,8 +1,9 @@
 //! What a page asks of the server, by name. The browser calls these over HTTP, and the server as it draws a page calls
 //! them in place. Their addresses stay and their types only ever grow, because an app on a phone is older than the site.
 pub mod ai;
+pub mod person;
 
-use contract::{ApiError, SignInId, SignInStarted};
+use contract::{ApiError, Details, SignInId, SignInStarted};
 use dioxus::fullstack::AsStatusCode;
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -75,6 +76,12 @@ pub struct Me {
     pub left: Option<u32>,
 }
 
+/// None while they have not said it.
+pub fn full_name(details: &Details) -> Option<String> {
+    let name = format!("{} {}", details.first_name, details.last_name);
+    Some(name.trim().to_owned()).filter(|name| !name.is_empty())
+}
+
 /// None for someone who is signed out.
 #[get("/data/me")]
 pub async fn me() -> Result<Option<Me>, Refusal> {
@@ -88,16 +95,10 @@ pub async fn me() -> Result<Option<Me>, Refusal> {
         };
         let (listed, account, profile) = tokio::join!(me.applications(newest), me.account(), me.profile());
         let number = |number: i64| u32::try_from(number).unwrap_or(0);
-        let name = profile.map(|profile| {
-            let details = profile.details;
-            format!("{} {}", details.first_name, details.last_name)
-                .trim()
-                .to_owned()
-        });
         Ok(Some(Me {
-            name: name
+            name: profile
                 .ok()
-                .filter(|name| !name.is_empty())
+                .and_then(|profile| full_name(&profile.details))
                 .unwrap_or_else(|| me.email().to_owned()),
             waiting: listed.map_or(0, |listed| number(listed.counts.waiting)),
             left: account.ok().map(|account| number(account.applications_left.total)),

@@ -2,6 +2,7 @@
 pub mod ai;
 mod files;
 mod lost;
+mod person;
 mod sign_in;
 #[cfg(feature = "server")]
 mod still;
@@ -20,4 +21,10 @@ use dioxus::prelude::*;
 
 split! {
     SignIn = "sign_in" sign_in::SignIn, sign_in_page(next: Option<Said>), SIGN_IN;
+    Setup = "setup" person::Setup, setup_page(step: Option<Said>), SETUP;
+    Profile = "profile" person::Profile, profile_page(), PROFILE;
+    Packs = "packs" person::Packs, packs_page(), PACKS;
+    PackDone = "pack_done" person::PackDone, pack_done_page(purchase: Option<Said>, status: Option<Said>), PACK_DONE;
+    Account = "account" person::Account, account_page(), ACCOUNT;
+    You = "you" person::You, you_page(), YOU;
 }

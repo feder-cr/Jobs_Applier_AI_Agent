@@ -18,22 +18,16 @@ macro_rules! unwritten {
 unwritten! {
     Consent { query: Query }
     LinkComputer { query: Query }
-    Setup { step: Option<Said> }
     Jobs { query: Query }
     Applications {}
     AllApplications { status: Option<Said>, cursor: Option<Said> }
     Application { id: String }
     Review { id: String }
     Inbox { message: Option<Said>, cursor: Option<Said> }
-    Profile {}
     Resume {}
     ResumeForJob { listing: String }
-    Packs {}
-    PackDone { purchase: Option<Said>, status: Option<Said> }
     YourAi {}
     Connect {}
-    Account {}
-    You {}
 }
 
 #[component]
