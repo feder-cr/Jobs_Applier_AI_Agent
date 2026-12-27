@@ -14,12 +14,10 @@ mod still;
 #[cfg(not(feature = "server"))]
 #[path = "still/elsewhere.rs"]
 mod still;
-mod unwritten;
 
 pub use applications::Beside;
 pub use lost::{NotFound, Whole};
 pub use still::{Privacy, Start, Terms};
-pub use unwritten::*;
 
 use crate::address::{Query, Said};
 use crate::split::split;
