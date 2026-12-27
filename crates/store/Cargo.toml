@@ -9,9 +9,33 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# For the tests of the crates above: databases of their own, and the lines of the log.
+testing = []
+
 [dependencies]
+aes-gcm.workspace = true
+base64.workspace = true
+chrono.workspace = true
 contract.workspace = true
+futures-util.workspace = true
+hkdf.workspace = true
+hmac.workspace = true
+http.workspace = true
+rand.workspace = true
+regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 sqlx.workspace = true
-tokio.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "time"] }
+tokio-util.workspace = true
+url.workspace = true
+uuid.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+store = { path = ".", features = ["testing"] }
+tokio = { workspace = true, features = ["macros", "test-util"] }
