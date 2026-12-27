@@ -96,6 +96,8 @@ impl ServiceError {
         /// A longer wait is not asked of anyone who looks at a page.
         const LONGEST: Duration = Duration::from_millis(1500);
         const USUAL: Duration = Duration::from_millis(500);
+        /// Whoever asks for more than this is not asked again a second later.
+        const TOO_LONG: Duration = Duration::from_secs(60);
         match self {
             Self::NoAnswer => safe.then_some(USUAL),
             Self::Refused(refusal) => {
@@ -106,7 +108,8 @@ impl ServiceError {
                     500 | 502 | 504 => safe,
                     _ => false,
                 };
-                again.then(|| refusal.retry_after.unwrap_or(USUAL).min(LONGEST))
+                let wait = refusal.retry_after.unwrap_or(USUAL);
+                (again && wait <= TOO_LONG).then(|| wait.min(LONGEST))
             }
             Self::Unreadable | Self::NotAsked => None,
         }
@@ -197,6 +200,22 @@ mod tests {
         assert!(reads(refused(502, "bad_gateway")).is_some());
         assert_eq!(reads(ServiceError::Unreadable), None);
         assert_eq!(reads(refused(404, "job_not_found")), None);
+    }
+
+    #[test]
+    fn nobody_waits_longer_than_a_page_can() {
+        let after = |seconds| {
+            let refusal = Refusal {
+                status: 429,
+                retry_after: Some(Duration::from_secs(seconds)),
+                ..Refusal::default()
+            };
+            ServiceError::Refused(refusal).wait_before_another_try(false)
+        };
+        let millis = Duration::from_millis;
+        assert_eq!([after(0), after(1), after(60)], [millis(0), millis(1000), millis(1500)].map(Some));
+        assert_eq!(after(61), None);
+        assert_eq!(ServiceError::NoAnswer.wait_before_another_try(true), Some(millis(500)));
     }
 
     #[test]
