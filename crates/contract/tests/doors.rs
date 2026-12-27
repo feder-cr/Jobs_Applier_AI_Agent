@@ -29,6 +29,15 @@ fn a_field_of_another_kind_is_named_with_the_refusal_of_a_request() {
 }
 
 #[test]
+fn a_field_that_is_missing_is_named_where_it_should_stand() {
+    let named = |misfit: Misfit| misfit.fields.into_keys().next().unwrap();
+    let code = json!({ "signInId": "x", "code": "12345678", "device": "Laptop" });
+    assert_eq!(named(read::<SignInVerifyInput>(code).unwrap_err()), "acceptTerms");
+    let answers = json!({ "answers": [{ "questionId": "q_1" }] });
+    assert_eq!(named(read::<AnswersInput>(answers).unwrap_err()), "answers.0.value");
+}
+
+#[test]
 fn a_whole_number_is_one_however_a_program_writes_it() {
     let search: JobSearch = read(json!({ "limit": 10.0, "payFrom": 8e4 })).unwrap();
     assert_eq!((search.limit, search.pay_from), (Some(10), Some(80_000)));

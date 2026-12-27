@@ -17,8 +17,15 @@ pub struct Misfit {
 /// limits that are passed are all named at once.
 pub fn read<T: DeserializeOwned + Validate<Context = ()>>(mut input: Value) -> Result<T, Misfit> {
     whole_numbers(&mut input);
-    let read: T = serde_path_to_error::deserialize(input).map_err(|error| Misfit {
-        fields: [(path(&error.path().to_string()), error.inner().to_string())].into(),
+    let read: T = serde_path_to_error::deserialize(input).map_err(|error| {
+        let (mut at, words) = (error.path().to_string(), error.inner().to_string());
+        // Its place is where it is missing, and its name is only in the words.
+        if let Some(missing) = words.strip_prefix("missing field `") {
+            at = format!("{at}.{}", missing.trim_end_matches('`'));
+        }
+        Misfit {
+            fields: [(path(&at), words)].into(),
+        }
     })?;
     match read.validate() {
         Ok(()) => Ok(read),
