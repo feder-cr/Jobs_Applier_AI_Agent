@@ -5,14 +5,8 @@
 </picture>
 <h3 align="center">An AI job application bot: automated job search, then it fills in the applications to the jobs that match your resume. You read each one and press send.</h3>
 
-<a href="https://aihawk.app"><img alt="AIHawk. The hawk does the forms. You press send. Every job is free to browse. So are your first 25 applications." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-banner-light.png" width="760"></a>
-
-<a href="https://tsenta.com"><img alt="Tsenta, the API behind AIHawk's jobs and applications (sponsored)" src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/sponsor-tsenta.webp" width="560"></a>
-
-Sponsored by <a href="https://tsenta.com">Tsenta, the AI agent that applies to jobs for you</a>. Its <a href="https://tsenta.com/developers">job application API</a> finds the jobs and sends the applications.
-
-<a href="https://decodo.com/deals/residential-offer?utm_medium=affiliate&utm_source=Federico+Elia&promoter_id=15854270&fpr=7859773"><img alt="Decodo residential proxies, free trial (sponsored)" src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/decodo-residential-proxies-trial.png" width="560"></a><br>
-<sub>Sponsored</sub>
+<a href="https://tsenta.com"><img alt="Tsenta, the API behind AIHawk's jobs and applications (sponsored)" src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/sponsor-tsenta.webp" width="300"></a> <a href="https://decodo.com/deals/residential-offer?utm_medium=affiliate&utm_source=Federico+Elia&promoter_id=15854270&fpr=7859773"><img alt="Decodo residential proxies, free trial (sponsored)" src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/decodo-residential-proxies-trial.png" width="300"></a><br>
+<sub>Sponsored by <a href="https://tsenta.com">Tsenta, the AI agent that applies to jobs for you</a>, whose <a href="https://tsenta.com/developers">job application API</a> finds the jobs and sends the applications, and by <a href="https://decodo.com/deals/residential-offer?utm_medium=affiliate&utm_source=Federico+Elia&promoter_id=15854270&fpr=7859773">Decodo</a>.</sub>
 
 <sub>FEATURED IN</sub><br>
 <a href="https://www.businessinsider.com/aihawk-applies-jobs-for-you-linkedin-risks-inaccuracies-mistakes-2024-11"><b>Business Insider</b></a> ·
