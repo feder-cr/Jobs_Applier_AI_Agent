@@ -312,11 +312,14 @@ mod tests {
         // The last letter has always counted as two, as it does in a browser.
         let mut highlights = vec!["a".repeat(1000); 29];
         highlights.push("a".repeat(998) + "𝔸");
-        let mut long = ResumeDocument::default();
-        long.work = vec![Work {
+        let work = vec![Work {
             highlights,
             ..Work::default()
         }];
+        let mut long = ResumeDocument {
+            work,
+            ..ResumeDocument::default()
+        };
         assert_eq!(refuse_too_long(&long), Ok(()));
         long.basics.name = "a".into();
         assert_eq!(refuse_too_long(&long).unwrap_err().code, "resume_too_long");
