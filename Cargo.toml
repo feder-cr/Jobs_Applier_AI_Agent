@@ -94,6 +94,7 @@ hayro-interpret = "=0.10.0"
 hayro-syntax = "=0.10.0"
 hayro-cmap = "0.1.2"
 rustix = { version = "1", features = ["process"] }
+miniz_oxide = "0.9.1"
 
 # The terminal
 clap = { version = "4.6.10", features = ["derive"] }

@@ -1,0 +1,395 @@
+//! The files in `tests/pdf` are of invented people: drawn by the first version of the four templates, as other people's
+//! templates look, printed by a browser and written by LibreOffice.
+
+use contract::{ResumeDocument, School, Skill, Spoken, WebProfile, Work};
+use resume::read::{ReadResume, read_lines, read_resume, read_text};
+use resume::samples::{buyer, engineer, nurse};
+use std::time::{Duration, Instant};
+
+fn file(name: &str) -> Vec<u8> {
+    std::fs::read(format!("{}/tests/pdf/{name}.pdf", env!("CARGO_MANIFEST_DIR"))).unwrap()
+}
+
+fn document(name: &str) -> ResumeDocument {
+    read_resume(file(name)).unwrap().document
+}
+
+fn of_lines(lines: &[&str]) -> ReadResume {
+    read_lines(lines.iter().map(|line| (*line).to_owned()))
+}
+
+fn some(text: &str) -> Option<String> {
+    Some(text.to_owned())
+}
+
+fn skill(name: &str, keywords: &[&str]) -> Skill {
+    Skill {
+        name: name.to_owned(),
+        keywords: keywords.iter().map(|word| (*word).to_owned()).collect(),
+    }
+}
+
+fn spoken(language: &str, fluency: &str) -> Spoken {
+    Spoken {
+        language: language.to_owned(),
+        fluency: some(fluency),
+    }
+}
+
+fn profile(network: &str, url: &str) -> WebProfile {
+    WebProfile {
+        network: network.to_owned(),
+        url: url.to_owned(),
+    }
+}
+
+/// The first three jobs of the engineer, which the files that look like other people's hold too.
+fn jobs() -> Vec<Work> {
+    engineer().work.into_iter().take(3).collect()
+}
+
+/// Each job's title, employer, and dates.
+fn heads(document: &ResumeDocument) -> Vec<[&str; 4]> {
+    let mut heads = Vec::new();
+    for Work {
+        position,
+        name,
+        start_date,
+        end_date,
+        ..
+    } in &document.work
+    {
+        let [start, end] = [start_date, end_date].map(|date| date.as_deref().unwrap_or("now"));
+        heads.push([position, name, start, end]);
+    }
+    heads
+}
+
+#[test]
+fn every_field_of_the_four_templates_is_found_again() {
+    let files = [
+        ("engineer-classic", engineer()),
+        ("engineer-compact", engineer()),
+        ("engineer-modern", engineer()),
+        ("engineer-timeline", engineer()),
+        ("nurse-classic", nurse()),
+        ("buyer-timeline", buyer()),
+    ];
+    // An address is printed without its scheme.
+    let plain = |document: &ResumeDocument| {
+        let short = |text: String| {
+            text.trim_start_matches("https://")
+                .trim_start_matches("www.")
+                .to_owned()
+        };
+        resume::texts(document)
+            .into_iter()
+            .map(|(path, text)| (path, short(text)))
+            .collect::<Vec<_>>()
+    };
+    for (name, person) in files {
+        assert_eq!(plain(&document(name)), plain(&person), "{name}");
+    }
+}
+
+#[test]
+fn employer_and_place_over_title_and_dates_and_the_points_in_long_lines() {
+    let document = document("american");
+    assert_eq!(document.work, jobs());
+    assert_eq!(document.basics.name, "Zofia Wojcik");
+    assert_eq!(document.basics.email, some("zofia@example.com"));
+    assert_eq!(document.basics.phone, some("212-555-0143"));
+    let profiles = [
+        profile("LinkedIn", "https://linkedin.com/in/example-zofia"),
+        profile("GitHub", "https://github.com/example-zofia"),
+    ];
+    assert_eq!(document.basics.profiles, profiles);
+    let school = School {
+        institution: "Example University".into(),
+        study_type: some("Bachelor of Science"),
+        area: some("Computer Science"),
+        start_date: some("2008-08"),
+        end_date: some("2012-05"),
+        score: some("3.8"),
+    };
+    assert_eq!(document.education, [school]);
+    let skills = [
+        skill(
+            "Languages",
+            &["Java", "Python", "C/C++", "SQL (Postgres)", "JavaScript"],
+        ),
+        skill("Developer Tools", &["Git", "Docker", "Google Cloud Platform"]),
+    ];
+    assert_eq!(document.skills, skills);
+}
+
+#[test]
+fn a_sidebar_is_read_apart_from_the_column_beside_it() {
+    let document = document("sidebar");
+    assert_eq!(document.work, jobs());
+    assert_eq!(document.basics.name, "Zofia Wojcik");
+    assert_eq!(document.basics.label, some("Senior Backend Engineer"));
+    assert_eq!(document.basics.email, some("zofia@example.com"));
+    assert_eq!(document.basics.phone, some("+44 20 7946 0958"));
+    assert_eq!(
+        resume::place(&document.basics.location, resume::Language::En),
+        "London, UK"
+    );
+    assert_eq!(document.education[0].institution, "Example University of Krakow");
+    assert_eq!(document.education[0].study_type, some("MSc"));
+    assert_eq!(document.skills, [skill("", &["Go", "PostgreSQL", "Kafka"])]);
+    assert_eq!(
+        document.languages,
+        [spoken("English", "Fluent"), spoken("Polish", "Native")]
+    );
+}
+
+#[test]
+fn what_a_browser_and_an_office_program_print_is_read() {
+    for (name, person) in [("browser", nurse()), ("office", engineer())] {
+        let document = document(name);
+        assert_eq!(document.work, person.work, "{name}");
+        assert_eq!(document.basics.name, person.basics.name);
+        assert_eq!(document.basics.email, person.basics.email);
+        assert_eq!(document.basics.phone, person.basics.phone);
+        // The grade is not on these pages.
+        let schools = person
+            .education
+            .into_iter()
+            .map(|school| School { score: None, ..school });
+        assert_eq!(document.education, schools.collect::<Vec<_>>(), "{name}");
+    }
+    let document = document("browser");
+    assert_eq!(document.basics.location.city, some("Austin"));
+    assert_eq!(document.languages, nurse().languages);
+}
+
+#[test]
+fn hebrew_and_arabic_come_out_as_they_were_written() {
+    let text = read_text(file("right-to-left")).unwrap().text;
+    let lines: Vec<_> = text.lines().collect();
+    assert_eq!(lines[0], "יעל כהן (Yael Cohen)");
+    assert_eq!(lines[2], "מהנדסת תוכנה (בכירה) בחברת Google מאז 2019");
+    assert_eq!(lines[4], "محمد األحمد (مهندس) 2020 – 2024");
+    assert_eq!(lines[5], "Dana Whitlock");
+}
+
+#[test]
+fn linkedins_own_pdf_with_several_titles_at_one_employer() {
+    let document = of_lines(&[
+        "Contact",
+        "jane@example.com",
+        "www.linkedin.com/in/jane-example-",
+        "1a2b3c (LinkedIn)",
+        "Top Skills",
+        "Triage",
+        "Wound Care",
+        "Languages",
+        "Spanish (Professional Working Proficiency)",
+        "Certifications",
+        "Advanced Cardiac Life Support",
+        "Jane Example",
+        "Charge Nurse at Lakeside Example Hospital",
+        "Austin, Texas, United States",
+        "Summary",
+        "I keep a busy floor calm.",
+        "Experience",
+        "Lakeside Example Hospital",
+        "3 years 2 months",
+        "Charge Nurse",
+        "March 2021 - Present (1 year 10 months)",
+        "Austin, Texas, United States",
+        "• Lead a floor of twelve nurses",
+        "through nights and weekends.",
+        "Page 1 of 2",
+        "Staff Nurse",
+        "November 2019 - February 2021 (1 year 4 months)",
+        "Education",
+        "Example State University",
+        "Bachelor of Science - BS, Nursing · (2013 - 2017)",
+    ])
+    .document;
+    assert_eq!(document.basics.name, "Jane Example");
+    assert_eq!(document.basics.label, some("Charge Nurse at Lakeside Example Hospital"));
+    assert_eq!(document.basics.email, some("jane@example.com"));
+    assert_eq!(document.basics.summary, some("I keep a busy floor calm."));
+    let address = "https://www.linkedin.com/in/jane-example-1a2b3c";
+    assert_eq!(document.basics.profiles, [profile("LinkedIn", address)]);
+    let employer = "Lakeside Example Hospital";
+    let expected = [
+        ["Charge Nurse", employer, "2021-03", "now"],
+        ["Staff Nurse", employer, "2019-11", "2021-02"],
+    ];
+    assert_eq!(heads(&document), expected);
+    assert_eq!(
+        document.work[0].highlights,
+        ["Lead a floor of twelve nurses through nights and weekends."]
+    );
+    assert_eq!(document.education[0].institution, "Example State University");
+    assert_eq!(document.education[0].area, some("Nursing"));
+    assert_eq!(document.skills, [skill("", &["Triage", "Wound Care"])]);
+    assert_eq!(
+        document.languages,
+        [spoken("Spanish", "Professional Working Proficiency")]
+    );
+    assert_eq!(document.certificates[0].name, "Advanced Cardiac Life Support");
+}
+
+#[test]
+fn a_link_that_wraps_at_a_hyphen_is_read_whole() {
+    let document = document("wrapped-link");
+    let profiles = [
+        profile("LinkedIn", "https://linkedin.com/in/example-zofia-wojcik"),
+        profile("GitHub", "https://github.com/example-zofia"),
+    ];
+    assert_eq!(document.basics.profiles, profiles);
+    assert_eq!(document.projects[0].name, "Ledger Tools");
+    assert_eq!(document.projects[0].url, some("https://example.com/tools/ledger-fmt"));
+}
+
+#[test]
+fn what_follows_a_link_that_ends_in_a_hyphen_is_not_taken_into_it() {
+    let document = of_lines(&[
+        "Jane Example",
+        "linkedin.com/in/jane-example-",
+        "jane@example.com",
+        "github.com/jane-",
+        "experience",
+        "Nurse, Lakeside Example Hospital",
+        "May 2021 – Present",
+    ])
+    .document;
+    let profiles = [
+        profile("LinkedIn", "https://linkedin.com/in/jane-example-"),
+        profile("GitHub", "https://github.com/jane-"),
+    ];
+    assert_eq!(document.basics.profiles, profiles);
+    assert_eq!(document.basics.email, some("jane@example.com"));
+    assert_eq!(document.work.len(), 1);
+}
+
+#[test]
+fn a_german_resume_with_its_own_headings_and_dates() {
+    let document = of_lines(&[
+        "Lebenslauf",
+        "Name: Jörg Süßmayr",
+        "E-Mail: joerg@example.com",
+        "Telefon: +49 30 23125 014",
+        "Berufserfahrung",
+        "04/2019 – heute | Einkaufsleiter",
+        "Beispiel Feinkost GmbH, Köln",
+        "• Führung eines Teams von sechs Einkäufern",
+        "09/2013 – 03/2019 | Einkäufer",
+        "Musterhof Großhandel AG, Düsseldorf",
+        "Sprachen",
+        "Deutsch (Muttersprache), Englisch (C1)",
+    ])
+    .document;
+    assert_eq!(document.basics.name, "Jörg Süßmayr");
+    assert_eq!(document.basics.email, some("joerg@example.com"));
+    assert_eq!(document.basics.phone, some("+49 30 23125 014"));
+    let expected = [
+        ["Einkaufsleiter", "Beispiel Feinkost GmbH", "2019-04", "now"],
+        ["Einkäufer", "Musterhof Großhandel AG", "2013-09", "2019-03"],
+    ];
+    assert_eq!(heads(&document), expected);
+    assert_eq!(
+        document.languages,
+        [spoken("Deutsch", "Muttersprache"), spoken("Englisch", "C1")]
+    );
+}
+
+#[test]
+fn names_titles_employers_and_schools_are_guesses_and_what_has_a_form_of_its_own_is_not() {
+    let unsure = of_lines(&[
+        "Dana Whitlock",
+        "dana@example.com",
+        "Experience",
+        "Registered Nurse, Lakeside Example Hospital",
+        "May 2021 – Present",
+        "• Triage up to 40 patients a shift.",
+        "Education",
+        "BSc Nursing, Example State University, 2018",
+    ])
+    .unsure;
+    let expected = [
+        "basics.name",
+        "work.0.name",
+        "work.0.position",
+        "education.0.institution",
+        "education.0.studyType",
+        "education.0.area",
+    ];
+    assert_eq!(unsure, expected);
+}
+
+#[test]
+fn what_is_no_resume_is_none_and_nothing_panics() {
+    for bytes in ["", "not a pdf", "%PDF-1.7\n%%EOF"] {
+        assert_eq!(read_resume(bytes.into()), None);
+        assert_eq!(read_text(bytes.into()), None);
+    }
+    assert_eq!(document("two-lines").basics.email, some("jane@example.com"));
+    // Cut off anywhere, it is read or it is not.
+    let whole = file("browser");
+    for part in 1..50 {
+        read_resume(whole[..whole.len() * part / 50].to_vec());
+    }
+    assert_eq!(read_resume(file("blank")), None);
+    assert_eq!(read_text(file("blank")).map(|read| read.text), some(""));
+    assert_eq!(of_lines(&[]).document, ResumeDocument::default());
+}
+
+#[test]
+fn a_languages_list_that_ends_in_a_comma_leaves_no_empty_skill() {
+    let document = of_lines(&["Languages", "Deutsch (Muttersprache),", "Englisch (C1)"]).document;
+    assert_eq!(
+        document.languages,
+        [spoken("Deutsch", "Muttersprache"), spoken("Englisch", "C1")]
+    );
+    assert_eq!(document.skills, []);
+}
+
+#[test]
+fn no_text_is_too_strange_to_fit_the_contract_and_none_takes_long_to_read() {
+    let pieces = [
+        "A",
+        "1 ",
+        "((",
+        "•",
+        " | ",
+        "a@a.",
+        "x.y.",
+        "http://a.a.",
+        "Jan 2020 – ",
+        "Berlin, ",
+        "– ",
+        "GPA 3.",
+    ];
+    let headings = [
+        "Experience",
+        "Education",
+        "Skills",
+        "Projects",
+        "Certifications",
+        "Languages",
+        "Summary",
+    ];
+    for piece in pieces {
+        let long = piece.repeat(1000 / piece.len());
+        let short = piece.repeat(5);
+        let mut lines = vec!["Dana Whitlock"];
+        for heading in headings {
+            lines.extend([heading, &long, "x", &long]);
+            lines.extend([&*short; 300]);
+        }
+        let start = Instant::now();
+        let document = of_lines(&lines).document;
+        assert!(
+            start.elapsed() < Duration::from_millis(2500),
+            "{piece}: {:?}",
+            start.elapsed()
+        );
+        contract::read::<ResumeDocument>(serde_json::to_value(document).unwrap()).unwrap();
+    }
+}

@@ -30,3 +30,12 @@ url.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 rustix = { workspace = true, optional = true }
+
+[dev-dependencies]
+miniz_oxide.workspace = true
+
+# With a `main` of its own, because the program that reads a file is the one that asked.
+[[test]]
+name = "guard"
+harness = false
+required-features = ["read"]

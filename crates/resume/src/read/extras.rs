@@ -21,20 +21,21 @@ patterns! {
     NAME_AND_MORE = r"^(.+?)(?:\s+[|–—-]\s+|:\s+)(.+)$";
 }
 
-/// The items of a list on one line. A comma inside brackets is none of its separators.
-pub(super) fn items(line: &str) -> impl Iterator<Item = &str> {
-    let separates = |at: usize, one: char| {
-        let rest = &line[at + one.len_utf8()..];
-        let in_brackets = rest.find(['(', ')']).is_some_and(|next| rest[next..].starts_with(')'));
-        matches!(one, ',' | ';' | '•' | '|' | '·') && !in_brackets
-    };
-    let ends = line
-        .char_indices()
-        .filter(move |(at, one)| separates(*at, *one))
-        .map(|(at, one)| (at, at + one.len_utf8()));
-    let mut from = 0;
-    ends.chain([(line.len(), line.len())])
-        .map(move |(end, next)| line[std::mem::replace(&mut from, next)..end].trim())
+/// The items of a list on one line. What stands before a closing bracket is one item: "SQL (Postgres, MySQL)".
+pub(super) fn items(line: &str) -> Vec<&str> {
+    let mut items = Vec::new();
+    let (mut from, mut at) = (0, 0);
+    for chunk in line.split_inclusive(['(', ')']) {
+        if !chunk.ends_with(')') {
+            for (end, separator) in chunk.match_indices([',', ';', '•', '|', '·']) {
+                items.push(line[from..at + end].trim());
+                from = at + end + separator.len();
+            }
+        }
+        at += chunk.len();
+    }
+    items.push(line[from..].trim());
+    items
 }
 
 /// Lines without their marks; one that starts in lower case goes on from the line before.

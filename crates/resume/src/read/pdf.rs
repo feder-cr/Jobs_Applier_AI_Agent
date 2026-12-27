@@ -13,6 +13,7 @@ use kurbo::{Affine, BezPath, Point, Rect, Vec2};
 use serde::{Deserialize, Serialize};
 use unicode_bidi::{BidiClass, BidiInfo, Level, bidi_class};
 use unicode_normalization::UnicodeNormalization;
+use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
 use url::Url;
 
 /// No resume has more.
@@ -125,6 +126,14 @@ impl Pen {
         // A space counts for the room it leaves: some files close it up again, and it stands in the middle of a word.
         if text.chars().all(char::is_whitespace) {
             self.spaced = true;
+            return;
+        }
+        // An accent stands on the letter before it, whatever room its font gives it.
+        let is_accent = |one: char| one.general_category() == GeneralCategory::NonspacingMark;
+        if text.chars().all(is_accent)
+            && let Some(last) = self.items.last_mut()
+        {
+            last.text += text;
             return;
         }
         let width = along.hypot();

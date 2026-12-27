@@ -3853,6 +3853,7 @@ dependencies = [
  "hayro-interpret",
  "hayro-syntax",
  "kurbo",
+ "miniz_oxide 0.9.1",
  "regex",
  "rustix",
  "serde",
