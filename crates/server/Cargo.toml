@@ -37,7 +37,7 @@ sqlx.workspace = true
 standardwebhooks.workspace = true
 store.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["macros", "sync", "time"] }
+tokio = { workspace = true, features = ["macros", "net", "sync", "time"] }
 tsenta.workspace = true
 unicode-normalization.workspace = true
 url.workspace = true
@@ -46,4 +46,4 @@ webpki-root-certs.workspace = true
 
 [dev-dependencies]
 server = { path = ".", features = ["testing"] }
-tokio = { workspace = true, features = ["test-util"] }
+tokio = { workspace = true, features = ["io-util", "process", "test-util"] }
