@@ -10,8 +10,9 @@ use store::seal::hash_secret;
 use url::Url;
 use url::form_urlencoded::Serializer;
 
+use super::tokens::Tokens;
 use super::*;
-use crate::Error;
+use crate::Server;
 use crate::people::Person;
 use crate::testing::{SignedIn, TestServer};
 

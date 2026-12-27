@@ -1,43 +1,21 @@
-//! AI apps that a person lets in, over OAuth and MCP.
+//! AI apps that a person lets in: how that goes (`oauth`), and what they can do then (`mcp`).
 
-mod authorize;
-mod clients;
-mod document;
-mod metadata;
-mod tokens;
-mod words;
+mod door;
+mod mcp;
+mod oauth;
 
-use crate::{Error, Result, Server};
+pub use door::{ADDRESSES, LONGEST_MESSAGE, answer};
+pub use oauth::{
+    Asked, Client, LONGEST_REQUEST, Request, is_this_computer, let_in, read_request, sweep_agents, turn_away,
+};
 
-pub use authorize::{Asked, LONGEST_REQUEST, Request, let_in, read_request, turn_away};
-pub use clients::{Client, is_this_computer, register};
-pub use metadata::{authorization_server, protected_resource};
-pub use tokens::{Tokens, exchange, find_agent, sweep_agents};
-
-/// The longest message to `/mcp`, in bytes.
-pub const LONGEST_MESSAGE: usize = 512 * 1024;
-
-/// Why an app does not get what it asked for. Its code is one of those in RFC 6749 and 7591, and its words are for the
-/// app and not for the person.
-#[derive(Debug, thiserror::Error)]
-pub enum OAuthError {
-    #[error("{message}")]
-    Refused { code: &'static str, message: String },
-    #[error(transparent)]
-    Other(#[from] Error),
+/// The beginning of a text, `most` long as JavaScript counts it, and never half a letter.
+fn first(text: &str, most: usize) -> &str {
+    let mut left = most;
+    let end = text.char_indices().find(|(_, one)| {
+        let fits = one.len_utf16() <= left;
+        left = left.saturating_sub(one.len_utf16());
+        !fits
+    });
+    end.map_or(text, |(at, _)| &text[..at])
 }
-
-impl OAuthError {
-    fn refused(code: &'static str, message: impl Into<String>) -> Self {
-        let message = message.into();
-        Self::Refused { code, message }
-    }
-}
-
-/// The answer to a request at `/mcp`, whoever sent it.
-pub async fn answer(_: &Server, _: http::Request<Vec<u8>>) -> Result<http::Response<Vec<u8>>> {
-    todo!()
-}
-
-#[cfg(test)]
-mod tests;

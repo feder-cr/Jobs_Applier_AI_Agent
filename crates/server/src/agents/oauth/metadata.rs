@@ -6,22 +6,22 @@ use url::Url;
 use crate::Server;
 
 /// The one thing an app can be let in for. What that covers is what the tools at `/mcp` do.
-pub(super) const SCOPE: &str = "jobs:prepare";
+pub const SCOPE: &str = "jobs:prepare";
 
 /// Compared letter by letter by the apps, so it is the same here, in the metadata and in every answer.
-pub(super) fn issuer(server: &Server) -> String {
+pub fn issuer(server: &Server) -> String {
     server.settings.site_url.origin().ascii_serialization()
 }
 
-pub(super) fn mcp_url(server: &Server) -> String {
+pub fn mcp_url(server: &Server) -> String {
     format!("{}/mcp", issuer(server))
 }
 
-pub(super) fn is_ours(server: &Server, resource: &str) -> bool {
+pub fn is_ours(server: &Server, resource: &str) -> bool {
     Url::parse(resource).is_ok_and(|resource| resource.as_str() == mcp_url(server))
 }
 
-pub(super) fn resource_metadata_url(server: &Server) -> String {
+pub fn resource_metadata_url(server: &Server) -> String {
     format!("{}/.well-known/oauth-protected-resource/mcp", issuer(server))
 }
 

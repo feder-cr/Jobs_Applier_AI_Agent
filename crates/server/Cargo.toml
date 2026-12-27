@@ -30,6 +30,7 @@ reqwest.workspace = true
 resume = { workspace = true, features = ["read"] }
 rules.workspace = true
 rustls.workspace = true
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

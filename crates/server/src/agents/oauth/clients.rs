@@ -15,7 +15,7 @@ use url::{Position, Url};
 
 use super::OAuthError;
 use super::document::{NotRead, document_url, public_only, read_document};
-use super::words::first;
+use crate::agents::first;
 use crate::{Result, Server};
 
 /// "<name> (MCP)" has to fit the name of a device.
