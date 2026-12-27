@@ -107,6 +107,8 @@ async function connected(someone: SignedInPerson, app = new App()): Promise<{ cl
   await first.transport.finishAuth(await allow(app, someone));
   const { client, transport } = clientFor(app);
   await client.connect(transport);
+  // A client that knows the tools holds every answer against what the tool said it would be.
+  await client.listTools();
   return { client, app };
 }
 

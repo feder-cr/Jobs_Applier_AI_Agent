@@ -41,9 +41,7 @@ export default function PrivacyPage() {
             ],
           ]}
         />
-        <p>
-          One cookie keeps you signed in. Another remembers dark mode, if you switch it on. There are no others.
-        </p>
+        <p>One cookie keeps you signed in. Another remembers dark mode, if you switch it on. There are no others.</p>
       </Says>
       <Says title="Who gets what">
         <Lines

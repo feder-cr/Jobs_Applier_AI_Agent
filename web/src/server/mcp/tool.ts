@@ -1,7 +1,7 @@
 // How a tool answers: a sentence for the agent and the data in fields. Refusals say what happened and what to do.
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import type { z } from "zod";
+import { z } from "zod";
 import { ApiError } from "../../contract/errors";
 import { logFailure } from "../log";
 
@@ -22,12 +22,16 @@ export function addTool<Input extends z.ZodRawShape, Output extends z.ZodRawShap
   name: string,
   { title, description, effect, input, output, run }: Tool<Input, Output>,
 ): void {
+  const said = z.object(output);
   const answer = async (given: unknown): Promise<CallToolResult> => {
     try {
-      const { says, data } = await run(given as z.output<z.ZodObject<Input>>);
+      const found = await run(given as z.output<z.ZodObject<Input>>);
+      const { says } = found;
+      // Only what the tool says it gives: an app that knows the tools refuses an answer with anything more in it.
+      const data = said.parse(found.data);
       // Some apps give their model only the text of a result, so the data is there a second time, as the protocol advises.
       const content = [says, JSON.stringify(data)].map((text) => ({ type: "text" as const, text }));
-      return { content, structuredContent: data as Record<string, unknown> };
+      return { content, structuredContent: data };
     } catch (error) {
       return { isError: true, content: [{ type: "text", text: inWords(name, error) }] };
     }
