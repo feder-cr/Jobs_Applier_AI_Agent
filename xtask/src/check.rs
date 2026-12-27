@@ -24,7 +24,7 @@ pub fn check() -> Result<()> {
 const MOST: u64 = 480_000;
 
 pub fn size() -> Result<()> {
-    let built = build::browser()?;
+    let built = build::release()?;
     let mut sent = 0;
     for file in fs::read_dir(built.public.join("assets"))? {
         let file = file?;

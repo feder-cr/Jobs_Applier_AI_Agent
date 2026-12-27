@@ -20,37 +20,29 @@ pub fn dev() -> Result<()> {
     serve.current_dir(site()).args(["serve", "--web", "--port", "3012"]);
     serve.args(["@client", "--web", "--no-default-features", "--features", "web dev"]);
     serve.args(["@server", "--server", "--features", "invented dev"]);
+    for_this_computer(&mut serve);
     run(&mut serve)
 }
 
-const BROWSER: [&str; 4] = ["--web", "--no-default-features", "--features", "web"];
+/// The `dx` that is fetched for Linux would build the server for its own C library.
+fn for_this_computer(dx: &mut Command) {
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        dx.args(["--target", TARGET]);
+    }
+}
 
 /// As people get it: the program, and beside it the files that a browser fetches.
 pub fn release() -> Result<Built> {
-    build(|dx| {
-        dx.args(["--web", "@client"]).args(BROWSER);
-        dx.args(["@server", "--server", "--profile", "server-release"]);
-        // The `dx` that is fetched for Linux would build for its own C library.
-        if cfg!(target_os = "linux") {
-            dx.args(["--target", TARGET]);
-        }
-    })
-}
-
-/// The browser's part alone.
-pub fn browser() -> Result<Built> {
-    build(|dx| _ = dx.args(["--fullstack", "false"]).args(BROWSER))
-}
-
-fn build(what: impl FnOnce(&mut Command)) -> Result<Built> {
     // What an earlier build left there would be sent along.
     for old in found()? {
         fs::remove_dir_all(old.join("public"))?;
     }
     let mut dx = Command::new(dx()?);
     dx.current_dir(site())
-        .args(["build", "--release", "--debug-symbols", "false"]);
-    what(&mut dx);
+        .args(["build", "--release", "--debug-symbols", "false", "--web"]);
+    dx.args(["@client", "--web", "--no-default-features", "--features", "web"]);
+    dx.args(["@server", "--server", "--profile", "server-release"]);
+    for_this_computer(&mut dx);
     run(&mut dx)?;
     match found()?.as_slice() {
         [one] => {

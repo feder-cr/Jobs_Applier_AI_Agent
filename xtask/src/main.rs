@@ -14,7 +14,7 @@ const HELP: &str = "\
 cargo xtask dev       the site on http://localhost:3012, built again when a file changes.
                       AIHAWK_FAKE=1 in front of it: with invented people and jobs, and nothing to set up
 cargo xtask check     what has to hold before a change goes in: format, lints, tests
-cargo xtask size      builds the browser's part, and fails when someone would have to download too much
+cargo xtask size      builds the site, and fails when a browser would have to download too much
 cargo xtask migrate   brings the database at DATABASE_URL up to date
 cargo xtask build     builds the site for a server of your own: the program, and its files beside it
 cargo xtask vercel    builds the site for Vercel, into apps/web/.vercel/output";
