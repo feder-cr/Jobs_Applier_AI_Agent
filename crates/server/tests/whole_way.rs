@@ -7,7 +7,7 @@
 //! ```
 #![cfg(feature = "testing")]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 
@@ -21,8 +21,8 @@ use resume::samples::engineer;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use server::service::twin::{Asked, Call, Mishap, TwinService, invented_form};
-use server::service::{FailureReason, ReviewDecision, SubmissionProof};
+use server::service::twin::{Asked, Call, Mishap, TwinService, invented_form, refusal};
+use server::service::{ApplicationStatus, FailureReason, ReviewDecision, Service, SubmissionProof};
 use server::testing::{Company, Request, TestServer, invented_resume, over_http};
 use server::{Server, every_minute, money};
 use standardwebhooks::Webhook;
@@ -726,4 +726,189 @@ async fn the_same_in_both_at_the_same_moment_counts_once() {
     left += 1;
     assert_eq!(both.see_the_same(&key).await.0, left);
     assert_eq!(service.made(Call::Review).len(), decisions + 1);
+}
+
+/// The same numbers each time, so that what fails once fails again.
+struct Dice(u64);
+
+impl Dice {
+    fn below(&mut self, sides: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        usize::try_from(self.0 >> 33).unwrap() % sides
+    }
+
+    fn one_of<T: Clone>(&mut self, all: &[T]) -> T {
+        all[self.below(all.len())].clone()
+    }
+}
+
+const LISTINGS: [&str; 5] = ["job_austin", "job_berlin", "job_remote", "job_data", "job_old"];
+
+/// Anything a person, the schedule, an employer and a bad line can do, three things at a time, by either version. At the
+/// end every application is accounted for.
+#[tokio::test]
+#[ignore = "needs Bun and the folder of the other version in WEB"]
+async fn whatever_happens_every_application_is_accounted_for() {
+    let both = Both::new().await;
+    // Every other person has this version alone.
+    for seed in 7..=8 {
+        let mut dice = Dice(seed * 7919 + 1);
+        let alone = seed % 2 == 0;
+        let versions = if alone { [Here, Here] } else { [Here, There] };
+        let mut decided = HashSet::new();
+        let email = format!("jane.{seed}@example.com");
+        let (key, service) = both.ready(&email).await;
+        let person: PersonId = sqlx::query_scalar("SELECT id FROM people WHERE email = $1")
+            .bind(&email)
+            .fetch_one(&both.test.server.db)
+            .await
+            .unwrap();
+        let mut calls: Vec<Value> = Vec::new();
+        for _ in 0..14 {
+            both.test.run("DELETE FROM rate_limits").await;
+            service.forgive();
+            if dice.below(8) == 0 {
+                service.close(dice.one_of(&LISTINGS));
+            }
+            let ids: Vec<(String, String)> = sqlx::query_as(
+                "SELECT id::text, sent_id FROM applications WHERE person_id = $1 AND sent_id IS NOT NULL",
+            )
+            .bind(person)
+            .fetch_all(&both.test.server.db)
+            .await
+            .unwrap();
+            let mut all: Vec<(Version, &str, Value)> = Vec::new();
+            for _ in 0..3 {
+                let version = dice.one_of(&versions);
+                let one = (!ids.is_empty()).then(|| dice.one_of(&ids));
+                match (dice.below(9), one) {
+                    (0 | 1, _) => {
+                        let many = 1 + dice.below(3);
+                        let mut jobs: Vec<_> = (0..many).map(|_| dice.one_of(&LISTINGS)).collect();
+                        jobs.dedup();
+                        let mut call = apply_to(&jobs);
+                        if dice.below(3) == 0 {
+                            let url = format!("https://jobs.example.com/{}", dice.one_of(&LISTINGS));
+                            call[0]["jobs"][0] = json!({ "jobUrl": url });
+                        }
+                        calls.push(call.clone());
+                        all.push((version, "apply", call));
+                    }
+                    (2, _) if !calls.is_empty() => all.push((version, "apply", dice.one_of(&calls))),
+                    (3, Some((id, sent_id))) => {
+                        // The employer goes on with it in one way or another.
+                        let Ok(now) = Service::application(&*service, &sent_id).await else {
+                            continue;
+                        };
+                        match now.status {
+                            ApplicationStatus::Submitting if dice.below(2) == 0 => {
+                                service.submit(&sent_id, SubmissionProof::None);
+                            }
+                            ApplicationStatus::Submitting if dice.below(2) == 0 => {
+                                service.fail(&sent_id, FailureReason::SubmissionFailed, true);
+                            }
+                            ApplicationStatus::Submitted | ApplicationStatus::Failed => {}
+                            _ => drop(service.ask_review(&sent_id, invented_form())),
+                        }
+                        all.push((version, "application", json!([id])));
+                    }
+                    (4..=6, Some((id, _))) => {
+                        let Ok(review) = both.ask(version, &key, "review", json!([id])).await else {
+                            continue;
+                        };
+                        let edits = json!([{ "fieldId": "weekends", "value": "1" }]);
+                        let yes = json!([id, { "reviewId": review["reviewId"], "edits": edits }]);
+                        let no = json!([id, review["reviewId"]]);
+                        let form = review["reviewId"].as_str().unwrap().to_owned();
+                        decided.insert((form.clone(), "approve"));
+                        all.push((version, "approve", yes));
+                        if dice.below(2) == 0 {
+                            decided.insert((form, "reject"));
+                            all.push((dice.one_of(&versions), "reject", no));
+                        }
+                    }
+                    _ => {
+                        both.all_due().await;
+                        all.push((version, "minute", json!([])));
+                    }
+                }
+            }
+            for call in [Call::Apply, Call::Application, Call::Review, Call::Answer, Call::Job] {
+                for _ in 0..dice.below(3) {
+                    let mishap = match dice.below(6) {
+                        0 => Mishap::LostBefore,
+                        1 | 2 => Mishap::LostAfter,
+                        // The version before gives back what it sent when this comes right after an answer that was lost.
+                        4 if call != Call::Job && (alone || call != Call::Apply) => {
+                            Mishap::Refused(refusal(402, "credit_required"))
+                        }
+                        5 => Mishap::Refused(refusal(503, "service_unavailable")),
+                        _ => continue,
+                    };
+                    service.next(call, [mishap]);
+                }
+            }
+            let asked = all
+                .into_iter()
+                .map(|(version, call, input)| both.ask(version, &key, call, input));
+            join_all(asked).await;
+            if dice.below(3) == 0 {
+                both.test
+                    .run("UPDATE review_decisions SET created_at = now() - interval '3 minutes'")
+                    .await;
+            }
+        }
+        // Nothing goes wrong any more, and minutes pass.
+        service.forgive();
+        both.test
+            .run("UPDATE review_decisions SET created_at = now() - interval '3 minutes'")
+            .await;
+        for version in [Here, versions[1], Here] {
+            both.all_due().await;
+            both.ask(version, &key, "minute", json!([])).await.unwrap();
+        }
+        let rows: Vec<(String, Option<String>, Option<String>, bool)> =
+            sqlx::query_as("SELECT state, status, sent_id, counted FROM applications WHERE person_id = $1")
+                .bind(person)
+                .fetch_all(&both.test.server.db)
+                .await
+                .unwrap();
+        let spent: i32 = sqlx::query_scalar("SELECT spent FROM people WHERE id = $1")
+            .bind(person)
+            .fetch_one(&both.test.server.db)
+            .await
+            .unwrap();
+        let counted = rows.iter().filter(|row| row.3).count();
+        assert_eq!(usize::try_from(spent).unwrap(), counted, "{rows:#?}");
+        let standing = service.standing();
+        let mut ours = Vec::new();
+        for (state, status, sent_id, counted) in &rows {
+            assert_ne!(state, "accepting", "{rows:#?}");
+            let Some(sent_id) = sent_id else {
+                assert!(!counted, "{rows:#?}");
+                continue;
+            };
+            let there = Service::application(&*service, sent_id).await.unwrap();
+            assert_eq!(status.as_deref(), Some(there.status.as_str()), "{rows:#?}");
+            assert_eq!(*counted, there.status != ApplicationStatus::Failed, "{rows:#?}");
+            if *counted {
+                ours.push(sent_id.clone());
+            }
+        }
+        ours.sort_unstable();
+        assert_eq!(ours, standing, "{rows:#?}");
+        // Nothing was decided that the person did not decide.
+        for asked in service.made(Call::Review) {
+            let Asked::Review(_, asked) = asked else {
+                panic!("{asked:?}")
+            };
+            let approve = asked.decision == ReviewDecision::Approve;
+            let decision = if approve { "approve" } else { "reject" };
+            assert!(decided.contains(&(asked.review_id, decision)));
+            assert_eq!(asked.edits.is_some(), approve);
+        }
+        both.see_the_same(&key).await;
+    }
 }

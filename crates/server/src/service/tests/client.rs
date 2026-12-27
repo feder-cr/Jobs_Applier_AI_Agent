@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use axum::response::{IntoResponse, Json, Response};
@@ -251,4 +252,28 @@ async fn only_a_call_that_is_safe_to_repeat_is_made_again_when_nobody_knows_what
         let ours = ids.idempotency_key.to_string();
         assert!(keys.iter().filter(|key| **key == ours).count() == applied, "{keys:?}");
     }
+}
+
+/// The first one may have been taken, and then nothing is given back.
+#[tokio::test]
+async fn trouble_with_our_account_the_second_time_does_not_say_that_the_first_was_not_taken() {
+    let first = Arc::new(AtomicBool::new(true));
+    let there = There::new(move |_| {
+        let (status, code) = if first.swap(false, Ordering::SeqCst) {
+            (StatusCode::BAD_GATEWAY, "bad_gateway")
+        } else {
+            (StatusCode::PAYMENT_REQUIRED, "credit_required")
+        };
+        std::future::ready((status, [("retry-after", "0")], Json(json!({ "code": code }))).into_response())
+    })
+    .await;
+    let error = there.jane(None).apply(&body("job_austin"), ids()).await.unwrap_err();
+    assert_eq!(there.company.heard().len(), 2);
+    assert_eq!((error.outcome(), error.is_our_trouble()), (Outcome::Unknown, false));
+    let log = heard();
+    assert!(
+        log.iter()
+            .any(|line| line["event"] == "OUR_ACCOUNT_WAS_REFUSED" && line["code"] == "credit_required"),
+        "{log:?}"
+    );
 }

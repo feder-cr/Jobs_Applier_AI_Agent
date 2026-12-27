@@ -92,22 +92,30 @@ async fn ask<T: 'static, H: 'static>(
     call: impl Fn() -> Call<T, H> + Send,
 ) -> Answered<T> {
     let timeout = within.unwrap_or(PATIENCE);
-    let mut answer = call().timeout(timeout).await.map_err(ServiceError::from);
-    if let Err(error) = &answer
-        && within.is_none()
-        && repeat != Repeat::Never
-        && let Some(wait) = error.wait_before_another_try(repeat == Repeat::Safe)
-    {
-        tokio::time::sleep(wait).await;
-        answer = call().timeout(timeout).await.map_err(ServiceError::from);
-    }
-    if let Err(error) = &answer
-        && error.is_our_trouble()
-    {
-        // It is wrong for everyone, so it is in the log whoever met it and whatever they hear.
+    let first = match call().timeout(timeout).await.map_err(ServiceError::from) {
+        Err(error) => error,
+        answer => return answer,
+    };
+    tell_of_our_trouble(name, &first);
+    let wait = first.wait_before_another_try(repeat == Repeat::Safe);
+    let Some(wait) = wait.filter(|_| within.is_none() && repeat != Repeat::Never) else {
+        return Err(first);
+    };
+    tokio::time::sleep(wait).await;
+    let second = call().timeout(timeout).await.map_err(ServiceError::from);
+    second.map_err(|second| {
+        tell_of_our_trouble(name, &second);
+        // The first may have been taken all the same: that our account is refused now says nothing of it.
+        let nobody_knows = first.outcome() == Outcome::Unknown && second.is_our_trouble();
+        if nobody_knows { first } else { second }
+    })
+}
+
+/// It is wrong for everyone, so it is in the log whoever met it and whatever they hear.
+fn tell_of_our_trouble(name: &'static str, error: &ServiceError) {
+    if error.is_our_trouble() {
         log_failure("OUR_ACCOUNT_WAS_REFUSED", error, json!({ "call": name }));
     }
-    answer
 }
 
 struct Member {

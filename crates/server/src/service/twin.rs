@@ -305,6 +305,20 @@ impl TwinService {
         self.lock().line.made(call)
     }
 
+    /// From here on nothing goes wrong any more.
+    pub fn forgive(&self) {
+        self.lock().line.mishaps.clear();
+    }
+
+    /// The applications that were taken and have not failed, by their ids.
+    pub fn standing(&self) -> Vec<String> {
+        let state = self.lock();
+        let stand = state.applications.iter().filter(|(_, sent)| sent.stands());
+        let mut ids: Vec<_> = stand.map(|(id, _)| id.clone()).collect();
+        ids.sort_unstable();
+        ids
+    }
+
     pub fn change_jobs(&self, change: impl FnOnce(&mut Vec<CatalogJobDetail>)) {
         change(&mut self.lock().jobs);
     }
