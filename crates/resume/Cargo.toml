@@ -10,10 +10,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-contract.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-hayro-interpret.workspace = true
-hayro-syntax.workspace = true
-hayro-cmap.workspace = true
+thiserror.workspace = true
 unicode-normalization.workspace = true
+unicode-properties.workspace = true
+url.workspace = true

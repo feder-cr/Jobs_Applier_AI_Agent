@@ -1,0 +1,95 @@
+{
+  "basics": {
+    "name": "Jörg Süßmayr",
+    "label": "Einkaufsleiter",
+    "email": "joerg.suessmayr@example.com",
+    "phone": "+49 30 23125 014",
+    "url": null,
+    "summary": "Einkaufsleiter mit zwölf Jahren Erfahrung in der Lebensmittelindustrie. Verhandlungssicher, zahlenfest und vertraut mit Lieferketten in Europa.",
+    "location": {
+      "city": "Köln",
+      "region": null,
+      "countryCode": "DE"
+    },
+    "profiles": [
+      {
+        "network": "LinkedIn",
+        "url": "https://www.linkedin.com/in/example-joerg"
+      }
+    ]
+  },
+  "work": [
+    {
+      "name": "Beispiel Feinkost GmbH",
+      "position": "Einkaufsleiter",
+      "location": "Köln, Deutschland",
+      "startDate": "2019-04",
+      "endDate": null,
+      "highlights": [
+        "Führung eines Teams von sechs Einkäufern mit einem Volumen von 38 Mio. € im Jahr.",
+        "Senkung der Frachtkosten um 11 % durch gebündelte Lieferungen aus Südtirol und Österreich.",
+        "Einführung von SAP Ariba für 140 Lieferanten."
+      ]
+    },
+    {
+      "name": "Musterhof Großhandel AG",
+      "position": "Einkäufer",
+      "location": "Düsseldorf, Deutschland",
+      "startDate": "2013-09",
+      "endDate": "2019-03",
+      "highlights": [
+        "Verantwortlich für Käse, Öle und Gewürze mit 320 Artikeln.",
+        "Jährliche Preisverhandlungen mit 45 Erzeugern."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "institution": "Hochschule Beispielstadt",
+      "studyType": "Diplom",
+      "area": "Betriebswirtschaft",
+      "startDate": "2009-10",
+      "endDate": "2013-07",
+      "score": "1,8"
+    }
+  ],
+  "skills": [
+    {
+      "name": "Einkauf",
+      "keywords": [
+        "Vertragsrecht",
+        "Lieferantenaudits",
+        "Warengruppen"
+      ]
+    },
+    {
+      "name": "Software",
+      "keywords": [
+        "SAP Ariba",
+        "Excel"
+      ]
+    }
+  ],
+  "projects": [],
+  "certificates": [
+    {
+      "name": "Ausbildereignung",
+      "issuer": "IHK Köln",
+      "date": "2016-11"
+    }
+  ],
+  "languages": [
+    {
+      "language": "Deutsch",
+      "fluency": "Muttersprache"
+    },
+    {
+      "language": "Englisch",
+      "fluency": "C1"
+    },
+    {
+      "language": "Italienisch",
+      "fluency": "B1"
+    }
+  ]
+}

@@ -33,12 +33,14 @@ serde_path_to_error = "0.1"
 schemars = "=1.2.3"
 garde = { version = "=0.23.0", features = ["derive", "pattern"] }
 thiserror = "2"
+async-trait = "0.1.95"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 url = { version = "2", features = ["serde"] }
 regex = "1"
 unicode-normalization = "0.1.26"
 unicode-bidi = "0.3.18"
+unicode-properties = "0.1.5"
 
 # The pages
 dioxus = { version = "=0.8.0-alpha.4", default-features = false, features = ["launch", "macro", "html", "signals", "hooks", "mounted", "document", "asset", "cli-config", "router", "fullstack"] }
