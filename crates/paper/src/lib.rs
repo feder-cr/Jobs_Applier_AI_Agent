@@ -63,8 +63,8 @@ impl Drawing {
     }
 }
 
-/// Takes a letter apart that has one more accent than any letter of its own: a font may draw it in as many pieces, and
-/// each of them needs something in the file to stand for.
+/// Takes a letter with its accents apart where Unicode has no one letter for all of them together. A font may draw it in
+/// as many pieces, and each of them needs something in the file to stand for.
 fn accents_apart(text: &str) -> String {
     let mut apart = String::with_capacity(text.len());
     let mut letters = text.chars().peekable();
