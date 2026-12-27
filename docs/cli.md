@@ -1,14 +1,32 @@
 # Commands
 
-`aihawk` alone opens the app, and `aihawk Jane-Doe.pdf` opens it with that resume. The commands do the same things one at a time, for scripts and for coding agents. They work with the same account as the app and the website.
+AIHawk in a terminal is one program with a command for each step, for you, for scripts and for coding agents. It works with the same account as the website. `aihawk` alone says what there is to type, and opens the website.
 
-To have the `aihawk` command on this computer, install it once with [uv](https://docs.astral.sh/uv/):
+## Install
+
+On Linux and macOS:
 
 ```sh
-uv tool install --python 3.14 "aihawk @ https://github.com/feder-cr/Jobs_Applier_AI_Agent/archive/refs/heads/main.tar.gz"
+curl -LsSf https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/run.sh | sh
 ```
 
-`uv tool upgrade --reinstall aihawk` brings the newest version.
+On Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/run.ps1 | iex
+```
+
+That puts the program in `~/.aihawk/bin` (on Windows, `%USERPROFILE%\.aihawk\bin`) and starts it. Run the same line again for the newest version. To type `aihawk` from anywhere, put that folder on your PATH once, and open a new terminal:
+
+```sh
+echo 'export PATH="$HOME/.aihawk/bin:$PATH"' >> ~/.zshrc     # with bash: ~/.bashrc
+```
+
+```powershell
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";$env:USERPROFILE\.aihawk\bin", "User")
+```
+
+You installed AIHawk with uv? `uv tool upgrade --reinstall aihawk` brings this program, and the `aihawk` command stays where it was. From then on it looks for the newest version by itself at each start.
 
 ## From a resume to an application
 
@@ -85,15 +103,15 @@ An `apply` whose answer got lost can be run again as it was: no job is applied t
 | Command | What it does | With `--json` |
 |---|---|---|
 | `aihawk mail` | The AIHawk address companies write to. You get it with your first application, and it goes into the forms as your email. | `address`, or `null` before the first application |
-| `aihawk inbox` | The mail that came to it. `--limit N`, `--cursor CURSOR`. | `messages`, `nextCursor` |
-| `aihawk inbox ID` | One message. | The message, with `to` and `text` |
+| `aihawk inbox` | The mail that came to it. `--limit N`, `--cursor CURSOR`. | `messages`: a list of [Message](#message); `nextCursor` |
+| `aihawk inbox ID` | One message. | [Message](#message), with `to` and `text` |
 | `aihawk buy` | What the packs cost. | A list of `applications`, `amountCents` |
 | `aihawk buy 250` | Prints the address of the payment page, for a pack of 100, 250 or 1000. `--wait` waits until it is paid. | `purchaseId`, `status`, `applications`, `amountCents`, `takenBack`, `createdAt`, `paidAt`, and `checkoutUrl` when it does not wait |
 | `aihawk connect claude` | Adds AIHawk to Claude Code, for every folder, after showing the command. | |
 | `aihawk connect codex`, `aihawk connect cursor` | Prints what to run, or to open, for Codex or Cursor. | |
 | `aihawk web` | Opens the website. | |
 | `aihawk link` | New. Lets the website use your ChatGPT plan or your Claude plan, through this computer, while it runs: the one used here before, or else ChatGPT. See [below](#your-chatgpt-plan-or-claude-plan). | |
-| `aihawk link chatgpt`, `aihawk link claude` | The same, with that plan. It is the one used here from then on, also for the scores in the app. | |
+| `aihawk link chatgpt`, `aihawk link claude` | The same, with that plan. It is the one used here from then on. | |
 | `aihawk link --sign-out` | Signs out of ChatGPT on this computer, stops using Claude, and forgets its link to the website. Claude Code stays signed in: `claude auth logout` signs it out. | |
 
 ## Your ChatGPT plan or Claude plan
@@ -102,10 +120,10 @@ This is new: tell us when something goes wrong.
 
 Your plan can score jobs, fit your resume to a job, and suggest answers to a company's questions. AIHawk charges nothing for it, and it counts toward your plan's own limits.
 
-- **ChatGPT.** Sign in once, in the app (`e`, then Scores) or with `aihawk link chatgpt`. You do it in your browser, on ChatGPT's own page. The sign-in stays on this computer. AIHawk's servers never get it.
+- **ChatGPT.** Run `aihawk link chatgpt` and sign in, once. You do it in your browser, on ChatGPT's own page. The sign-in stays on this computer. AIHawk's servers never get it.
 - **Claude.** Install [Claude Code](https://code.claude.com/docs/en/setup), version 2.1.259 or newer, and sign in to it with your Claude account, then run `aihawk link claude`. AIHawk runs Claude Code as it is, and never reads, copies or sends its sign-in. If it is not signed in, AIHawk offers to run Claude's own sign-in (`claude auth login`) in the same window. It has to be signed in with a Claude plan: an Anthropic Console key or a company's cloud account (Bedrock, Vertex, Foundry) is not used. On Windows, use Claude Code from its own installer, not from npm. Claude Code tells the model the email address of your Claude account and the folder it runs in, so AIHawk takes those out of each answer.
 
-The app scores the jobs you look at with it. For the website, run `aihawk link` and leave it open. While the website does not offer this, or not for that plan, the command says so and ends. When it does:
+The website asks for the work, and this computer does it. Run `aihawk link` and leave it open:
 
 1. It shows a code. Type it on the website, where you are signed in, and say yes to this computer.
 2. With ChatGPT, it opens ChatGPT in your browser, unless you are signed in already. With Claude, it checks that Claude Code is signed in.
@@ -135,7 +153,11 @@ At your plan's limit it waits a quarter of an hour before it tries again. Only y
 
 ### Profile
 
-`details` (`firstName`, `lastName`, `email`, `phone`, `country`, `postalCode`, `city`, `state`, `linkedin`, `github`, `website`, `workAuthorizations`), `resume`, `search` (`titles`, `places`, `remote`, `exclude`, `postedWithinDays`), `mail` (`address`) and `ready`.
+`details` (`firstName`, `lastName`, `email`, `phone`, `country`, `postalCode`, `city`, `state`, `linkedin`, `github`, `website`, `workAuthorizations`), `resume`, `search`, `mail` (`address`) and `ready`.
+
+`workAuthorizations` says for each `country` whether you are `authorized` to work there and whether you `needsSponsorship`.
+
+`search` has `titles`, `places`, `remote`, `exclude` (words in the title that leave a job out), `postedWithinDays`, `workplace`, `level`, `employment`, `field`, `payFrom` (a year, in `payCurrency`), `company`, `excludeCompany`, `visa` (employers that sponsored one in the United States before) and `noClearance` (without the jobs that ask for a security clearance or US citizenship). An empty list, `0` and `false` ask for nothing.
 
 ### Job
 
@@ -156,7 +178,7 @@ At your plan's limit it waits a quarter of an hour before it tries again. Only y
 }
 ```
 
-`application` is `null` when you have not applied, and `logo` when the web address of the company is not known.
+`application` is `null` when you have not applied, and `logo` when the web address of the company is not known. `aihawk job ID` also has `tailoredResume`: `proposed` or `approved` when there is a resume made for this job, else `null`.
 
 ### Results
 
@@ -186,6 +208,8 @@ One for each job given to `aihawk apply`. When the connection is lost in the mid
 | `sent` | Sent. `confirmed` says whether the company's site showed that it arrived. |
 | `not_confirmed` | It may have arrived: the company's site stopped answering at the last step. It is not sent again. |
 | `failed` | Not sent. `failure` says why. |
+
+`counts` has how many are `waiting` for you, `sending`, `sent` and `failed`.
 
 A question has `questionId`, `label`, `kind` (`text`, `date`, `yes_no`, `choice`, `choices`), `choices` and `context`.
 
@@ -219,4 +243,8 @@ A question has `questionId`, `label`, `kind` (`text`, `date`, `yes_no`, `choice`
 }
 ```
 
-`value` is what the form was filled in with, `edits` are your changes to it, and a field with `needsAnswer` has to be among them. `reviewId` names exactly this version of the form: it is what `--form` takes.
+`value` is what the form was filled in with, `edits` are your changes to it, and a field with `needsAnswer` has to be among them. `reviewId` names exactly this version of the form: it is what `--form` takes. `draft` is an answer your AI proposed: its `value`, and its `basis`, what it is based on.
+
+### Message
+
+`messageId`, `from`, `fromName`, `subject`, `preview`, `receivedAt` and `isCode`, which is `true` for a code to type somewhere. One message also has `to` and `text`.

@@ -31,7 +31,7 @@ codex mcp add aihawk --url https://aihawk.app/mcp
 
 Then say, for example: *Use AIHawk to score my 20 newest unscored jobs from 1 to 5 against my resume, and save the scores.*
 
-This is AIHawk inside your other apps. For an AI that scores, tailors and drafts on the website itself, with your ChatGPT or Claude plan on a computer of yours, see [below](#your-plan-on-the-website-and-in-the-terminal).
+This is AIHawk inside your other apps. For an AI that scores, tailors and drafts on the website itself, with your ChatGPT or Claude plan on a computer of yours, see [below](#your-plan-on-the-website).
 
 ## What an agent can do
 
@@ -62,22 +62,20 @@ There is also a prompt, `job_search`, that walks through all of it.
 - Each app you allowed is listed on the website under Account. Signing it out there ends its access at once.
 - AIHawk never asks for your Claude or ChatGPT password, a login token or a cookie. Do not give it one.
 
-## Your plan on the website and in the terminal
+## Your plan on the website
 
-The website's buttons that score jobs, fit your resume and propose answers run on the ChatGPT or Claude plan you already pay for. The work is done on a computer of yours, by [AIHawk's terminal app](../README.md#install), and AIHawk's servers never get a sign-in to either. AIHawk takes nothing for it, with or without a pack.
+The website's buttons that score jobs, fit your resume and propose answers run on the ChatGPT or Claude plan you already pay for. The work is done on a computer of yours, by [AIHawk's terminal program](../README.md#install), and AIHawk's servers never get a sign-in to either. AIHawk takes nothing for it, with or without a pack.
 
-1. On [Your AI](https://aihawk.app/ai), press Connect ChatGPT or Connect Claude. That copies one line: paste it in a terminal on that computer. It gets the terminal app first if it is not there:
+1. On [Your AI](https://aihawk.app/ai), press Connect ChatGPT or Connect Claude. That copies one line: paste it in a terminal on that computer. It gets the program first if it is not there:
 
    ```sh
    curl -LsSf https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/run.sh | sh -s -- link chatgpt
    ```
 
-   On Windows, in PowerShell: `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/run.ps1))) link chatgpt`. With the app there already: `aihawk link chatgpt`. Write `claude` in place of `chatgpt` for your Claude plan.
+   On Windows, in PowerShell: `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/run.ps1))) link chatgpt`. With the [`aihawk` command](cli.md#install) there already: `aihawk link chatgpt`. Write `claude` in place of `chatgpt` for your Claude plan.
 2. It shows a code. Type it at [aihawk.app/link](https://aihawk.app/link), where you see the computer's name and where it asked from, and say yes.
 3. **ChatGPT:** it opens OpenAI's own Sign in with ChatGPT in your browser, and you allow AIHawk to use your plan. The sign-in is kept in `~/.aihawk/chatgpt.json`, readable by you alone, and goes to OpenAI and to nobody else.
    **Claude:** it uses [Claude Code](https://code.claude.com/docs/en/setup) on that computer, as it is, signed in to your own Claude account by Anthropic's own sign-in. If it is signed out, the link offers to start `claude auth login` for you. AIHawk never reads, copies or sends that sign-in.
 4. Leave it running while you use AI on the website. Ctrl+C stops it. What it uses counts toward your plan's own limits: see them at [chatgpt.com/settings/usage](https://chatgpt.com/settings/usage) or [claude.ai/settings/usage](https://claude.ai/settings/usage).
 
 The website sends the computer the kind of work and its data: a job, or a company's questions, with what your resume and details say. The computer gives the model no tools, so it can only read and answer, and passes the data apart from the instructions. The website checks the answer again before it keeps any of it. What the two say to each other is in [the link protocol](link-protocol.md).
-
-In the terminal app itself, press `e`, then Scores, and choose ChatGPT or Claude: your plan then scores the jobs you look at.

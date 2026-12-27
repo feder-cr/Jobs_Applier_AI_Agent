@@ -6,7 +6,7 @@ The addresses are under `https://aihawk.app/api/v1`. Bodies are JSON. A refusal 
 
 ## What the computer accepts
 
-A **kind** and its **data**, and nothing else. The three kinds, their instructions and the schemas of their answers are in the program's own copy of [`web/src/ai-tasks/tasks.json`](../web/src/ai-tasks/tasks.json). The website never sends a prompt, a command, a path, an address, a model or a tool, and a program must ignore anything it does not know. If the website were broken into, the attacker would get jobs scored, and no shell.
+A **kind** and its **data**, and nothing else. The three kinds, their instructions and the schemas of their answers are in the program's own copy of [`crates/rules/src/tasks.json`](../crates/rules/src/tasks.json). The website never sends a prompt, a command, a path, an address, a model or a tool, and a program must ignore anything it does not know. If the website were broken into, the attacker would get jobs scored, and no shell.
 
 The data contains text that strangers wrote. Give the model no tools, hold it to the schema, and pass the data as the user's message, apart from the instructions.
 

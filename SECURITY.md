@@ -7,7 +7,7 @@ Do not open a public issue or a pull request for a security problem. Report it p
 1. Open the repository's **Security** tab.
 2. Choose **Report a vulnerability**. Direct link: https://github.com/feder-cr/Jobs_Applier_AI_Agent/security/advisories/new
 
-That is the place for everything in this repository: the terminal app, the website and its API, and the MCP server. If what you found is in the service AIHawk applies through, report it here too, and it is passed on.
+That is the place for everything in this repository: the terminal program, the website and its API, and the MCP server. If what you found is in the service AIHawk applies through, report it here too, and it is passed on.
 
 Say what you found, how to reproduce it, and what you think a person could lose. Do not include a real person's CV, e-mail or sign-in, or a working API key. Replace them with invented ones. Try it on your own account or your own copy, never on someone else's.
 
@@ -25,7 +25,7 @@ AIHawk holds a person's resume and details, reads what strangers write, and send
 
 ## Where things are kept
 
-**On the website's server.** The service AIHawk applies through is opened by one key of AIHawk's own, for everyone. It is a setting of the server: it is not in the database, and no person, terminal or agent gets it. A person's details, resumes, forms, answers, scores, AI keys and the list of their messages are encrypted (AES-256-GCM), each for its owner, with a secret that is not in the database. Sign-in keys and tokens are kept as hashes, and so are the eight digits that sign someone in, which work once, for ten minutes and five tries. In plain are email addresses, the AIHawk address too, the names of devices and files, what the person searches for, which jobs they scored, applied to or made a resume for, with the companies and titles, how the applications stand, how many were used and what was bought, the last four characters of an AI key, for ten minutes, roughly where a computer being linked is, and, for up to a day, the network address someone signs in from, to limit tries.
+**On the website's server.** The service AIHawk applies through is opened by one key of AIHawk's own, for everyone. It is a setting of the server: it is not in the database, and no person, terminal or agent gets it. A person's details, resumes, forms, answers, scores and the list of their messages are encrypted (AES-256-GCM), each for its owner, with a secret that is not in the database. Sign-in keys and tokens are kept as hashes, and so are the eight digits that sign someone in, which work once, for ten minutes and five tries. In plain are email addresses, the AIHawk address too, the names of devices and files, what the person searches for, which jobs they scored, applied to or made a resume for, with the companies and titles, how the applications stand, how many were used and what was bought, for ten minutes, roughly where a computer being linked is, and, for up to a day, the network address someone signs in from, to limit tries.
 
 **At the service AIHawk applies through.** The resume, the details and the applications, because it fills in the forms, and what companies write to the person's AIHawk address. The text of a message stays there and is read when it is opened. The [privacy policy](https://aihawk.app/privacy) names the service.
 
@@ -44,4 +44,4 @@ Do not paste a key or a file from the AIHawk folder into an issue or a pull requ
 - **An agent reads what the person lets it read:** the resume, the details, jobs, forms and messages. That goes to the company behind the agent. A posting or a message can try to steer an agent in ways AIHawk cannot see, which is why it cannot send.
 - **An agent that runs commands on the person's computer can run `aihawk` too**, and give the yes that a command asks for. The commands cannot tell who typed it.
 - **The person's own AI is another company's service.** What it is asked about leaves for that company, under the person's own account there.
-- **AIHawk counts how the terminal app is used**, without the person's name, answers or jobs: [what it sends](docs/configuration.md#what-aihawk-tells-its-makers).
+- **The scripts that start the terminal program trust GitHub.** They compare what arrives with the hashes in the same release. `gh attestation verify` says from which commit and by which workflow a program was built.
