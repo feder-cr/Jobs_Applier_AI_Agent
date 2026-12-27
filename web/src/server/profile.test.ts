@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import type { Search } from "../contract/schema";
 import { db } from "./db";
 import { signedInPerson, testServer } from "./testing";
 
@@ -42,6 +43,25 @@ test("changes from two devices at once are both kept", async () => {
   ]);
   const { details, search } = await api.profile();
   expect([details.firstName, details.lastName, search.remote]).toEqual(["Jane", "Doe", true]);
+});
+
+test("remote jobs too, said by the terminal, and the ways of working, ticked on the site, never disagree", async () => {
+  const { api } = await signedInPerson();
+  const after = async (search: Partial<Search>) => {
+    const { remote, workplace } = (await api.updateProfile({ search })).search;
+    return [remote, workplace];
+  };
+  expect(await after({ remote: true })).toEqual([true, []]);
+  expect(await after({ workplace: ["remote", "hybrid", "onsite"] })).toEqual([true, ["remote", "hybrid", "onsite"]]);
+  expect(await after({ remote: true })).toEqual([true, ["remote", "hybrid", "onsite"]]);
+  expect(await after({ remote: false })).toEqual([false, []]);
+  expect(await after({ workplace: ["hybrid"] })).toEqual([false, ["hybrid"]]);
+  expect(await after({ remote: false })).toEqual([false, ["hybrid"]]);
+  expect(await after({ remote: true })).toEqual([true, ["hybrid", "remote"]]);
+  expect(await after({ titles: ["Nurse"] })).toEqual([true, ["hybrid", "remote"]]);
+  expect(await after({ remote: false })).toEqual([false, ["hybrid"]]);
+  expect(await after({ remote: true, workplace: ["remote"] })).toEqual([true, ["remote"]]);
+  expect(await after({ workplace: [] })).toEqual([false, []]);
 });
 
 test("what does not fit is named field by field, and nothing is saved", async () => {

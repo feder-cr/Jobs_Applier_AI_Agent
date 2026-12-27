@@ -31,7 +31,16 @@ export const NO_FILTERS = {
   noClearance: false,
 } satisfies Partial<Wanted>;
 
-const LISTS = ["title", "place", "exclude", "company", "excludeCompany"] as const;
+/** How many words each list takes, and how long one of them is at most. */
+export const LISTS = {
+  title: { max: 8, longest: 120 },
+  place: { max: 8, longest: 120 },
+  exclude: { max: 20, longest: 60 },
+  company: { max: 5, longest: 80 },
+  excludeCompany: { max: 20, longest: 80 },
+} as const;
+type List = keyof typeof LISTS;
+const NAMES = Object.keys(LISTS) as List[];
 const CHOICES = { workplace: WORKPLACES, level: LEVELS, employment: EMPLOYMENTS, field: FIELDS } as const;
 const YES = ["visa", "noClearance"] as const;
 
@@ -54,12 +63,14 @@ export function toSave({ title, place, sort: _, ...wanted }: Wanted): Search {
 /** The search in the address, or null when it names none. What does not fit is left out, never an error. */
 export function readSearch(params: URLSearchParams): Wanted | null {
   const { shape } = jobSearchInput;
-  const names = [...LISTS, ...Object.keys(CHOICES), ...YES, "payFrom", "payCurrency", "remote", "postedWithinDays"];
+  const names = [...NAMES, ...Object.keys(CHOICES), ...YES, "payFrom", "payCurrency", "remote", "postedWithinDays"];
   if (![...names, "sort"].some((name) => params.has(name))) return null;
-  const words = (name: (typeof LISTS)[number]) => {
-    const { success, data } = shape[name].safeParse(params.getAll(name).filter((one) => one.trim()));
-    return (success && data) || [];
-  };
+  // Each word on its own, so that one that does not fit takes none of the others with it.
+  const words = (name: List) =>
+    params
+      .getAll(name)
+      .flatMap((one) => shape[name].safeParse([one]).data ?? [])
+      .slice(0, LISTS[name].max);
   const chosen = <One extends string>(name: string, all: readonly One[]) =>
     all.filter((one) => params.getAll(name).includes(one));
   const days = Number(params.get("postedWithinDays"));
@@ -85,7 +96,7 @@ export function readSearch(params: URLSearchParams): Wanted | null {
 
 export function writeSearch(wanted: Wanted): URLSearchParams {
   const params = new URLSearchParams();
-  for (const name of LISTS) for (const one of wanted[name]) params.append(name, one);
+  for (const name of NAMES) for (const one of wanted[name]) params.append(name, one);
   // In one order, whichever was ticked first, so that the same search is the same address.
   for (const [name, all] of Object.entries(CHOICES)) {
     const ticked: readonly string[] = wanted[name as keyof typeof CHOICES];
@@ -111,4 +122,19 @@ export function askFor({ postedWithinDays, sort, payFrom, payCurrency, ...wanted
     sort,
     limit: 50,
   };
+}
+
+/** Whether both find the same jobs, in whatever order. The order is not kept with a search. */
+export const isSameSearch = (one: Wanted, other: Wanted) =>
+  writeSearch({ ...one, sort: "relevance" }).toString() === writeSearch({ ...other, sort: "relevance" }).toString();
+
+/** What someone typed as their pay a year: "80,000", "$80k", "80.000", "80,000.00", "1.2m". 0 when it says nothing. */
+export function payIn(typed: string): number {
+  const [, digits = "", unit = ""] = /([\d.,'’\s]*\d)\s*((?:k|m)(?![a-z]))?/i.exec(typed) ?? [];
+  // One or two digits after the last point or comma are cents, or a part of a thousand. Three are thousands.
+  const [, whole = "", part = ""] = /^(.*?)(?:[.,](\d{1,2}))?$/.exec(digits.replace(/[\s'’]/g, "")) ?? [];
+  const said = Number(`${whole.replace(/\D/g, "")}.${part}`) || 0;
+  // Nobody means 80 a year.
+  const times = /m/i.test(unit) ? 1_000_000 : unit || said < 1000 ? 1000 : 1;
+  return Math.min(Math.round(said * times), 100_000_000);
 }

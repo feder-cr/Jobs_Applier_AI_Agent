@@ -65,13 +65,18 @@ export function Menu({
         popover="auto"
         role="dialog"
         aria-label={name}
-        onBeforeToggle={(event) => event.newState === "open" && onOpen()}
-        onToggle={(event) => {
-          if (event.newState === "open") place();
-          else onClose();
+        tabIndex={-1}
+        // Before it is gone, and so before the press that closed it reaches what it was meant for.
+        onBeforeToggle={(event) => {
+          if (event.newState === "open") return onOpen();
+          // A box in it keeps its last word when it is left. From here the browser still gives the focus back.
+          const { currentTarget } = event;
+          if (currentTarget.contains(document.activeElement)) currentTarget.focus({ preventScroll: true });
+          onClose();
         }}
+        onToggle={(event) => event.newState === "open" && place()}
         className={cx(
-          "inset-auto m-0 overflow-y-auto rounded-lg border border-edge bg-field p-4 text-ink [scrollbar-width:thin]",
+          "inset-auto m-0 overflow-y-auto rounded-lg border border-edge bg-field p-4 text-ink outline-none [scrollbar-width:thin]",
           wide ? "w-104" : "w-64",
         )}
       >

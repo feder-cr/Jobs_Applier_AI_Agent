@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { CURRENCIES, EMPLOYMENTS, FIELDS, LEVELS, type Search, WORKPLACES } from "@/contract/schema";
-import type { Wanted } from "@/site/job-search";
+import { LISTS, payIn, type Wanted } from "@/site/job-search";
 import { ChipsInput } from "./chips";
 import { cx } from "./cx";
 import { Field, Select, TextInput, Tick } from "./field";
@@ -10,11 +11,42 @@ import { Field, Select, TextInput, Tick } from "./field";
 
 export type Change = (part: Partial<Wanted>) => void;
 
-export const TITLES = { name: "title", max: 8, label: "Titles", empty: "Job title, like Backend Engineer" } as const;
-export const PLACES = { name: "place", max: 8, label: "Places", empty: "Place, like Austin, TX" } as const;
-const ONLY = { name: "company", max: 5, label: "Only these companies", empty: "Company" } as const;
-const NOT_AT = { name: "excludeCompany", max: 20, label: "Not these companies", empty: "Company" } as const;
-const WITHOUT = { name: "exclude", max: 20, label: "Not with these words in the title", empty: "senior" } as const;
+// A place and a company have commas of their own: "Austin, TX", "Example, Inc.".
+export const TITLES = {
+  name: "title",
+  commas: true,
+  ...LISTS.title,
+  label: "Titles",
+  empty: "Job title, like Backend Engineer",
+} as const;
+export const PLACES = {
+  name: "place",
+  commas: false,
+  ...LISTS.place,
+  label: "Places",
+  empty: "Place, like Austin, TX",
+} as const;
+const ONLY = {
+  name: "company",
+  commas: false,
+  ...LISTS.company,
+  label: "Only these companies",
+  empty: "Company",
+} as const;
+const NOT_AT = {
+  name: "excludeCompany",
+  commas: false,
+  ...LISTS.excludeCompany,
+  label: "Not these companies",
+  empty: "Company",
+} as const;
+const WITHOUT = {
+  name: "exclude",
+  commas: true,
+  ...LISTS.exclude,
+  label: "Not with these words in the title",
+  empty: "senior",
+} as const;
 type Kind = typeof TITLES | typeof PLACES | typeof ONLY | typeof NOT_AT | typeof WITHOUT;
 
 export const WAYS: Record<Search["workplace"][number], string> = {
@@ -122,6 +154,8 @@ export const Fields = ({ wanted, change }: Part) => (
 );
 
 export function Pay({ wanted, change }: Part) {
+  // As they write it until they leave the box, then as it was read.
+  const [typed, setTyped] = useState<string | null>(null);
   return (
     <Field label="Pay a year, at least" hint="Leaves out jobs that do not say what they pay.">
       {(control) => (
@@ -131,9 +165,13 @@ export function Pay({ wanted, change }: Part) {
             inputMode="numeric"
             autoComplete="off"
             placeholder="80,000"
-            maxLength={11}
-            value={wanted.payFrom > 0 ? wanted.payFrom.toLocaleString("en-US") : ""}
-            onChange={(event) => change({ payFrom: Number(event.target.value.replace(/\D/g, "").slice(0, 8)) })}
+            maxLength={14}
+            value={typed ?? (wanted.payFrom > 0 ? wanted.payFrom.toLocaleString("en-US") : "")}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              change({ payFrom: payIn(event.target.value) });
+            }}
+            onBlur={() => setTyped(null)}
             className="nums"
           />
           <Select
@@ -184,7 +222,8 @@ export const Words = ({ kind, wanted, change }: Part & { kind: Kind }) => (
         value={wanted[kind.name]}
         onChange={(next) => change({ [kind.name]: next })}
         max={kind.max}
-        commas={kind !== PLACES}
+        longest={kind.longest}
+        commas={kind.commas}
         placeholder={wanted[kind.name].length > 0 ? "Add" : kind.empty}
       />
     )}

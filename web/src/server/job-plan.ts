@@ -161,7 +161,8 @@ function placesOf({ places, remote, workplace }: Wish): { place: Where; unknown:
   });
   const all: { place: Where; unknown: string | null }[] = known.length > 0 ? known : [{ place: {}, unknown: null }];
   const found = all.flatMap(({ place, unknown }) => near.map((way) => ({ place: { ...place, ...way }, unknown })));
-  const beside = ways.length === 0 ? remote || (workplace.length > 0 && places.length > 0) : ways.includes("remote");
+  // `remote` is what was asked before there were ways of working. It counts only without them.
+  const beside = ways.length > 0 ? ways.includes("remote") : workplace.length > 0 ? places.length > 0 : remote;
   if (!beside) return found;
   // Without a place, "remote jobs too" can only mean remote jobs.
   if (places.length === 0 && ways.length === 0) found.pop();
@@ -170,7 +171,9 @@ function placesOf({ places, remote, workplace }: Wish): { place: Where; unknown:
   }
   for (const country of new Set(all.map(({ place }) => place.country))) {
     // Someone who named the whole country has its remote jobs already.
-    const whole = found.some(({ place }) => place.country === country && Object.keys(place).length === 1);
+    const whole = found.some(
+      ({ place }) => place.country === country && !place.workplaceType && Object.keys(place).length === 1,
+    );
     if (!whole) found.push({ place: { ...(country && { country }), ...REMOTE }, unknown: null });
   }
   return found;

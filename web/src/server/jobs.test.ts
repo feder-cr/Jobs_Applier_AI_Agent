@@ -75,8 +75,14 @@ test("a way of working is looked for in the places, and remote in their countrie
     { country: "DE", workplaceType: "REMOTE" },
   ]);
   expect(where({ workplace: ["hybrid"] })).toEqual([{ workplaceType: "HYBRID" }]);
+  expect(where({ workplace: ["hybrid", "remote"] })).toEqual([
+    { workplaceType: "HYBRID" },
+    { workplaceType: "REMOTE" },
+  ]);
   // All of them is every job there is, and beside a place also the remote ones of its country.
   expect(where({ workplace: ["remote", "hybrid", "onsite"] })).toEqual([{}]);
+  // The same when it was saved, and `remote` with it.
+  expect(where({ workplace: ["remote", "hybrid", "onsite"], remote: true })).toEqual([{}]);
   expect(where({ places: ["Berlin"], workplace: ["remote", "hybrid", "onsite"] })).toEqual(
     where({ places: ["Berlin"], remote: true }),
   );

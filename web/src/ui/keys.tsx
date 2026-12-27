@@ -16,13 +16,13 @@ const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable || target.matches("textarea, select, input:not([type=checkbox], [type=radio])"));
 
-/** Single keys for the whole page. They rest while the person types or a dialog is open. */
+/** Single keys for the whole page. They rest while the person types, or a dialog or a menu is open. */
 export function useKeys(keys: Record<string, (event: KeyboardEvent) => void>) {
   const pressed = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.altKey || event.isComposing) return;
     const name = event.ctrlKey || event.metaKey ? `mod+${event.key}` : event.key;
     const work = keys[name];
-    if (!work || document.querySelector("dialog[open]")) return;
+    if (!work || document.querySelector("dialog[open], [popover=auto]:popover-open")) return;
     if (typing(event.target) && !name.startsWith("mod+")) return;
     work(event);
   });

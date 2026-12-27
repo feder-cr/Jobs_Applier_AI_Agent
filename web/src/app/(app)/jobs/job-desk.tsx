@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useOptimistic,
   useRef,
@@ -135,14 +136,21 @@ export function JobDesk({
 
   // The boxes show at once what was asked for: the address, and with it `wanted`, follows only with the new jobs.
   const [asking, ask] = useOptimistic(wanted);
-  const change = (next: Wanted) => {
+  // Two changes can come before the page is drawn again, and the second one keeps the first.
+  const asked = useRef(wanted);
+  useLayoutEffect(() => {
+    asked.current = asking;
+  }, [asking]);
+  const change = (part: Partial<Wanted>) => {
+    const next = { ...asked.current, ...part };
+    asked.current = next;
     startSearch(() => {
       ask(next);
       router.replace(`/jobs?${writeSearch(next)}`, { scroll: false });
     });
   };
-  const keep = async () => {
-    const answer = await run(() => saveSearch(wanted));
+  const keep = async (search: Wanted) => {
+    const answer = await run(() => saveSearch(search));
     say(answer.ok ? "Kept. The page opens with this search." : answer.message, { bad: !answer.ok });
     if (answer.ok) router.refresh();
   };
@@ -253,11 +261,7 @@ export function JobDesk({
   }, [newest]);
   const line = jobs.flatMap((job, at) => (picked.has(job.listingId) ? [at] : [])).join(" ");
 
-  const search = {
-    wanted: asking,
-    onChange: change,
-    onSave: address === writeSearch(saved).toString() ? undefined : keep,
-  };
+  const search = { wanted: asking, onChange: change, saved, onSave: keep };
   const unknown = found.ok ? found.value.unknownPlaces : [];
   const more = later.cursor !== null;
   const noResume = missing.includes("resume");
@@ -344,7 +348,7 @@ export function JobDesk({
           problem={found.ok ? null : found.message}
           noResume={noResume}
           onRetry={() => startSearch(() => router.refresh())}
-          more={more ? { busy: later.busy, problem: later.problem, load: later.load } : null}
+          more={more ? { busy: later.busy, problem: later.problem, tried: later.tried, load: later.load } : null}
           bar={bar}
         />
       ) : (
@@ -441,7 +445,7 @@ function NoJobs({
   bar,
 }: {
   wanted: Wanted;
-  onChange: (wanted: Wanted) => void;
+  onChange: (part: Partial<Wanted>) => void;
   unknown: string[];
   searching: boolean;
   /** The search was refused, in the words of the server. */
@@ -449,7 +453,7 @@ function NoJobs({
   noResume: boolean;
   onRetry: () => void;
   /** The search is not at its end: what it read so far had nothing that fits every filter. */
-  more: { busy: boolean; problem: string | null; load: () => void } | null;
+  more: { busy: boolean; problem: string | null; tried: boolean; load: () => void } | null;
   /** What was picked in another search and can still be prepared. */
   bar: ReactNode;
 }) {
@@ -495,28 +499,29 @@ function NoJobs({
             </Button>
           )}
           {!problem && filters > 0 && (
-            <Button
-              look={bar || unsaid || more ? "plain" : "main"}
-              onClick={() => onChange({ ...wanted, ...NO_FILTERS })}
-            >
+            <Button look={bar || unsaid || more ? "plain" : "main"} onClick={() => onChange(NO_FILTERS)}>
               Clear the {plural(filters, "filter")}
             </Button>
           )}
           {!problem && days && (
             <Button
               look={bar || unsaid || more || filters > 0 ? "plain" : "main"}
-              onClick={() => onChange({ ...wanted, postedWithinDays: 30 })}
+              onClick={() => onChange({ postedWithinDays: 30 })}
             >
               Look back 30 days
             </Button>
           )}
           {!problem && remoteToo && (
-            <Button onClick={() => onChange({ ...wanted, workplace: ["remote", "hybrid", "onsite"] })}>
-              Add remote jobs
-            </Button>
+            <Button onClick={() => onChange({ workplace: ["remote", "hybrid", "onsite"] })}>Add remote jobs</Button>
           )}
         </div>
-        {more?.problem && <p className="mt-3 text-bad">{more.problem}</p>}
+        <div role="status">
+          {more?.problem ? (
+            <p className="mt-3 text-bad">{more.problem}</p>
+          ) : (
+            more?.tried && !more.busy && <p className="mt-3">Nothing there either. There is more to look through.</p>
+          )}
+        </div>
         {bar && <div className="mt-8 max-w-md">{bar}</div>}
       </div>
     </section>
@@ -541,7 +546,7 @@ function useLaterPages(search: string, firstCursor: string | null) {
     // The button is far below now, or gone. It goes on with the first of the new ones.
     if (jobs[0]) rowOf(jobs[0].listingId)?.focus({ preventScroll: true });
   };
-  return { jobs: now.jobs, cursor, busy, problem, load };
+  return { jobs: now.jobs, cursor, busy, problem, load, tried: now.started };
 }
 
 const scoreIn = (answer?: Answer<JobDetail>) => (answer?.ok ? answer.value.score : null);

@@ -1,7 +1,7 @@
 "use client";
 
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { DAYS, NO_FILTERS, type Wanted, writeSearch } from "@/site/job-search";
+import { DAYS, isSameSearch, NO_FILTERS, type Wanted } from "@/site/job-search";
 import { plural } from "@/site/words";
 import { Button } from "@/ui/button";
 import { ChipsInput } from "@/ui/chips";
@@ -29,9 +29,11 @@ import {
 
 interface Props {
   wanted: Wanted;
-  onChange: (wanted: Wanted) => void;
-  /** Keeps this search as the one the page opens with. Absent when it is that one already. */
-  onSave?: () => void;
+  /** Looks again, with this part changed. */
+  onChange: Change;
+  /** The search the page opens with. */
+  saved: Wanted;
+  onSave: (wanted: Wanted) => void;
 }
 
 const TITLE_BOX = "titles";
@@ -85,14 +87,13 @@ const leave = (event: KeyboardEvent) => event.key === "Escape" && (event.target 
  * words, and a sheet to change it. */
 export function Filters(props: Props) {
   const { wanted, onChange } = props;
-  const change: Change = (part) => onChange({ ...wanted, ...part });
   return (
     <search className="block min-w-0 flex-1">
       {/* biome-ignore lint/a11y/noStaticElementInteractions: it only hears Escape */}
       <div onKeyDown={leave} className="hidden items-center min-[77.5rem]:flex">
-        <Box id={TITLE_BOX} kind={TITLES} wanted={wanted} change={change} />
-        <Box id="places" kind={PLACES} wanted={wanted} change={change} />
-        <Order wanted={wanted} change={change} className="ml-auto pl-4" />
+        <Box id={TITLE_BOX} kind={TITLES} wanted={wanted} change={onChange} />
+        <Box id="places" kind={PLACES} wanted={wanted} change={onChange} />
+        <Order wanted={wanted} change={onChange} className="ml-auto pl-4" />
       </div>
       <InWords {...props} />
     </search>
@@ -101,7 +102,7 @@ export function Filters(props: Props) {
 
 /** The filters, each in words that say what is chosen in it, and the order. `children` is what can be done with the list. */
 export function MoreFilters({ children, ...props }: Props & { children?: ReactNode }) {
-  const { wanted, onChange, onSave } = props;
+  const { wanted, onChange, saved, onSave } = props;
   const count = countFilters(wanted);
   return (
     <div className="flex min-h-11 flex-wrap items-center gap-x-4">
@@ -112,7 +113,7 @@ export function MoreFilters({ children, ...props }: Props & { children?: ReactNo
         <Select
           aria-label="Posted"
           value={wanted.postedWithinDays}
-          onChange={(event) => onChange({ ...wanted, postedWithinDays: Number(event.target.value) })}
+          onChange={(event) => onChange({ postedWithinDays: Number(event.target.value) })}
           className={WORD}
         >
           <Days />
@@ -147,19 +148,15 @@ export function MoreFilters({ children, ...props }: Props & { children?: ReactNo
           {(draft, set) => <TheRest wanted={draft} change={set} />}
         </One>
         {count > 0 && (
-          <Button look="quiet" onClick={() => onChange({ ...wanted, ...NO_FILTERS })}>
+          <Button look="quiet" onClick={() => onChange(NO_FILTERS)}>
             Clear all
           </Button>
         )}
       </search>
-      <Order
-        wanted={wanted}
-        change={(part) => onChange({ ...wanted, ...part })}
-        className="mr-auto -ml-1.5 min-[77.5rem]:hidden"
-      />
+      <Order wanted={wanted} change={onChange} className="mr-auto -ml-1.5 min-[77.5rem]:hidden" />
       {children}
-      {onSave && (
-        <Button look="quiet" onClick={onSave} className="-mr-1.5 max-lg:hidden">
+      {!isSameSearch(wanted, saved) && (
+        <Button look="quiet" onClick={() => onSave(wanted)} className="-mr-1.5 max-lg:hidden">
           Keep search
         </Button>
       )}
@@ -188,7 +185,7 @@ function One({
   onChange,
   wide,
   children,
-}: Props & {
+}: Pick<Props, "wanted" | "onChange"> & {
   name: string;
   /** What is chosen in it, or null. */
   words: string | null;
@@ -230,20 +227,27 @@ function One({
   );
 }
 
-/** What is being chosen, until it is looked for. The last word typed is kept while it closes, so it is read then. */
-function useDraft(wanted: Wanted, onChange: (wanted: Wanted) => void) {
+/**
+ * What is being chosen, until it is looked for. Only what was changed here is passed on: the rest may have been changed
+ * elsewhere since. The last word typed is kept while it closes, so it is read then, and not from what was last drawn.
+ */
+function useDraft(wanted: Wanted, onChange: Change) {
+  const changed = useRef<Partial<Wanted>>({});
   const [draft, setDraft] = useState(wanted);
-  const latest = useRef(wanted);
-  const put = (next: Wanted) => {
-    latest.current = next;
-    setDraft(next);
-  };
+  const now = () => ({ ...wanted, ...changed.current });
   return {
     draft,
-    change: (part: Partial<Wanted>) => put({ ...latest.current, ...part }),
-    open: () => put(wanted),
+    now,
+    change: (part: Partial<Wanted>) => {
+      changed.current = { ...changed.current, ...part };
+      setDraft(now());
+    },
+    open: () => {
+      changed.current = {};
+      setDraft(wanted);
+    },
     close: () => {
-      if (writeSearch(latest.current).toString() !== writeSearch(wanted).toString()) onChange(latest.current);
+      if (!isSameSearch(now(), wanted)) onChange(changed.current);
     },
   };
 }
@@ -303,7 +307,8 @@ function Box({ id, kind, wanted, change }: Part & { id: string; kind: typeof TIT
             value={value}
             onChange={(next) => change({ [kind.name]: next })}
             max={kind.max}
-            commas={kind !== PLACES}
+            longest={kind.longest}
+            commas={kind.commas}
             placeholder={value.length > 0 ? "Add" : kind.empty}
           />
         </div>
@@ -332,9 +337,9 @@ const Days = () =>
 const WORD =
   "[&>select]:field-sizing-content [&>select]:border-0 [&>select]:bg-transparent [&>select]:pr-5.5 [&>select]:pl-1.5 [&>select]:hover:bg-hover [&>select]:focus-visible:outline-2 [&>svg]:right-1";
 
-function InWords({ wanted, onChange, onSave }: Props) {
+function InWords({ wanted, onChange, saved, onSave }: Props) {
   const [open, setOpen] = useState(false);
-  const { draft, change, open: begin, close } = useDraft(wanted, onChange);
+  const { draft, now, change, open: begin, close } = useDraft(wanted, onChange);
   const filters = countFilters(wanted);
   const shut = () => {
     setOpen(false);
@@ -380,8 +385,8 @@ function InWords({ wanted, onChange, onSave }: Props) {
                 Clear filters
               </Button>
             )}
-            {onSave && countFilters(draft) === filters && (
-              <Button look="quiet" onClick={onSave}>
+            {!isSameSearch(draft, saved) && (
+              <Button look="quiet" onClick={() => onSave(now())}>
                 Keep search
               </Button>
             )}

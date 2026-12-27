@@ -1,6 +1,6 @@
 // Checks what people type about themselves and about the jobs they want, and says in words what does not fit.
 import { ApiError } from "../contract/errors";
-import type { Details, ProfilePatch, Search } from "../contract/schema";
+import { type Details, type ProfilePatch, type Search, WORKPLACES } from "../contract/schema";
 import { countryName, NO_POSTAL_CODES, ZIP_COUNTRIES } from "./places";
 import { cleanLine } from "./text";
 
@@ -138,9 +138,8 @@ function patchSearch(now: Search, patch: Partial<Search>, problems: Problems): S
     titles: words("titles", 8, 2, 120),
     places: words("places", 8, 2, 120),
     exclude: words("exclude", 20, 1, 60),
-    remote: patch.remote ?? now.remote,
     postedWithinDays,
-    workplace: chosen(now.workplace, patch.workplace),
+    ...waysOf(now, patch),
     level: chosen(now.level, patch.level),
     employment: chosen(now.employment, patch.employment),
     field: chosen(now.field, patch.field),
@@ -151,4 +150,20 @@ function patchSearch(now: Search, patch: Partial<Search>, problems: Problems): S
     visa: patch.visa ?? now.visa,
     noClearance: patch.noClearance ?? now.noClearance,
   };
+}
+
+/** The terminal says only "remote jobs too", and the site names each way of working. What one of them says holds for both. */
+function waysOf(now: Search, patch: Partial<Search>): Pick<Search, "remote" | "workplace"> {
+  if (patch.workplace) {
+    const workplace = [...new Set(patch.workplace)];
+    return { workplace, remote: patch.remote ?? workplace.includes("remote") };
+  }
+  const { remote = now.remote } = patch;
+  const { workplace } = now;
+  if (patch.remote === undefined || workplace.length === 0 || remote === workplace.includes("remote")) {
+    return { remote, workplace };
+  }
+  if (remote) return { remote, workplace: [...workplace, "remote"] };
+  // With all of them ticked, the remote ones were beside those in the places. Without them, that is no filter.
+  return { remote, workplace: workplace.length < WORKPLACES.length ? workplace.filter((way) => way !== "remote") : [] };
 }
