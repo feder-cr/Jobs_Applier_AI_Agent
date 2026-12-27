@@ -354,7 +354,7 @@ impl Call {
         let candidate = filled_in(candidate, profile);
         let mut tx = server.db.begin().await?;
         // Held from here on, so that no deletion and no new upload drops the file these applications still need.
-        let left = hold_left(&mut tx, person).await?.total;
+        let left = usize::try_from(hold_left(&mut tx, person).await?.total).unwrap_or(0);
         let usual: Option<Option<Uuid>> =
             sqlx::query_scalar("SELECT resume_version_id FROM profiles WHERE person_id = $1")
                 .bind(person)
@@ -364,7 +364,7 @@ impl Call {
         let mut written = WrittenDown::default();
         for found in jobs {
             let key = &found.job.key;
-            if usize::try_from(left).is_ok_and(|left| written.ids.len() == left) {
+            if written.ids.len() >= left {
                 written.over.insert(key.clone());
                 continue;
             }
@@ -422,7 +422,7 @@ struct WrittenDown {
 }
 
 /// What the person says of themselves, over what their resume says in fields.
-fn filled_in(resume: Candidate, profile: &Profile) -> Candidate {
+pub(super) fn filled_in(resume: Candidate, profile: &Profile) -> Candidate {
     let given = |value: &Option<String>| value.clone().filter(|value| !value.is_empty());
     let details = profile.details.clone();
     let mut links = resume.links.unwrap_or_default();
