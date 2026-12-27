@@ -73,7 +73,7 @@ impl ApiError {
             status,
             code: code.into(),
             message: message.into(),
-            extra: Extra::default(),
+            extra: Box::default(),
         }
     }
 
@@ -96,7 +96,7 @@ impl ApiError {
     pub fn from_body(status: u16, body: &Value) -> Option<Self> {
         let text = |name: &str| body[name].as_str().map(str::to_owned);
         // A fact in a shape that a newer site has must not hide the words.
-        let extra = Extra::deserialize(body).unwrap_or_default();
+        let extra = Box::deserialize(body).unwrap_or_default();
         Some(Self {
             status,
             code: text("code")?,
