@@ -49,6 +49,7 @@ That needs Linux or macOS (on Windows, WSL). The pages then show invented people
 
 - **format, lints and tests**, on Ubuntu with a Postgres: `cargo xtask check`.
 - **the site as it is deployed**, on Ubuntu: `cargo xtask vercel`, then `cargo xtask size`, which fails when a browser would have to download too much, and a test of the built site.
+- **gate** is green when both are, and `main` takes nothing without it.
 
 ## Before you open a pull request
 

@@ -61,3 +61,12 @@ jobs:
       - run: cargo xtask vercel
       - run: cargo xtask size
       - run: cargo test --package site --test hosting -- --ignored
+
+  # The one check that the rules of `main` ask for by name: without it nothing can be merged.
+  gate:
+    name: gate
+    runs-on: ubuntu-latest
+    needs: [check, site]
+    if: always()
+    steps:
+      - run: test "${{ needs.check.result }}" = success && test "${{ needs.site.result }}" = success
