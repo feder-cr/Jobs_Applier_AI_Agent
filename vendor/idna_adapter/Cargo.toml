@@ -1,0 +1,12 @@
+[package]
+name = "idna_adapter"
+version = "1.2.2"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+icu_normalizer = { version = "2.2", default-features = false }
+icu_properties = { version = "2.2", default-features = false }
+
+[features]
+compiled_data = ["icu_normalizer/compiled_data", "icu_properties/compiled_data"]
