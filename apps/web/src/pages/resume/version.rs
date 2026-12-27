@@ -1,7 +1,7 @@
 //! What their AI made of the resume for one job. The person takes each change or leaves it, and approves the whole.
 use super::desk::{Side, TwoSides, use_sides};
 use super::form::{ResumeForm, use_form};
-use super::kept::{Choices, choices_left, place_for};
+use super::kept::{Choices, choices_left, on_one_line, place_for, with_words};
 use super::paper::{Keep, Paper, Sheet, use_pages};
 use super::words::{Marked, Yes, approve_words, changes_words, place_of, shown};
 use crate::answer::Head;
@@ -14,7 +14,7 @@ use dioxus::prelude::*;
 use resume::{change_key, changes_between, without_changes};
 use rules::resume_form::{Editing, text_at, with_value};
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
 use std::time::Duration;
 use ui::device::{Keeping, Moment};
@@ -220,6 +220,8 @@ fn Made(who: String, version: Version, logo: Option<String>) -> Element {
 
     let mut proposal = use_signal(|| made.document.clone());
     let mut dropped = use_signal(HashSet::<String>::new);
+    // Other words that are being written for a change, by its place.
+    let mut words = use_signal(BTreeMap::<String, String>::new);
     let mut folds = use_signal(Vec::<String>::new);
     let mut is_all = use_signal(|| false);
     let mut asking = use_signal(|| None::<Asking>);
@@ -227,6 +229,8 @@ fn Made(who: String, version: Version, logo: Option<String>) -> Element {
 
     let base = own.clone();
     let changes = use_memo(move || changes_between(&base, &proposal.read()));
+    let with_open = use_memo(move || with_words(&proposal.read(), &changes.read(), &dropped.read(), &words.read()));
+    let is_writing = use_memo(move || *with_open.read() != *proposal.read());
     let base = own.clone();
     let editing = use_memo(move || Editing {
         document: without_changes(&base, &proposal.read(), &dropped.read()),
@@ -271,7 +275,7 @@ fn Made(who: String, version: Version, logo: Option<String>) -> Element {
     });
     let tab = device.clone();
     use_effect(move || {
-        let (is_touched, now_proposal, now_dropped) = (is_touched(), proposal(), dropped());
+        let (is_touched, now_proposal, now_dropped) = (is_touched() || is_writing(), with_open(), dropped());
         let mut kept = kept.borrow_mut();
         if std::mem::take(&mut kept.is_first) {
             let text = tab.kept(&kept.place, Keeping::Visit);
@@ -292,7 +296,7 @@ fn Made(who: String, version: Version, logo: Option<String>) -> Element {
         let choices = choices.and_then(|choices| serde_json::to_string(&choices).ok());
         tab.keep(&kept.place, choices.as_deref(), Keeping::Visit);
     });
-    let leaving = use_callback(move |moment| moment != Moment::Leaving || !*is_touched.peek());
+    let leaving = use_callback(move |moment| moment != Moment::Leaving || !(*is_touched.peek() || *is_writing.peek()));
     use_listening(move |device| device.on_moment(leaving));
 
     let taken = {
@@ -304,6 +308,14 @@ fn Made(who: String, version: Version, logo: Option<String>) -> Element {
             .count()
     };
     let ask = use_callback(move |what| {
+        if what == Asking::Approve {
+            // Who says yes with words still open means them, too. The page shows them before the yes can be given.
+            let new = with_open.peek().clone();
+            if *proposal.peek() != new {
+                proposal.set(new);
+            }
+            words.write().clear();
+        }
         trouble.set(None);
         asking.set(Some(what));
     });
@@ -438,6 +450,17 @@ fn Made(who: String, version: Version, logo: Option<String>) -> Element {
                                     if take { dropped.remove(&key) } else { dropped.insert(key.clone()) };
                                 }
                             },
+                            writing: words.read().get(&change.path).cloned(),
+                            onwriting: {
+                                let path = change.path.clone();
+                                move |typed: Option<String>| {
+                                    let mut words = words.write();
+                                    match typed {
+                                        Some(typed) => words.insert(path.clone(), typed),
+                                        None => words.remove(&path),
+                                    };
+                                }
+                            },
                             may_write: change.after.is_some() && text_at(&proposal.read(), &change.path).is_some(),
                             onwords: {
                                 let path = change.path.clone();
@@ -520,11 +543,13 @@ fn Edit(
     ontake: EventHandler<bool>,
     /// It is a line of text, for which the person may have other words.
     may_write: bool,
+    /// The other words, while they are being written.
+    writing: Option<String>,
+    onwriting: EventHandler<Option<String>>,
     onwords: EventHandler<String>,
 ) -> Element {
     let shown = shown(&change);
     let device = use_device();
-    let mut writing = use_signal(|| None::<String>);
     let (id, take_id) = (format!("words-{}", change.path), format!("take-{}", change.path));
     // Who gets the focus once what a press made is there.
     let mut next = use_signal(|| None::<String>);
@@ -536,17 +561,14 @@ fn Edit(
     });
     let (to_words, to_box) = (id.clone(), take_id.clone());
     let mut close = move || {
-        writing.set(None);
+        onwriting.call(None);
         next.set(Some(to_box.clone()));
     };
     let mut cancel = close.clone();
     let after = change.after.clone().unwrap_or_default();
+    let typed = writing.as_deref().map(on_one_line).filter(|words| !words.is_empty());
     let keep = move |_| {
-        let words = writing
-            .peek()
-            .as_deref()
-            .map(|words| words.split_whitespace().collect::<Vec<_>>().join(" "));
-        if let Some(words) = words.filter(|words| !words.is_empty()) {
+        if let Some(words) = typed.clone() {
             onwords.call(words);
             close();
         }
@@ -567,14 +589,14 @@ fn Edit(
                     Words { pieces: shown.was, gone: true }
                 }
             }
-            if let Some(words) = writing() {
+            if let Some(words) = writing {
                 TextArea {
                     id,
                     label: "Other words for {place}",
                     unnamed: true,
                     value: words,
                     maxlength: 1000,
-                    oninput: move |typed| writing.set(Some(typed)),
+                    oninput: move |typed| onwriting.call(Some(typed)),
                 }
                 div { class: "btns",
                     Button { size: Size::Small, onclick: keep, "Keep these words" }
@@ -587,7 +609,7 @@ fn Edit(
                 }
                 if taken && may_write {
                     button { class: "edit-more", r#type: "button", onclick: move |_| {
-                            writing.set(Some(after.clone()));
+                            onwriting.call(Some(after.clone()));
                             next.set(Some(to_words.clone()));
                         },
                         "Change the words"

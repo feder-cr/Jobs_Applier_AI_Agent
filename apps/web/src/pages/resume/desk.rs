@@ -1,4 +1,5 @@
 //! Where a resume is worked on: the writing at the left, and at the right the page it makes. A phone shows one at a time.
+use crate::answer::sign_in_here;
 use dioxus::prelude::*;
 use ui::use_device;
 
@@ -114,10 +115,22 @@ pub fn TwoSides(
     /// What keeps it from being saved, on both sides.
     #[props(default)]
     trouble: Option<String>,
+    /// They were signed out meanwhile, so the way in is beside the trouble.
+    #[props(default)]
+    signed_out: bool,
     /// The line over the page, and the page.
     page: Element,
     children: Element,
 ) -> Element {
+    let why = |words: &str| {
+        rsx! {
+            "{words}"
+            if signed_out {
+                " "
+                Link { class: "link", to: sign_in_here(), "Sign in" }
+            }
+        }
+    };
     rsx! {
         main { class: if is_version { "two resume version" } else { "two resume" }, id: "page",
             section { class: "editor", id: Side::Edit.id(), "aria-label": edit,
@@ -132,7 +145,7 @@ pub fn TwoSides(
                 div { class: "editor-in",
                     div { role: "alert",
                         if let Some(words) = &trouble {
-                            p { class: "wrong editor-wrong", "{words}" }
+                            p { class: "wrong editor-wrong", {why(words)} }
                         }
                     }
                     {children}
@@ -147,8 +160,8 @@ pub fn TwoSides(
                     h1 { "{title}" }
                     Tabs { sides, edit }
                 }
-                if let Some(words) = trouble {
-                    p { class: "wrong editor-wrong to-phone", "{words}" }
+                if let Some(words) = &trouble {
+                    p { class: "wrong editor-wrong to-phone", {why(words)} }
                 }
                 {page}
             }
