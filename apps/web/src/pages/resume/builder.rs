@@ -10,8 +10,7 @@ use crate::data::resume::{Desk, Made, read_resume_again, resume_desk, save_resum
 use crate::route::Route;
 use crate::when::use_now;
 use contract::{
-    ApiError, KeyId, Language, Paper as PaperSize, ResumeDraft, ResumeDraftInput, ResumeFile, ResumeLook, Template,
-    Time,
+    ApiError, Language, Paper as PaperSize, ResumeDraft, ResumeDraftInput, ResumeFile, ResumeLook, Template, Time,
 };
 use dioxus::html::FileData;
 use dioxus::prelude::*;
@@ -54,7 +53,7 @@ const LANGUAGES: [(Language, &str); 2] = [(Language::En, "English"), (Language::
 /// What a person writes, on its way to the server, and in this tab until it is there.
 struct Saves {
     device: Rc<dyn Device>,
-    who: KeyId,
+    who: String,
     /// The saved draft that this one takes the place of. When there is another by then, the person decides.
     replaces: Option<Time>,
     written: Written,
@@ -574,7 +573,7 @@ fn LookMenus(look: Signal<ResumeLook>) -> Element {
                         checked: now.template == template,
                         onchange: move |_| chosen.call(("look-template", ResumeLook { template, ..look() })),
                         b { "{name}" }
-                        span { class: "soft", "{who}" }
+                        span { class: "soft", " {who}" }
                     }
                 }
             }

@@ -2,7 +2,7 @@
 //! for one job each.
 use super::Refusal;
 use contract::{
-    KeyId, ListingId, ResumeDocument, ResumeDraft, ResumeDraftInput, ResumeFile, TailoredResume, TailoredState, Time,
+    ListingId, ResumeDocument, ResumeDraft, ResumeDraftInput, ResumeFile, TailoredResume, TailoredState, Time,
 };
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -15,8 +15,9 @@ use contract::{ApiError, PersonApi, Reply, Typed};
 /// Everything the builder opens with.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Desk {
-    /// The sign-in this browser has, for what is kept in it of what was written.
-    pub who: KeyId,
+    /// The address they sign in with, for what is kept in this browser of what was written. It is the same when they had to
+    /// sign in again meanwhile.
+    pub who: String,
     pub draft: ResumeDraft,
     /// The file that goes with applications now.
     pub in_use: Option<ResumeFile>,
@@ -81,7 +82,7 @@ pub async fn resume_desk() -> Result<Desk, Refusal> {
         let resumes = me.resumes();
         let (draft, profile, made) = tokio::try_join!(resumes.draft(), me.profile(), resumes.tailored())?;
         Ok(Desk {
-            who: me.key_id().clone(),
+            who: me.email().to_owned(),
             is_used: is_used(&*me, &draft, profile.resume.as_ref()).await,
             draft,
             in_use: profile.resume,
@@ -148,7 +149,7 @@ pub async fn resume_pdf(draft: ResumeDraftInput) -> Result<Vec<u8>, Refusal> {
 /// What the page of one job's version opens with.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ForJob {
-    pub who: KeyId,
+    pub who: String,
     /// None while nobody has made one.
     pub version: Option<Version>,
     /// None when the job cannot be read now, or is not open any more.
@@ -204,7 +205,7 @@ pub async fn resume_for(listing: String) -> Result<Option<ForJob>, Refusal> {
             None => (None, me.profile().await?.resume.is_some()),
         };
         Ok(Some(ForJob {
-            who: me.key_id().clone(),
+            who: me.email().to_owned(),
             version,
             has_resume,
             job: job.map(|job| JobName {

@@ -244,8 +244,9 @@ pub fn ResumeForm(form: Form) -> Element {
             if let Some(Gone { words, before }) = &*gone {
                 p { class: "toast",
                     "{words} removed."
-                    Button {
-                        size: Size::Small,
+                    button {
+                        class: "link",
+                        r#type: "button",
                         onclick: {
                             let before = before.clone();
                             move |_| form.change(|now| *now = before.clone())

@@ -150,6 +150,7 @@ pub fn Paper(
     let is_empty = resume::texts(&sheet.document)
         .iter()
         .all(|(path, _)| path.ends_with("email"));
+    let is_empty = is_empty && drawn.trouble.is_none();
     let whose = if name.is_empty() {
         "the resume".into()
     } else {
@@ -181,14 +182,14 @@ pub fn Paper(
                     }
                 }
             }
-            if count == 0 {
+            if count == 0 || is_empty {
                 div { class: "paper",
-                    if is_empty && drawn.trouble.is_none() {
+                    if is_empty {
                         p { class: "paper-in", "What you write shows up here as the page a company reads." }
                     }
                 }
             }
-            for (at , page) in drawn.pages.iter().enumerate() {
+            for (at , page) in drawn.pages.iter().enumerate().filter(|_| !is_empty) {
                 div { key: "{at}", class: if drawn.trouble.is_some() { "paper paper-old" } else { "paper" },
                     img { src: "{page}", alt: "Page {at + 1} of {count} of {whose}" }
                 }

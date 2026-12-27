@@ -1,6 +1,6 @@
 //! What was written and is not on the server yet, kept in the tab: a reload, a page that was left and a connection that is
 //! gone lose none of it.
-use contract::{KeyId, ResumeDocument, ResumeDraft, ResumeLook, Time};
+use contract::{ResumeDocument, ResumeDraft, ResumeLook, Time};
 use resume::clean_document;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -40,7 +40,8 @@ impl Written {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Unsaved {
-    pub who: KeyId,
+    /// Whose it is: the address they sign in with.
+    pub who: String,
     /// The saved draft that it was written from.
     pub replaces: Option<Time>,
     pub written: Written,
@@ -51,9 +52,9 @@ pub struct Unsaved {
 /// What to go on with when the page opens: the words that are not saved, and the draft they take the place of. Where
 /// another one was saved meanwhile, that is an older one, and the server asks before it takes them. None when nothing is
 /// left to save, or it is somebody else's.
-pub fn left_over(kept: Option<&str>, who: &KeyId, saved: &ResumeDraft) -> Option<(Written, Option<Time>)> {
+pub fn left_over(kept: Option<&str>, who: &str, saved: &ResumeDraft) -> Option<(Written, Option<Time>)> {
     let kept: Unsaved = serde_json::from_str(kept?).ok()?;
-    if kept.who != *who || (kept.written.became(saved) && kept.written.unsure == saved.unsure) {
+    if kept.who != who || (kept.written.became(saved) && kept.written.unsure == saved.unsure) {
         return None;
     }
     let is_ours = kept.on_its_way.is_some_and(|sent| sent.became(saved));
@@ -68,7 +69,7 @@ pub fn left_over(kept: Option<&str>, who: &KeyId, saved: &ResumeDraft) -> Option
 /// What a person changed about a version for one job and has not approved.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Choices {
-    pub who: KeyId,
+    pub who: String,
     /// When the version was made: another one is read from its beginning.
     pub made: Time,
     /// Their own resume at that time. The names of changes mean something only against the same one.
@@ -83,12 +84,12 @@ pub struct Choices {
 /// they left, and nothing is unticked.
 pub fn choices_left(
     kept: Option<&str>,
-    who: &KeyId,
+    who: &str,
     made: &Time,
     own: &ResumeDocument,
 ) -> Option<(ResumeDocument, HashSet<String>)> {
     let kept: Choices = serde_json::from_str(kept?).ok()?;
-    if kept.who != *who || kept.made != *made {
+    if kept.who != who || kept.made != *made {
         return None;
     }
     Some(if kept.own == *own {
@@ -118,7 +119,7 @@ mod tests {
 
     fn unsaved(change: impl FnOnce(&mut Unsaved)) -> String {
         let mut kept = Unsaved {
-            who: "key_1".into(),
+            who: "ada".into(),
             replaces: Some(at(1)),
             written: Written::from(&draft(nurse(), 1)),
             on_its_way: None,
@@ -129,7 +130,7 @@ mod tests {
     }
 
     fn found(kept: &str, saved: &ResumeDraft) -> Option<(String, Option<Time>)> {
-        let left = left_over(Some(kept), &"key_1".into(), saved);
+        let left = left_over(Some(kept), "ada", saved);
         left.map(|(written, replaces)| (written.document.basics.name, replaces))
     }
 
@@ -159,15 +160,15 @@ mod tests {
         saved.document.basics.name = "Ada".into();
         assert_eq!(found(&unsaved(|_| {}), &saved), None);
         let now = draft(nurse(), 1);
-        assert_eq!(found(&unsaved(|kept| kept.who = "key_2".into()), &now), None);
+        assert_eq!(found(&unsaved(|kept| kept.who = "bea".into()), &now), None);
         assert_eq!(found("{}", &now), None);
-        assert_eq!(left_over(None, &"key_1".into(), &now), None);
+        assert_eq!(left_over(None, "ada", &now), None);
     }
 
     #[test]
     fn choices_about_a_version_are_for_that_version_and_that_resume() {
         let kept = Choices {
-            who: "key_1".into(),
+            who: "ada".into(),
             made: at(1),
             own: nurse(),
             proposal: engineer(),
@@ -175,10 +176,10 @@ mod tests {
             result: nurse(),
         };
         let text = serde_json::to_string(&kept).unwrap();
-        let left = |who: &str, made: u32, own: &ResumeDocument| choices_left(Some(&text), &who.into(), &at(made), own);
-        assert_eq!(left("key_1", 1, &nurse()), Some((engineer(), kept.dropped.clone())));
-        assert_eq!(left("key_1", 1, &engineer()), Some((nurse(), HashSet::new())));
-        assert_eq!(left("key_2", 1, &nurse()), None);
-        assert_eq!(left("key_1", 2, &nurse()), None);
+        let left = |who: &str, made: u32, own: &ResumeDocument| choices_left(Some(&text), who, &at(made), own);
+        assert_eq!(left("ada", 1, &nurse()), Some((engineer(), kept.dropped.clone())));
+        assert_eq!(left("ada", 1, &engineer()), Some((nurse(), HashSet::new())));
+        assert_eq!(left("bea", 1, &nurse()), None);
+        assert_eq!(left("ada", 2, &nurse()), None);
     }
 }

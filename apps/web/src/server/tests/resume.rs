@@ -86,7 +86,7 @@ async fn a_resume_is_drawn_for_its_own_page_and_a_refusal_says_which_characters_
         .call("/data/resume/pages", written(&desk, "Ada 😀 Rossi", &Value::Null))
         .await;
     assert_eq!(refused.status, 422, "{}", refused.text);
-    assert_eq!(refused.json()["data"]["characters"], json!(["😀"]));
+    assert_eq!(refused.json()["data"]["extra"]["characters"], json!(["😀"]));
 
     ada.origin = "https://example.org".into();
     let elsewhere = ada
@@ -134,7 +134,12 @@ async fn no_resume_is_read_or_changed_without_the_key_of_its_person() {
         let read = nobody.open(&format!("/data/resume/{path}")).await;
         assert_eq!(read.refusal(), (401, json!("signed_out")), "{path}");
     }
-    let draft = json!({ "document": { "basics": { "name": "Ada" } }, "look": { "template": "classic", "paper": "a4", "language": "en" } });
+    let desk = signed_in("ada-whose@example.com")
+        .await
+        .open("/data/resume/desk")
+        .await
+        .json();
+    let draft = written(&desk, "Ada", &Value::Null)["draft"].clone();
     for (path, input) in [
         ("save", json!({ "draft": draft })),
         ("use", json!({ "saved": "2026-12-27T00:00:00Z" })),

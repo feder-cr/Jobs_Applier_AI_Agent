@@ -9,9 +9,7 @@ use crate::data::resume::{ForJob, JobName, Version, approve_resume, delete_resum
 use crate::pages::NotFound;
 use crate::pages::ai::work::{AiTrouble, Going, use_ai_work, use_when_done};
 use crate::route::Route;
-use contract::{
-    AiTaskInput, AiTaskKind, ApiError, KeyId, ListingId, ResumeChange, ResumeDocument, TailoredState, Time,
-};
+use contract::{AiTaskInput, AiTaskKind, ApiError, ListingId, ResumeChange, ResumeDocument, TailoredState, Time};
 use dioxus::prelude::*;
 use resume::{change_key, changes_between, without_changes};
 use rules::resume_form::{Editing, text_at, with_value};
@@ -211,7 +209,7 @@ fn delete_says(company: &str, is_approved: bool) -> String {
 
 /// One version, as it is read.
 #[component]
-fn Made(who: KeyId, version: Version, logo: Option<String>) -> Element {
+fn Made(who: String, version: Version, logo: Option<String>) -> Element {
     let Version { made, own, is_prepared } = version;
     let device = use_device();
     let act = use_act();
@@ -505,7 +503,7 @@ fn Made(who: KeyId, version: Version, logo: Option<String>) -> Element {
 
 /// What tells apart the choices that this tab keeps.
 struct Kept {
-    who: KeyId,
+    who: String,
     place: String,
     made: Time,
     own: Rc<ResumeDocument>,
@@ -525,8 +523,23 @@ fn Edit(
     onwords: EventHandler<String>,
 ) -> Element {
     let shown = shown(&change);
+    let device = use_device();
     let mut writing = use_signal(|| None::<String>);
-    let id = format!("words-{}", change.path);
+    let (id, take_id) = (format!("words-{}", change.path), format!("take-{}", change.path));
+    // Who gets the focus once what a press made is there.
+    let mut next = use_signal(|| None::<String>);
+    use_effect(move || {
+        if let Some(id) = next() {
+            device.focus(&format!("[id=\"{id}\"]"));
+            next.set(None);
+        }
+    });
+    let (to_words, to_box) = (id.clone(), take_id.clone());
+    let mut close = move || {
+        writing.set(None);
+        next.set(Some(to_box.clone()));
+    };
+    let mut cancel = close.clone();
     let after = change.after.clone().unwrap_or_default();
     let keep = move |_| {
         let words = writing
@@ -535,13 +548,13 @@ fn Edit(
             .map(|words| words.split_whitespace().collect::<Vec<_>>().join(" "));
         if let Some(words) = words.filter(|words| !words.is_empty()) {
             onwords.call(words);
-            writing.set(None);
+            close();
         }
     };
     rsx! {
         li { class: "edit", onfocusin: move |_| onhere.call(()),
             label { class: "edit-top",
-                input { class: "box", r#type: "checkbox", checked: taken, onchange: move |event| ontake.call(event.checked()) }
+                input { class: "box", id: take_id, r#type: "checkbox", checked: taken, onchange: move |event| ontake.call(event.checked()) }
                 b { "{place}" }
                 if !shown.kind.is_empty() {
                     span { class: "soft", {shown.kind} }
@@ -561,12 +574,11 @@ fn Edit(
                     unnamed: true,
                     value: words,
                     maxlength: 1000,
-                    "autofocus": true,
                     oninput: move |typed| writing.set(Some(typed)),
                 }
                 div { class: "btns",
                     Button { size: Size::Small, onclick: keep, "Keep these words" }
-                    Button { look: Look::Bare, size: Size::Small, onclick: move |_| writing.set(None), "Cancel" }
+                    Button { look: Look::Bare, size: Size::Small, onclick: move |_| cancel(), "Cancel" }
                 }
             } else if !shown.now.is_empty() {
                 p { class: "now",
@@ -574,7 +586,10 @@ fn Edit(
                     Words { pieces: shown.now }
                 }
                 if taken && may_write {
-                    button { class: "edit-more", r#type: "button", onclick: move |_| writing.set(Some(after.clone())),
+                    button { class: "edit-more", r#type: "button", onclick: move |_| {
+                            writing.set(Some(after.clone()));
+                            next.set(Some(to_words.clone()));
+                        },
                         "Change the words"
                     }
                 }
