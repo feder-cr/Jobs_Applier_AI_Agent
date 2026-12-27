@@ -112,7 +112,7 @@ jiff = "1.1.1"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
-unused = "warn"
+unused = { level = "warn", priority = -1 }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
