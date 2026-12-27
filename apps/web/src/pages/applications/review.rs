@@ -16,7 +16,7 @@ use crate::when::{Now, use_now};
 use contract::{AiTaskInput, AiTaskKind, ApiError, ApplicationId, Review as Filled};
 use dioxus::prelude::*;
 use rules::answer::patiently;
-use rules::review_form::is_open;
+use rules::review_form::{edits_from, is_open};
 use rules::words::{day, plural};
 use std::time::Duration;
 use ui::{
@@ -82,12 +82,16 @@ fn OnDesk(first: Filled, resume_opens: bool, ai: Ai) -> Element {
     }));
 
     let saving = {
-        let (id, device) = (id.clone(), use_device());
+        let (id, device, mut known) = (id.clone(), use_device(), desk.known);
         use_autosave(desk.on_screen(), is_reading && !is_expired, move |draft| {
             let (id, device) = (id.clone(), device.clone());
             async move {
                 save_edits(id.clone(), draft.clone()).await?;
                 let_go_of(&*device, &id, &draft);
+                // The page can be gone by now.
+                if let Ok(mut known) = known.try_write() {
+                    *known = edits_from(draft.edits);
+                }
                 Ok::<_, ApiError>(())
             }
         })
@@ -111,7 +115,7 @@ fn OnDesk(first: Filled, resume_opens: bool, ai: Ai) -> Element {
 
     let asks = use_signal(|| false);
     use_moves(mine, &id, move || {
-        spawn(desk.catch_up(is_writing));
+        spawn(desk.catch_up());
     });
     use_proposals(desk, &id);
 

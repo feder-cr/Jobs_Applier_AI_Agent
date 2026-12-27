@@ -52,6 +52,8 @@ async fn wherever_a_computer_hangs_up_its_task_is_given_back_as_if_nobody_had_ta
     let (mut moments, mut was_taken) = (0, 0);
     let task = loop {
         moments += 1;
+        // Each time the resume is read once more, and so often nobody may have it read.
+        test.run("DELETE FROM rate_limits").await;
         let (mut left, at_once) = (moments / 2, moments % 2 == 1);
         let mut call = Box::pin(next_task_within(&test.server, &computer, Duration::ZERO));
         let ended = std::future::poll_fn(|context| {

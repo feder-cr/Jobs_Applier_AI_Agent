@@ -305,7 +305,7 @@ fn Line(
                 span { class: "sr", ". Change" }
             }
         }
-    } else if words.is_empty() {
+    } else if words.is_empty() && control != Control::Reading {
         empty
     } else {
         rsx! { "{words}" }

@@ -47,7 +47,17 @@ pub struct PdfText {
 }
 
 fn open(bytes: Vec<u8>) -> Option<Pdf> {
+    if !is_whole(&bytes) {
+        return None;
+    }
     Pdf::new(bytes).ok().filter(|pdf| !pdf.pages().is_empty())
+}
+
+/// The library also mends a file whose end never arrived. A company could not open it, so it is refused: the last thing
+/// that a whole one says, after all it holds, is where its table is.
+fn is_whole(bytes: &[u8]) -> bool {
+    let last = |word: &[u8]| bytes.windows(word.len()).rposition(|part| part == word);
+    last(b"startxref") > last(b"endobj")
 }
 
 /// None when the file is damaged, locked with a password, or no PDF at all.

@@ -1,7 +1,7 @@
 //! A form on the desk: what is read, what was answered, and what can be done with it. Nothing leaves here without the
 //! person's yes to exactly what they see, one yes is taken once, and one that got no answer is never sent again from here.
 use super::after::Phase;
-use super::decide::{AfterYes, CHECKS, Found, after_yes, carried, found};
+use super::decide::{AfterYes, CHECKS, Found, after_yes, carried, found, joined};
 use super::follow::{Mine, Told, name_of};
 use super::pen::{Pen, use_pen};
 use super::sheet::Reading;
@@ -21,6 +21,8 @@ pub struct Desk {
     pub mine: Mine,
     pub review: Signal<Filled>,
     pub pen: Pen,
+    /// The answers as the server had them last, as far as this page knows.
+    pub known: Signal<Edits>,
     pub phase: Signal<Phase>,
     /// How often something was put on the desk that the person did not write or read here.
     pub laid: Signal<u32>,
@@ -33,13 +35,15 @@ pub struct Desk {
 
 /// `first` is the form the page began with. It stays under the hands of the person, whatever is read later.
 pub fn use_desk(first: Filled, reading: Reading) -> Desk {
-    let edits = first.edits.clone();
+    let edits = edits_from(first.edits.clone());
+    let known = use_signal(|| edits.clone());
     let review = use_signal(|| first);
     let fields = use_hook(|| ReadSignal::new(review.map(|review| &review.fields)));
     Desk {
         mine: use_context(),
         review,
-        pen: use_pen(fields, || edits_from(edits), reading),
+        pen: use_pen(fields, || edits, reading),
+        known,
         phase: use_signal(|| Phase::Reading),
         laid: use_signal(|| 0),
         added: use_signal(|| None),
@@ -85,6 +89,7 @@ impl Desk {
             self.pen.here.set(None);
             self.pen.to_focus.set(Some("#changed".into()));
         }
+        self.known.set(edits_from(now.edits.clone()));
         self.review.set(now);
         self.pen.edits.set(answers);
         self.laid += 1;
@@ -250,12 +255,12 @@ impl Desk {
     }
 
     /// Somebody may have decided or answered on their phone or in another tab. What was written here since the last save
-    /// stays, and so does what was saved while this was on its way: both are newer than what comes back.
-    pub async fn catch_up(mut self, is_writing: impl Fn() -> bool) {
+    /// stays, and so does what was written and saved while this was on its way: both are newer than what comes back.
+    pub async fn catch_up(mut self) {
         if !self.is_at_rest() {
             return;
         }
-        let (was_writing, before) = (is_writing(), self.pen.edits.peek().clone());
+        let known = self.known.peek().clone();
         let Ok(Some(read)) = form(self.id()).await else { return };
         if !self.is_at_rest() {
             return;
@@ -264,19 +269,23 @@ impl Desk {
             self.is_decided().await;
             return;
         };
-        let is_newer_here = was_writing || is_writing() || *self.pen.edits.peek() != before;
-        let is_other = now.review_id != self.review.peek().review_id;
-        if is_newer_here {
-            if is_other {
-                self.lay(now);
-            }
-            return;
+        let here = self.pen.edits.peek().clone();
+        let there = edits_from(now.edits.clone());
+        if now.review_id != self.review.peek().review_id {
+            // Nothing was written here, so what the server carried over is all there is.
+            return if here == known {
+                self.lay_with(there, now)
+            } else {
+                self.lay(now)
+            };
         }
-        let theirs = edits_from(now.edits.clone());
-        if is_other {
-            self.lay_with(theirs, now);
-        } else if before != theirs {
-            self.pen.edits.set(theirs);
+        let all = joined(&known, &here, &there);
+        // Something that was saved on the way is newer than this.
+        if *self.known.peek() == known {
+            self.known.set(there);
+        }
+        if all != here {
+            self.pen.edits.set(all);
             self.laid += 1;
         }
     }

@@ -355,6 +355,25 @@ fn names_titles_employers_and_schools_are_guesses_and_what_has_a_form_of_its_own
     assert_eq!(unsure, expected);
 }
 
+/// A company could not open it, whatever can still be read in it.
+#[test]
+fn a_file_whose_end_never_arrived_is_refused() {
+    for name in ["american", "browser", "engineer-classic", "office", "sidebar"] {
+        let whole = file(name);
+        for part in [30, 60, 90, 99] {
+            assert_eq!(
+                read_text(whole[..whole.len() * part / 100].into()),
+                None,
+                "{name}, {part} %"
+            );
+        }
+        assert!(
+            read_text([whole, b"\n<!-- sent by a mail program -->\n".into()].concat()).is_some(),
+            "{name}"
+        );
+    }
+}
+
 #[test]
 fn what_is_no_resume_is_none_and_nothing_panics() {
     for bytes in ["", "not a pdf", "%PDF-1.7\n%%EOF"] {
