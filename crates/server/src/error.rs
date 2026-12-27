@@ -110,8 +110,8 @@ mod tests {
     use crate::service::twin::refusal;
 
     fn breaks() -> Result<()> {
-        let nothing = serde_json::from_str("\"jane.doe@example.com")?; // here
-        Ok(nothing)
+        serde_json::from_str::<()>("\"jane.doe@example.com")?; // here
+        Ok(())
     }
 
     #[test]
@@ -120,9 +120,16 @@ mod tests {
         assert_eq!((told.status, told.code.as_str()), (503, "unavailable"));
         assert_eq!(told.message, "AIHawk cannot do this right now. Try again in a minute.");
         let [line] = &heard()[..] else { panic!("one line") };
-        assert_eq!((&line["event"], &line["call"]), (&json!("request_failed"), &json!("inbox")));
+        assert_eq!(
+            (&line["event"], &line["call"]),
+            (&json!("request_failed"), &json!("inbox"))
+        );
         assert_eq!(line["id"], json!(told.extra.error_id));
-        let here = include_str!("error.rs").lines().position(|line| line.ends_with("?; // here")).unwrap() + 1;
+        let here = include_str!("error.rs")
+            .lines()
+            .position(|line| line.ends_with("?; // here"))
+            .unwrap()
+            + 1;
         assert_eq!(line["where"], format!("{}:{here}", file!()));
         assert!(!line.to_string().contains("jane"), "{line}");
     }
@@ -133,8 +140,14 @@ mod tests {
         assert_eq!(told::<()>("keys", Err(ours.clone().into())), Err(ours));
         assert_eq!(heard(), Vec::<serde_json::Value>::new());
         let theirs = told::<()>("job", Err(refusal(400, "invalid_input").into())).unwrap_err();
-        assert_eq!((theirs.status, theirs.code.as_str(), theirs.extra.error_id), (503, "unavailable", None));
+        assert_eq!(
+            (theirs.status, theirs.code.as_str(), theirs.extra.error_id),
+            (503, "unavailable", None)
+        );
         let [line] = &heard()[..] else { panic!("one line") };
-        assert_eq!((&line["event"], &line["code"]), (&json!("service_did_not_answer"), &json!("invalid_input")));
+        assert_eq!(
+            (&line["event"], &line["code"]),
+            (&json!("service_did_not_answer"), &json!("invalid_input"))
+        );
     }
 }

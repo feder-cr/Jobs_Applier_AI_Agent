@@ -1,4 +1,6 @@
-use contract::{ApiError, DetailsPatch, MissingPart, PersonApi, ProfilePatch, SearchPatch, WorkAuthorization, Workplace};
+use contract::{
+    ApiError, DetailsPatch, MissingPart, PersonApi, ProfilePatch, SearchPatch, WorkAuthorization, Workplace,
+};
 
 use crate::testing::TestServer;
 
@@ -30,7 +32,13 @@ fn search(search: SearchPatch) -> ProfilePatch {
 #[tokio::test]
 async fn a_new_profile_is_empty_says_what_is_missing_and_starts_with_the_email_they_signed_in_with() {
     let test = TestServer::new().await;
-    let profile = test.signed_in("jane.doe@example.com").await.api.profile().await.unwrap();
+    let profile = test
+        .signed_in("jane.doe@example.com")
+        .await
+        .api
+        .profile()
+        .await
+        .unwrap();
     assert_eq!((profile.details.first_name.as_str(), profile.details.city), ("", None));
     assert_eq!(profile.details.email, "jane.doe@example.com");
     assert_eq!(profile.search, rules::search::empty_search());
@@ -65,10 +73,19 @@ async fn a_change_keeps_everything_it_does_not_name_and_the_details_are_sealed()
     };
     let profile = me.update_profile(second).await.unwrap();
     let known = &profile.details;
-    assert_eq!((known.first_name.as_str(), known.postal_code.as_str()), ("Jane", "60616"));
+    assert_eq!(
+        (known.first_name.as_str(), known.postal_code.as_str()),
+        ("Jane", "60616")
+    );
     assert_eq!(known.city.as_deref(), Some("Chicago"));
-    assert_eq!(known.linkedin.as_deref(), Some("https://linkedin.com/in/jane-doe-example"));
-    assert_eq!((profile.search.titles, profile.search.places), (vec!["Backend Engineer".into()], vec!["Berlin".into()]));
+    assert_eq!(
+        known.linkedin.as_deref(),
+        Some("https://linkedin.com/in/jane-doe-example")
+    );
+    assert_eq!(
+        (profile.search.titles, profile.search.places),
+        (vec!["Backend Engineer".into()], vec!["Berlin".into()])
+    );
     assert!(profile.ready.details);
     let sealed: Vec<u8> = test.one("SELECT details FROM profiles").await;
     assert!(!sealed.windows(7).any(|part| part == b"Chicago"));
@@ -104,10 +121,11 @@ async fn changes_from_two_devices_at_once_are_both_kept() {
 #[tokio::test]
 async fn remote_jobs_too_and_the_ways_of_working_never_disagree() {
     use Workplace::{Hybrid, Onsite, Remote};
+    type Ways = &'static [Workplace];
     let test = TestServer::new().await;
     let me = test.signed_in("jane.doe@example.com").await.api;
     // The terminal says only the first, and the site names each way of working.
-    let steps: [(Option<bool>, Option<&[Workplace]>, bool, &[Workplace]); 11] = [
+    let steps: [(Option<bool>, Option<Ways>, bool, Ways); 11] = [
         (Some(true), None, true, &[]),
         (None, Some(&[Remote, Hybrid, Onsite]), true, &[Remote, Hybrid, Onsite]),
         (Some(true), None, true, &[Remote, Hybrid, Onsite]),
@@ -127,7 +145,11 @@ async fn remote_jobs_too_and_the_ways_of_working_never_disagree() {
             ..Default::default()
         };
         let now = me.update_profile(search(patch)).await.unwrap().search;
-        assert_eq!((now.remote, now.workplace.as_slice()), (then_remote, then_workplace), "step {at}");
+        assert_eq!(
+            (now.remote, now.workplace.as_slice()),
+            (then_remote, then_workplace),
+            "step {at}"
+        );
     }
 }
 
@@ -160,7 +182,11 @@ async fn what_does_not_fit_is_named_field_by_field_and_nothing_is_saved() {
         status, code, extra, ..
     } = me.update_profile(patch).await.unwrap_err();
     assert_eq!((status, code.as_str()), (422, "invalid_details"));
-    let wrong: Vec<_> = extra.fields.iter().map(|(field, words)| (field.as_str(), words.as_str())).collect();
+    let wrong: Vec<_> = extra
+        .fields
+        .iter()
+        .map(|(field, words)| (field.as_str(), words.as_str()))
+        .collect();
     assert_eq!(
         wrong,
         [

@@ -213,7 +213,10 @@ mod tests {
             ServiceError::Refused(refusal).wait_before_another_try(false)
         };
         let millis = Duration::from_millis;
-        assert_eq!([after(0), after(1), after(60)], [millis(0), millis(1000), millis(1500)].map(Some));
+        assert_eq!(
+            [after(0), after(1), after(60)],
+            [millis(0), millis(1000), millis(1500)].map(Some)
+        );
         assert_eq!(after(61), None);
         assert_eq!(ServiceError::NoAnswer.wait_before_another_try(true), Some(millis(500)));
     }

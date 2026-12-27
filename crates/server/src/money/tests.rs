@@ -79,7 +79,9 @@ fn new_secret() -> String {
 }
 
 fn merge(value: &mut Value, changes: Value) {
-    let Value::Object(changes) = changes else { panic!("changes are an object") };
+    let Value::Object(changes) = changes else {
+        panic!("changes are an object")
+    };
     value.as_object_mut().unwrap().extend(changes);
 }
 
@@ -146,7 +148,10 @@ impl Shop {
     }
 
     async fn buyer(&self) -> Person {
-        self.test.signed_in(&format!("{}@example.com", Uuid::new_v4())).await.person
+        self.test
+            .signed_in(&format!("{}@example.com", Uuid::new_v4()))
+            .await
+            .person
     }
 
     async fn start(&self, person: &Person, applications: PackSize) -> Result<StartedPurchase> {
@@ -205,7 +210,12 @@ impl Shop {
 
     fn payment(&self, id: &str) -> Value {
         let books = self.books();
-        books.payments.iter().find(|paid| paid["payment_id"] == id).unwrap().clone()
+        books
+            .payments
+            .iter()
+            .find(|paid| paid["payment_id"] == id)
+            .unwrap()
+            .clone()
     }
 
     /// A webhook, signed as the payment company signs it, and the status our answer has.
@@ -242,7 +252,8 @@ impl Shop {
 
     /// Something that names only the payment.
     async fn tell_of(&self, kind: &str, payment: &str) -> u16 {
-        self.tell(kind, json!({ "payment_id": payment, "status": "succeeded" })).await
+        self.tell(kind, json!({ "payment_id": payment, "status": "succeeded" }))
+            .await
     }
 
     /// Someone with a pack that is paid for, of which `used` are gone after the 25 free ones.
@@ -272,7 +283,12 @@ impl Shop {
             "INSERT INTO applications (person_id, request_id, job_key, review, request)
              SELECT $1, gen_random_uuid(), gen_random_uuid(), true, '' FROM generate_series(1, $2) RETURNING id",
         );
-        let sent = sent.bind(person.id).bind(count as i32).fetch_all(&mut tx).await.unwrap();
+        let sent = sent
+            .bind(person.id)
+            .bind(count as i32)
+            .fetch_all(&mut tx)
+            .await
+            .unwrap();
         hold_left(&mut tx, person.id).await.unwrap();
         take(&mut tx, person.id, count).await.unwrap();
         tx.commit().await.unwrap();
@@ -312,8 +328,14 @@ async fn a_pack_is_paid_for_at_the_checkout_at_the_price_of_our_page() {
     let shop = Shop::new().await;
     let person = shop.buyer().await;
     let StartedPurchase { purchase, checkout_url } = shop.start(&person, PackSize::TwoHundredFifty).await.unwrap();
-    assert_eq!((purchase.status, purchase.paid_at.clone()), (PurchaseStatus::Pending, None));
-    assert_eq!((purchase.applications, purchase.amount_cents, purchase.taken_back), (250, 1500, 0));
+    assert_eq!(
+        (purchase.status, purchase.paid_at.clone()),
+        (PurchaseStatus::Pending, None)
+    );
+    assert_eq!(
+        (purchase.applications, purchase.amount_cents, purchase.taken_back),
+        (250, 1500, 0)
+    );
     let (session, order) = shop.books().orders[0].clone();
     assert_eq!(checkout_url, format!("https://checkout.example.com/session/{session}"));
     assert_eq!(
@@ -349,7 +371,10 @@ async fn a_paid_pack_counts_once_however_many_webhooks_and_pages_come_at_the_sam
     let (told, _) = tokio::join!(told, read);
     assert_eq!(told, [200; 6]);
     let after = shop.read(&person, &purchase).await;
-    assert_eq!((after.status, after.taken_back, after.paid_at.is_some()), (PurchaseStatus::Paid, 0, true));
+    assert_eq!(
+        (after.status, after.taken_back, after.paid_at.is_some()),
+        (PurchaseStatus::Paid, 0, true)
+    );
     assert_eq!(shop.bought(&person).await, 250);
     assert_eq!(shop.tell_paid(&payment).await, 200);
     assert_eq!(shop.read(&person, &purchase).await, after);
@@ -382,7 +407,10 @@ async fn a_payment_company_that_is_out_of_reach_leaves_the_purchase_as_it_was() 
     shop.books().next.push_back(After::Lost);
     assert_eq!(shop.read(&person, &purchase).await.status, PurchaseStatus::Pending);
     let log = heard();
-    assert_eq!((&log[0]["event"], &log[0]["status"]), (&json!("payment_not_read"), &json!(502)));
+    assert_eq!(
+        (&log[0]["event"], &log[0]["status"]),
+        (&json!("payment_not_read"), &json!(502))
+    );
     assert_eq!(log[0]["purchaseId"], purchase.as_str());
     shop.books().next.push_back(After::Lost);
     assert_eq!(shop.tell_paid(&payment).await, 503, "so that it is told again");
@@ -450,11 +478,17 @@ async fn a_payment_that_is_not_for_this_pack_changes_nothing() {
         ("another purchase", json!({ "metadata": { "purchase_id": other } })),
         ("another checkout", json!({ "checkout_session_id": "cks_other" })),
         ("another product", json!({ "product_cart": [product("pdt_other", 1)] })),
-        ("a second product", json!({ "product_cart": [product(PRODUCT, 1), product("pdt_other", 1)] })),
+        (
+            "a second product",
+            json!({ "product_cart": [product(PRODUCT, 1), product("pdt_other", 1)] }),
+        ),
         ("no product", json!({ "product_cart": null })),
         ("a smaller amount", json!({ "total_amount": 1499 })),
         ("one price for two", json!({ "product_cart": [product(PRODUCT, 2)] })),
-        ("another currency", json!({ "currency": "INR", "total_amount": 130_000 })),
+        (
+            "another currency",
+            json!({ "currency": "INR", "total_amount": 130_000 }),
+        ),
         ("not paid yet", json!({ "status": "processing" })),
         ("not paid", json!({ "status": "failed" })),
     ] {
@@ -466,12 +500,20 @@ async fn a_payment_that_is_not_for_this_pack_changes_nothing() {
         assert_eq!(shop.tell("payment.succeeded", named).await, 200, "{why}");
         assert_eq!(shop.bought(&person).await, 0, "{why}");
     }
-    assert!(shop.list(&person).await.iter().all(|one| one.status == PurchaseStatus::Pending));
+    assert!(
+        shop.list(&person)
+            .await
+            .iter()
+            .all(|one| one.status == PurchaseStatus::Pending)
+    );
     let log = heard();
     let about = |line: &Value| line["event"] == "payment_does_not_fit" && line["purchaseId"] == purchase.as_str();
     assert!(log.iter().any(about));
     let log = format!("{log:?}");
-    assert!(!["buyer", "1499", "INR"].iter().any(|private| log.contains(private)), "{log}");
+    assert!(
+        !["buyer", "1499", "INR"].iter().any(|private| log.contains(private)),
+        "{log}"
+    );
     let with_tax = shop.pay(&purchase, json!({ "total_amount": 1785 }));
     shop.tell_paid(&with_tax).await;
     assert_eq!(shop.bought(&person).await, 250);
@@ -535,23 +577,38 @@ async fn a_refund_takes_back_the_part_it_paid_for() {
     let shop = Shop::new().await;
     let (person, purchase, payment) = shop.owner(0).await;
     let half = json!({ "status": "succeeded", "amount": 360 });
-    shop.change(&payment, json!({ "total_amount": 720, "refund_status": "partial", "refunds": [half] }));
+    shop.change(
+        &payment,
+        json!({ "total_amount": 720, "refund_status": "partial", "refunds": [half] }),
+    );
     shop.tell_of("refund.succeeded", &payment).await;
     let read = shop.read(&person, &purchase).await;
     assert_eq!((read.status, read.taken_back), (PurchaseStatus::Refunded, 50));
-    let others = [json!({ "status": "failed", "amount": 360 }), json!({ "status": "pending", "amount": 100 })];
-    shop.change(&payment, json!({ "refunds": [half, others[0], others[1], { "status": "succeeded" }] }));
+    let others = [
+        json!({ "status": "failed", "amount": 360 }),
+        json!({ "status": "pending", "amount": 100 }),
+    ];
+    shop.change(
+        &payment,
+        json!({ "refunds": [half, others[0], others[1], { "status": "succeeded" }] }),
+    );
     shop.tell_of("refund.failed", &payment).await;
     shop.tell_paid(&payment).await;
     assert_eq!(shop.bought(&person).await, 50);
     // A part of an application is a whole one.
-    shop.change(&payment, json!({ "refunds": [{ "status": "succeeded", "amount": 361 }] }));
+    shop.change(
+        &payment,
+        json!({ "refunds": [{ "status": "succeeded", "amount": 361 }] }),
+    );
     shop.tell_of("refund.succeeded", &payment).await;
     assert_eq!(shop.bought(&person).await, 49);
     shop.change(&payment, json!({ "refund_status": "full" }));
     shop.tell_of("refund.succeeded", &payment).await;
     let read = shop.read(&person, &purchase).await;
-    assert_eq!((read.status, read.applications, read.taken_back), (PurchaseStatus::Refunded, 100, 100));
+    assert_eq!(
+        (read.status, read.applications, read.taken_back),
+        (PurchaseStatus::Refunded, 100, 100)
+    );
     assert_eq!(shop.bought(&person).await, 0);
 }
 
@@ -584,7 +641,10 @@ async fn what_was_on_its_way_during_a_refund_or_a_dispute_is_not_theirs_to_spend
     let shop = Shop::new().await;
     for (event, change) in [
         ("refund.succeeded", json!({ "refund_status": "full" })),
-        ("dispute.opened", json!({ "disputes": [{ "dispute_status": "dispute_opened" }] })),
+        (
+            "dispute.opened",
+            json!({ "disputes": [{ "dispute_status": "dispute_opened" }] }),
+        ),
     ] {
         let (person, purchase, payment) = shop.owner(0).await;
         let sent = shop.send(&person, 35).await; // the 25 free ones and 10 of the pack
@@ -604,7 +664,10 @@ async fn a_dispute_that_is_won_gives_back_all_it_took_also_what_came_back_in_the
     let shop = Shop::new().await;
     let (person, _, payment) = shop.owner(0).await;
     let sent = shop.send(&person, 35).await;
-    shop.change(&payment, json!({ "disputes": [{ "dispute_status": "dispute_opened" }] }));
+    shop.change(
+        &payment,
+        json!({ "disputes": [{ "dispute_status": "dispute_opened" }] }),
+    );
     shop.tell_of("dispute.opened", &payment).await;
     shop.come_back(&person, &sent[..4]).await;
     shop.change(&payment, json!({ "disputes": [{ "dispute_status": "dispute_won" }] }));
@@ -648,7 +711,9 @@ async fn a_payment_company_that_hangs_holds_up_nobody_else() {
         answers.into_iter().for_each(|answer| answer.send(()).unwrap());
     };
     let both = async { tokio::join!(told, meanwhile) };
-    let (told, ()) = tokio::time::timeout(std::time::Duration::from_secs(5), both).await.expect("nobody waits");
+    let (told, ()) = tokio::time::timeout(std::time::Duration::from_secs(5), both)
+        .await
+        .expect("nobody waits");
     assert_eq!(told, [200; 8]);
 }
 
@@ -668,7 +733,12 @@ async fn the_schedule_finds_a_payment_nobody_told_us_about_and_gives_up_on_a_che
     shop.test.run(two_minutes).await;
     settled().await;
     assert_eq!(shop.bought(&person).await, 100);
-    let states: Vec<_> = shop.list(&person).await.into_iter().map(|one| (one.applications, one.status)).collect();
+    let states: Vec<_> = shop
+        .list(&person)
+        .await
+        .into_iter()
+        .map(|one| (one.applications, one.status))
+        .collect();
     assert!(states.contains(&(100, PurchaseStatus::Paid)) && states.contains(&(250, PurchaseStatus::Pending)));
     assert_eq!(shop.test.one::<Option<i32>>(wait).await, Some(8));
     let a_day = "UPDATE purchases SET created_at = now() - interval '25 hours', check_at = now()";
@@ -687,7 +757,10 @@ async fn a_dispute_counts_as_a_refund_until_it_is_won_or_cancelled() {
         ("dispute_expired", 0),
     ] {
         let (person, purchase, payment) = shop.owner(30).await;
-        shop.change(&payment, json!({ "disputes": [{ "dispute_status": "dispute_opened" }] }));
+        shop.change(
+            &payment,
+            json!({ "disputes": [{ "dispute_status": "dispute_opened" }] }),
+        );
         shop.tell_of("dispute.opened", &payment).await;
         let read = shop.read(&person, &purchase).await;
         assert_eq!((read.status, read.taken_back), (PurchaseStatus::Refunded, 70));
@@ -695,7 +768,11 @@ async fn a_dispute_counts_as_a_refund_until_it_is_won_or_cancelled() {
         shop.change(&payment, json!({ "disputes": [{ "dispute_status": end }] }));
         shop.tell_of(&end.replace('_', "."), &payment).await;
         assert_eq!(shop.bought(&person).await, left, "{end}");
-        let status = if left > 0 { PurchaseStatus::Paid } else { PurchaseStatus::Refunded };
+        let status = if left > 0 {
+            PurchaseStatus::Paid
+        } else {
+            PurchaseStatus::Refunded
+        };
         assert_eq!(shop.read(&person, &purchase).await.status, status, "{end}");
     }
 }
@@ -758,11 +835,21 @@ async fn a_purchase_is_shown_to_the_one_who_made_it_and_nobody_else() {
     let shop = Shop::new().await;
     let (person, purchase, _) = shop.owner(0).await;
     let later = shop.started(&person, PackSize::Thousand).await;
-    let ids: Vec<_> = shop.list(&person).await.into_iter().map(|one| one.purchase_id).collect();
+    let ids: Vec<_> = shop
+        .list(&person)
+        .await
+        .into_iter()
+        .map(|one| one.purchase_id)
+        .collect();
     assert_eq!(ids, [later, purchase.clone()]);
     let other = shop.buyer().await;
     assert_eq!(shop.list(&other).await, []);
-    for id in [purchase, Uuid::new_v4().to_string().into(), "nope".into(), "' OR true".into()] {
+    for id in [
+        purchase,
+        Uuid::new_v4().to_string().into(),
+        "nope".into(),
+        "' OR true".into(),
+    ] {
         let refused = refusal(read_purchase(&shop.test.server, &other, &id).await);
         assert_eq!((refused.status, refused.code.as_str()), (404, "purchase_not_found"));
     }
@@ -784,7 +871,10 @@ async fn a_site_without_a_payment_account_sells_nothing_and_says_so() {
         shop.test.server.settings = Arc::new(settings);
         assert!(!read_offer(&shop.test.server).packs_on_sale);
         let refused = refusal(shop.start(&person, PackSize::Hundred).await);
-        assert_eq!((refused.status, refused.message.as_str()), (503, "Packs are not on sale yet."));
+        assert_eq!(
+            (refused.status, refused.message.as_str()),
+            (503, "Packs are not on sale yet.")
+        );
     }
     assert_eq!((shop.list(&person).await, shop.asked()), (vec![], 0));
 }

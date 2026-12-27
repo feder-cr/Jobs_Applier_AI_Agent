@@ -54,7 +54,8 @@ impl TestServer {
     }
 
     async fn half_an_hour_later(&self) {
-        self.run("UPDATE people SET told_at = told_at - interval '30 minutes'").await;
+        self.run("UPDATE people SET told_at = told_at - interval '30 minutes'")
+            .await;
     }
 
     async fn cursor(&self) -> Option<String> {
@@ -94,14 +95,19 @@ impl TestServer {
         let mut counts = [0; TABLES.len()];
         for (count, table) in counts.iter_mut().zip(TABLES) {
             let sql = sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table} WHERE person_id = $1"));
-            *count = sqlx::query_scalar(sql).bind(id).fetch_one(&self.server.db).await.unwrap();
+            *count = sqlx::query_scalar(sql)
+                .bind(id)
+                .fetch_one(&self.server.db)
+                .await
+                .unwrap();
         }
         counts
     }
 
     /// What the schedule does once it is time to ask again.
     async fn ask_again(&self) {
-        self.run("UPDATE people SET delete_due_at = now() WHERE delete_due_at IS NOT NULL").await;
+        self.run("UPDATE people SET delete_due_at = now() WHERE delete_due_at IS NOT NULL")
+            .await;
         finish_deletions(&self.server).await.unwrap();
     }
 }
@@ -118,7 +124,10 @@ async fn open(who: &SignedIn, limit: i64) -> MessagePage {
 }
 
 fn subjects(page: &MessagePage) -> Vec<&str> {
-    page.messages.iter().filter_map(|message| message.subject.as_deref()).collect()
+    page.messages
+        .iter()
+        .filter_map(|message| message.subject.as_deref())
+        .collect()
 }
 
 fn slow() -> (oneshot::Sender<()>, Mishap) {
@@ -131,8 +140,17 @@ async fn an_account_says_what_is_left_what_it_costs_and_what_is_missing() {
     let test = TestServer::new().await;
     let jane = test.signed_in("jane.doe@example.com").await;
     let account = jane.api.account().await.unwrap();
-    assert_eq!((account.email.as_str(), account.price_cents, account.packs_on_sale), ("jane.doe@example.com", 6, false));
-    let left = |of: &contract::Account| (of.applications_left.free, of.applications_left.paid, of.applications_left.total);
+    assert_eq!(
+        (account.email.as_str(), account.price_cents, account.packs_on_sale),
+        ("jane.doe@example.com", 6, false)
+    );
+    let left = |of: &contract::Account| {
+        (
+            of.applications_left.free,
+            of.applications_left.paid,
+            of.applications_left.total,
+        )
+    };
     assert_eq!((left(&account), account.has_bought), ((25, 0, 25), false));
     let pack = |applications, amount_cents| Pack {
         applications,
@@ -146,7 +164,8 @@ async fn an_account_says_what_is_left_what_it_costs_and_what_is_missing() {
     };
     assert_eq!(account.ready, missing);
 
-    test.run("INSERT INTO purchases (person_id, applications, amount_cents) SELECT id, 100, 600 FROM people").await;
+    test.run("INSERT INTO purchases (person_id, applications, amount_cents) SELECT id, 100, 600 FROM people")
+        .await;
     let account = jane.api.account().await.unwrap();
     assert_eq!((left(&account), account.has_bought), ((25, 0, 25), false));
     test.run(
@@ -163,9 +182,12 @@ async fn an_account_says_what_is_left_what_it_costs_and_what_is_missing() {
 async fn the_inbox_is_read_on_from_where_it_ended_and_shown_newest_first() {
     let test = TestServer::new().await;
     let jane = test.written_to("jane.doe@example.com").await;
-    let oldest = jane.service.receive(|letter| letter.message.subject = Some("Mail 0".into()));
+    let oldest = jane
+        .service
+        .receive(|letter| letter.message.subject = Some("Mail 0".into()));
     for at in 1..5 {
-        jane.service.receive(|letter| letter.message.subject = Some(format!("Mail {at}")));
+        jane.service
+            .receive(|letter| letter.message.subject = Some(format!("Mail {at}")));
     }
     jane.service.receive(|letter| {
         letter.message.subject = Some("Your\u{1b}[2J code".into());
@@ -182,14 +204,20 @@ async fn the_inbox_is_read_on_from_where_it_ended_and_shown_newest_first() {
         cursor: first.next_cursor.clone(),
     };
     let second = jane.api.inbox(page).await.unwrap();
-    assert_eq!((subjects(&second), &second.next_cursor), (vec!["Mail 1", "Mail 0"], &None));
+    assert_eq!(
+        (subjects(&second), &second.next_cursor),
+        (vec!["Mail 1", "Mail 0"], &None)
+    );
     jane.service.receive(|_| {});
     assert_eq!(jane.api.inbox(PageInput::default()).await.unwrap().messages.len(), 7);
     assert_eq!(test.twin.mail().read_from(), [None, Some("6".into())]);
     let sealed: Vec<u8> = test.one("SELECT string_agg(content, '') FROM inbox_messages").await;
     assert!(!sealed.windows(11).any(|part| part == b"Harborlight"));
     let read = jane.api.message(&oldest.message.message_id.into()).await.unwrap();
-    assert_eq!((read.to.as_str(), read.text.as_str()), ("jane@inbox.example.com", "Thank you for applying."));
+    assert_eq!(
+        (read.to.as_str(), read.text.as_str()),
+        ("jane@inbox.example.com", "Thank you for applying.")
+    );
     assert_eq!(read.message, second.messages[1]);
 }
 
@@ -201,12 +229,19 @@ async fn the_mail_of_two_people_never_crosses_and_mail_for_nobody_goes_nowhere()
     let gone = test.signed_in("gone@example.com").await; // never applied, or deleted since
     for _ in 0..60 {
         for one in [&jane, &john] {
-            one.service.receive(|letter| letter.message.subject = Some(format!("For {}", one.person.id)));
+            one.service
+                .receive(|letter| letter.message.subject = Some(format!("For {}", one.person.id)));
         }
     }
     gone.service.receive(|_| {});
-    let secret = john.service.receive(|letter| letter.message.subject = Some("Only for John".into()));
-    for stray in [Uuid::new_v4().to_string(), format!("{}.me", Uuid::new_v4()), "someone".into()] {
+    let secret = john
+        .service
+        .receive(|letter| letter.message.subject = Some("Only for John".into()));
+    for stray in [
+        Uuid::new_v4().to_string(),
+        format!("{}.me", Uuid::new_v4()),
+        "someone".into(),
+    ] {
         let mut letter = secret.clone();
         letter.message.message_id = format!("stray {stray}");
         letter.message.external_user_id = stray;
@@ -214,10 +249,18 @@ async fn the_mail_of_two_people_never_crosses_and_mail_for_nobody_goes_nowhere()
     }
     tokio::join!(open(&jane, 100), fetch_new(&test.server), open(&john, 100));
     fetch_new(&test.server).await;
-    let distinct = |page: &MessagePage| page.messages.iter().filter_map(|one| one.subject.clone()).collect::<BTreeSet<_>>();
+    let distinct = |page: &MessagePage| {
+        page.messages
+            .iter()
+            .filter_map(|one| one.subject.clone())
+            .collect::<BTreeSet<_>>()
+    };
     let (janes, johns) = (open(&jane, 100).await, open(&john, 100).await);
     assert_eq!(distinct(&janes), BTreeSet::from([format!("For {}", jane.person.id)]));
-    assert_eq!(distinct(&johns), BTreeSet::from([format!("For {}", john.person.id), "Only for John".into()]));
+    assert_eq!(
+        distinct(&johns),
+        BTreeSet::from([format!("For {}", john.person.id), "Only for John".into()])
+    );
     assert_eq!(johns.messages.len(), 61);
     assert_eq!(test.one::<i64>("SELECT count(*) FROM inbox_messages").await, 121);
     let refused = jane.api.message(&secret.message.message_id.into()).await.unwrap_err();
@@ -250,7 +293,8 @@ async fn someone_hears_that_a_company_wrote_once_in_half_an_hour_and_not_of_code
     let john = test.written_to("john.roe@example.com").await;
     jane.service.receive(|letter| letter.message.verification = true);
     let last_week = Utc::now() - TimeDelta::days(7);
-    jane.service.receive(|letter| letter.message.received_at = last_week.to_rfc3339_opts(SecondsFormat::Millis, true));
+    jane.service
+        .receive(|letter| letter.message.received_at = last_week.to_rfc3339_opts(SecondsFormat::Millis, true));
     test.minute().await;
     assert_eq!(test.outbox.sent(), []);
 
@@ -258,12 +302,18 @@ async fn someone_hears_that_a_company_wrote_once_in_half_an_hour_and_not_of_code
         letter.message.from_name = Some("Harborlight\r\nBcc: x".into());
         letter.message.subject = Some("Come and\nmeet us".into());
     });
-    john.service.receive(|letter| (letter.message.from_name, letter.message.subject) = (None, None));
+    john.service
+        .receive(|letter| (letter.message.from_name, letter.message.subject) = (None, None));
     tokio::join!(test.minute(), test.minute());
     let mut sent = test.outbox.sent();
     sent.sort_by(|one, other| one.to.cmp(&other.to));
-    let [to_jane, to_john] = &sent[..] else { panic!("{sent:?}") };
-    assert_eq!((to_jane.to.as_str(), to_john.to.as_str()), ("jane.doe@example.com", "john.roe@example.com"));
+    let [to_jane, to_john] = &sent[..] else {
+        panic!("{sent:?}")
+    };
+    assert_eq!(
+        (to_jane.to.as_str(), to_john.to.as_str()),
+        ("jane.doe@example.com", "john.roe@example.com")
+    );
     assert_eq!(to_jane.subject, "Harborlight Bcc: x wrote to you");
     assert_eq!(
         to_jane.text,
@@ -286,7 +336,10 @@ async fn someone_hears_that_a_company_wrote_once_in_half_an_hour_and_not_of_code
     test.minute().await;
     let sent = test.outbox.sent();
     assert_eq!(sent.len(), 3);
-    assert_eq!((sent[2].to.as_str(), sent[2].subject.as_str()), ("jane.doe@example.com", "Northbeam Foods wrote to you"));
+    assert_eq!(
+        (sent[2].to.as_str(), sent[2].subject.as_str()),
+        ("jane.doe@example.com", "Northbeam Foods wrote to you")
+    );
     let about = "Subject: An interview\n\nThere is 1 more new message.\n\nRead it here";
     assert!(sent[2].text.contains(about), "{}", sent[2].text);
     test.half_an_hour_later().await;
@@ -302,12 +355,18 @@ async fn an_email_that_does_not_go_out_is_sent_a_minute_later_and_holds_up_nothi
     jane.service.receive(|_| {});
     test.outbox.refuse(2, 500);
     test.minute().await;
-    assert_eq!((test.outbox.sent(), test.cursor().await.as_deref()), (vec![], Some("1")));
+    assert_eq!(
+        (test.outbox.sent(), test.cursor().await.as_deref()),
+        (vec![], Some("1"))
+    );
     assert_eq!(open(&jane, 50).await.messages.len(), 1);
     john.service.receive(|_| {});
     test.minute().await;
     let sent: BTreeSet<_> = test.outbox.sent().into_iter().map(|email| email.to).collect();
-    assert_eq!(sent, BTreeSet::from(["jane.doe@example.com".into(), "john.roe@example.com".into()]));
+    assert_eq!(
+        sent,
+        BTreeSet::from(["jane.doe@example.com".into(), "john.roe@example.com".into()])
+    );
     test.minute().await;
     assert_eq!(test.outbox.sent().len(), 2);
 }
@@ -332,9 +391,18 @@ async fn a_stranger_cannot_speak_as_aihawk_or_put_a_link_in_our_email() {
     );
     let posing = posing.await;
     assert_eq!(posing.subject, "x@evil.example wrote to you");
-    assert!(posing.text.contains("Subject: Your account www evil example/a evil example\n"), "{}", posing.text);
+    assert!(
+        posing
+            .text
+            .contains("Subject: Your account www evil example/a evil example\n"),
+        "{}",
+        posing.text
+    );
     assert_eq!(posing.text.matches("http").count(), 1);
-    assert_eq!(heard_of("A.I. H-a w.k", "Hello").await.subject, "x@evil.example wrote to you");
+    assert_eq!(
+        heard_of("A.I. H-a w.k", "Hello").await.subject,
+        "x@evil.example wrote to you"
+    );
     let long = heard_of(&format!("Booking.com {}", "and so on ".repeat(20)), "Hello").await;
     assert_eq!(long.subject, "Booking com and so on and so on and so o wrote to you");
     assert!(long.text.contains(" (x@evil.example) wrote to your AIHawk inbox."));
@@ -344,8 +412,11 @@ async fn a_stranger_cannot_speak_as_aihawk_or_put_a_link_in_our_email() {
 async fn mail_made_of_html_is_read_as_text() {
     let test = TestServer::new().await;
     let jane = test.signed_in("jane.doe@example.com").await;
-    let html = "<style>p{color:red}</style><p>Your code is <b>123456</b>.</p><a href=\"https://example.com/x\">Open</a>";
-    let letter = jane.service.receive(|letter| (letter.text, letter.html) = (None, Some(html.into())));
+    let html =
+        "<style>p{color:red}</style><p>Your code is <b>123456</b>.</p><a href=\"https://example.com/x\">Open</a>";
+    let letter = jane
+        .service
+        .receive(|letter| (letter.text, letter.html) = (None, Some(html.into())));
     let read = jane.api.message(&letter.message.message_id.into()).await.unwrap();
     assert_eq!(read.text, "Your code is 123456.\n\nOpen (https://example.com/x)");
     let refused = jane.api.message(&"nope".into()).await.unwrap_err();
@@ -364,11 +435,18 @@ async fn no_inbox_is_an_empty_one_and_an_unreachable_one_shows_what_came_before(
     jane.service.receive(|_| {});
     open(&jane, 50).await;
     let refused = |status, code| Mishap::Refused(refusal(status, code));
-    mail.next([Mishap::LostBefore, refused(401, "invalid_api_key"), refused(400, "invalid_cursor")]);
+    mail.next([
+        Mishap::LostBefore,
+        refused(401, "invalid_api_key"),
+        refused(400, "invalid_cursor"),
+    ]);
     for _ in 0..3 {
         assert_eq!(open(&jane, 50).await.messages.len(), 1);
     }
-    assert_eq!(heard().iter().filter(|line| line["event"] == "mail_not_read").count(), 3);
+    assert_eq!(
+        heard().iter().filter(|line| line["event"] == "mail_not_read").count(),
+        3
+    );
     assert_eq!(test.cursor().await, None);
     tell_people(&test.server).await.unwrap();
     assert_eq!(test.outbox.sent().len(), 1);
@@ -444,7 +522,10 @@ async fn a_deletion_the_service_cannot_finish_yet_is_done_here_at_once_and_goes_
     test.has_everything(jane.person.id).await;
     let pending = || Mishap::Refused(refusal(503, "member_cleanup_pending"));
     let not_found = Mishap::Refused(refusal(404, "not_found"));
-    jane.service.next(Call::DeleteMember, [pending(), pending(), Mishap::LostBefore, not_found]);
+    jane.service.next(
+        Call::DeleteMember,
+        [pending(), pending(), Mishap::LostBefore, not_found],
+    );
     let unfinished = Deleted { done: false };
     assert_eq!(jane.api.delete_data().await.unwrap(), unfinished);
     assert_eq!(test.stored(jane.person.id).await, ERASED);
@@ -457,9 +538,16 @@ async fn a_deletion_the_service_cannot_finish_yet_is_done_here_at_once_and_goes_
         assert_eq!(words(test.address(&jane).await), (503, "try_later".into()));
     }
     assert_eq!(jane.service.made(Call::CreateInbox).len(), 1);
-    tokio::join!(test.ask_again(), async { finish_deletions(&test.server).await.unwrap() });
-    assert_eq!(jane.service.made(Call::DeleteMember).len(), 4, "and one that never arrived");
-    jane.service.next(Call::CreateInbox, [Mishap::Refused(refusal(409, "member_unavailable"))]);
+    tokio::join!(test.ask_again(), async {
+        finish_deletions(&test.server).await.unwrap()
+    });
+    assert_eq!(
+        jane.service.made(Call::DeleteMember).len(),
+        4,
+        "and one that never arrived"
+    );
+    jane.service
+        .next(Call::CreateInbox, [Mishap::Refused(refusal(409, "member_unavailable"))]);
     assert_eq!(words(test.address(&jane).await), (503, "try_later".into()));
     test.address(&jane).await.unwrap();
     test.ask_again().await;
@@ -484,7 +572,8 @@ async fn an_application_that_was_leaving_when_the_data_was_deleted_is_deleted_th
 async fn a_deletion_our_own_account_is_refused_for_goes_on_by_itself_and_signs_nobody_out() {
     let test = TestServer::new().await;
     let jane = test.written_to("jane.doe@example.com").await;
-    jane.service.next(Call::DeleteMember, [Mishap::Refused(refusal(401, "invalid_api_key"))]);
+    jane.service
+        .next(Call::DeleteMember, [Mishap::Refused(refusal(401, "invalid_api_key"))]);
     assert_eq!(jane.api.delete_data().await.unwrap(), Deleted { done: false });
     assert_eq!(test.stored(jane.person.id).await, ERASED);
     assert!(test.server.signed_in(&jane.api_key).await.unwrap().is_some());

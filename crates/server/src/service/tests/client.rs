@@ -54,8 +54,13 @@ async fn every_call_is_made_with_our_one_key_and_is_about_this_person_alone() {
     let jane = there.jane(None);
     jane.application("app_1").await.unwrap();
     jane.answer("app_1", vec![]).await.unwrap();
-    jane.review("app_1", &decision("r", ReviewDecision::Reject, &[])).await.unwrap();
-    assert_eq!(jane.create_inbox("Jane", "Doe").await.unwrap(), "jane@inbox.example.com");
+    jane.review("app_1", &decision("r", ReviewDecision::Reject, &[]))
+        .await
+        .unwrap();
+    assert_eq!(
+        jane.create_inbox("Jane", "Doe").await.unwrap(),
+        "jane@inbox.example.com"
+    );
     jane.message(&"msg_1".into()).await.unwrap();
     jane.delete_member().await.unwrap();
     jane.search_jobs(&CatalogJobsQuery::default()).await.unwrap();
@@ -78,7 +83,10 @@ async fn an_application_names_the_member_and_their_inbox_and_no_customer() {
     let ids = ids();
     there.jane(None).apply(&body("job_austin"), ids).await.unwrap();
     let request = &there.company.heard()[0];
-    assert_eq!((request.method.as_str(), request.uri.path()), ("POST", "/v1/applications"));
+    assert_eq!(
+        (request.method.as_str(), request.uri.path()),
+        ("POST", "/v1/applications")
+    );
     assert_eq!(
         request.body,
         json!({
@@ -94,7 +102,10 @@ async fn an_application_names_the_member_and_their_inbox_and_no_customer() {
             "mailSource": "tsenta_inbox",
         })
     );
-    assert_eq!(header(request, "idempotency-key"), Some(&*ids.idempotency_key.to_string()));
+    assert_eq!(
+        header(request, "idempotency-key"),
+        Some(&*ids.idempotency_key.to_string())
+    );
     assert_eq!(header(request, "x-request-id"), Some(&*ids.request_id.to_string()));
     assert_eq!(header(request, "x-tsenta-customer"), None);
 }
@@ -111,7 +122,11 @@ async fn the_mail_of_everyone_comes_with_whose_it_is() {
     let messages = members.map(|member| json!({ "messageId": "msg_1", "externalUserId": member }));
     let there = There::answering(json!({ "messages": messages, "nextCursor": "2", "hasMore": false })).await;
     let page = there.live.mail(Some("1")).await.unwrap();
-    let whose: Vec<_> = page.messages.iter().map(|(person, _)| person.map(|person| person.to_string())).collect();
+    let whose: Vec<_> = page
+        .messages
+        .iter()
+        .map(|(person, _)| person.map(|person| person.to_string()))
+        .collect();
     assert_eq!(whose, [Some(JANE.into()), None, None, None, None]);
     assert_eq!((page.next_cursor.as_deref(), page.has_more), (Some("2"), false));
     let request = &there.company.heard()[0];
@@ -136,7 +151,10 @@ async fn a_refusal_of_our_own_account_is_in_the_log_and_quotes_no_key() {
         assert_eq!((error.outcome(), error.words().status), (Outcome::Later, 503));
         let log = heard();
         let [line] = &log[..] else { panic!("{log:?}") };
-        assert_eq!((&line["event"], &line["code"]), (&json!("OUR_ACCOUNT_WAS_REFUSED"), &json!(code)));
+        assert_eq!(
+            (&line["event"], &line["code"]),
+            (&json!("OUR_ACCOUNT_WAS_REFUSED"), &json!(code))
+        );
         assert_eq!((&line["call"], &line["requestId"]), (&json!("job"), &json!("req_1")));
         assert!(!line.to_string().contains("sk_test"));
     }
@@ -147,7 +165,10 @@ async fn a_read_the_page_can_do_without_is_given_up_soon_and_not_tried_again() {
     let there = There::new(|_| std::future::pending()).await;
     let began = Instant::now();
     let jane = there.jane(Some(Duration::from_millis(50)));
-    assert_eq!(jane.job(&"job_austin".into()).await.unwrap_err(), ServiceError::NoAnswer);
+    assert_eq!(
+        jane.job(&"job_austin".into()).await.unwrap_err(),
+        ServiceError::NoAnswer
+    );
     assert_eq!(there.company.heard().len(), 1);
     assert!(began.elapsed() < Duration::from_secs(1));
 }
@@ -159,7 +180,10 @@ async fn being_told_to_wait_costs_a_person_a_second_or_two_and_then_they_hear_ab
     let error = there.jane(None).job(&"job_austin".into()).await.unwrap_err();
     assert_eq!(there.company.heard().len(), 2);
     assert!(began.elapsed() < Duration::from_secs(3));
-    assert_eq!((error.words().status, error.words().extra.retry_after_seconds), (429, Some(20)));
+    assert_eq!(
+        (error.words().status, error.words().extra.retry_after_seconds),
+        (429, Some(20))
+    );
 }
 
 /// How often each call is made when its first answer is a certain one.
@@ -179,11 +203,16 @@ async fn only_a_call_that_is_safe_to_repeat_is_made_again_when_nobody_knows_what
         assert_eq!(since(), read, "a job after {status}");
         jane.apply(&body("job_austin"), ids).await.unwrap_err();
         assert_eq!(since(), applied, "an application after {status}");
-        jane.review("app_1", &decision("r", ReviewDecision::Approve, &[])).await.unwrap_err();
+        jane.review("app_1", &decision("r", ReviewDecision::Approve, &[]))
+            .await
+            .unwrap_err();
         assert_eq!(since(), reviewed, "an approval after {status}");
         // The same application both times.
         let keys = there.company.heard();
-        let keys: Vec<_> = keys.iter().filter_map(|request| header(request, "idempotency-key")).collect();
+        let keys: Vec<_> = keys
+            .iter()
+            .filter_map(|request| header(request, "idempotency-key"))
+            .collect();
         let ours = ids.idempotency_key.to_string();
         assert!(keys.iter().filter(|key| **key == ours).count() == applied, "{keys:?}");
     }

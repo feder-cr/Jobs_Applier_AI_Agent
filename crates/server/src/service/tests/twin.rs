@@ -87,7 +87,10 @@ async fn a_repeated_call_is_the_same_application_and_another_for_the_job_is_refu
     let ids = ids();
     let first = service.apply(&body("job_austin"), ids).await.unwrap();
     let again = service.apply(&body("job_austin"), ids).await.unwrap();
-    assert_eq!((&again.application_id, again.status), (&first.application_id, ApplicationStatus::Queued));
+    assert_eq!(
+        (&again.application_id, again.status),
+        (&first.application_id, ApplicationStatus::Queued)
+    );
     let mut other = body("job_austin");
     other.review_before_submit = false;
     assert_eq!(code(service.apply(&other, ids).await), "idempotency_conflict");
@@ -103,11 +106,16 @@ async fn a_review_an_open_question_wrong_edits_approval_another_form_sent() {
     let service = someone();
     let id = apply(&service, "job_austin").await.unwrap();
     let approve = async |review: &str, edits: &[(&str, &str)]| {
-        service.review(&id, &decision(review, ReviewDecision::Approve, edits)).await
+        service
+            .review(&id, &decision(review, ReviewDecision::Approve, edits))
+            .await
     };
     let first = service.ask_review(&id, invented_form()).review_id;
     let open = approve(&first, &[]).await;
-    assert_eq!((code(open.clone()), missing(open)), ("missing_fields".into(), vec!["weekends".into()]));
+    assert_eq!(
+        (code(open.clone()), missing(open)),
+        ("missing_fields".into(), vec!["weekends".into()])
+    );
     assert_eq!(code(approve(&first, &[("weekends", "maybe")]).await), "invalid_edit");
     assert_eq!(missing(approve(&first, &[WEEKENDS, ("email", "x")]).await), ["email"]);
     let changed = service.ask_review(&id, invented_form()).review_id;
@@ -129,7 +137,10 @@ async fn a_rejection_gives_the_application_back() {
     let service = someone();
     let id = apply(&service, "job_austin").await.unwrap();
     let review = service.ask_review(&id, invented_form()).review_id;
-    service.review(&id, &decision(&review, ReviewDecision::Reject, &[])).await.unwrap();
+    service
+        .review(&id, &decision(&review, ReviewDecision::Reject, &[]))
+        .await
+        .unwrap();
     let event = service.application(&id).await.unwrap();
     assert_eq!((event.status, event.refunded), (ApplicationStatus::Failed, true));
     assert_eq!(event.failure.unwrap().reason, FailureReason::ReviewRejected);
@@ -161,9 +172,15 @@ async fn questions_take_all_their_answers_from_their_options() {
     };
     let why = ("q2", "Good bread.");
     let open = send(&[why]).await;
-    assert_eq!((code(open.clone()), missing(open)), ("missing_fields".into(), vec!["q1".into()]));
+    assert_eq!(
+        (code(open.clone()), missing(open)),
+        ("missing_fields".into(), vec!["q1".into()])
+    );
     assert_eq!(code(send(&[why, ("q1", "dawn")]).await), "invalid_answer");
-    assert_eq!(send(&[why, ("q1", "day")]).await.unwrap().status, ApplicationStatus::Submitting);
+    assert_eq!(
+        send(&[why, ("q1", "day")]).await.unwrap().status,
+        ApplicationStatus::Submitting
+    );
     assert_eq!(code(send(&[why]).await), "not_awaiting_answers");
 }
 
@@ -173,9 +190,15 @@ async fn jobs_that_cannot_be_applied_to_are_refused() {
     service.close("job_austin");
     service.cannot_be_reviewed("job_berlin");
     let closed = apply(&service, "job_austin").await;
-    assert_eq!((closed.clone().unwrap_err().status(), code(closed)), (Some(410), "job_closed".into()));
+    assert_eq!(
+        (closed.clone().unwrap_err().status(), code(closed)),
+        (Some(410), "job_closed".into())
+    );
     let gone = service.job(&"job_austin".into()).await;
-    assert_eq!((gone.clone().unwrap_err().status(), code(gone)), (Some(404), "job_not_found".into()));
+    assert_eq!(
+        (gone.clone().unwrap_err().status(), code(gone)),
+        (Some(404), "job_not_found".into())
+    );
     assert_eq!(code(apply(&service, "job_closed_door").await), "unsupported_listing");
     assert_eq!(code(apply(&service, "job_berlin").await), "review_unsupported");
     let mut without = body("job_berlin");
@@ -203,7 +226,10 @@ async fn the_mail_of_everyone_is_one_list_and_a_message_opens_for_its_person_alo
     let twin = Twin::default();
     let (jane, john) = (PersonId(Uuid::new_v4()), PersonId(Uuid::new_v4()));
     let (janes, johns) = (twin.member(jane), twin.member(john));
-    assert_eq!(janes.create_inbox("Jane", "Doe").await.unwrap(), "jane@inbox.example.com");
+    assert_eq!(
+        janes.create_inbox("Jane", "Doe").await.unwrap(),
+        "jane@inbox.example.com"
+    );
     janes.receive(|_| {});
     let second = johns.receive(|letter| letter.text = Some("Hello John".into()));
     let page = Connections::mail(&twin, None).await.unwrap();

@@ -55,9 +55,11 @@ impl TestDatabase {
         self.postgres.clone().database(&self.name)
     }
 
-    /// Its address, for a program that is not this one.
+    /// Its address, for a program that is not this one: without what sqlx alone would understand in it.
     pub fn address(&self) -> String {
-        self.options().to_url_lossy().into()
+        let mut address = self.options().to_url_lossy();
+        address.set_query(None);
+        address.into()
     }
 }
 

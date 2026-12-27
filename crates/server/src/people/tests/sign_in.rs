@@ -75,13 +75,23 @@ impl TestServer {
 async fn a_code_goes_to_the_address_and_typing_it_makes_a_person() {
     let test = TestServer::new().await;
     let visitor = Visitor { ip: HERE.into() };
-    let started = test.server.start_sign_in(" Jane.Doe@example.com", &visitor).await.unwrap();
-    assert_eq!((started.sent_to.as_str(), started.expires_in_seconds), ("jane.doe@example.com", 600));
+    let started = test
+        .server
+        .start_sign_in(" Jane.Doe@example.com", &visitor)
+        .await
+        .unwrap();
+    assert_eq!(
+        (started.sent_to.as_str(), started.expires_in_seconds),
+        ("jane.doe@example.com", 600)
+    );
     let [Sent { to, subject, text, key }] = &test.outbox.sent()[..] else {
         panic!("one email");
     };
     let code = &subject[..8];
-    assert_eq!((to.as_str(), subject.as_str()), ("jane.doe@example.com", &*format!("{code} is your AIHawk code")));
+    assert_eq!(
+        (to.as_str(), subject.as_str()),
+        ("jane.doe@example.com", &*format!("{code} is your AIHawk code"))
+    );
     assert_eq!(
         *text,
         format!(
@@ -95,17 +105,26 @@ async fn a_code_goes_to_the_address_and_typing_it_makes_a_person() {
 
     let typed = format!(" {} {}", &code[..3], &code[3..]);
     let signed_in = test.verify(&started.sign_in_id, &typed).await.unwrap();
-    assert_eq!((signed_in.email.as_str(), signed_in.created), ("jane.doe@example.com", true));
+    assert_eq!(
+        (signed_in.email.as_str(), signed_in.created),
+        ("jane.doe@example.com", true)
+    );
     let (id, mailbox, spent, terms): (PersonId, String, i32, String) =
         sqlx::query_as("SELECT id, mailbox, spent, terms_version FROM people")
             .fetch_one(&test.server.db)
             .await
             .unwrap();
-    assert_eq!((mailbox.as_str(), spent, terms.as_str()), ("jane.doe@example.com", 0, "2026-12-27"));
+    assert_eq!(
+        (mailbox.as_str(), spent, terms.as_str()),
+        ("jane.doe@example.com", 0, "2026-12-27")
+    );
     let found = find_key(&test.server, &signed_in.api_key, Scope::Person).await.unwrap();
     assert_eq!(found.unwrap().id, id);
     let log = format!("{:?}", heard());
-    assert!(log.contains("signed_in") && !log.contains("jane.doe") && !log.contains(code), "{log}");
+    assert!(
+        log.contains("signed_in") && !log.contains("jane.doe") && !log.contains(code),
+        "{log}"
+    );
 }
 
 #[tokio::test]
@@ -126,9 +145,16 @@ async fn a_code_works_once_also_when_it_is_typed_many_times_at_the_same_moment()
     let test = TestServer::new().await;
     for round in 1..=5_i64 {
         let Started { id, code } = test.start("jane.doe@example.com").await.unwrap();
-        let mut all: Vec<_> = join_all((0..5).map(|_| test.verify(&id, &code))).await.into_iter().map(said).collect();
+        let mut all: Vec<_> = join_all((0..5).map(|_| test.verify(&id, &code)))
+            .await
+            .into_iter()
+            .map(said)
+            .collect();
         all.sort();
-        assert_eq!(all, ["code_expired", "code_expired", "code_expired", "code_expired", "in"]);
+        assert_eq!(
+            all,
+            ["code_expired", "code_expired", "code_expired", "code_expired", "in"]
+        );
         assert_eq!(said(test.verify(&id, &code).await), "code_expired");
         assert_eq!(test.one::<i64>("SELECT count(*) FROM device_keys").await, round);
     }
@@ -146,7 +172,10 @@ async fn guesses_that_come_at_once_get_five_tries_in_all_and_then_not_even_the_r
     let mut left: Vec<_> = refusals.iter().filter_map(|refusal| refusal.extra.tries_left).collect();
     left.sort_unstable();
     assert_eq!(left, [1, 2, 3, 4], "after the fifth there is nothing left to try");
-    assert_eq!(refusals.iter().filter(|refusal| refusal.code == "code_expired").count(), 16);
+    assert_eq!(
+        refusals.iter().filter(|refusal| refusal.code == "code_expired").count(),
+        16
+    );
     assert_eq!(test.one::<i32>("SELECT tries FROM sign_ins").await, 5);
     assert_eq!(said(test.verify(&id, &code).await), "code_expired");
 }
@@ -176,7 +205,10 @@ async fn one_mailbox_is_one_person_however_it_is_written() {
     assert_eq!((again.created, again.email.as_str()), (false, "jdoe@gmail.com"));
     test.sign_in("me+1@outlook.com").await.unwrap();
     assert!(!test.sign_in("me+2@outlook.com").await.unwrap().created);
-    let mailboxes = [("jdoe@gmail.com", "jdoe@gmail.com"), ("me@outlook.com", "me+2@outlook.com")];
+    let mailboxes = [
+        ("jdoe@gmail.com", "jdoe@gmail.com"),
+        ("me@outlook.com", "me+2@outlook.com"),
+    ];
     let mailboxes = mailboxes.map(|(mailbox, email)| (mailbox.to_owned(), email.to_owned()));
     assert_eq!(test.mailboxes().await, mailboxes);
 }
@@ -205,16 +237,26 @@ async fn a_stranger_who_asks_for_codes_leaves_some_for_the_owner_and_nobody_gets
         let there = format!("2001:db8:0:{count}::/64");
         test.start_from(&there, "jdoe@gmail.com").await.unwrap();
     }
-    let refusal = test.start_from("2001:db8:0:9::/64", "j.doe+x@gmail.com").await.err().unwrap();
+    let refusal = test
+        .start_from("2001:db8:0:9::/64", "j.doe+x@gmail.com")
+        .await
+        .err()
+        .unwrap();
     assert_eq!((refusal.status, refusal.code.as_str()), (429, "too_many_codes"));
-    assert_eq!(refusal.message, "Too many codes were sent to this email. Try again in 60 minutes.");
+    assert_eq!(
+        refusal.message,
+        "Too many codes were sent to this email. Try again in 60 minutes."
+    );
     assert!(test.sign_in("jdoe@gmail.com").await.unwrap().created);
     for count in 0..4 {
         let there = format!("203.0.113.{}", 100 + count);
         test.start_from(&there, "jdoe@gmail.com").await.unwrap();
     }
     assert_eq!(test.outbox.sent().len(), 10);
-    assert_eq!(said(test.start_from("203.0.113.200", "jdoe@gmail.com").await), "too_many_codes");
+    assert_eq!(
+        said(test.start_from("203.0.113.200", "jdoe@gmail.com").await),
+        "too_many_codes"
+    );
     test.start_from("203.0.113.200", "john.roe@example.com").await.unwrap();
 }
 
@@ -242,7 +284,10 @@ async fn one_network_brings_30_new_people_a_day_however_many_addresses_it_has() 
         let (there, email) = (format!("2001:db8:0:{at}::/64"), format!("p{at}@gmail.com"));
         assert_eq!(test.arrive(&there, &email).await, "in", "{at}");
     }
-    assert_eq!(test.arrive("2001:db8:0:99::/64", "p30@gmail.com").await, "sign_up_limit");
+    assert_eq!(
+        test.arrive("2001:db8:0:99::/64", "p30@gmail.com").await,
+        "sign_up_limit"
+    );
     assert_eq!(test.arrive("2001:db8:1:0::/64", "p30@gmail.com").await, "in");
 }
 
@@ -269,15 +314,20 @@ async fn so_many_codes_in_an_hour_go_out_in_all() {
     test.start("jane.doe@example.com").await.unwrap();
     let refusal = test.start("john.roe@example.com").await.err().unwrap();
     assert_eq!(refusal.status, 429);
-    assert_eq!(refusal.message, "Too many people are signing in right now. Try again in 20 minutes.");
+    assert_eq!(
+        refusal.message,
+        "Too many people are signing in right now. Try again in 20 minutes."
+    );
 }
 
 #[tokio::test]
 async fn a_day_has_room_for_500_new_people_and_for_everyone_who_has_been_here_before() {
     let test = TestServer::new().await;
     test.sign_in("jane.doe@example.com").await.unwrap();
-    test.run("INSERT INTO people (email, mailbox, terms_version) SELECT n, n, 'test' FROM generate_series(1, 499) AS n")
-        .await;
+    test.run(
+        "INSERT INTO people (email, mailbox, terms_version) SELECT n, n, 'test' FROM generate_series(1, 499) AS n",
+    )
+    .await;
     heard();
     let Started { id, code } = test.start("john.roe@example.com").await.unwrap();
     let refusal = test.verify(&id, &code).await.err().unwrap();
@@ -285,7 +335,8 @@ async fn a_day_has_room_for_500_new_people_and_for_everyone_who_has_been_here_be
     assert_eq!(refusal.message, "Too many people signed up today. Try again tomorrow.");
     assert_eq!(heard()[0]["event"], "MANY_NEW_PEOPLE");
     assert!(!test.sign_in("jane.doe@example.com").await.unwrap().created);
-    test.run("UPDATE people SET created_at = now() - interval '25 hours'").await;
+    test.run("UPDATE people SET created_at = now() - interval '25 hours'")
+        .await;
     assert!(test.verify(&id, &code).await.unwrap().created);
 }
 
@@ -319,7 +370,10 @@ async fn an_email_that_does_not_go_out_is_tried_once_more_and_then_the_person_he
         test.outbox.refuse(times, status);
         let refusal = test.start(email).await.err().unwrap();
         assert_eq!((refusal.status, refusal.code.as_str()), (503, "send_failed"));
-        assert_eq!(refusal.message, "The email with your code did not go out. Try again in a minute.");
+        assert_eq!(
+            refusal.message,
+            "The email with your code did not go out. Try again in a minute."
+        );
     }
     assert_eq!(test.outbox.sent().len(), 1);
     // The email company takes only so many in a second.
@@ -353,9 +407,14 @@ async fn without_a_key_for_email_a_site_in_production_says_no_and_one_at_home_go
         let test = test.await;
         let started = test.server.start_sign_in("jane.doe@example.com", &visitor).await;
         assert_eq!(started.is_ok(), goes_on);
-        assert_eq!(started.map_err(|refusal| refusal.status).err(), production.then_some(503));
+        assert_eq!(
+            started.map_err(|refusal| refusal.status).err(),
+            production.then_some(503)
+        );
         let logged = heard();
-        let says_why = logged.iter().any(|line| line["event"] == "EMAIL_API_KEY_OR_EMAIL_FROM_IS_MISSING");
+        let says_why = logged
+            .iter()
+            .any(|line| line["event"] == "EMAIL_API_KEY_OR_EMAIL_FROM_IS_MISSING");
         assert_eq!(says_why, production, "{logged:?}");
         assert!(test.outbox.sent().is_empty());
     }
