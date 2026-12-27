@@ -93,6 +93,21 @@ impl TestServer {
         }
     }
 
+    /// Changes what is stored.
+    pub async fn run(&self, sql: &'static str) {
+        let done = sqlx::raw_sql(sql).execute(&self.server.db).await;
+        done.expect("the SQL of a test is right");
+    }
+
+    /// Looks at one value that is stored.
+    pub async fn one<T>(&self, sql: &'static str) -> T
+    where
+        T: for<'r> sqlx::Decode<'r, sqlx::Postgres> + sqlx::Type<sqlx::Postgres> + Send + Unpin,
+    {
+        let found = sqlx::query_scalar(sql).fetch_one(&self.server.db).await;
+        found.expect("the SQL of a test finds something")
+    }
+
     pub async fn signed_in(&self, email: &str) -> SignedIn {
         let id = PersonId(Uuid::new_v4());
         // The mailbox is made up, so that each test can have more than one Jane.
