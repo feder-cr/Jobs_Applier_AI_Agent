@@ -1,9 +1,11 @@
 use base64::prelude::{BASE64_STANDARD, Engine};
+use chrono::Utc;
 use contract::{ListingId, PersonApi, Place, PublicApi, ResumeDraftInput, TailoredState, WhichJob};
 use resume::read::read_resume;
 use resume::samples::{engineer, nurse};
 use resume::{change_key, without_changes};
 use serde_json::json;
+use store::seal::Purpose;
 use uuid::Uuid;
 
 use super::{LOOK, TRIAGE, as_told, better, drawn, input, json, refused, reworded, with_draft, with_upload};
@@ -223,8 +225,25 @@ async fn a_version_keeps_the_resume_and_the_look_it_was_made_with() {
         ..input(engineer())
     };
     me.save_draft(other).await.unwrap();
+    let today = || Utc::now().date_naive();
+    let before = today();
+    let proposed = me.render_tailored(&austin()).await.unwrap();
     let said = me.approve_tailored(&austin(), better()).await.unwrap();
     assert_eq!((said.look, said.changes.len()), (LOOK, 1));
+    let approved = me.render_tailored(&austin()).await.unwrap();
+    let drawing = paper::Drawing::new(&better(), &LOOK).unwrap();
+    // The day is in the file, and it may have become another one.
+    let drawn = [before, today()].map(|day| drawing.pdf(day));
+    assert!(drawn.contains(&proposed) && drawn.contains(&approved));
+    let pictures = tailored_pictures(&test.server, &dana.person, &austin()).await.unwrap();
+    assert!(pictures == drawing.pictures());
+
+    // What was approved is what goes, also when it would be drawn otherwise one day.
+    let secret = &test.server.settings.secret;
+    let earlier = secret.seal(Purpose::TailoredPdf, dana.person.id, "drawn earlier");
+    let change = sqlx::query("UPDATE tailored_resumes SET pdf = $1").bind(earlier);
+    change.execute(&test.server.db).await.unwrap();
+    assert_eq!(me.render_tailored(&austin()).await.unwrap(), b"drawn earlier");
 }
 
 #[tokio::test]

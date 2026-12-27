@@ -72,16 +72,20 @@ async fn read<T: Send + 'static>(
             Err(GivenUp::NotStarted(std::io::ErrorKind::Unsupported.into()))
         }
     });
-    match read.await.map_err(NotRead) {
+    or_nothing(read.await.map_err(NotRead), |stopped| {
+        let milliseconds = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let more = json!({ "milliseconds": milliseconds, "bytes": bytes });
+        log_failure("pdf_stopped", stopped, more);
+    })
+}
+
+/// A reader that ends before it is done says that the file is no good. One that never began says nothing about it.
+fn or_nothing<T>(read: Result<Option<T>, NotRead>, log: impl FnOnce(&NotRead)) -> Result<Option<T>> {
+    match read {
         Ok(read) => Ok(read),
         Err(ours @ NotRead(GivenUp::NotStarted(_))) => Err(Error::broken(&ours)),
         Err(theirs) => {
-            let milliseconds = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-            log_failure(
-                "pdf_stopped",
-                &theirs,
-                json!({ "milliseconds": milliseconds, "bytes": bytes }),
-            );
+            log(&theirs);
             Ok(None)
         }
     }
@@ -154,6 +158,8 @@ struct Turn<'a> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Barrier;
+
     use futures_util::future::{join, join_all};
     use tokio::time::sleep;
 
@@ -203,6 +209,33 @@ mod tests {
             panic!("it was read")
         };
         assert_eq!((refused.status, refused.code.as_str()), (503, "unavailable"));
+    }
+
+    #[tokio::test]
+    async fn whoever_hangs_up_keeps_the_place_until_the_file_is_read() {
+        static BOTH: Barrier = Barrier::new(2);
+        let begins_and_ends = |_| {
+            BOTH.wait();
+            BOTH.wait();
+            Some(())
+        };
+        let person = PersonId(Uuid::new_v4());
+        let reading = tokio::spawn(read(person, Arc::default(), |_| Ok(None), begins_and_ends));
+        aside(|| BOTH.wait()).await;
+        reading.abort();
+        assert!(reading.await.unwrap_err().is_cancelled());
+        assert!(LINE.people.borrow().contains(&person));
+        aside(|| BOTH.wait()).await;
+        drop(LINE.turn(person).await);
+    }
+
+    #[test]
+    fn only_a_reader_that_began_says_that_a_file_is_no_good() {
+        let not_started = GivenUp::NotStarted(std::io::ErrorKind::NotFound.into());
+        assert!(or_nothing::<()>(Err(NotRead(not_started)), |_| panic!("it was not stopped")).is_err());
+        let mut logged = false;
+        let read = or_nothing::<()>(Err(NotRead(GivenUp::Slow)), |_| logged = true);
+        assert!(matches!(read, Ok(None)) && logged);
     }
 
     #[test]
