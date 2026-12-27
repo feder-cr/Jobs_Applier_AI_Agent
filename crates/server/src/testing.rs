@@ -7,7 +7,6 @@
 //! jane.api.account().await
 //! ```
 
-use std::collections::HashMap;
 use std::future::ready;
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -16,8 +15,6 @@ use axum::body::Bytes;
 use axum::response::{IntoResponse, Json, Response};
 use contract::{ApiKey, File, PersonApi};
 use http::{HeaderMap, Method, StatusCode, Uri};
-use serde::Serialize;
-use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use store::later::AtOnce;
 use store::seal::random_secret;
@@ -25,12 +22,11 @@ use store::settings::Settings;
 use store::testing::TestDatabase;
 use store::{Db, PersonId};
 use tokio::net::TcpListener;
-use url::{Url, form_urlencoded};
+use url::Url;
 use uuid::Uuid;
 
 use crate::people::{Person, Scope, create_key, find_key};
 use crate::service::twin::{Twin, TwinService};
-use crate::service::{Answered, ApplicationIds, CatalogJobsQuery, Connections, Service, ServiceError};
 use crate::{Me, Server, outside};
 
 pub struct TestServer {
@@ -304,130 +300,5 @@ impl Outbox {
     /// So many next ones are answered with this status, and do not arrive.
     pub fn refuse(&self, times: usize, status: u16) {
         lock(&self.mishaps).extend(std::iter::repeat_n(status, times));
-    }
-}
-
-/// The twin of the service as the service is, over HTTP: for another program that asks it about the same people.
-pub async fn over_http(twin: Arc<Twin>) -> Company {
-    Company::new(move |request| answer_of(twin.clone(), request)).await
-}
-
-async fn answer_of(twin: Arc<Twin>, request: Request) -> Response {
-    let Request {
-        method,
-        uri,
-        headers,
-        mut body,
-    } = request;
-    let person = headers.iter().find_map(|(name, value)| {
-        let value = value.to_str().ok()?;
-        let member = value.strip_suffix(".me");
-        member.or_else(|| name.as_str().ends_with("-customer").then_some(value))
-    });
-    let person = person.and_then(|person| person.parse().ok()).map(PersonId);
-    let path: Vec<_> = uri.path().split('/').skip(2).collect();
-    if path == ["inbox", "messages"] {
-        let query = form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes());
-        let cursor = query
-            .into_owned()
-            .find_map(|(name, value)| (name == "cursor").then_some(value));
-        let page = Connections::mail(&*twin, cursor.as_deref()).await;
-        return said(page.map(|page| {
-            let messages: Vec<_> = page.messages.into_iter().map(|(_, message)| message).collect();
-            json!({ "messages": messages, "nextCursor": page.next_cursor, "hasMore": page.has_more })
-        }));
-    }
-    let service = twin.member(person.expect("a call says who it is for"));
-    match (method, &path[..]) {
-        (Method::GET, ["catalog", "jobs"]) => {
-            let query = query_of(uri.query().unwrap_or_default());
-            said(service.search_jobs(&query).await)
-        }
-        (Method::GET, ["catalog", "jobs", listing]) => said(service.job(&(*listing).into()).await),
-        (Method::POST, ["applications"]) => {
-            for only_there in ["externalUserId", "mailSource"] {
-                body.as_object_mut().and_then(|body| body.remove(only_there));
-            }
-            let id = |name: &str| headers.get(name).and_then(|id| id.to_str().ok()?.parse().ok());
-            let ids = ApplicationIds {
-                idempotency_key: id("idempotency-key").expect("it says which application this is"),
-                request_id: id("x-request-id").expect("it says which call this is"),
-            };
-            said(service.apply(&read(body), ids).await)
-        }
-        (Method::GET, ["applications", id]) => said(service.application(id).await),
-        (Method::POST, ["applications", id, "answers"]) => said(service.answer(id, read(body["answers"].take())).await),
-        (Method::POST, ["applications", id, "review"]) => said(service.review(id, &read(body)).await),
-        (Method::DELETE, ["users", _]) => match service.delete_member().await {
-            Ok(()) => StatusCode::NO_CONTENT.into_response(),
-            Err(error) => said::<()>(Err(error)),
-        },
-        (Method::POST, ["users", _, "inbox"]) => {
-            let name = |of: &str| body[of].as_str().unwrap_or_default().to_owned();
-            let address = service.create_inbox(&name("firstName"), &name("lastName")).await;
-            said(address.map(|address| json!({ "address": address })))
-        }
-        (Method::GET, ["inbox", "messages", id]) => {
-            let letter = service.message(&(*id).into()).await;
-            said(letter.map(|letter| {
-                let mut detail = json!(letter.message);
-                detail["cc"] = json!([]);
-                detail["replyTo"] = Value::Null;
-                detail["text"] = json!(letter.text);
-                detail["html"] = json!(letter.html);
-                detail
-            }))
-        }
-        other => panic!("nobody answers {other:?}"),
-    }
-}
-
-fn read<T: DeserializeOwned>(value: Value) -> T {
-    serde_json::from_value(value).expect("the other program sends what the service takes")
-}
-
-fn said<T: Serialize>(answer: Answered<T>) -> Response {
-    match answer {
-        Ok(value) => Json(value).into_response(),
-        Err(ServiceError::Refused(refusal)) => {
-            let status = StatusCode::from_u16(refusal.status).expect("a test refuses with a status");
-            let body = json!({ "code": refusal.code, "missingFields": refusal.missing_fields, "message": "No." });
-            (status, Json(body)).into_response()
-        }
-        // No answer: as when something on the way gave up on it.
-        Err(_) => StatusCode::BAD_GATEWAY.into_response(),
-    }
-}
-
-fn query_of(query: &str) -> CatalogJobsQuery {
-    /// Numbers and flags are written like texts in an address.
-    fn read<T: DeserializeOwned>(value: &str) -> T {
-        let as_text = serde_json::from_value(value.into());
-        as_text.unwrap_or_else(|_| serde_json::from_str(value).expect("the other program asks for what there is"))
-    }
-    let given: HashMap<String, String> = form_urlencoded::parse(query.as_bytes()).into_owned().collect();
-    let given = |name: &str| given.get(name).map(String::as_str);
-    CatalogJobsQuery {
-        q: given("q").map(Into::into),
-        sort: given("sort").map(read),
-        role_family: given("roleFamily").map(read),
-        job_type: given("jobType").map(read),
-        employment_type: given("employmentType").map(read),
-        country: given("country").map(Into::into),
-        state: given("state").map(Into::into),
-        city: given("city").map(Into::into),
-        workplace_type: given("workplaceType").map(read),
-        posted_within_days: given("postedWithinDays").map(read),
-        salary_min: given("salaryMin").map(read),
-        salary_currency: given("salaryCurrency").map(Into::into),
-        salary_period: given("salaryPeriod").map(read),
-        employer_h1b: given("employerH1b").map(read),
-        exclude_clearance: given("excludeClearance").map(read),
-        exclude_citizen_only: given("excludeCitizenOnly").map(read),
-        company_name: given("companyName").map(Into::into),
-        can_apply: given("canApply").map(read),
-        cursor: given("cursor").map(Into::into),
-        limit: given("limit").map(read),
-        ..Default::default()
     }
 }

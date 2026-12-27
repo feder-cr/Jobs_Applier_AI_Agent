@@ -2,10 +2,8 @@
 //! on a person's computer does, without HTTP. What speaks HTTP is in [`site`].
 
 mod answers;
-mod both_versions;
 mod computers;
 mod hanging_up;
-mod installed;
 mod scores;
 mod site;
 mod tailor;

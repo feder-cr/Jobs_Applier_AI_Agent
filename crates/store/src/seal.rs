@@ -244,7 +244,8 @@ mod tests {
         ));
     }
 
-    /// `{"reason":"Good \ud83e...","other":"\udd85 \\ud83e 🦅 \ud800"}`, by the other version under 32 times `s`.
+    /// `{"reason":"Good \ud83e...","other":"\udd85 \\ud83e 🦅 \ud800"}`, as the site sealed it before it was in Rust, under 32
+    /// times `s`.
     #[test]
     fn half_a_letter_that_javascript_cut_does_not_keep_the_rest_from_opening() {
         let sealed = "AdjM/f/1U7Adf/jaWP4Wf9cTDTUWRBZQTgLu9yVptDRgYW+gxEoQUFOZgs2nO9VIkgIjck92rQ5nx5UGZ6KeVSCg4sPcKm9FEEoFOtJ\
@@ -259,9 +260,9 @@ mod tests {
         );
     }
 
-    /// Each was sealed by the other version of the site under a secret of 32 times `s`, and holds its purpose's name.
+    /// Each was sealed by the site before it was in Rust, under a secret of 32 times `s`, and holds its purpose's name.
     #[test]
-    fn what_the_other_version_sealed_opens_whatever_it_is() {
+    fn what_was_sealed_before_opens_whatever_it_is() {
         let secret = Secret::new("s".repeat(32));
         for (purpose, owner, name, sealed) in [
             (

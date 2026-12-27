@@ -1,6 +1,5 @@
 //! An app as the server meets it, from finding out how to be let in to the last of its tools: in requests alone.
 
-mod both_versions;
 mod door;
 mod recorded;
 mod tools;

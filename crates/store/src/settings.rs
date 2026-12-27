@@ -83,7 +83,7 @@ pub struct WrongSettings(Vec<String>);
 
 impl Settings {
     pub fn from_env() -> Result<Self, WrongSettings> {
-        // An optimised build is what runs in production, as NODE_ENV says it of the other version.
+        // An optimised build is what runs in production.
         Self::read(|name| std::env::var(name).ok(), !cfg!(debug_assertions))
     }
 

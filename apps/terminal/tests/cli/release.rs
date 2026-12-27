@@ -9,7 +9,7 @@ use std::io::Write;
 use std::process::{Command, Output, Stdio};
 use std::sync::{Arc, Mutex};
 
-const RUN: &str = include_str!("../../release/run.sh");
+const RUN: &str = include_str!("../../../../run.sh");
 const FROM: &str = "https://github.com/feder-cr/Jobs_Applier_AI_Agent/releases/latest/download";
 const GETTING: &str = "AIHawk: getting the newest version.\n";
 const BROKEN: &str = "AIHawk's newest version did not arrive whole, so it was thrown away.\n";
@@ -221,7 +221,7 @@ fn fetched_and_run_in_one_go_the_program_gets_the_terminal_and_what_it_says_to_t
 
 #[test]
 fn every_program_that_a_script_asks_for_is_in_the_release() {
-    let release = include_str!("../../release/release.yml");
+    let release = include_str!("../../../../.github/workflows/release.yml");
     let names: Vec<&str> = release
         .lines()
         .filter_map(|line| line.split_once("- { name: ")?.1.split(',').next())
@@ -231,7 +231,7 @@ fn every_program_that_a_script_asks_for_is_in_the_release() {
     for (system, script) in [
         ("linux", RUN),
         ("macos", RUN),
-        ("windows", include_str!("../../release/run.ps1")),
+        ("windows", include_str!("../../../../run.ps1")),
     ] {
         for chip in ["x64", "arm64"] {
             let is_ours = |name: &&&str| name.starts_with(&format!("aihawk-{system}-{chip}"));

@@ -688,9 +688,7 @@ fn a_job_an_earlier_version_sent_is_not_applied_to_again() {
     let computer = Computer::new();
     fs::create_dir_all(computer.file("data")).unwrap();
     let store = rusqlite::Connection::open(computer.file("data/jobs.db")).unwrap();
-    store
-        .execute_batch(include_str!("../../../../tests/stores/v6.sql"))
-        .unwrap();
+    store.execute_batch(include_str!("../stores/v6.sql")).unwrap();
     drop(store);
     let address = "https://acme.wd5.myworkdayjobs.com/Careers/job/Munich/Backend-Engineer_R-7?source=board";
     computer.site.state().jobs[0]["url"] = json!(address);

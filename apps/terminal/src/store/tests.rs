@@ -3,7 +3,7 @@ use crate::site::Site;
 use contract::JobUrl;
 use std::thread;
 
-const V6: &str = include_str!("../../../../tests/stores/v6.sql");
+const V6: &str = include_str!("../../tests/stores/v6.sql");
 /// How the version that opened a browser read the table, word for word: a store from here must still open there.
 const BEFORE_KNOWN: &str = "SELECT count(*) FROM jobs WHERE id = ?1 OR (key = ?2 AND url LIKE 'http%')";
 const BEFORE_WORDS: [&str; 7] = [

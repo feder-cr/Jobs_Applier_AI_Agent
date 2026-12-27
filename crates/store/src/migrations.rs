@@ -1,10 +1,10 @@
-//! Applies `web/db/migrations`, each file once and whole. The table is the one the other version of the site keeps.
+//! Applies the files of `migrations`, each once and whole. A table of the database remembers which it has.
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{Connection, Executor, PgConnection};
 
 macro_rules! migrations {
     ($($name:literal)*) => {
-        &[$(($name, include_str!(concat!("../../../web/db/migrations/", $name)))),*]
+        &[$(($name, include_str!(concat!("../migrations/", $name)))),*]
     };
 }
 

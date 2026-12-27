@@ -26,7 +26,7 @@ async fn migrations_run_once_also_when_two_deploys_start_together() {
     let options = home.options();
     let (one, other) = tokio::join!(migrate(&options), migrate(&options));
     let applied = [one.unwrap(), other.unwrap()].concat();
-    let mut files: Vec<_> = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/db/migrations"))
+    let mut files: Vec<_> = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/migrations"))
         .unwrap()
         .map(|file| file.unwrap().file_name().into_string().unwrap())
         .collect();

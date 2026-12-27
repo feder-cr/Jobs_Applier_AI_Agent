@@ -110,7 +110,10 @@ fn nothing_names_the_service_behind_aihawk() {
     let mut files = texts(&["apps", "crates", "xtask", ".github/workflows/rust.yml"]);
     assert!(files.len() > 100, "it reads only {} files", files.len());
     files.retain(|(file, _)| {
-        !file.starts_with("crates/server/src/service/") && !file.ends_with("xtask/tests/guards.rs")
+        // Whose the code is, is said in its license.
+        !file.starts_with("crates/server/src/service/")
+            && file != "crates/LICENSE"
+            && !file.ends_with("xtask/tests/guards.rs")
     });
     let allowed =
         Regex::new(r#"TSENTA_API_(KEY|URL)|"https://api\.tsenta\.com/api/v1/partner"|^tsenta\.workspace = true$"#);

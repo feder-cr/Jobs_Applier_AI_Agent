@@ -47,7 +47,7 @@ webpki-root-certs.workspace = true
 
 [dev-dependencies]
 server = { path = ".", features = ["testing"] }
-tokio = { workspace = true, features = ["io-util", "process", "test-util"] }
+tokio = { workspace = true, features = ["test-util"] }
 
 # With a `main` of its own, because the program that reads a file is the one that asked.
 [[test]]

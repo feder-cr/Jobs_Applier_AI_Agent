@@ -1,5 +1,5 @@
-//! The JSON Schema of a type says the same as zod's of today: the same fields, needed or not, with the same limits.
-//! AI apps read it to know what a tool takes. `schemas.json` holds zod's.
+//! The JSON Schema of a type says the same as zod's did before the site was in Rust: the same fields, needed or not, with
+//! the same limits. AI apps read it to know what a tool takes. `schemas.json` holds zod's.
 
 use contract::*;
 use schemars::JsonSchema;

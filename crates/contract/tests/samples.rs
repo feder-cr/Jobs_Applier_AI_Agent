@@ -1,5 +1,5 @@
-//! The same input is taken or refused as on the site today, and comes out the same. `samples.json` holds good and bad
-//! values of every schema of web/src/contract, with what zod said about each.
+//! The same input is taken or refused as it was before the site was in Rust, and comes out the same: terminals and apps
+//! from then still call it. `samples.json` holds good and bad values of every type, with what zod said about each.
 
 use contract::*;
 use serde::Serialize;

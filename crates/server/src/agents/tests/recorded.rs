@@ -1,10 +1,10 @@
-//! What apps have sent, with the answers of the version in `web/`, word for word: the session of the protocol's own
-//! client, every version of the protocol, what each tool says to input it does not take, and all else that can be wrong
-//! with a request. `both_versions` holds the other version against the same record.
+//! What apps have sent, with the answers they got before the site was in Rust, word for word: the session of the protocol's
+//! own client, every version of the protocol, what each tool says to input it does not take, and all else that can be
+//! wrong with a request.
 
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::Value;
 
 use super::{App, Heard, send};
@@ -25,37 +25,36 @@ const HEADERS_THAT_COUNT: [&str; 5] = [
     "retry-after",
 ];
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Exchange {
-    pub method: String,
-    pub path: String,
+#[derive(Debug, Deserialize)]
+struct Exchange {
+    method: String,
+    path: String,
     /// None for one of the usual that is not there.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(default)]
     headers: BTreeMap<String, Option<String>>,
-    #[serde(default, skip_serializing_if = "String::is_empty")]
+    #[serde(default)]
     body: String,
     /// With so many blanks behind it that it is this long.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    padded_to: Option<usize>,
     #[serde(default)]
-    pub answer: Answer,
+    padded_to: Option<usize>,
+    answer: Answer,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct Answer {
-    pub status: u16,
-    pub headers: BTreeMap<String, String>,
+#[derive(Debug, Deserialize)]
+struct Answer {
+    status: u16,
+    headers: BTreeMap<String, String>,
     body: Value,
 }
 
 impl Exchange {
-    pub fn body(&self) -> String {
+    fn body(&self) -> String {
         let missing = self.padded_to.unwrap_or(0).saturating_sub(self.body.len());
         self.body.clone() + &" ".repeat(missing)
     }
 
     /// The headers, with the token of whoever sends it now.
-    pub fn headers(&self, token: &str) -> Vec<(&str, String)> {
+    fn headers(&self, token: &str) -> Vec<(&str, String)> {
         let usual = USUAL
             .iter()
             .filter(|(name, _)| self.path == "/mcp" && !self.headers.contains_key(*name));
@@ -72,7 +71,7 @@ impl Exchange {
 }
 
 impl Answer {
-    pub fn of(heard: &Heard) -> Self {
+    fn of(heard: &Heard) -> Self {
         let headers = HEADERS_THAT_COUNT
             .iter()
             .filter(|name| heard.headers.contains_key(**name))
@@ -97,7 +96,7 @@ impl Answer {
     }
 }
 
-pub fn recorded() -> Vec<Exchange> {
+fn recorded() -> Vec<Exchange> {
     serde_json::from_str(include_str!("recorded.json")).unwrap()
 }
 
