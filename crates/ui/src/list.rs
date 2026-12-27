@@ -25,20 +25,25 @@ fn address(to: &NavigationTarget) -> &str {
     address
 }
 
-fn remember(to: &NavigationTarget) {
+/// Opens something out of a list by its key, as a press on its row does. From one to the next on the same page, the list
+/// stays one step back.
+pub fn open_row(to: impl Into<NavigationTarget>) {
+    let to = to.into();
+    let here = router().full_route_string();
+    let is_next = |last: &Opened| last.at == here && path(&here) == path(address(&to));
+    let list = OPENED.peek().clone().filter(is_next).map(|last| last.list);
+    let is_first = list.is_none();
     let opened = Opened {
-        list: router().full_route_string(),
-        at: address(to).to_owned(),
+        list: list.unwrap_or(here),
+        at: address(&to).to_owned(),
         is_new: true,
     };
     *OPENED.write() = Some(opened);
-}
-
-/// Opens something out of a list by its key, as a press on its row does.
-pub fn open_row(to: impl Into<NavigationTarget>) {
-    let to = to.into();
-    remember(&to);
-    navigator().push(to);
+    _ = if is_first {
+        navigator().push(to)
+    } else {
+        navigator().replace(to)
+    };
 }
 
 /// An address without what is asked in it.
@@ -147,7 +152,7 @@ pub fn Row(
                                 for (sign , words) in facts {
                                     span { key: "{words}",
                                         Icon { sign }
-                                        "{words}"
+                                        span { "{words}" }
                                     }
                                 }
                             }
@@ -331,6 +336,22 @@ mod tests {
         Jobs { seen: String },
         #[route("/jobs/:id")]
         Job { id: u8 },
+        #[route("/mail?:open")]
+        Mail { open: String },
+    }
+
+    /// What is open stands in the query, beside the list.
+    #[component]
+    fn Mail(open: String) -> Element {
+        rsx! {
+            for id in 1..4 {
+                Row { key: "{id}", to: Route::Mail { open: id.to_string() }, title: "Mail {id}", company: "Northwind" }
+            }
+            if !open.is_empty() {
+                Back { to: "/mail", "Inbox" }
+                PaneHead { id: "title", title: "Mail {open}", company: "Northwind" }
+            }
+        }
     }
 
     #[component]
@@ -378,6 +399,18 @@ mod tests {
         page.press("One like it").await;
         page.press("Jobs").await;
         assert_eq!(path(&history.current_route()), "/jobs");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn beside_the_list_it_stays_one_step_back_however_many_were_opened() {
+        let (mut page, history) = open("/mail?open=").await;
+        for id in 1..4 {
+            page.press(&format!("NMail {id}Northwind")).await;
+            assert_eq!(history.current_route(), format!("/mail?open={id}"));
+        }
+        page.press("Inbox").await;
+        assert_eq!(history.current_route(), "/mail?open=");
+        assert!(!history.can_go_back());
     }
 
     #[tokio::test(start_paused = true)]

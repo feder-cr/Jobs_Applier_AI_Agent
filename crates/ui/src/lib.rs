@@ -4,6 +4,7 @@
 //!
 //! [`Root`] stands around the whole app, once.
 mod act;
+mod among;
 mod autosave;
 mod company;
 mod dark;
@@ -26,6 +27,7 @@ mod style;
 pub mod testing;
 
 pub use act::{Act, use_act};
+pub use among::Among;
 pub use autosave::{Autosave, Saved, all_saved, use_autosave};
 pub use company::{CompanyLogo, Square, initials};
 pub use dark::{DARK_ROOT, Dark, KeepDark, ground, use_dark};
