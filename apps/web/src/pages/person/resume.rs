@@ -116,7 +116,7 @@ pub fn ResumeCard(
             Icon { sign: Sign::File }
             span {
                 b {
-                    a { href: "/profile/resume.pdf", target: "_blank", rel: "noopener", "{file_name}" }
+                    a { class: "link", href: "/profile/resume.pdf", target: "_blank", rel: "noopener", "{file_name}" }
                 }
                 span { class: "soft", "{file_size(bytes)}, added {now.ago(&uploaded_at)}" }
             }

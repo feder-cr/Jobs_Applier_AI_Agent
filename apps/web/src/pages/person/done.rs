@@ -110,7 +110,7 @@ fn Bill(id: Option<PurchaseId>, status: Option<String>) -> Element {
             }
         }
     })?;
-    let mut bought = use_signal(|| first());
+    let mut bought = use_signal(|| first.cloned());
     let mut is_signed_out = use_signal(|| false);
     let mut is_late = use_signal(|| false);
     let mut asks = use_signal(|| false);
