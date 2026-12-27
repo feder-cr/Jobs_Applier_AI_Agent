@@ -25,11 +25,10 @@ impl Later for AtOnce {
 }
 
 impl AtOnce {
-    /// Resolves once nothing is running any more.
+    /// Resolves once nothing is running any more. New work may still come, before and after.
     pub async fn idle(&self) {
         self.0.close();
         self.0.wait().await;
-        self.0.reopen();
     }
 }
 

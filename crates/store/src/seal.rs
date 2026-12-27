@@ -400,7 +400,12 @@ mod tests {
     fn secrets_of_any_length_can_be_compared() {
         assert!(same_secret("abc", "abc"));
         for (one, other) in [("abc", "abd"), ("abc", "abcd"), ("", "abc")] {
-            assert!(!same_secret(one, other));
+            assert!(!same_secret(one, other) && !same_secret(other, one));
         }
+    }
+
+    #[test]
+    fn the_secret_never_shows_in_a_log() {
+        assert_eq!(format!("{:?}", Secret::new("s".repeat(32))), "Secret(..)");
     }
 }

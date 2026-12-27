@@ -27,7 +27,7 @@ use store::settings::Settings;
 use store::{Db, db};
 
 pub use api::Me;
-pub use error::{Error, Result};
+pub use error::{Error, Result, told};
 pub use schedule::every_minute;
 
 /// What all of it needs. A clone is the same server.

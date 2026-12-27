@@ -1,6 +1,8 @@
 //! What the person's own AI worked out, the tasks it has, and the computers it runs on.
 #![expect(unused_variables, reason = "what is `todo!()` is still to be written")]
 
+mod link;
+
 use std::collections::HashMap;
 
 use contract::{
@@ -11,6 +13,11 @@ use store::{PersonId, Tx};
 
 use crate::people::Person;
 use crate::{Result, Server};
+
+pub use link::{
+    AskedToLink, HandedOut, LinkStarted, Linked, TaskResult, approve_link, find_link, greet, next_task, offered_plans,
+    poll_link, start_link, sweep_links, take_result,
+};
 
 pub(crate) async fn status(server: &Server, person: &Person) -> Result<AiStatus> {
     todo!()
@@ -78,11 +85,6 @@ pub async fn erase_ai(tx: &mut Tx, person: PersonId) -> Result<(), sqlx::Error> 
         sqlx::query(erase).bind(person).execute(&mut *tx).await?;
     }
     Ok(())
-}
-
-/// For the schedule: codes to link a computer that are too old.
-pub async fn sweep_links(server: &Server) -> Result<()> {
-    todo!()
 }
 
 /// For the schedule: tasks nobody works on any more.

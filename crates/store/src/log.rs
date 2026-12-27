@@ -42,10 +42,10 @@ fn write<const N: usize>(event: &str, facts: [Value; N]) {
             line.extend(facts);
         }
     }
-    let line = Value::Object(line);
+    let line = Value::Object(line).to_string();
     println!("{line}");
     #[cfg(any(test, feature = "testing"))]
-    crate::testing::hear(line);
+    crate::testing::hear(&line);
 }
 
 /// The facts an error has, without those it has not.
@@ -117,11 +117,22 @@ mod tests {
     #[test]
     fn each_event_is_one_line_of_json() {
         log("applications_refreshed", json!({ "count": 3, "note": "two\nlines" }));
-        let line = &heard()[0];
-        assert!(!line.to_string().contains('\n'));
+        log("sign_in_code_sent", json!({}));
+        let lines = heard();
+        assert_eq!(lines.len(), 2);
         assert_eq!(
-            (&line["event"], &line["count"]),
-            (&json!("applications_refreshed"), &json!(3))
+            [
+                &lines[0]["event"],
+                &lines[0]["count"],
+                &lines[0]["note"],
+                &lines[1]["event"]
+            ],
+            [
+                &json!("applications_refreshed"),
+                &json!(3),
+                &json!("two\nlines"),
+                &json!("sign_in_code_sent")
+            ]
         );
     }
 

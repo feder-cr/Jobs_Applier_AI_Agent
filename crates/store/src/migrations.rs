@@ -70,3 +70,32 @@ async fn apply(
     on.close().await?;
     Ok(applied)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::TestDatabase;
+
+    #[tokio::test]
+    async fn a_file_that_fails_leaves_nothing_behind_and_stops_the_rest() {
+        let home = TestDatabase::empty().await;
+        let files = [
+            ("1", "CREATE TABLE one ()"),
+            ("2", "CREATE TABLE two (); SELECT nothing FROM nowhere"),
+            ("3", "CREATE TABLE three ()"),
+        ];
+        let failed = apply(&home.options(), &files).await.unwrap_err();
+        assert!(failed.to_string().starts_with("2 was not applied: "), "{failed}");
+        let tables: Vec<String> =
+            sqlx::query_scalar("SELECT tablename::text FROM pg_tables WHERE schemaname = 'public' ORDER BY 1")
+                .fetch_all(&home.db)
+                .await
+                .unwrap();
+        assert_eq!(tables, ["migrations", "one"]);
+        let kept: Vec<String> = sqlx::query_scalar("SELECT name FROM migrations")
+            .fetch_all(&home.db)
+            .await
+            .unwrap();
+        assert_eq!(kept, ["1"]);
+    }
+}

@@ -97,8 +97,8 @@ impl Error {
     }
 }
 
-/// The answer to a call from outside, whichever it was.
-pub(crate) fn told<T>(call: &'static str, answer: Result<T>) -> Reply<T> {
+/// The answer to a call from outside, whichever it was. `call` names it in the log.
+pub fn told<T>(call: &'static str, answer: Result<T>) -> Reply<T> {
     answer.map_err(|error| error.told(call))
 }
 

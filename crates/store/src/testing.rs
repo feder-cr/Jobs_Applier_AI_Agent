@@ -12,16 +12,18 @@ use crate::settings::Hidden;
 
 thread_local! {
     // A test and its tasks share one thread, so each hears itself alone.
-    static HEARD: RefCell<Vec<Value>> = const { RefCell::new(Vec::new()) };
+    static HEARD: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
-pub(crate) fn hear(line: Value) {
-    HEARD.with_borrow_mut(|heard| heard.push(line));
+pub(crate) fn hear(line: &str) {
+    HEARD.with_borrow_mut(|heard| heard.extend([line, "\n"]));
 }
 
-/// What this test has logged since it was asked last.
+/// What this test has logged since it was asked last, read as whoever collects the log reads it: line by line.
 pub fn heard() -> Vec<Value> {
-    HEARD.take()
+    let heard = HEARD.take();
+    let read = |line| serde_json::from_str(line).expect("each line of the log is JSON");
+    heard.lines().map(read).collect()
 }
 
 /// A database of this test's own, dropped with it.

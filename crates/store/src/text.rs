@@ -230,6 +230,7 @@ mod tests {
         ] {
             assert_eq!(https_link(address), None, "{address}");
         }
+        assert_eq!(web_link("javascript:alert(1)"), None);
         assert_eq!(web_link("http://example.com").as_deref(), Some("http://example.com/"));
     }
 
@@ -271,6 +272,10 @@ mod tests {
         assert_eq!(
             plain_text("Tasks:\n- One\n- Two\nThen rest"),
             "Tasks:\n\n- One\n- Two\nThen rest"
+        );
+        assert_eq!(
+            plain_text("You bring\n- Flour\n\n- Water\n\n\n\n- Salt\n\nWe pay"),
+            "You bring\n\n- Flour\n- Water\n- Salt\n\nWe pay"
         );
     }
 
