@@ -92,14 +92,19 @@ async fn refresh(server: &Server, due: &Due) -> Result<()> {
         return Ok(());
     };
     let wait = wait_after(&event, due);
+    let (ended, event_id) = (is_last(&event), event.event_id.clone());
     if !apply_event(server, due.person_id, due.id, event).await? {
-        // Nothing new, so it is read later each time. What someone else brought to its end meanwhile is read no more.
+        // Nothing new, so it is read later each time. What is known to have ended, also through someone else in the
+        // meantime, is read no more.
         sqlx::query(
-            "UPDATE applications SET reads = reads + 1, next_read_at = now() + make_interval(secs => $2)
+            "UPDATE applications SET reads = reads + 1,
+               next_read_at = CASE WHEN NOT ($3 AND last_event_id = $4) THEN now() + make_interval(secs => $2) END
              WHERE id = $1 AND next_read_at IS NOT NULL",
         )
         .bind(due.id)
         .bind(wait)
+        .bind(ended)
+        .bind(event_id)
         .execute(&server.db)
         .await?;
     }
@@ -115,6 +120,11 @@ fn wait_after(event: &ApplicationEvent, due: &Due) -> f64 {
         let moving = i32::try_from(due.moving).unwrap_or(i32::MAX);
         f64::from(moving.max(5)) * (1.0 + f64::from(due.reads) / 2.0).min(6.0)
     }
+}
+
+/// Whether nothing comes after it.
+fn is_last(event: &ApplicationEvent) -> bool {
+    matches!(event.status, ApplicationStatus::Submitted | ApplicationStatus::Failed)
 }
 
 fn waits_for_them(event: &ApplicationEvent) -> bool {
@@ -193,8 +203,7 @@ pub(super) fn was_not_sent(event: &ApplicationEvent) -> bool {
 /// Records what the service said, once, and gives the application back with it when it says so. An older word never
 /// replaces a newer one. Returns whether it was news.
 pub(super) async fn apply_event(server: &Server, person: PersonId, id: Uuid, event: ApplicationEvent) -> Result<bool> {
-    use ApplicationStatus::{Failed, Submitted};
-    let ended = matches!(event.status, Submitted | Failed);
+    let ended = is_last(&event);
     let wait = match waits_for_them(&event) {
         true => until_they_answer(&event),
         false => 5.0,

@@ -34,7 +34,7 @@ impl Site {
             let program = Builder::new_current_thread().enable_all().build().unwrap();
             program.block_on(async {
                 let server = Server {
-                    db: Db::new(db::options(&settings.database_url).unwrap()),
+                    db: Db::new(db::options(&settings.database_url).unwrap().application_name("stopped")),
                     settings,
                     outside: outside::client().unwrap(),
                     service,
@@ -44,7 +44,14 @@ impl Site {
             })
             // Whatever still runs in it ends here.
         };
-        tokio::task::spawn_blocking(program).await.unwrap()
+        let ended = tokio::task::spawn_blocking(program).await.unwrap();
+        // Postgres still does what it was sent last.
+        let connected =
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND application_name = 'stopped'";
+        while self.one::<i64>(connected).await > 0 {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        ended
     }
 
     /// Minutes later the schedule comes by.

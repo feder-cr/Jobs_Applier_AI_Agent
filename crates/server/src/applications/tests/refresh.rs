@@ -274,6 +274,19 @@ async fn what_came_to_its_end_while_someone_else_read_it_is_never_read_again() {
     assert_eq!(test.wait_of(&one).await, None);
 }
 
+/// The version of the site before this one could leave some like that, to be read for ever.
+#[tokio::test]
+async fn one_that_ended_and_is_due_all_the_same_is_read_for_the_last_time() {
+    let test = Site::new().await;
+    let jane = test.ready(JANE).await;
+    let one = test.applied(&jane, "job_austin").await;
+    jane.service.submit(&one.sent_id, SubmissionProof::ConfirmationPage);
+    test.read_now(&one).await;
+    test.read_now(&one).await;
+    assert_eq!(test.wait_of(&one).await, None);
+    test.is_like(&jane, &one, json!({ "status": "sent" })).await;
+}
+
 #[tokio::test]
 async fn a_read_that_fails_is_tried_again_in_a_minute_and_does_not_hold_up_the_others() {
     let test = Site::new().await;
