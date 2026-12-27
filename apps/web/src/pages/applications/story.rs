@@ -29,7 +29,10 @@ pub fn became(app: &Application, is_out: bool) -> Became {
             "Ready for you to read".into(),
             "Nothing is submitted until you approve.".into(),
         ),
-        ApplicationStatus::NeedsAnswers => (format!("{them} asks for more"), String::new()),
+        ApplicationStatus::NeedsAnswers => (
+            format!("{them} asks for more"),
+            "Your resume and details do not say it. The application goes on once you answer.".into(),
+        ),
         ApplicationStatus::Sending if is_out && app.review => (
             format!("On its way to {them}"),
             "You see here what becomes of it. If it does not arrive, it is not charged.".into(),

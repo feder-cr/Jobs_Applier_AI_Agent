@@ -50,9 +50,13 @@ fn words(phase: &Phase, app: &Application) -> (String, String) {
         ),
         Phase::Elsewhere(now) => (
             "This one is already decided".into(),
+            // It was read already, so its form is not being filled in any more.
             format!(
                 "It was handled on another device or in another tab. It now says: {}.",
-                status_words(now).0
+                match now.status {
+                    ApplicationStatus::Sending => "Sending".into(),
+                    _ => status_words(now).0,
+                }
             ),
         ),
         // What became of it since then stands here too, as the list hears of it.
@@ -153,5 +157,8 @@ mod tests {
         let closed = Phase::of(failed("job_closed"));
         let says = words(&closed, &app("a", ApplicationStatus::NeedsReview, AT)).1;
         assert!(says.ends_with("It now says: Job closed."), "{says}");
+        let sending = Phase::of(app("a", ApplicationStatus::Sending, AT));
+        let says = words(&sending, &app("a", ApplicationStatus::NeedsReview, AT)).1;
+        assert!(says.ends_with("It now says: Sending."), "{says}");
     }
 }

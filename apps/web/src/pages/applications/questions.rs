@@ -34,6 +34,8 @@ pub fn Questions(
     detail: ApplicationDetail,
     /// The answers are on their way, or nobody waits for them any more.
     onsent: EventHandler<()>,
+    /// What stands over the questions.
+    head: Element,
     children: Element,
 ) -> Element {
     let mine = use_context::<Mine>();
@@ -126,6 +128,7 @@ pub fn Questions(
     };
     rsx! {
         div { class: "pane-in",
+            {head}
             Sheet { pen }
             {children}
         }

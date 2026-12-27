@@ -217,7 +217,7 @@ pub(crate) mod tests {
     #[test]
     fn the_address_of_a_mail_leads_back_to_the_same_page_of_the_list() {
         let one = mail("msg_1", None);
-        assert_eq!(path_of(Some(&one), None).to_string(), "/inbox?message=msg_1&cursor=");
+        assert_eq!(path_of(Some(&one), None).to_string(), "/inbox?message=msg_1");
         let older = Said("a+b".into());
         let route = path_of(Some(&one), Some(&older));
         assert_eq!(route.to_string().parse::<Route>().ok(), Some(route));

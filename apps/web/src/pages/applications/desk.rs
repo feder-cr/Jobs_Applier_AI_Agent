@@ -6,7 +6,9 @@ use super::follow::{Mine, Told};
 use super::pen::{Pen, use_pen};
 use super::sheet::Reading;
 use crate::data::applications::{Form, application, approve, form, reject};
-use contract::{ApiError, ApplicationId, FieldId, Review as Filled, ReviewDraftInput, ReviewRejectInput};
+use contract::{
+    ApiError, ApplicationId, ApplicationStatus, FieldId, Review as Filled, ReviewDraftInput, ReviewRejectInput,
+};
 use dioxus::prelude::*;
 use rules::review_form::{edit_list, edits_from, what_changed};
 use std::time::Duration;
@@ -91,6 +93,9 @@ impl Desk {
         let now = now.application;
         let is_decided = found(Some(now.status)) != Found::Waits;
         if is_decided {
+            if now.status == ApplicationStatus::Sending {
+                self.mine.tell(&now, Some(Told::Approved));
+            }
             self.phase.set(Phase::of(now));
             self.mine.refresh.call(());
         }

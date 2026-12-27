@@ -1,8 +1,8 @@
 //! Applications, the forms that wait to be read, and the yes or no to each.
 use super::Refusal;
 use contract::{
-    AnswersInput, ApiError, Application, ApplicationDetail, ApplicationId, ApplyInput, ApplyResult, Counts, Review,
-    ReviewDraftInput, ReviewRejectInput,
+    AnswersInput, ApiError, Application, ApplicationDetail, ApplicationId, Counts, Review, ReviewDraftInput,
+    ReviewRejectInput,
 };
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -93,7 +93,7 @@ fn known<T>(read: Reply<T>) -> Reply<Option<T>> {
     }
 }
 
-/// An id out of an address. It is of no use here how it is written, only that it is not a book.
+/// An id out of an address. How it is written is of no use here, only that it is not endless.
 #[cfg(feature = "server")]
 fn short(id: ApplicationId) -> Reply<ApplicationId> {
     let is_short = (1..=200).contains(&id.as_str().chars().count());
@@ -251,12 +251,6 @@ pub async fn answer(id: ApplicationId, answers: AnswersInput) -> Result<Applicat
         session.person().await?.answer(&id, answers).await
     })
     .await
-}
-
-/// The same job once more, after one that was not sent.
-#[post("/data/applications/again")]
-pub async fn apply_again(again: ApplyInput) -> Result<ApplyResult, Refusal> {
-    call(move |session| async move { session.person().await?.apply(fit(again)?).await }).await
 }
 
 #[cfg(test)]

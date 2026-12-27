@@ -324,7 +324,7 @@ pub(crate) mod tests {
             }],
         );
         let carried = carried(&before, &edits, &now);
-        let kept: Vec<_> = carried.iter().map(|(id, _)| id.as_str()).collect();
+        let kept: Vec<_> = carried.keys().map(FieldId::as_str).collect();
         assert_eq!(kept, ["a", "d"]);
         assert_eq!(carried["a"], text("Bread"));
     }

@@ -1,6 +1,7 @@
 //! The same job again, in the same way as before.
 use super::follow::Mine;
-use crate::data::applications::apply_again;
+use crate::data::jobs::apply;
+use crate::pages::jobs::new_request;
 use contract::{ApiError, Application, Applied, ApplyInput, JobUrl, RequestId, WhichJob};
 use dioxus::prelude::*;
 use ui::{Button, Look, News, Trouble, tell_hawk, use_act};
@@ -14,18 +15,6 @@ fn job_of(app: &Application) -> Option<WhichJob> {
         }),
         (None, None) => None,
     }
-}
-
-/// An id that nobody has made before.
-fn new_request() -> RequestId {
-    #[cfg(target_arch = "wasm32")]
-    return web_sys::window()
-        .and_then(|window| window.crypto().ok())
-        .map(|crypto| crypto.random_uuid().into())
-        .unwrap_or_else(|| RequestId::new(""));
-    // Nobody presses anything on the server, and it takes no request without an id.
-    #[cfg(not(target_arch = "wasm32"))]
-    RequestId::new("")
 }
 
 #[component]
@@ -50,9 +39,7 @@ pub fn Retry(app: Application) -> Element {
                 review: Some(review),
                 jobs: vec![job],
             };
-            let answer = act
-                .run(async { apply_again(asked).await.map_err(ApiError::from) })
-                .await;
+            let answer = act.run(async { apply(asked).await.map_err(ApiError::from) }).await;
             let words = match answer.map(|answer| answer.results.into_iter().next()) {
                 Ok(Some(Applied::Started { application, .. })) => {
                     if !review {

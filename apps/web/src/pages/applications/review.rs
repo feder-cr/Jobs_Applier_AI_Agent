@@ -10,11 +10,13 @@ use super::sheet::{Reading, Sheet};
 use crate::answer::{GoOn, Head};
 use crate::data::applications::{Form, form, save_edits};
 use crate::frame::Person;
+use crate::load::waited;
 use crate::pages::ai::work::{Ai, AiTrouble, Going, use_ai_work, use_when_done};
 use crate::when::{Now, use_now};
 use contract::{AiTaskInput, AiTaskKind, ApiError, ApplicationId, Review as Filled};
 use dioxus::prelude::*;
 use rules::answer::patiently;
+use rules::review_form::is_open;
 use rules::words::{day, plural};
 use std::time::Duration;
 use ui::{
@@ -35,7 +37,7 @@ pub fn Review(id: String) -> Element {
     let asked = id.clone();
     let read = use_loader(move || form(asked.clone().into()));
     let ai = use_ai_work();
-    let (read, ai) = (read?, ai?);
+    let (read, ai) = (waited(read)?, waited(ai)?);
     match read() {
         None => rsx! { super::Gone {} },
         // It no longer waits, and its own page says what became of it.
@@ -248,11 +250,14 @@ fn Lines(desk: Desk, ai: Ai) -> Element {
     let form = desk.review.read();
     // The help of their AI stands at the first question it was not asked about yet, and says so at the last one after.
     let lines = desk.pen.lines();
+    let edits = desk.pen.edits.read();
     let open = lines
         .iter()
         .filter(|(_, waits)| *waits)
         .map(|(at, _)| &form.fields[*at]);
-    let open: Vec<_> = open.filter(|field| field.draft.is_none()).collect();
+    let open: Vec<_> = open
+        .filter(|field| is_open(field, &edits) && field.draft.is_none())
+        .collect();
     let help = open.first().map(|first| {
         let id = form.application.application_id.clone();
         let has_drafts = form.fields.iter().any(|field| field.draft.is_some());
