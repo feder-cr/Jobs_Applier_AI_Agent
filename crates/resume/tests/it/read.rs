@@ -170,8 +170,31 @@ fn hebrew_and_arabic_come_out_as_they_were_written() {
     let lines: Vec<_> = text.lines().collect();
     assert_eq!(lines[0], "יעל כהן (Yael Cohen)");
     assert_eq!(lines[2], "מהנדסת תוכנה (בכירה) בחברת Google מאז 2019");
-    assert_eq!(lines[4], "محمد األحمد (مهندس) 2020 – 2024");
+    // A lam and an alef drawn as one shape.
+    assert_eq!(lines[4], "محمد الأحمد (مهندس) 2020 – 2024");
     assert_eq!(lines[5], "Dana Whitlock");
+    // On a page that runs from the left, the full stop stands at the right.
+    assert_eq!(lines[6], "הדרכתי שלושה מהנדסים.");
+}
+
+/// LaTeX draws some fonts as pictures without saying which letter each one is, and many files name a font that they do not
+/// hold.
+#[test]
+fn letters_are_read_whatever_their_font_says_of_them() {
+    for name in ["bitmap-letters", "font-not-inside"] {
+        let text = read_text(file(name)).unwrap().text;
+        let lines: Vec<_> = text.lines().collect();
+        assert_eq!(lines[0], "Jane Doe", "{name}");
+        assert_eq!(
+            lines[1], "jane.doe@example.com | +1 312 555 0123 | linkedin.com/in/jane-doe-example",
+            "{name}"
+        );
+        assert_eq!(
+            lines[4], "- Built the booking service that 40 teams use every day.",
+            "{name}"
+        );
+        assert_eq!(lines[8], "Python, Go, Café tooling", "{name}");
+    }
 }
 
 #[test]
