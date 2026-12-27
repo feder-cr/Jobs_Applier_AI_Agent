@@ -23,7 +23,7 @@ pub fn App() -> Element {
     let nonce = nonce();
     rsx! {
         Root { dark, keep_dark, signed_out, nonce,
-            Router::<Route> { config: || RouterConfig::default().on_update(|at| right(&at.current())) }
+            Router::<Route> { config: || RouterConfig::default().on_update(|_| right()) }
         }
     }
 }
@@ -33,7 +33,8 @@ fn keep_dark(on: bool) -> Later<Result<(), ApiError>> {
 }
 
 /// After each step: an address that was written as everyone writes it, as the router reads it. See [`crate::address`].
-fn right(_: &Route) -> Option<NavigationTarget<Route>> {
+/// It asks the history and not the router, which would have an effect that takes a step run again after it, for ever.
+fn right() -> Option<NavigationTarget<Route>> {
     let right = twice(&history().current_route())?;
     right.parse().ok().map(NavigationTarget::Internal)
 }

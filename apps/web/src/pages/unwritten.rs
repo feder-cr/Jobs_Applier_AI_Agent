@@ -39,7 +39,8 @@ unwritten! {
 #[component]
 fn Unwritten(name: &'static str) -> Element {
     use_hook(|| status(StatusCode::NOT_FOUND));
-    if !cfg!(debug_assertions) {
+    // The server says it for both, or a browser's part of another build would draw another page.
+    if !use_server_cached(|| cfg!(debug_assertions)) {
         return rsx! { super::NotFound { path: Vec::new() } };
     }
     rsx! {
