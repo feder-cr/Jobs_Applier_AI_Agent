@@ -795,6 +795,7 @@ mod tests {
             ),
             ("basics.location.city", "Contact"),
             ("basics.summary", "Summary"),
+            ("basics.label", "Headline"),
             ("skills", "Skills"),
             ("work.9.name", "Experience"),
             ("hobbies.0", ""),

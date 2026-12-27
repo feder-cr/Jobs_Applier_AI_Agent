@@ -170,6 +170,17 @@ mod tests {
     }
 
     #[test]
+    fn every_state_but_the_first_has_words() {
+        let states = [
+            Saved::Quiet,
+            Saved::Saving,
+            Saved::Saved,
+            Saved::NotSaved("Why.".into()),
+        ];
+        assert_eq!(states.map(|state| state.words()), ["", "Saving", "Saved", "Not saved"]);
+    }
+
+    #[test]
     fn nothing_is_called_saved_while_newer_words_wait() {
         let mut saver = Saver::new("a".into());
         saver.write("ab".into());

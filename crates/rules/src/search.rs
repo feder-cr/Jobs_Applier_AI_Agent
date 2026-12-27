@@ -542,6 +542,7 @@ mod tests {
             ("80 000", 80_000),
             ("80,000.00", 80_000),
             ("80.000,00", 80_000),
+            ("80, 5", 80_500),
             ("$80k", 80_000),
             ("80 K", 80_000),
             ("87.5k", 87_500),
@@ -594,5 +595,10 @@ mod tests {
             json!(plain().ask_for()),
             json!({ "postedWithinDays": 7, "sort": "relevance", "limit": 50 })
         );
+        assert_eq!(
+            (&asked["payFrom"], &asked["payCurrency"]),
+            (&json!(32_000), &json!("EUR"))
+        );
+        assert!(!plain().write().contains("pay"));
     }
 }

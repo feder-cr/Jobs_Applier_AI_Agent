@@ -49,6 +49,9 @@ pub fn current_step(ready: &Ready, asked: Option<&str>) -> Option<Step> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::details::empty_details;
+    use crate::search::empty_search;
+    use contract::{Mail, ResumeFile, Time};
 
     #[test]
     fn setting_up_goes_on_at_the_first_thing_missing_or_at_the_one_asked_for() {
@@ -61,5 +64,30 @@ mod tests {
         assert_eq!(current_step(&ready(true, false), Some("resume")), Some(Step::Resume));
         assert_eq!(current_step(&ready(true, false), Some("payment")), Some(Step::Details));
         assert_eq!(current_step(&ready(true, true), None), None);
+    }
+
+    #[test]
+    fn a_step_that_is_done_says_what_was_given() {
+        let mut details = empty_details("ada@example.com");
+        details.first_name = "Ada".into();
+        details.last_name = "Rossi".into();
+        details.phone = "+1 312 555 0142".into();
+        let profile = Profile {
+            details,
+            resume: Some(ResumeFile {
+                file_name: "ada.pdf".into(),
+                bytes: 1,
+                uploaded_at: Time::new(""),
+            }),
+            search: empty_search(),
+            mail: Mail { address: None },
+            ready: Ready {
+                resume: true,
+                details: true,
+                missing: vec![],
+            },
+        };
+        let said = Step::ALL.map(|step| step.summary(&profile));
+        assert_eq!(said, ["ada.pdf", "Ada Rossi, +1 312 555 0142"]);
     }
 }

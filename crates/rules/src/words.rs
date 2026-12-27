@@ -339,6 +339,12 @@ mod tests {
     }
 
     #[test]
+    fn nothing_is_called_sending_before_the_person_has_read_it() {
+        let working = [true, false].map(|review| status_words(&app("sending", review, None)).0);
+        assert_eq!(working, ["Working on the form", "Sending"]);
+    }
+
+    #[test]
     fn an_application_that_may_have_arrived_is_neither_sent_nor_failed() {
         assert_eq!(
             status_words(&app("not_confirmed", true, None)),
@@ -350,6 +356,16 @@ mod tests {
     fn a_row_says_why_one_was_not_sent_and_never_more_than_it_knows() {
         let said = ["job_closed", "review_rejected", "a_new_reason"].map(why_not);
         assert_eq!(said, ["Job closed", "You said no", "Not sent"]);
+        let known = "job_closed already_applied missing_candidate_fields missing_fields invalid_candidate \
+             answer_rejected screened_out sandbox_declined employer_account_required employer_account_exists \
+             employer_verification_failed email_code_not_received identity_verification_required \
+             assessment_required manual_step_required upload_required resume_upload_failed invalid_resume \
+             bot_protection site_unavailable application_limit_reached unsupported_listing \
+             unsupported_screening_fields review_rejected review_expired answers_expired application_held \
+             cancelled";
+        for reason in known.split(' ') {
+            assert_ne!(why_not(reason), "Not sent", "{reason}");
+        }
     }
 
     #[test]
@@ -369,14 +385,15 @@ mod tests {
             ["$6", "$15", "$0.06", "$9.50", "$1,234.56", "-$0.50"]
         );
         assert_eq!([12, 81_234, 1_572_864].map(file_size), ["1 KB", "79 KB", "1.5 MB"]);
+        assert_eq!([1_048_575, 1_048_576].map(file_size), ["1024 KB", "1.0 MB"]);
     }
 
     #[test]
     fn time_is_told_in_one_unit_before_and_after() {
         let now: DateTime<Utc> = "2026-12-20T12:00:00Z".parse().unwrap();
         let at = |minutes| roughly(&(now + TimeDelta::minutes(minutes)).into(), now);
-        let said = [0, -12, 47 * 60, -90, -5 * 1440, -40 * 1440].map(at);
-        assert_eq!(said, ["now", "12 min", "47 h", "2 h", "5 d", "Nov 10"]);
+        let said = [0, -12, 47 * 60, 48 * 60, -90, -5 * 1440, -31 * 1440].map(at);
+        assert_eq!(said, ["now", "12 min", "47 h", "2 d", "2 h", "5 d", "Nov 19"]);
         assert_eq!(roughly(&Time::new("soon"), now), "");
     }
 
