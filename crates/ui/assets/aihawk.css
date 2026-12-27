@@ -464,7 +464,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .ask legend, .ask .q { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 0; font-size: var(--t-lg); line-height: 1.5rem; font-weight: 600; }
 .ask-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-top: var(--s2); color: var(--soft); font-size: var(--t-sm); }
 .ask-foot .btn { color: var(--ink); font-size: var(--t-md); }
-.draft { display: grid; justify-items: start; gap: var(--s1); margin-top: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r-md); background: var(--fill); overflow-wrap: anywhere; white-space: pre-line; }
+.draft { display: grid; justify-items: start; gap: var(--s1); margin-top: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r-md); box-shadow: inset 0 0 0 1px var(--line); overflow-wrap: anywhere; white-space: pre-line; }
 .draft .btn { margin-top: var(--s2); }
 .filled, .then { margin-top: var(--s10); }
 .part-title { font-size: var(--t-h3); line-height: 1.5rem; }
@@ -474,10 +474,13 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .became { margin-top: var(--s8); }
 .became h3 { font-size: var(--t-h3); line-height: 1.5rem; }
 .became .state { gap: var(--s2); white-space: normal; }
+.became .btns p { margin: 0; font-size: inherit; line-height: inherit; }
 .became .state svg { width: 18px; height: 18px; }
 .became p { margin: var(--s1) 0 var(--s4); max-width: 38em; font-size: var(--t-lg); line-height: 1.5625rem; }
 .act { position: sticky; bottom: 0; margin-top: auto; background: var(--page); border-top: 1px solid var(--line); }
 .act-in { display: flex; align-items: center; padding-block: 14px; }
+/* What is said in passing does not cover the button of a form. */
+:root:has(.act) .toast { bottom: calc(128px + env(safe-area-inset-bottom)); }
 /* What gets the focus is not left under the foot. */
 .pane:has(> .act), html:has(.act) { scroll-padding-block: var(--s6) 120px; }
 .perch { flex: none; margin: 0 var(--s2) 0 var(--s5); align-self: end; }
