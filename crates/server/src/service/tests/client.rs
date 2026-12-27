@@ -203,10 +203,7 @@ async fn a_read_the_page_can_do_without_is_given_up_soon_and_not_tried_again() {
     let there = There::new(|_| std::future::pending()).await;
     let began = Instant::now();
     let jane = there.jane(Some(Duration::from_millis(50)));
-    assert_eq!(
-        jane.job(&"job_austin".into()).await.unwrap_err(),
-        ServiceError::NoAnswer
-    );
+    assert_eq!(jane.application("app_1").await.unwrap_err(), ServiceError::NoAnswer);
     assert_eq!(there.company.heard().len(), 1);
     assert!(began.elapsed() < Duration::from_secs(1));
 }

@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use contract::{
     ApiError, DetailsPatch, MissingPart, PersonApi, ProfilePatch, SearchPatch, WorkAuthorization, Workplace,
 };
@@ -116,6 +118,24 @@ async fn changes_from_two_devices_at_once_are_both_kept() {
     let profile = me.profile().await.unwrap();
     let names = (profile.details.first_name.as_str(), profile.details.last_name.as_str());
     assert_eq!((names, profile.search.remote), (("Jane", "Doe"), true));
+
+    // The second begins while the first is not done yet.
+    let mut first = test.server.db.begin().await.unwrap();
+    let saves = "UPDATE profiles SET search = jsonb_set(search, '{remote}', 'false')";
+    sqlx::query(saves).execute(&mut first).await.unwrap();
+    let second = me.update_profile(details(DetailsPatch {
+        first_name: Some("Joan".into()),
+        ..Default::default()
+    }));
+    let done = async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        first.commit().await.unwrap();
+    };
+    let profile = tokio::join!(second, done).0.unwrap();
+    assert_eq!(
+        (profile.details.first_name.as_str(), profile.search.remote),
+        ("Joan", false)
+    );
 }
 
 #[tokio::test]
