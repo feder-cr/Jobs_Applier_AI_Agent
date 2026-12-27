@@ -22,7 +22,7 @@ const TOO_MANY_PEOPLE = { code: "sign_up_limit", words: "Too many people signed 
 const LIMITS = {
   person: { max: 300, seconds: 60 },
   // What was not kept from someone else's asking. The API has 60 searches and 240 jobs a minute, for everyone together.
-  search: { max: 12, seconds: 60, words: "You searched a lot in a short time." },
+  search: { max: 30, seconds: 60, words: "You searched a lot in a short time." },
   job: { max: 40, seconds: 60, words: "You opened many jobs in a short time." },
   // Jobs, however they are spread over calls. It has 120 requests a minute for what everyone sends.
   jobs_sent: { max: 50, seconds: 60, words: "You applied to many jobs in a short time." },

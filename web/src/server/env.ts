@@ -11,6 +11,8 @@ const settings = z.object({
   SITE_URL: z.url().default(SITE_URL),
   CRON_SECRET: z.string().min(16).optional(),
   CHATGPT_PLAN_LINK: z.enum(["on", "off"]).default("off"),
+  LOGOS_API_URL: z.url().default("https://logos.context.dev"),
+  LOGOS_CLIENT_ID: z.string().min(1).optional(),
   EMAIL_API_URL: z.url().default("https://api.resend.com"),
   EMAIL_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().min(3).optional(),

@@ -186,6 +186,8 @@ export const jobSchema = z.object({
   listingId: z.string(),
   title: z.string(),
   company: z.string(),
+  /** Where the logo of the company is on this site, for its own pages. Null when nobody knows. */
+  logo: z.string().nullable(),
   locations: z.array(z.string()),
   workplace: z.enum(["remote", "hybrid", "onsite"]).nullable(),
   employment: z.string().nullable(),

@@ -21,6 +21,9 @@ test("a place is said once, without the holes in it", () => {
   );
   expect(placeOf("Muscat, Muscat, Oman", ["OM"])).toBe("Muscat, Oman");
   expect(placeOf("SAU,,", ["SA"])).toBe("Saudi Arabia");
+  expect(placeOf("Worthing, GB-WSX, GBR", ["GB"])).toBe("Worthing, United Kingdom");
+  expect(placeOf("Waltham Abbey, England, GB", ["GB"])).toBe("Waltham Abbey, England, United Kingdom");
+  expect(placeOf("Los Angeles, CA", ["US", "CA"])).toBe("Los Angeles, CA");
   // California is not Canada, and New York City is not the whole country.
   expect(placeOf("CA", ["US"])).toBe("CA");
   expect(placeOf("NYC", ["US"])).toBe("NYC");

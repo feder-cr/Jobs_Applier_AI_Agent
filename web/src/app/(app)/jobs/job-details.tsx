@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import type { Job, JobDetail } from "@/contract/schema";
-import { placeWords, statusWords } from "@/site/words";
+import { statusWords, whereWords } from "@/site/words";
 import { Button, ButtonLink, buttonClass } from "@/ui/button";
+import { CompanyLogo } from "@/ui/company-logo";
 import { cx } from "@/ui/cx";
 import { Waiting } from "@/ui/empty";
 import { Checkbox } from "@/ui/field";
 import { Prose } from "@/ui/prose";
+import { Fact } from "@/ui/signs";
 import { Mark, ScoreBar, Status } from "@/ui/status";
 import { When } from "@/ui/when";
 import { TailorButton, Tailored } from "./tailor-resume";
@@ -77,7 +79,7 @@ export function JobDetails({
   /** Left out in the sheet of a phone, which has them at its foot and the company on top. */
   actions?: ReactNode;
 }) {
-  const facts = [job.employment, job.salary].filter(Boolean);
+  const { place, way } = whereWords(job);
   const page = (className: string) => (
     <a href={job.url} target="_blank" rel="noopener noreferrer" className={className}>
       Company’s page
@@ -86,9 +88,13 @@ export function JobDetails({
   return (
     <article className="max-w-[56rem]">
       {actions && (
-        <p className="mb-2 flex flex-wrap gap-x-5">
-          {job.company} {page("link relative pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5")}
-        </p>
+        <div className="mb-4 flex items-center gap-3.5">
+          <CompanyLogo company={job.company} logo={job.logo} className="size-13 text-lg" />
+          <p className="min-w-0 leading-snug">
+            <span className="block">{job.company}</span>
+            {page("link relative text-sm pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5")}
+          </p>
+        </div>
       )}
       <h2
         id={actions ? "job-title" : undefined}
@@ -97,16 +103,32 @@ export function JobDetails({
       >
         {job.title}
       </h2>
-      <ul className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1">
-        {placeWords(job) && <li>{placeWords(job)}</li>}
-        {facts.map((fact) => (
-          <li key={fact} className="nums">
-            {fact}
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 *:flex *:max-w-full">
+        {place && (
+          <li>
+            <Fact sign="place">{place}</Fact>
           </li>
-        ))}
+        )}
+        {job.workplace && (
+          <li>
+            <Fact sign={job.workplace}>{way}</Fact>
+          </li>
+        )}
+        {job.employment && (
+          <li>
+            <Fact sign="jobs">{job.employment}</Fact>
+          </li>
+        )}
+        {job.salary && (
+          <li className="nums">
+            <Fact sign="pay">{job.salary}</Fact>
+          </li>
+        )}
         {job.postedAt && (
           <li>
-            Posted <When at={job.postedAt} ago />
+            <Fact sign="time">
+              Posted <When at={job.postedAt} ago />
+            </Fact>
           </li>
         )}
       </ul>

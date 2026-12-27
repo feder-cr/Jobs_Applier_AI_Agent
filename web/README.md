@@ -52,7 +52,7 @@ Everything is forgotten when the server restarts. `/oauth/authorize` and `/link`
 
 ## The settings
 
-`.env.example` has them all. A copy of the site needs the first four rows, and works without the last two.
+`.env.example` has them all. A copy of the site needs the first four rows, and works without the last three.
 
 | Setting                                                              | What it is                                                                                                                                                                    |
 | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -61,6 +61,7 @@ Everything is forgotten when the server restarts. `/oauth/authorize` and `/link`
 | `TSENTA_API_KEY`                                                     | The key of the API that finds the jobs and applies. Make one at [platform.tsenta.com](https://platform.tsenta.com/developer/keys)                                             |
 | `EMAIL_API_KEY`, `EMAIL_FROM`                                        | [Resend](https://resend.com)'s key, and the address AIHawk writes from. Without them `bun run dev` prints each email in its console, and a site in production signs nobody in |
 | `PAYMENTS_API_KEY`, `PAYMENTS_PRODUCT_ID`, `PAYMENTS_WEBHOOK_SECRET` | [Dodo Payments](https://dodopayments.com)' key, the product that packs are sold as, and the secret of its webhook to `/api/payments`. Without them packs are not on sale      |
+| `LOGOS_CLIENT_ID`                                                    | [context.dev](https://context.dev/dashboard/logolink)'s public client ID, for the logos of companies. Without it a company shows with its first letters                       |
 | `CRON_SECRET`                                                        | What the call of `/api/cron/refresh`, once a minute, has to bring. Without it applications move on, and mail comes in, only while someone looks                               |
 
 ## The server
@@ -70,6 +71,7 @@ Everything is forgotten when the server restarts. `/oauth/authorize` and `/link`
 - **The balance.** An application is taken from it in the transaction that writes the application down, and given back once if it fails or is not sent. The 25 free ones go first.
 - **Packs.** Only `settle` in `purchases.ts` writes down what was paid, and it asks the payment company. The webhook wakes it, and so does someone who looks at a purchase that is still pending. Neither is believed. The refresh asks about the ones nobody looked at, less and less often, for four days.
 - **Mail.** Everyone gets an address for companies to write to with their first application. The mail of all people is read in one go. Then the refresh emails each person a company wrote to, once in half an hour at most, and tries again when that email did not go.
+- **Logos.** A company's logo comes through `/logo` on the site itself, so nobody else learns which jobs someone reads. Only companies in a list of jobs can be asked for, and nothing is stored: browsers and the network in front of the site keep a logo for a day.
 - **Searches.** A page of jobs, and a job, is kept for ten minutes for everyone who asks for the same, because the account has only so many searches a minute. What is not kept yet counts against the person who asks. Nothing kept says who asked.
 
 ## Add a page

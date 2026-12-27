@@ -12,7 +12,7 @@ const allowed = async (times: number, count: () => Promise<unknown>) => {
 };
 
 test("exactly as many as allowed pass, also when they come at once", async () => {
-  expect(await allowed(45, () => countAgainst("search", "jane"))).toBe(12);
+  expect(await allowed(45, () => countAgainst("search", "jane"))).toBe(30);
   expect(await allowed(30, () => countAgainst("sign_in_start", "192.0.2.1"))).toBe(20);
   expect(await allowed(70, () => countAgainst("sign_in_verify", "192.0.2.1"))).toBe(60);
 });

@@ -22,6 +22,7 @@ import { NO_FILTERS, type Wanted, writeSearch } from "@/site/job-search";
 import { plural } from "@/site/words";
 import { useWhenDone } from "@/ui/ai-tasks";
 import { Button, ButtonLink } from "@/ui/button";
+import { CompanyLogo } from "@/ui/company-logo";
 import { cx } from "@/ui/cx";
 import { Dialog } from "@/ui/dialog";
 import { Trouble } from "@/ui/empty";
@@ -292,7 +293,7 @@ export function JobDesk({
         jobs.length > 0 &&
           cx(
             BAR_RULE,
-            "sticky bottom-[calc(3.5rem+max(0.25rem,env(safe-area-inset-bottom)))] z-10 py-3 pr-1 pl-14 max-[22.5rem]:pl-9 lg:bottom-0 lg:pl-15",
+            "sticky bottom-[calc(3.5rem+max(0.25rem,env(safe-area-inset-bottom)))] z-10 py-3 pr-1 pl-14 max-[22.5rem]:pl-9 lg:bottom-0",
           ),
       )}
     >
@@ -400,7 +401,14 @@ export function JobDesk({
       <Dialog
         open={sheet && Boolean(open)}
         onClose={closeSheet}
-        title={<span className="font-sans text-lg tracking-normal">{open?.company}</span>}
+        title={
+          open && (
+            <span className="flex items-center gap-3 font-sans text-lg tracking-normal">
+              <CompanyLogo company={open.company} logo={open.logo} />
+              <span className="min-w-0 truncate">{open.company}</span>
+            </span>
+          )
+        }
         actions={<div className="w-full">{actions}</div>}
         sheet
         wide
