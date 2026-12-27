@@ -101,8 +101,7 @@ fn draw(page: &Block, surface: &mut Surface) -> Vec<Identifier> {
         surface.draw_path(&path.finish().expect("it holds a line"));
         surface.end_tagged();
     }
-    let runs = page.texts.iter().flat_map(|text| &text.runs);
-    runs.map(|placed| {
+    let numbered = page.runs().map(|placed| {
         let (run, style) = (&placed.run, placed.run.style);
         let glyphs: Vec<_> = run
             .glyphs
@@ -125,8 +124,8 @@ fn draw(page: &Block, surface: &mut Surface) -> Vec<Identifier> {
         );
         surface.end_tagged();
         number
-    })
-    .collect()
+    });
+    numbered.collect()
 }
 
 /// Letters, and the link around them where they lead somewhere.

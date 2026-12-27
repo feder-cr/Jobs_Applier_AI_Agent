@@ -1,7 +1,8 @@
 //! What is drawn, read back out of the file and off the pages.
 
 use crate::Drawing;
-use crate::page::{Block, Role};
+use crate::page::Block;
+use crate::templates::design;
 use chrono::NaiveDate;
 use contract::ApiError;
 use regex::Regex;
@@ -52,8 +53,12 @@ fn text_of(person: &ResumeDocument, template: Template) -> String {
 }
 
 fn on(page: &Block) -> String {
-    let runs = page.texts.iter().flat_map(|text| &text.runs);
-    runs.map(|placed| placed.run.text.as_str()).collect()
+    page.runs().map(|placed| placed.run.text.as_str()).collect()
+}
+
+fn highlights(person: &ResumeDocument) -> Vec<&str> {
+    let jobs = person.work.iter();
+    jobs.flat_map(|job| &job.highlights).map(String::as_str).collect()
 }
 
 /// The three people in every template on both papers, and how many pages each may have.
@@ -80,6 +85,7 @@ fn all() -> impl Iterator<Item = (String, ResumeDocument, ResumeLook, usize)> {
 fn everything_is_there_in_reading_order() {
     for (name, person, look, most_pages) in all() {
         let drawing = draw(&person, &look);
+        assert_inside(&drawing, &look);
         let file = drawing.pdf(day());
         assert!(file.len() < 60_000, "{name}: {} bytes", file.len());
         let pdf = hayro_syntax::Pdf::new(file.clone()).expect("a whole file");
@@ -125,17 +131,27 @@ fn everything_is_there_in_reading_order() {
     }
 }
 
-/// `places.txt` has the start of every line as the site has always printed it.
+/// `places.txt` has the start of every line as the site has always printed it, of one resume as people write them and of
+/// one with long paragraphs, whose lines are chosen together.
 #[test]
 fn every_line_begins_where_it_always_did() {
+    let said = highlights(&engineer()).join(" ");
+    let said: Vec<_> = said.split(' ').map(str::to_owned).collect();
+    let mut wordy = nurse();
+    wordy.work[0].highlights = (0..16).map(|n| said[n * 4..][..20 + 2 * n].join(" ")).collect();
+    let group = |n: usize| Skill {
+        name: said[n].clone(),
+        keywords: said[n * 9..][..40].to_vec(),
+    };
+    wordy.skills = (0..4).map(group).collect();
     for section in include_str!("tests/places.txt").split("\n\n") {
         let (title, expected) = section.split_once('\n').expect("lines under a title");
         let (who, look) = title.split_once(' ').expect("a person and a look");
-        let person = if who == "buyer" { buyer() } else { engineer() };
+        let person = if who == "wordy" { &wordy } else { &engineer() };
         let look = serde_json::from_str(look).expect("a look");
         let mut lines: Vec<(usize, f32, f32, String)> = Vec::new();
-        for (page, block) in (1..).zip(&draw(&person, &look).pages) {
-            for placed in block.texts.iter().flat_map(|text| &text.runs) {
+        for (page, block) in (1..).zip(&draw(person, &look).pages) {
+            for placed in block.runs() {
                 let foot = placed.top + placed.ascent;
                 match lines.last_mut() {
                     Some((before, _, y, text)) if *before == page && (*y - foot).abs() < 0.3 => {
@@ -145,16 +161,43 @@ fn every_line_begins_where_it_always_did() {
                 }
             }
         }
-        assert_eq!(lines.len(), expected.lines().count(), "{title}");
-        for (line, (page, x, y, text)) in expected.lines().zip(lines) {
+        for (line, (page, x, y, text)) in expected.lines().zip(&lines) {
             let parts: Vec<_> = line.splitn(4, ' ').collect();
             let near = |part: &str, number: f32| part.parse::<f32>().is_ok_and(|there| (there - number).abs() < 0.05);
-            let there = parts[0] == page.to_string() && near(parts[1], x) && near(parts[2], y);
+            let there = parts[0] == page.to_string() && near(parts[1], *x) && near(parts[2], *y);
             assert!(
                 there && text.starts_with(parts[3]),
                 "{title}: “{text}” is on page {page} at {x} {y}, not {line}"
             );
         }
+        assert_eq!(lines.len(), expected.lines().count(), "{title}");
+    }
+}
+
+/// The nurse with so many points at her first job, which moves everything after them.
+fn nurse_with(points: usize) -> ResumeDocument {
+    let mut person = nurse();
+    let line = |line| format!("Did the thing number {line} well.");
+    person.work[0].highlights = (0..points).map(line).collect();
+    // A tall one: its heading has room on the page long after it has not.
+    person.education[0].institution = "Example State University ".repeat(12);
+    person
+}
+
+/// `breaks.txt` has what the second page begins with, wherever the first one ends.
+#[test]
+fn every_page_ends_where_it_always_did() {
+    for line in include_str!("tests/breaks.txt").lines() {
+        let parts: Vec<_> = line.splitn(3, ' ').collect();
+        let template = match parts[0] {
+            "classic" => Template::Classic,
+            _ => Template::Modern,
+        };
+        let mut person = nurse_with(parts[1].parse().expect("a number"));
+        let said = highlights(&engineer()).join(" ");
+        person.skills[1].keywords = said.split(' ').map(str::to_owned).collect();
+        let second = on(&draw(&person, &look(template)).pages[1]);
+        assert!(second.starts_with(parts[2]), "{line}: {second}");
     }
 }
 
@@ -216,7 +259,7 @@ fn a_letter_no_font_has_is_refused_by_name() {
 #[test]
 fn every_letter_the_fonts_have_can_be_printed() {
     for template in TEMPLATES {
-        let faces = crate::templates::design(template).faces;
+        let faces = design(template).faces;
         let printed = |letter: char| faces.iter().all(|face| face.font().has(letter));
         // Some letters are written another way before they are printed, and one only says that accents belong together.
         let letters: BTreeSet<_> = ('!'..=char::MAX)
@@ -275,57 +318,43 @@ fn no_page_ends_on_a_heading_or_on_the_head_of_a_job() {
     let heads = heads.expect("a pattern");
     let mut ends = BTreeSet::new();
     // One line more each time, so that the page ends once at every line of what comes after the first job.
-    for count in 13..=32 {
-        let mut person = nurse();
-        person.work[0].highlights = (0..count)
-            .map(|line| format!("Did the thing number {line} well."))
-            .collect();
-        // A tall one: its heading has room on the page long after it has not.
-        person.education[0].institution = "Example State University ".repeat(12);
+    for points in 13..=32 {
+        let mut person = nurse_with(points);
+        // Three lines, too few to part them and too many for the room a heading asks for.
+        person.skills[0].keywords = vec!["Wound care on every floor".into(); 9];
         for template in [Template::Classic, Template::Timeline] {
-            let pages = draw(&person, &look(template)).pages;
-            if let [first, _, ..] = pages.as_slice() {
-                let text = on(first);
-                let text = text.trim_end();
-                assert!(!heads.is_match(text), "{template:?} with {count}: {text}");
-                ends.insert(text.chars().rev().take(12).collect::<String>());
-            }
+            let text = on(&draw(&person, &look(template)).pages[0]);
+            let text = text.trim_end();
+            assert!(!heads.is_match(text), "{template:?} with {points}: {text}");
+            ends.insert(text.chars().rev().take(12).collect::<String>());
         }
     }
     assert!(ends.len() > 9, "{ends:?}");
 }
 
-/// Two lines at least on both, and the groups of a margin beside their skills.
+/// The names of groups beside them are cut at the same line, and stay with their skills.
 #[test]
-fn a_page_never_begins_or_ends_with_one_line_of_a_text() {
+fn two_lines_at_least_of_a_text_stand_on_each_page() {
     let mut cut = 0;
-    for count in 1..=30 {
-        let mut person = nurse();
-        person.work[0].highlights = (0..count)
-            .map(|line| format!("Did the thing number {line} well."))
-            .collect();
+    for points in 1..=30 {
+        let mut person = nurse_with(points);
         let keywords = vec!["Wound care and all that comes with it".into(); 24];
         let name = "Of every kind and on all of the floors of the hospital".into();
         person.skills = vec![Skill { name, keywords }; 2];
         for template in TEMPLATES {
-            let pages = draw(&person, &look(template)).pages;
-            let texts = |page: &Block| -> Vec<(String, usize)> {
-                let texts = page.texts.iter().filter(|text| text.role == Role::Text);
-                let lines =
-                    |text: &crate::page::Text| text.runs.iter().map(|run| run.top.to_bits()).collect::<BTreeSet<_>>();
-                texts
-                    .map(|text| (text.runs[0].run.text.clone(), lines(text).len()))
-                    .collect()
-            };
-            for pair in pages.windows(2) {
-                let (before, after) = (texts(&pair[0]), texts(&pair[1]));
-                // What begins a page in the middle of the skills goes on from the page before.
-                if after[0].0.contains("Wound") || after[0].0.contains("comes with") {
+            let drawing = draw(&person, &look(template));
+            for pages in drawing.pages.windows(2) {
+                let [last, first] = [pages[0].texts.last(), pages[1].texts.first()].map(|text| {
+                    let runs = &text.expect("no page is empty").runs;
+                    let lines: BTreeSet<_> = runs.iter().map(|placed| placed.top.to_bits()).collect();
+                    let words: String = runs.iter().map(|placed| placed.run.text.as_str()).collect();
+                    (words, lines.len())
+                });
+                if last.0.contains("Wound") && first.0.contains("Wound") && !first.0.starts_with("Of every") {
                     cut += 1;
-                    assert!(after[0].1 > 1, "{template:?} with {count}: {after:?}");
                     assert!(
-                        before.last().is_some_and(|last| last.1 > 1),
-                        "{template:?} with {count}: {before:?}"
+                        last.1 > 1 && first.1 > 1,
+                        "{template:?} with {points}: {last:?} {first:?}"
                     );
                 }
             }
@@ -335,21 +364,21 @@ fn a_page_never_begins_or_ends_with_one_line_of_a_text() {
 }
 
 /// Nothing is drawn over the edge of a page or of its text.
-fn assert_inside(drawing: &Drawing, template: Template) {
-    let (beside, above) = crate::templates::design(template).margin;
+fn assert_inside(drawing: &Drawing, look: &ResumeLook) {
+    let (beside, above) = design(look.template).margin;
     let (width, height) = drawing.size;
-    for placed in drawing
-        .pages
-        .iter()
-        .flat_map(|page| &page.texts)
-        .flat_map(|text| &text.runs)
-    {
-        let (right, foot) = (
-            placed.x + placed.run.text.trim_end().len().min(1) as f32,
-            placed.top + placed.height,
+    for placed in drawing.pages.iter().flat_map(Block::runs) {
+        // The space a line was broken at has no place on it.
+        let space = placed.run.glyphs.last().filter(|_| placed.run.text.ends_with(' '));
+        let right = placed.x + placed.run.width() - space.map_or(0.0, |space| space.advance);
+        assert!(
+            placed.x > beside - 0.1 && right < width - beside + 0.1,
+            "{look:?} {placed:?}"
         );
-        assert!(placed.x >= beside - 0.1 && right < width - beside, "{placed:?}");
-        assert!(placed.top >= above - 0.1 && foot < height - above + 0.1, "{placed:?}");
+        assert!(
+            placed.top > above - 0.1 && placed.top + placed.height < height - above + 0.1,
+            "{look:?} {placed:?}"
+        );
     }
 }
 
@@ -357,33 +386,34 @@ fn assert_inside(drawing: &Drawing, template: Template) {
 fn what_is_taller_than_a_page_goes_on_over_the_next_one() {
     let words = |count| (0..count).map(|at| format!("word{at}")).collect::<Vec<_>>().join(" ");
     let mut person = nurse();
-    let highlights = vec![words(120); 10];
-    person.work.push(Work {
-        highlights,
-        ..engineer().work.swap_remove(0)
-    });
+    person.work[1].highlights = vec![words(120); 10];
     let keywords: Vec<_> = (0..60).map(|at| format!("{} skill{at}", words(30))).collect();
     person.skills = vec![Skill {
         name: "Everything".into(),
         keywords,
     }];
-    // The head of an entry stays whole, and this one has no room on any page.
-    person.projects = vec![
-        Project {
-            name: "end ".repeat(99),
-            ..Project::default()
-        };
-        1
-    ];
-    person.projects[0].description = Some(words(140));
+    // What describes a project stays on one page wherever there is a page for it.
+    let mut other = nurse();
+    other.projects = vec![Project {
+        name: "Handbook".into(),
+        description: Some(words(1200)),
+        ..Project::default()
+    }];
     for template in TEMPLATES {
-        let drawing = draw(&person, &look(template));
-        assert_inside(&drawing, template);
+        let look = look(template);
+        let drawing = draw(&person, &look);
+        assert_inside(&drawing, &look);
         let text = tight(&read(&drawing).text);
-        assert_eq!(text.matches("word119").count(), 11);
+        assert_eq!(text.matches("word118word119").count(), 10);
         for keyword in &person.skills[0].keywords {
             assert!(text.contains(&tight(keyword)), "{template:?}: {keyword}");
         }
+        let drawing = draw(&other, &look);
+        assert_inside(&drawing, &look);
+        assert!(
+            tight(&read(&drawing).text).contains(&tight(&words(1200))),
+            "{template:?}"
+        );
     }
 }
 
@@ -394,11 +424,12 @@ fn a_word_wider_than_its_line_is_broken_and_not_cut_off() {
     // Wider than the margin of the timeline, which has the names of groups.
     person.skills[0].name = "Rechtsanwaltsfachangestellte/Notarfachangestellte".into();
     for template in TEMPLATES {
-        let drawing = draw(&person, &look(template));
+        let look = look(template);
+        let drawing = draw(&person, &look);
+        assert_inside(&drawing, &look);
         let text = tight(&read(&drawing).text);
         assert!(text.contains(person.basics.summary.as_deref().unwrap_or_default()));
         assert!(text.contains(&person.skills[0].name));
-        assert_inside(&drawing, template);
     }
 }
 

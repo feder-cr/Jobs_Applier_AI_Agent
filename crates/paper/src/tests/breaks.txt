@@ -1,0 +1,44 @@
+classic 13 five, sig
+modern 13 engineers
+classic 14 used, by,
+modern 14 99.6%, to
+classic 15 three, en
+modern 15 has, reco
+classic 16 has, reco
+modern 16 Skills
+classic 17 Systems:
+modern 17 Skills
+classic 18 Skills
+modern 18 Skills
+classic 19 Skills
+modern 19 Skills
+classic 20 Skills
+modern 20 Skills
+classic 21 Skills
+modern 21 Education
+classic 22 Education
+modern 22 Education
+classic 23 Education
+modern 23 Education
+classic 24 Education
+modern 24 Education
+classic 25 Education
+modern 25 Education
+classic 26 Education
+modern 26 Education
+classic 27 Education
+modern 27 Staff Nur
+classic 28 Staff Nur
+modern 28 Staff Nur
+classic 29 Staff Nur
+modern 29 Staff Nur
+classic 30 Staff Nur
+modern 30 Staff Nur
+classic 31 Staff Nur
+modern 31 Staff Nur
+classic 32 Staff Nur
+modern 32 • Did the
+classic 33 • Did the
+modern 33 • Did the
+classic 34 • Did the
+modern 34 • Did the

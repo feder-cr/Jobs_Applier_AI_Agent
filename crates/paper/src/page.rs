@@ -138,6 +138,11 @@ impl Block {
         }
     }
 
+    /// In the order they are read.
+    pub fn runs(&self) -> impl Iterator<Item = &Placed> {
+        self.texts.iter().flat_map(|text| &text.runs)
+    }
+
     /// The same with another one below.
     pub fn then(mut self, mut below: Self) -> Self {
         below.move_by(0.0, self.height);
@@ -176,16 +181,14 @@ impl Block {
 
     /// The lowest place in this room where it may be cut.
     fn cut(&self, room: f32) -> Option<f32> {
-        let runs = self.texts.iter().filter(|_| self.flows).flat_map(|text| &text.runs);
-        let places = runs.flat_map(|run| [run.top, run.top + run.height]);
-        let here = |at: &f32| *at > 0.0 && *at <= room && self.texts.iter().all(|text| text.may_end(*at));
+        let places = self.runs().flat_map(|run| [run.top, run.top + run.height]);
+        let here = |at: &f32| self.flows && *at > 0.0 && *at <= room && self.texts.iter().all(|text| text.may_end(*at));
         places.filter(here).reduce(f32::max)
     }
 
     /// Where the first line begins that has no room, for what is taller than a page.
     fn overflow(&self, room: f32) -> Option<f32> {
-        let runs = self.texts.iter().flat_map(|text| &text.runs);
-        let over = runs.filter(|run| run.top + run.height > room && run.top > 0.0);
+        let over = self.runs().filter(|run| run.top + run.height > room && run.top > 0.0);
         over.map(|run| run.top).reduce(f32::min)
     }
 }

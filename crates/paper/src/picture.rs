@@ -35,7 +35,7 @@ impl Drawing {
         }
         // Each letter's shape once, under a name that is the same in every drawing: many may stand in one document, and
         // there the first of a name is taken for all. A space has no shape.
-        let runs = page.texts.iter().flat_map(|text| &text.runs).map(|placed| &placed.run);
+        let runs = page.runs().map(|placed| &placed.run);
         let letters = runs.flat_map(|run| run.glyphs.iter().map(|glyph| (run.style.face, glyph.id)));
         let shapes: BTreeMap<_, _> = letters
             .collect::<BTreeSet<_>>()
@@ -48,7 +48,7 @@ impl Drawing {
             write!(svg, r#"<path id="{}" d="{shape}"/>"#, name(*letter))?;
         }
         svg.push_str("</defs>");
-        for placed in page.texts.iter().flat_map(|text| &text.runs) {
+        for placed in page.runs() {
             let style = placed.run.style;
             let (scale, [r, g, b]) = (style.size / style.face.font().units, style.color);
             let (x, y) = (placed.x, placed.top + placed.ascent);
