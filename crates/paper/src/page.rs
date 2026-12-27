@@ -30,6 +30,26 @@ pub struct Text {
     pub runs: Vec<Placed>,
 }
 
+/// Columns beside each other have lines of almost the same height, and are cut at the same one.
+const ALMOST: f32 = 1.0;
+
+impl Placed {
+    fn stays_above(&self, at: f32) -> bool {
+        self.top + ALMOST < at
+    }
+}
+
+impl Text {
+    /// Whether a page may end here: no line of a text stands alone on either.
+    fn may_end(&self, at: f32) -> bool {
+        let mut lines: Vec<&Placed> = self.runs.iter().collect();
+        lines.dedup_by_key(|run| run.top);
+        let stay = lines.iter().filter(|line| line.stays_above(at)).count();
+        let go = lines.len() - stay;
+        stay == 0 || go == 0 || stay.min(go) > 1
+    }
+}
+
 #[derive(Debug)]
 pub struct Rule {
     pub x: f32,
@@ -55,9 +75,7 @@ pub struct Block {
     pub rules: Vec<Rule>,
     /// It may go on over the next page all the same.
     pub flows: bool,
-    /// Where: above a text, and where two of its lines at least stay on each page.
-    cuts: Vec<f32>,
-    /// How much of what follows has to stand on the same page.
+    /// How much room has to be left below it, or else it starts the next page.
     pub ahead: f32,
 }
 
@@ -87,11 +105,7 @@ impl Block {
         let height = style.height();
         let mut runs = Vec::new();
         let mut y = top;
-        let lines = lines(spans, column.width);
-        self.cuts.push(top);
-        self.cuts
-            .extend((2..lines.len().saturating_sub(1)).map(|line| top + line as f32 * height));
-        for line in lines {
+        for line in lines(spans, column.width) {
             let aside = if column.centered {
                 (column.width - line.width) / 2.0
             } else {
@@ -141,14 +155,13 @@ impl Block {
     fn split_off(&mut self, at: f32) -> Self {
         let mut below = Self::space(self.height - at);
         for Text { role, runs } in std::mem::take(&mut self.texts) {
-            let (stays, goes) = runs.into_iter().partition::<Vec<_>, _>(|run| run.top < at);
+            let (stays, goes) = runs.into_iter().partition::<Vec<_>, _>(|run| run.stays_above(at));
             let parts = [(&mut self.texts, stays), (&mut below.texts, goes)];
             for (texts, runs) in parts.into_iter().filter(|(_, runs)| !runs.is_empty()) {
                 texts.push(Text { role, runs });
             }
         }
         below.flows = self.flows;
-        below.cuts = self.cuts.iter().map(|cut| cut - at).collect();
         below.move_by(0.0, -at);
         self.height = at;
         below
@@ -156,12 +169,10 @@ impl Block {
 
     /// The lowest place in this room where it may be cut.
     fn cut(&self, room: f32) -> Option<f32> {
-        let cuts = self
-            .cuts
-            .iter()
-            .copied()
-            .filter(|cut| self.flows && *cut > 0.0 && *cut <= room);
-        cuts.reduce(f32::max)
+        let runs = self.texts.iter().filter(|_| self.flows).flat_map(|text| &text.runs);
+        let places = runs.flat_map(|run| [run.top, run.top + run.height]);
+        let here = |at: &f32| *at > 0.0 && *at <= room && self.texts.iter().all(|text| text.may_end(*at));
+        places.filter(here).reduce(f32::max)
     }
 
     /// Where the first line begins that has no room, for what is taller than a page.
@@ -176,29 +187,28 @@ impl Block {
 pub fn pages(mut blocks: Vec<Block>, room: f32) -> Vec<Block> {
     let mut pages = Vec::new();
     while !blocks.is_empty() {
-        let (mut used, mut whole) = (0.0, 0);
-        // After how many blocks the page may end, and above which height it may not.
-        let (mut end, mut together) = (None, 0.0);
+        // How many blocks have room, and after how many the page may end: never after a heading.
+        let (mut used, mut whole, mut end) = (0.0, 0, 0);
         for block in &blocks {
-            if used + block.height > room {
+            let after = blocks[whole + 1..].iter().map(|block| block.height);
+            let ahead = if end > 0 && block.ahead > 0.0 { block.ahead.min(after.sum()) } else { 0.0 };
+            if used + block.height + ahead > room {
                 break;
             }
             used += block.height;
             whole += 1;
-            if block.ahead == 0.0 && used >= together {
-                end = Some(whole);
-            } else if block.ahead > 0.0 && end.is_some() {
-                together = used + block.ahead;
+            if block.ahead == 0.0 {
+                end = whole;
             }
         }
         if let Some(next) = blocks.get_mut(whole) {
-            let cut = next.cut(room - used).filter(|_| together <= room);
+            let cut = next.cut(room - used);
             if let Some(at) = cut.or_else(|| next.overflow(room).filter(|_| whole == 0)) {
                 let rest = next.split_off(at);
                 whole += 1;
                 blocks.insert(whole, rest);
             } else {
-                whole = end.unwrap_or(whole).max(1);
+                whole = if end > 0 { end } else { whole.max(1) };
             }
         }
         pages.push(blocks.drain(..whole).fold(Block::default(), Block::then));
