@@ -6,7 +6,7 @@ mod start;
 mod unwritten;
 
 pub use legal::{Privacy, Terms};
-pub use lost::{Broken, NotFound};
+pub use lost::{NotFound, Whole};
 pub use start::Start;
 pub use unwritten::*;
 

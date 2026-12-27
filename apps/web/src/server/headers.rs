@@ -1,9 +1,10 @@
 //! What stands around every answer: the security headers, the content policy of a page with a nonce of its own, the look
 //! of the person who asked, and that a change comes from one of our own pages.
 use super::host::Background;
-use super::session::Session;
+use super::session::{Session, invalid};
 use super::{Site, page_at};
 use crate::address::twice;
+use crate::data::Refusal;
 use axum::body::{Body, Bytes};
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
@@ -12,6 +13,7 @@ use axum::response::{IntoResponse, Json, Response};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use contract::ApiError;
+use dioxus::fullstack::AsStatusCode;
 use http_body::Frame;
 use http_body_util::BodyExt;
 use std::sync::LazyLock;
@@ -84,8 +86,8 @@ const SCRIPTS: [&str; 5] = [
     "<link rel=\"preload\" as=\"script\" href=\"/",
 ];
 
-/// index.html is one file for everyone, and its first line says how the page looks.
-const PAGE: &str = "<html lang=\"en\"";
+/// index.html is one file for everyone, and its first tag says how the page looks.
+const PAGE: &str = "<html";
 
 fn end_of(start: &str) -> &'static str {
     if start.starts_with("<link") { ">" } else { "</script>" }
@@ -125,7 +127,13 @@ pub async fn around(State(site): State<Site>, mut request: Request, next: Next) 
             let session = Session::of(&site, &request);
             request.extensions_mut().insert(session);
         }
-        next.run(request).await
+        match next.run(request).await {
+            // Dioxus itself, about an input it could not read. It quotes that.
+            misread if path.starts_with("/data/") && misread.status() == StatusCode::INTERNAL_SERVER_ERROR => {
+                refused(&invalid())
+            }
+            answer => answer,
+        }
     };
     for (name, value) in SECURITY.iter() {
         answer.headers_mut().insert(name.clone(), value.clone());
@@ -188,12 +196,16 @@ async fn page(site: &Site, mut request: Request, next: Next, path: &str) -> Resp
 pub async fn same_origin(request: Request, next: Next) -> Response {
     let is_change = !matches!(*request.method(), Method::GET | Method::HEAD | Method::OPTIONS);
     if request.uri().path().starts_with("/data/") && is_change && !is_ours(request.headers()) {
-        let refusal = ApiError::new(403, "other_site", "Open AIHawk in its own tab and try again.");
-        // As a server function writes a refusal, so that the page reads it as one.
-        let body = serde_json::json!({ "message": refusal.message, "code": refusal.status, "data": refusal });
-        return (StatusCode::FORBIDDEN, Json(body)).into_response();
+        let words = "Open AIHawk in its own tab and try again.";
+        return refused(&ApiError::new(403, "other_site", words));
     }
     next.run(request).await
+}
+
+/// As a server function writes a refusal, so that the page reads it as one.
+fn refused(refusal: &ApiError) -> Response {
+    let body = serde_json::json!({ "message": refusal.message, "code": refusal.status, "data": refusal });
+    (Refusal(refusal.clone()).as_status_code(), Json(body)).into_response()
 }
 
 fn is_ours(headers: &HeaderMap) -> bool {

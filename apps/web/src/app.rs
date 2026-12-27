@@ -2,7 +2,6 @@
 use crate::address::twice;
 use crate::answer::{nonce, sign_in_here};
 use crate::data;
-use crate::pages::Broken;
 use crate::route::Route;
 use contract::ApiError;
 use dioxus::prelude::*;
@@ -24,9 +23,7 @@ pub fn App() -> Element {
     let nonce = nonce();
     rsx! {
         Root { dark, keep_dark, signed_out, nonce,
-            ErrorBoundary { handle_error: |error: ErrorContext| rsx! { Broken { error } },
-                Router::<Route> { config: || RouterConfig::default().on_update(|at| right(&at.current())) }
-            }
+            Router::<Route> { config: || RouterConfig::default().on_update(|at| right(&at.current())) }
         }
     }
 }

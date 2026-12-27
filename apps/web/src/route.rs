@@ -12,55 +12,56 @@ use dioxus::prelude::*;
 #[derive(Routable, Clone, PartialEq, Debug)]
 #[rustfmt::skip]
 pub enum Route {
-    #[route("/")]
-    Start {},
-    #[route("/terms")]
-    Terms {},
-    #[route("/privacy")]
-    Privacy {},
+    #[layout(Whole)]
+        #[route("/")]
+        Start {},
+        #[route("/terms")]
+        Terms {},
+        #[route("/privacy")]
+        Privacy {},
 
-    #[route("/sign-in?:next")]
-    SignIn { next: Option<Said> },
-    #[route("/oauth/authorize?:..query")]
-    Consent { query: Query },
-    #[route("/link?:..query")]
-    LinkComputer { query: Query },
+        #[route("/sign-in?:next")]
+        SignIn { next: Option<Said> },
+        #[route("/oauth/authorize?:..query")]
+        Consent { query: Query },
+        #[route("/link?:..query")]
+        LinkComputer { query: Query },
 
-    #[layout(Frame)]
-        #[route("/start?:step")]
-        Setup { step: Option<Said> },
-        #[route("/jobs?:..query")]
-        Jobs { query: Query },
-        #[route("/applications")]
-        Applications {},
-        #[route("/applications/all?:status&:cursor")]
-        AllApplications { status: Option<Said>, cursor: Option<Said> },
-        #[route("/applications/:id")]
-        Application { id: String },
-        #[route("/applications/:id/review")]
-        Review { id: String },
-        #[route("/inbox?:message&:cursor")]
-        Inbox { message: Option<Said>, cursor: Option<Said> },
-        #[route("/profile")]
-        Profile {},
-        #[route("/resume")]
-        Resume {},
-        #[route("/resume/for/:listing")]
-        ResumeForJob { listing: String },
-        #[route("/packs")]
-        Packs {},
-        #[route("/packs/done?:purchase&:status")]
-        PackDone { purchase: Option<Said>, status: Option<Said> },
-        #[route("/ai")]
-        YourAi {},
-        #[route("/connect")]
-        Connect {},
-        #[route("/account")]
-        Account {},
-        #[route("/you")]
-        You {},
-        #[route("/:..path")]
-        NotFound { path: Vec<String> },
+        #[layout(Frame)]
+            #[route("/start?:step")]
+            Setup { step: Option<Said> },
+            #[route("/jobs?:..query")]
+            Jobs { query: Query },
+            #[route("/applications")]
+            Applications {},
+            #[route("/applications/all?:status&:cursor")]
+            AllApplications { status: Option<Said>, cursor: Option<Said> },
+            #[route("/applications/:id")]
+            Application { id: String },
+            #[route("/applications/:id/review")]
+            Review { id: String },
+            #[route("/inbox?:message&:cursor")]
+            Inbox { message: Option<Said>, cursor: Option<Said> },
+            #[route("/profile")]
+            Profile {},
+            #[route("/resume")]
+            Resume {},
+            #[route("/resume/for/:listing")]
+            ResumeForJob { listing: String },
+            #[route("/packs")]
+            Packs {},
+            #[route("/packs/done?:purchase&:status")]
+            PackDone { purchase: Option<Said>, status: Option<Said> },
+            #[route("/ai")]
+            YourAi {},
+            #[route("/connect")]
+            Connect {},
+            #[route("/account")]
+            Account {},
+            #[route("/you")]
+            You {},
+            #[route("/:..path")]
+            NotFound { path: Vec<String> },
 }
 
 impl Route {

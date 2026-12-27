@@ -136,3 +136,6 @@ fn router(site: Site) -> Router {
 fn page_at(address: &str) -> Option<Route> {
     address.parse().ok()
 }
+
+#[cfg(test)]
+mod tests;

@@ -2,6 +2,7 @@
 //! sign in, or the page alone where anyone may see it.
 use crate::answer::{GoOn, sign_in_here};
 use crate::data::{self, Me};
+use crate::pages::Whole;
 use crate::route::Route;
 use dioxus::prelude::*;
 use ui::{Place, Shell};
@@ -36,7 +37,7 @@ fn Inside(me: Me) -> Element {
             name,
             // The foot of a phone belongs to the form there.
             tabs: !matches!(route, Route::Review { .. }),
-            Outlet::<Route> {}
+            Whole {}
         }
     }
 }
