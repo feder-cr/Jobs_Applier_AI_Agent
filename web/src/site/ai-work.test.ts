@@ -67,7 +67,7 @@ test("the invented AI is a computer with a plan, which needs a resume and takes 
   const fresh = new FakePerson("new.person@example.com");
   const asked = { kind: "score_jobs" as const, listingIds: ["lst_001", "lst_002"] };
   await expect(fresh.ai.start(asked)).rejects.toMatchObject({ code: "no_ai", message: "Connect your AI first." });
-  process.env.CLAUDE_PLAN_LINK = "on";
+  process.env.CHATGPT_PLAN_LINK = "off";
   try {
     const me = new FakePerson("ada@example.com");
     expect(await me.ai.status()).toMatchObject({
@@ -83,7 +83,7 @@ test("the invented AI is a computer with a plan, which needs a resume and takes 
     expect((await me.job("lst_001")).score).not.toBeNull();
     expect((await me.ai.forgetComputer("cmp_2")).active).toBeNull();
   } finally {
-    delete process.env.CLAUDE_PLAN_LINK;
+    delete process.env.CHATGPT_PLAN_LINK;
     setSystemTime();
   }
 });

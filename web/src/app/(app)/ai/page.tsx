@@ -1,26 +1,36 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connectLinks } from "@/ai-tasks/links";
-import { appsIn, nameOf, offeredWords } from "@/site/ai-work";
+import type { AiPlan, AiStatus } from "@/contract/schema";
+import { appsIn, nameOf, PLAN_NAMES } from "@/site/ai-work";
+import { linkCommands } from "@/site/connect";
 import { requirePerson } from "@/site/session";
-import { HandOff } from "@/ui/ai-parts";
 import { buttonClass } from "@/ui/button";
 import { Fold } from "@/ui/fold";
 import { Page, Part, Top } from "@/ui/heading";
-import { Kbd } from "@/ui/keys";
 import { Live } from "@/ui/live";
 import { When } from "@/ui/when";
 import { Computers } from "./computers";
-import { LinkSteps, USAGE } from "./link-steps";
+import { ConnectPlan } from "./connect-plan";
 import { Row } from "./row";
 
 export const metadata: Metadata = { title: "Your AI" };
+
+/** Where each provider shows what a plan used, and lets the person limit it. */
+const USAGE: Record<AiPlan, string> = {
+  chatgpt: "https://chatgpt.com/settings/usage",
+  claude: "https://claude.ai/settings/usage",
+};
+
+const SAYS: Record<AiPlan, string> = {
+  chatgpt: "Your ChatGPT plan does the work on your computer. AIHawk never sees your sign-in.",
+  claude: "Your Claude plan does the work, in Claude Code on your computer. AIHawk never sees your sign-in.",
+};
 
 export default async function AiPage() {
   const me = await requirePerson();
   const [status, devices] = await Promise.all([me.ai.status(), me.keys()]);
   const { active, computers, offered } = status;
-  const { claude, chatgpt, score } = connectLinks();
   const apps = appsIn(devices);
   const connected = computers.length + apps.length > 0;
   const working = computers.find(({ online, state, plan }) => online && state === "ready" && offered[plan]);
@@ -28,10 +38,7 @@ export default async function AiPage() {
     ? `Your AI is ${nameOf(active).replace(/^Your/, "your")}`
     : computers.length > 0 && (offered.chatgpt || offered.claude)
       ? "Your AI waits for your computer"
-      : apps.length > 0
-        ? "Your AI works in its own app"
-        : "Bring your own AI";
-  const plans = offeredWords(offered);
+      : "Bring your own AI";
   return (
     <Page>
       <Live
@@ -40,19 +47,12 @@ export default async function AiPage() {
       />
       <Top title={title}>
         <p className="min-w-0 flex-1 basis-96 text-pretty text-muted leading-snug">
-          It scores jobs against your resume, fits your resume to a job and proposes answers. Finding jobs and applying
-          work without one. It is the {plans || "Claude or ChatGPT"} plan you pay for already, and AIHawk takes nothing
-          for it.
+          It scores jobs, fits your resume to one and drafts answers, on the plan you already pay for. AIHawk takes
+          nothing for it.
         </p>
       </Top>
       {connected && (
         <Part id="connected" title="Connected now">
-          {active === null && (offered.chatgpt || offered.claude) && (
-            <p className="mb-3">
-              The buttons on this website have no AI yet.{" "}
-              {computers.length > 0 && <>Run aihawk link on your computer, and leave it running. </>}
-            </p>
-          )}
           <ul className="-my-3 divide-y divide-rule">
             <Computers computers={computers} offered={offered} works={working?.computerId} />
             {apps.map(({ keyId, name, lastUsedAt }) => (
@@ -68,105 +68,22 @@ export default async function AiPage() {
               </Row>
             ))}
           </ul>
-          {working?.plan === "chatgpt" && (
+          {working && (
             <p className="mt-5 text-muted text-sm">
-              Using ChatGPT plan.{" "}
-              <a href={USAGE.chatgpt} target="_blank" rel="noopener noreferrer" className="link text-ink">
+              Using {PLAN_NAMES[working.plan]} plan.{" "}
+              <a href={USAGE[working.plan]} target="_blank" rel="noopener noreferrer" className="link text-ink">
                 Manage usage
               </a>
             </p>
           )}
-          {(apps.length > 0 || computers.length > 1) && (
-            <p className="mt-5 text-muted text-sm">
-              {computers.length > 1 && "Of several computers, the one that asked for work last does it. "}
-              {apps.length > 0 && (
-                <>
-                  Sign an app out under{" "}
-                  <Link href="/account" className="link text-ink">
-                    Account
-                  </Link>
-                  .
-                </>
-              )}
-            </p>
-          )}
         </Part>
       )}
-      <div className="border-rule border-b">
-        <Fold
-          id="chatgpt"
-          title="Your ChatGPT plan"
-          says={
-            offered.chatgpt
-              ? "It works on your computer, where your sign-in stays. AIHawk takes nothing for it, with or without a pack."
-              : "It works on your own computer, where your sign-in stays."
-          }
-          open={active === null && offered.chatgpt && !offered.claude}
-        >
-          {offered.chatgpt ? (
-            <LinkSteps plan="chatgpt" />
-          ) : (
-            <>
-              <p>This website does not take work from a ChatGPT plan yet. These do, with your own sign-in.</p>
-              <ul className="mt-3 grid max-w-[76ch] gap-2">
-                <li>
-                  Codex. One command connects it.{" "}
-                  <Link href="/connect#codex" className="link">
-                    Copy it
-                  </Link>
-                </li>
-                <li>
-                  AIHawk’s terminal app. Press <Kbd>e</Kbd>, choose Scores and continue with ChatGPT. The sign-in stays
-                  on your computer, and the scores show up here too.{" "}
-                  <Link href="/connect#terminal" className="link">
-                    Get the terminal app
-                  </Link>
-                </li>
-                <li>
-                  ChatGPT on the web. OpenAI lists this for {new Intl.ListFormat("en-US").format(chatgpt.plans)} plans.{" "}
-                  <Link href="/connect#chatgpt" className="link">
-                    Step by step
-                  </Link>
-                </li>
-              </ul>
-            </>
-          )}
-        </Fold>
-        <Fold
-          id="claude"
-          title="Your Claude plan"
-          says={
-            offered.claude
-              ? "Claude Code on your computer does the work, signed in by you. AIHawk never gets that sign-in."
-              : "It counts toward your plan. Claude does the work in its own apps."
-          }
-          open={active === null && offered.claude && !offered.chatgpt}
-        >
-          {offered.claude ? (
-            <>
-              <LinkSteps plan="claude" />
-              <h3 className="mt-7 mb-2">Or in Claude’s own apps</h3>
-            </>
-          ) : (
-            <p className="max-w-[68ch]">
-              This website does not take work from a Claude plan yet. So Claude reads the jobs and your resume through
-              AIHawk, over there, and its scores, answers and resumes come back to these pages.
-            </p>
-          )}
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-            <a href={claude.url} target="_blank" rel="noopener noreferrer" className={buttonClass({})}>
-              Connect to Claude
-            </a>
-            <p className="max-w-[60ch] text-muted text-sm leading-snug">
-              Claude opens with AIHawk filled in. Press Add, then Connect, and allow it here.{" "}
-              <Link href="/connect#claude-code" className="link whitespace-nowrap text-ink">
-                Or in Claude Code
-              </Link>
-            </p>
-          </div>
-          <h3 className="mt-6 mb-2">Once it is connected, ask Claude</h3>
-          <HandOff to={score} />
-        </Fold>
+      <div className="grid border-rule border-t lg:grid-cols-2 lg:divide-x lg:divide-rule">
+        {(["chatgpt", "claude"] as const).map((plan) => (
+          <Plan key={plan} plan={plan} offered={offered} has={computers.some((one) => one.plan === plan)} />
+        ))}
+      </div>
+      <div className="border-rule border-y">
         <Fold
           id="gets"
           title="What it gets, and when"
@@ -175,13 +92,51 @@ export default async function AiPage() {
           <Gets />
         </Fold>
       </div>
-      <p className="mt-5 max-w-[110ch] text-pretty">
-        The other way around, AIHawk also works in Claude, ChatGPT, Codex, Cursor and the terminal.{" "}
-        <Link href="/connect" className="link">
+      <p className="mt-5 max-w-[110ch] text-pretty text-muted">
+        AIHawk also works inside Claude, ChatGPT, Codex and Cursor.{" "}
+        <Link href="/connect" className="link text-ink">
           Connect an app
         </Link>
       </p>
     </Page>
+  );
+}
+
+/** One plan: its name, one line, one big button. */
+function Plan({ plan, offered, has }: { plan: AiPlan; offered: AiStatus["offered"]; has: boolean }) {
+  const name = PLAN_NAMES[plan];
+  const { claude } = connectLinks();
+  return (
+    <section
+      id={plan}
+      className="flex flex-col items-start max-lg:border-rule max-lg:border-b max-lg:last:border-b-0 py-8 lg:px-8 lg:first:pl-0"
+    >
+      <h2 className="display text-d2">{name}</h2>
+      {offered[plan] ? (
+        <>
+          <p className="mt-3 mb-7 max-w-[44ch] flex-1 text-lg text-muted leading-snug">{SAYS[plan]}</p>
+          <ConnectPlan name={name} lines={linkCommands(plan)} again={has} />
+        </>
+      ) : plan === "claude" ? (
+        <>
+          <p className="mt-3 mb-7 max-w-[44ch] flex-1 text-lg text-muted leading-snug">
+            Claude reads your jobs and resume through AIHawk, in Claude’s own apps.
+          </p>
+          <a href={claude.url} target="_blank" rel="noopener noreferrer" className={buttonClass({ size: "lg" })}>
+            Connect to Claude
+          </a>
+        </>
+      ) : (
+        <>
+          <p className="mt-3 mb-7 max-w-[44ch] flex-1 text-lg text-muted leading-snug">
+            In Codex, or in AIHawk’s terminal app, with your own sign-in.
+          </p>
+          <Link href="/connect#codex" className={buttonClass({ size: "lg" })}>
+            Connect an app
+          </Link>
+        </>
+      )}
+    </section>
   );
 }
 

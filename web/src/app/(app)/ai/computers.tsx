@@ -41,7 +41,7 @@ export function Computers({
     if (!asking) return;
     const answer = await run(() => forgetComputer({ computerId: asking.computerId }));
     // On to where another one is linked.
-    if (answer.ok) handFocus(() => setAsking(null), `#${asking.plan} summary`);
+    if (answer.ok) handFocus(() => setAsking(null), `#${asking.plan} button`);
     else setAsking(null);
     say(answer.ok ? `${asking.name} is forgotten.` : answer.message, { bad: !answer.ok });
     router.refresh();

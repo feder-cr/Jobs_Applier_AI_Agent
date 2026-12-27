@@ -110,8 +110,8 @@ export class FakeAi implements AiApi {
 }
 
 const offered = (): AiStatus["offered"] => ({
-  chatgpt: process.env.CHATGPT_PLAN_LINK === "on",
-  claude: process.env.CLAUDE_PLAN_LINK === "on",
+  chatgpt: process.env.CHATGPT_PLAN_LINK !== "off",
+  claude: process.env.CLAUDE_PLAN_LINK !== "off",
 });
 
 /** What this AI thinks of a job for Ada, who builds backends. */

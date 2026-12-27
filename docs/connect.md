@@ -66,7 +66,7 @@ There is also a prompt, `job_search`, that walks through all of it.
 
 The website's buttons that score jobs, fit your resume and propose answers run on the ChatGPT or Claude plan you already pay for. The work is done on a computer of yours, by [AIHawk's terminal app](../README.md#install), and AIHawk's servers never get a sign-in to either. AIHawk takes nothing for it, with or without a pack.
 
-1. On [Your AI](https://aihawk.app/ai), copy the line for your plan and run it in a terminal on that computer. It gets the terminal app first if it is not there:
+1. On [Your AI](https://aihawk.app/ai), press Connect ChatGPT or Connect Claude. That copies one line: paste it in a terminal on that computer. It gets the terminal app first if it is not there:
 
    ```sh
    curl -LsSf https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/run.sh | sh -s -- link chatgpt
@@ -79,7 +79,5 @@ The website's buttons that score jobs, fit your resume and propose answers run o
 4. Leave it running while you use AI on the website. Ctrl+C stops it. What it uses counts toward your plan's own limits: see them at [chatgpt.com/settings/usage](https://chatgpt.com/settings/usage) or [claude.ai/settings/usage](https://claude.ai/settings/usage).
 
 The website sends the computer the kind of work and its data: a job, or a company's questions, with what your resume and details say. The computer gives the model no tools, so it can only read and answer, and passes the data apart from the instructions. The website checks the answer again before it keeps any of it. What the two say to each other is in [the link protocol](link-protocol.md).
-
-The website takes work from each plan only once it offers that plan. Your AI says which.
 
 In the terminal app itself, press `e`, then Scores, and choose ChatGPT or Claude: your plan then scores the jobs you look at.

@@ -7,7 +7,7 @@ import type { Person } from "../keys";
 
 export type PlanState = AiStatus["computers"][number]["state"];
 
-/** Which plans this site takes work from. Each has its own switch, and both are off unless set. */
+/** Which plans this site takes work from. Both are on, and each has a switch that stops it. */
 export const offeredPlans = (): AiStatus["offered"] => ({
   chatgpt: env().CHATGPT_PLAN_LINK === "on",
   claude: env().CLAUDE_PLAN_LINK === "on",

@@ -55,8 +55,8 @@ const scoreAustin: AiTaskInput = { kind: "score_jobs", listingIds: ["job_austin"
 const scored = { output: { scores: [{ listingId: "job_austin", reason: "You know Go.", value: 4 }] } };
 
 test("while the website offers neither plan, there is nothing there", async () => {
-  delete process.env.CHATGPT_PLAN_LINK;
-  delete process.env.CLAUDE_PLAN_LINK;
+  process.env.CHATGPT_PLAN_LINK = "off";
+  process.env.CLAUDE_PLAN_LINK = "off";
   for (const route of [start, poll, hello, next, result, approve] as Route[]) {
     expect(await ask(route, { body: { device: "x" } })).toMatchObject({ status: 404, body: { code: "not_found" } });
   }
