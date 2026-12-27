@@ -10,8 +10,12 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-resume.workspace = true
-krilla.workspace = true
+chrono.workspace = true
+contract.workspace = true
 harfrust.workspace = true
+krilla.workspace = true
+resume.workspace = true
 skrifa.workspace = true
-kurbo.workspace = true
+
+[dev-dependencies]
+resume = { workspace = true, features = ["read"] }
