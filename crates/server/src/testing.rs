@@ -30,7 +30,7 @@ use uuid::Uuid;
 
 use crate::people::{Person, Scope, create_key, find_key};
 use crate::service::twin::{Twin, TwinService};
-use crate::service::{Answered, ApplicationIds, CatalogJobsQuery, Service, ServiceError};
+use crate::service::{Answered, ApplicationIds, CatalogJobsQuery, Connections, Service, ServiceError};
 use crate::{Me, Server, outside};
 
 pub struct TestServer {
@@ -325,8 +325,19 @@ async fn answer_of(twin: Arc<Twin>, request: Request) -> Response {
         member.or_else(|| name.as_str().ends_with("-customer").then_some(value))
     });
     let person = person.and_then(|person| person.parse().ok()).map(PersonId);
-    let service = twin.member(person.expect("a call says who it is for"));
     let path: Vec<_> = uri.path().split('/').skip(2).collect();
+    if path == ["inbox", "messages"] {
+        let query = form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes());
+        let cursor = query
+            .into_owned()
+            .find_map(|(name, value)| (name == "cursor").then_some(value));
+        let page = Connections::mail(&*twin, cursor.as_deref()).await;
+        return said(page.map(|page| {
+            let messages: Vec<_> = page.messages.into_iter().map(|(_, message)| message).collect();
+            json!({ "messages": messages, "nextCursor": page.next_cursor, "hasMore": page.has_more })
+        }));
+    }
+    let service = twin.member(person.expect("a call says who it is for"));
     match (method, &path[..]) {
         (Method::GET, ["catalog", "jobs"]) => {
             let query = query_of(uri.query().unwrap_or_default());
@@ -347,6 +358,10 @@ async fn answer_of(twin: Arc<Twin>, request: Request) -> Response {
         (Method::GET, ["applications", id]) => said(service.application(id).await),
         (Method::POST, ["applications", id, "answers"]) => said(service.answer(id, read(body["answers"].take())).await),
         (Method::POST, ["applications", id, "review"]) => said(service.review(id, &read(body)).await),
+        (Method::DELETE, ["users", _]) => match service.delete_member().await {
+            Ok(()) => StatusCode::NO_CONTENT.into_response(),
+            Err(error) => said::<()>(Err(error)),
+        },
         (Method::POST, ["users", _, "inbox"]) => {
             let name = |of: &str| body[of].as_str().unwrap_or_default().to_owned();
             let address = service.create_inbox(&name("firstName"), &name("lastName")).await;
