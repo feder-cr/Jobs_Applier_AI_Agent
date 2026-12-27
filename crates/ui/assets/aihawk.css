@@ -238,7 +238,7 @@ b, dt { font-weight: 500; }
 .box[type="radio"] { border-radius: 50%; }
 .box:checked, .pick:checked::before { border-color: var(--ink); background-color: var(--ink); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.3 6.4l2.5 2.5 5-5.6' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .box[type="radio"]:checked { background: radial-gradient(circle, var(--page) 0 3px, var(--ink) 3.5px); }
-:root[data-theme="dark"] :is(.box:checked:not([type="radio"]), .pick:checked::before) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.3 6.4l2.5 2.5 5-5.6' fill='none' stroke='%2314171a' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+:root[data-theme="dark"] .box:checked:not([type="radio"]), :root[data-theme="dark"] .pick:checked::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.3 6.4l2.5 2.5 5-5.6' fill='none' stroke='%2314171a' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 .opt { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 var(--s2); border-radius: 6px; cursor: pointer; }
 .opt:hover { background: var(--hover); }
 

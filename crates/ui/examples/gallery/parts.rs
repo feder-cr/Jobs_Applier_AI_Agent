@@ -100,10 +100,8 @@ fn Signs() -> Element {
             }
             div { class: "btns gap",
                 for fit in [Fit::VeryWell, Fit::Well, Fit::InPart, Fit::Badly] {
-                    span { key: "{fit.words()}", class: "state",
-                        FitMark { fit }
-                        {fit.words()}
-                    }
+                    FitMark { key: "{fit.words()}", fit, says: true }
+                    span { {fit.words()} }
                 }
                 Tick {}
                 Tick { lacks: true }
