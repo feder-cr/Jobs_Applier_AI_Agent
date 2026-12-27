@@ -15,11 +15,11 @@ default = ["server"]
 web = ["dioxus/web", "dep:chrono", "dep:js-sys", "dep:web-sys"]
 server = [
     "dioxus/server", "dep:axum", "dep:base64", "dep:bytes", "dep:chrono", "dep:futures-util", "dep:garde", "dep:http-body", "dep:http-body-util",
-    "dep:rand", "dep:resume", "dep:schemars", "dep:server", "dep:store", "dep:tokio", "dep:tokio-util", "dep:tower-http",
+    "dep:rand", "dep:schemars", "dep:server", "dep:store", "dep:tokio", "dep:tokio-util", "dep:tower-http",
     "dep:tower-service", "dep:url", "dep:vercel_runtime",
 ]
 # The site in memory, with invented people: `AIHAWK_FAKE=1`. Never part of a build that is optimised.
-invented = ["server", "dep:invented"]
+invented = ["server", "dep:invented", "dep:paper", "resume/read"]
 # For `cargo xtask dev`: a page that changes while it is open, and all that Dioxus has to say.
 dev = ["dioxus/devtools", "dioxus/logger"]
 # Each large page in a file of its own. See src/split.rs.
@@ -27,6 +27,7 @@ split = ["dep:futures-util", "dep:wasm-bindgen-futures", "dep:wasm-splitter"]
 
 [dependencies]
 contract.workspace = true
+resume.workspace = true
 rules.workspace = true
 ui.workspace = true
 dioxus.workspace = true
@@ -52,8 +53,8 @@ garde = { workspace = true, optional = true }
 http-body = { workspace = true, optional = true }
 http-body-util = { workspace = true, optional = true }
 invented = { workspace = true, optional = true }
+paper = { workspace = true, optional = true }
 rand = { workspace = true, optional = true }
-resume = { workspace = true, optional = true }
 schemars = { workspace = true, optional = true }
 server = { workspace = true, optional = true }
 store = { workspace = true, optional = true }
@@ -66,7 +67,9 @@ vercel_runtime = { workspace = true, optional = true }
 
 [dev-dependencies]
 invented.workspace = true
+paper.workspace = true
 regex.workspace = true
+resume = { workspace = true, features = ["read"] }
 server = { workspace = true, features = ["testing"] }
 sha2.workspace = true
 store = { workspace = true, features = ["testing"] }
