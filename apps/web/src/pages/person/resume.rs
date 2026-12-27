@@ -15,6 +15,9 @@ pub fn ResumeCard(
     /// Choosing one is the next step of this page.
     #[props(default = true)]
     first: bool,
+    /// The page goes on with what was read, and says so itself.
+    #[props(default)]
+    goes_on: bool,
     /// The profile, with what was read from the new one.
     onprofile: EventHandler<Profile>,
 ) -> Element {
@@ -42,11 +45,11 @@ pub fn ResumeCard(
             });
             match sent.await {
                 Ok(profile) => {
-                    say(if is_new {
-                        "Resume read. What it says is filled in for you."
-                    } else {
-                        "Resume replaced."
-                    });
+                    match is_new {
+                        true if goes_on => {}
+                        true => say("Resume read. What it says is filled in for you."),
+                        false => say("Resume replaced."),
+                    }
                     onprofile.call(profile);
                 }
                 Err(refusal) => trouble.set(Some(refusal.message)),

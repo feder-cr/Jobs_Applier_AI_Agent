@@ -127,7 +127,7 @@ impl Writing {
             // Once the fields say so.
             spawn(async move {
                 dioxus_timers::sleep(std::time::Duration::ZERO).await;
-                device.focus("[aria-invalid], .tags:has(~ .wrong) input");
+                device.focus("[aria-invalid], [data-wrong] input");
             });
         }
     }

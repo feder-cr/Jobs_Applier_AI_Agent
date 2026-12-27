@@ -90,7 +90,9 @@ async fn everything_is_deleted_only_with_the_typed_words() {
         assert_eq!(refused.status, 400, "{typed}");
     }
     assert!(ada.open("/data/profile").await.json()["resume"].is_object());
-    let deleted = ada.call("/data/account/delete", json!({ "typed": " Delete my data" })).await;
+    let deleted = ada
+        .call("/data/account/delete", json!({ "typed": " Delete my data" }))
+        .await;
     assert_eq!(deleted.status, 200, "{}", deleted.text);
     assert!(ada.open("/data/profile").await.json()["resume"].is_null());
 }
@@ -105,15 +107,26 @@ async fn a_checkout_opens_for_the_packs_there_are_and_only_who_started_it_sees_t
     let started = ada.call("/data/packs/buy", json!({ "applications": 100 })).await;
     assert_eq!(started.status, 200, "{}", started.text);
     let checkout = started.json();
-    let id = checkout.as_str().and_then(|address| address.split_once("purchase=")).expect("an address").1;
+    let id = checkout
+        .as_str()
+        .and_then(|address| address.split_once("purchase="))
+        .expect("an address")
+        .1;
     let read = format!("/data/packs/purchase?id={id}");
     let mine = ada.open(&read).await.json();
-    assert_eq!((&mine["purchase"]["status"], &mine["left"]), (&json!("pending"), &json!(15)));
+    assert_eq!(
+        (&mine["purchase"]["status"], &mine["left"]),
+        (&json!("pending"), &json!(15))
+    );
     let page = ada.open(&format!("/packs/done?purchase={id}&status=succeeded")).await;
     assert!(page.text.contains("Waiting for the payment"), "an address is no proof");
 
     // The same site, and another person.
-    let mut other = Browser { site: ada.site.clone(), jar: vec![], origin: ada.origin.clone() };
+    let mut other = Browser {
+        site: ada.site.clone(),
+        jar: vec![],
+        origin: ada.origin.clone(),
+    };
     let page = other.open(&format!("/packs/done?purchase={id}")).await;
     assert!(page.status.is_success() && page.text.contains("Back from the checkout"));
     other.sign_in("bea@example.com").await;

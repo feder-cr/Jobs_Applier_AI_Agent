@@ -143,7 +143,6 @@ pub fn Account() -> Element {
                     a { class: "link", href: "/privacy", "privacy policy" }
                     " says why, and who gets what."
                 }
-                p { class: "gap", "Deleting erases all of it. Your account stays, with the applications you bought. Companies keep what they already received." }
                 DeleteData {}
             }
         }
@@ -192,6 +191,7 @@ fn Line(device: DeviceKey, now: Now, leaving: Leaving, onsignout: EventHandler<(
 #[component]
 fn DeleteData() -> Element {
     let Person(mut person) = use_context();
+    let device = use_device();
     let act = use_act();
     let mut open = use_signal(|| false);
     let mut typed = use_signal(String::new);
@@ -203,6 +203,7 @@ fn DeleteData() -> Element {
         trouble.set(None);
     });
     let erase = move |()| {
+        let device = device.clone();
         spawn(async move {
             if !agrees_to_delete(&typed()) || act.is_busy() {
                 return;
@@ -220,11 +221,16 @@ fn DeleteData() -> Element {
                         person.set(now);
                     }
                 }
-                Err(refusal) => trouble.set(Some(refusal.message)),
+                Err(refusal) => {
+                    trouble.set(Some(refusal.message));
+                    device.focus("#typed");
+                }
             }
         });
     };
     rsx! {
+        p { class: "gap", "Deleting erases all of it. Your account stays, with the applications you bought. Companies keep what they already received." }
+        Button { look: Look::Bad, onclick: move |_| open.set(true), "Delete my data" }
         div { role: "status",
             if goes_on() {
                 p { class: "gap",
@@ -232,9 +238,6 @@ fn DeleteData() -> Element {
                 }
                 p { class: "soft", "The rest is deleted as soon as nothing of yours is being sent any more. That happens by itself, so there is nothing left for you to do." }
             }
-        }
-        div { class: "btns gap",
-            Button { look: Look::Bad, onclick: move |_| open.set(true), "Delete my data" }
         }
         Dialog {
             id: "delete",
@@ -247,8 +250,7 @@ fn DeleteData() -> Element {
                 Button { size: Size::Big, onclick: move |_| close.call(()), "Keep it" }
             },
             p { "This cannot be undone. Applications that have not been sent yet are stopped, and stay used. One that is being sent right now may still reach the company. Your AIHawk address goes too, so companies can no longer write to you there." }
-            Field { id: "typed", label: "Type “{DELETE_WORDS}” to go on", value: typed(), oninput: move |to| typed.set(to), autocomplete: "off", autocapitalize: "none", "data-start": "true" }
-            Trouble { words: trouble() }
+            Field { id: "typed", label: "Type “{DELETE_WORDS}” to go on", value: typed(), wrong: trouble(), oninput: move |to| typed.set(to), autocomplete: "off", autocapitalize: "none", "data-start": "true" }
         }
     }
 }

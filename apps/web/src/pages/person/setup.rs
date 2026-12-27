@@ -109,7 +109,7 @@ fn Steps(first: contract::Profile, asked: Option<String>) -> Element {
                         match step {
                             _ if step != now => rsx! {},
                             Which::Resume => rsx! {
-                                ResumeCard { resume: saved.resume.clone(), onprofile: learn.clone() }
+                                ResumeCard { resume: saved.resume.clone(), goes_on: true, onprofile: learn.clone() }
                                 if saved.resume.is_some() {
                                     div { class: "btns",
                                         Button { look: Look::Main, size: Size::Big, onclick: move |_| go_on.call(()), "Go on with this one" }
