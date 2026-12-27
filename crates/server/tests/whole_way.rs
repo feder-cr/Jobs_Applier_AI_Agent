@@ -7,6 +7,7 @@
 //! ```
 #![cfg(feature = "testing")]
 
+use std::collections::BTreeMap;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 
@@ -15,13 +16,14 @@ use axum::response::{IntoResponse, Json};
 use base64::prelude::{BASE64_STANDARD, Engine};
 use contract::{ApiKey, File, PersonApi, PublicApi, Reply, Visitor};
 use futures_util::future::join_all;
-use http::HeaderMap;
+use http::{HeaderMap, HeaderName, Method};
+use resume::samples::engineer;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use server::service::twin::{Asked, Call, Mishap, TwinService, invented_form};
 use server::service::{FailureReason, ReviewDecision, SubmissionProof};
-use server::testing::{Company, TestServer, invented_resume, over_http};
+use server::testing::{Company, Request, TestServer, invented_resume, over_http};
 use server::{Server, every_minute, money};
 use standardwebhooks::Webhook;
 use store::PersonId;
@@ -99,7 +101,7 @@ struct Both {
     /// Without the twin in its hands, so that the client of the service is the real one here too.
     server: Server,
     shop: Arc<Mutex<Shop>>,
-    _companies: [Company; 2],
+    companies: [Company; 2],
     _there: Child,
     /// Where the other version listens.
     address: String,
@@ -172,7 +174,7 @@ impl Both {
             server: Server::new(settings, Arc::new(test.later.clone())).unwrap(),
             test,
             shop,
-            _companies: [payments, service],
+            companies: [payments, service],
             _there: there,
             address: format!("http://127.0.0.1:{}", port.trim()),
         }
@@ -305,6 +307,27 @@ impl Both {
         self.test
             .run("UPDATE applications SET next_read_at = now() WHERE next_read_at IS NOT NULL")
             .await;
+    }
+
+    /// Every application that arrived at the service, as it was written: who it is for, its key, and all it says.
+    fn sent(&self) -> Vec<Value> {
+        let [_, service] = &self.companies;
+        let applies = |request: &Request| request.method == Method::POST && request.uri.path() == "/v1/applications";
+        let sent = service.heard().into_iter().filter(applies);
+        sent.map(|request| {
+            let named = |name: &&HeaderName| {
+                let name = name.as_str();
+                name.contains("key") || name.ends_with("-id") || name.ends_with("customer") || name.ends_with("member")
+            };
+            let headers: BTreeMap<_, _> = request
+                .headers
+                .iter()
+                .filter(|(name, _)| named(name))
+                .map(|(name, value)| (name.to_string(), value.to_str().unwrap().to_owned()))
+                .collect();
+            json!({ "headers": headers, "body": request.body })
+        })
+        .collect()
     }
 
     async fn sent_id(&self, id: &Value) -> String {
@@ -490,6 +513,58 @@ fn code(answer: &Answer) -> &str {
     match answer {
         Ok(_) => "ok",
         Err(refusal) => refusal["code"].as_str().unwrap(),
+    }
+}
+
+/// The service takes one that comes again only when it says the same to the letter. One of the two has sent it, its
+/// answer was lost, and the other one sends it again.
+#[tokio::test]
+#[ignore = "needs Bun and the folder of the other version in WEB"]
+async fn what_one_version_sent_the_other_sends_again_to_the_letter() {
+    let both = Both::new().await;
+    for (first, second) in [(Here, There), (There, Here)] {
+        let (key, service) = both.ready(&format!("jane.{first:?}@example.com")).await;
+        let me = both.server.signed_in(&key).await.unwrap().unwrap();
+        let more = json!([{ "details": {
+            "firstName": "Zoë \u{2028}\"</script>",
+            "city": "Köln",
+            "state": null,
+            "github": "github.com/Zoë",
+            "workAuthorizations": [
+                { "country": "DE", "authorized": true, "needsSponsorship": false },
+                { "country": "US", "authorized": false, "needsSponsorship": true },
+            ],
+        } }]);
+        both.ask(first, &key, "updateProfile", more).await.unwrap();
+        let on_their_own = json!([{ "jobUrl": "https://jobs.example.org/a?b=ü&c=1" }, { "listingId": "job_austin" }]);
+        let built = json!([{ "listingId": "job_berlin" }]);
+        for (jobs, review) in [(on_their_own, true), (built, false)] {
+            if !review {
+                // A resume that was written here says its fields too: work that goes on, and dates without a month.
+                let look = json!({ "template": "modern", "paper": "a4", "language": "en" });
+                let draft = given(json!({ "document": engineer(), "look": look }));
+                me.resumes().save_draft(draft).await.unwrap();
+                me.resumes().use_draft().await.unwrap();
+            }
+            let many = jobs.as_array().unwrap().len();
+            service.next(Call::Apply, (0..2 * many).map(|_| Mishap::LostAfter));
+            let call = json!([{ "requestId": Uuid::new_v4(), "jobs": jobs, "review": review }]);
+            both.ask(first, &key, "apply", call).await.unwrap();
+            let sent = both.sent();
+            both.all_due().await;
+            both.ask(second, &key, "minute", json!([])).await.unwrap();
+            let again = both.sent().split_off(sent.len());
+            assert_eq!(again.len(), many);
+            for again in again {
+                assert!(
+                    sent.contains(&again),
+                    "{second:?} sent {again:#}\nand {first:?} had sent {sent:#?}"
+                );
+            }
+        }
+        assert_eq!(both.see_the_same(&key).await, (22, vec![json!("sending"); 3]));
+        let kept = "SELECT count(*) FROM applications WHERE state <> 'accepted'";
+        assert_eq!(both.test.one::<i64>(kept).await, 0);
     }
 }
 
