@@ -224,8 +224,9 @@ mod tests {
         aside(|| BOTH.wait()).await;
         reading.abort();
         assert!(reading.await.unwrap_err().is_cancelled());
-        assert!(LINE.people.borrow().contains(&person));
+        let stays = LINE.people.borrow().contains(&person);
         aside(|| BOTH.wait()).await;
+        assert!(stays);
         drop(LINE.turn(person).await);
     }
 

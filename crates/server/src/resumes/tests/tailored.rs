@@ -1,6 +1,6 @@
 use base64::prelude::{BASE64_STANDARD, Engine};
 use chrono::Utc;
-use contract::{ListingId, PersonApi, Place, PublicApi, ResumeDraftInput, TailoredState, WhichJob};
+use contract::{ListingId, PersonApi, Place, ResumeDraftInput, TailoredState, WhichJob};
 use resume::read::read_resume;
 use resume::samples::{engineer, nurse};
 use resume::{change_key, without_changes};
