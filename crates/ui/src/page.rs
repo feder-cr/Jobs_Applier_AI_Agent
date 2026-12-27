@@ -1,5 +1,6 @@
 //! What pages of one column are made of, and the frame for signing in.
 use crate::hawk::{Does, Hawk};
+use crate::shell::{Back, Place};
 use crate::signs::Tick;
 use dioxus::prelude::*;
 
@@ -17,6 +18,21 @@ pub fn Empty(
             Hawk { size: 72, does }
             h1 { "{title}" }
             {children}
+        }
+    }
+}
+
+/// A page of one column, for everything that is no list. The way back is for a phone, where these pages lie behind "You".
+#[component]
+pub fn One(#[props(default = true)] back: bool, children: Element) -> Element {
+    rsx! {
+        main { class: "one", id: "page",
+            div { class: "one-in",
+                if back {
+                    Back { to: Place::You.path(), "You" }
+                }
+                {children}
+            }
         }
     }
 }
@@ -67,6 +83,9 @@ pub fn Step(
     says: Option<String>,
     /// "Change", on a done one.
     onchange: EventHandler<()>,
+    /// Nobody has to take the steps in their order: a later one has "Open".
+    #[props(default)]
+    any_order: bool,
     /// Shown while it is the open one.
     children: Element,
 ) -> Element {
@@ -85,12 +104,12 @@ pub fn Step(
                     p { class: "soft", "{says}" }
                 }
             }
-            if progress == Progress::Done {
+            if progress == Progress::Done || (any_order && progress == Progress::Later) {
                 button {
                     class: "btn btn-bare btn-small",
                     r#type: "button",
                     onclick: move |_| onchange.call(()),
-                    "Change"
+                    if progress == Progress::Done { "Change" } else { "Open" }
                     span { class: "sr", " {title}" }
                 }
             } else {

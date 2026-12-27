@@ -36,7 +36,7 @@ pub use hawk::{Does, Flight, Hawk, News, Perch, tell_hawk, use_flight};
 pub use keys::{Hint, use_keys};
 pub use list::{Fact, Go, Group, PaneBones, PaneHead, Pick, PickBar, Row, RowBones, open_row};
 pub use over::{Dialog, Menu, Pop};
-pub use page::{Alone, Empty, Progress, Step, Thing};
+pub use page::{Alone, Empty, One, Progress, Step, Thing};
 pub use press::{Button, ButtonLink, CopyButton, Look, Size};
 pub use root::Root;
 pub use say::{Trouble, say};

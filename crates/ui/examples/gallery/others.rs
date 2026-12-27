@@ -30,21 +30,6 @@ pub fn Other(name: String) -> Element {
     }
 }
 
-/// A page of one column. The way back is for a phone.
-#[component]
-fn One(#[props(default = true)] back: bool, children: Element) -> Element {
-    rsx! {
-        main { class: "one", id: "page",
-            div { class: "one-in",
-                if back {
-                    Back { to: Place::You.path(), "You" }
-                }
-                {children}
-            }
-        }
-    }
-}
-
 type Line = (
     &'static str,
     &'static str,
