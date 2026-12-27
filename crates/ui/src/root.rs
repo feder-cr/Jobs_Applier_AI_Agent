@@ -12,7 +12,7 @@ use dioxus::prelude::*;
 /// list of keys, the hawk on the wing, and a focus that never gets lost.
 #[component]
 pub fn Root(
-    /// Whether this person wants dark, from [`is_dark`](crate::is_dark). The same on the server and in the browser.
+    /// Whether this person wants dark. The same on the server and in the browser.
     #[props(default)]
     dark: bool,
     keep_dark: KeepDark,

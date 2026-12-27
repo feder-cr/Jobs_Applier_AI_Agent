@@ -28,7 +28,7 @@ pub mod testing;
 pub use act::{Act, use_act};
 pub use autosave::{Autosave, Saved, all_saved, use_autosave};
 pub use company::{CompanyLogo, Square, initials};
-pub use dark::{DARK_COOKIE, DARK_ROOT, Dark, KeepDark, ground, is_dark, use_dark};
+pub use dark::{DARK_ROOT, Dark, KeepDark, ground, use_dark};
 pub use device::{Device, Hand, use_device, use_device_provider, use_listening};
 pub use field::{Choice, Drop, Field, Lines, Opt, Select, Switch, Tags, TextArea};
 pub use filter::{Filter, Filters};

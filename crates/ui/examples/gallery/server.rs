@@ -9,7 +9,9 @@ use dioxus::fullstack::FullstackContext;
 use dioxus::server::{DioxusRouterExt, ServeConfig};
 use std::sync::atomic::{AtomicU64, Ordering};
 use tower_http::compression::CompressionLayer;
-use ui::{DARK_COOKIE, DARK_ROOT, is_dark};
+use ui::DARK_ROOT;
+
+const DARK_COOKIE: &str = "__Host-aihawk-dark";
 
 #[derive(Clone)]
 struct Nonce(String);
@@ -42,7 +44,7 @@ fn wants_dark(headers: &axum::http::HeaderMap) -> bool {
     headers
         .get(header::COOKIE)
         .and_then(|line| line.to_str().ok())
-        .is_some_and(is_dark)
+        .is_some_and(|line| line.contains(&format!("{DARK_COOKIE}=1")))
 }
 
 pub fn keep_look(on: bool) {
