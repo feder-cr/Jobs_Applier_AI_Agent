@@ -2,8 +2,9 @@
 //! templates look, printed by a browser and written by LibreOffice.
 
 use contract::{ResumeDocument, School, Skill, Spoken, WebProfile, Work};
-use resume::read::{ReadResume, facts_of, read_lines, read_resume, read_text};
+use resume::read::{PdfText, ReadResume, facts_of, read_lines, read_resume, read_text};
 use resume::samples::{buyer, engineer, nurse};
+use resume::texts;
 use std::time::{Duration, Instant};
 
 fn file(name: &str) -> Vec<u8> {
@@ -379,6 +380,26 @@ fn a_languages_list_that_ends_in_a_comma_leaves_no_empty_skill() {
         [spoken("Deutsch", "Muttersprache"), spoken("Englisch", "C1")]
     );
     assert_eq!(document.skills, []);
+}
+
+/// Pieces of invented resumes and what has always been read in them, right or not, as the first version of these rules
+/// did: a change to one rule shows here what else it changes. "?" marks what is a guess.
+#[test]
+fn every_piece_is_read_as_it_always_was() {
+    for piece in include_str!("pieces.txt").trim_end().split("\n\n") {
+        let (lines, before) = piece.split_once("\n=\n").unwrap();
+        let ReadResume { document, unsure } = read_lines(lines.lines().map(str::to_owned));
+        let facts = facts_of(&PdfText {
+            text: lines.to_owned(),
+            links: Vec::new(),
+        });
+        let guess = |path: &String| if unsure.contains(path) { "?" } else { "" };
+        let read = texts(&document).into_iter().chain(texts(&facts));
+        let read: Vec<_> = read
+            .map(|(path, text)| format!("{path}{}: {text}", guess(&path)))
+            .collect();
+        assert_eq!(read, before.lines().collect::<Vec<_>>(), "{lines}");
+    }
 }
 
 #[test]

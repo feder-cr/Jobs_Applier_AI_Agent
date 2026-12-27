@@ -309,15 +309,16 @@ mod tests {
 
     #[test]
     fn a_resume_of_more_than_ten_pages_is_refused() {
-        let mut long = engineer();
+        // The last letter has always counted as two, as it does in a browser.
+        let mut highlights = vec!["a".repeat(1000); 29];
+        highlights.push("a".repeat(998) + "𝔸");
+        let mut long = ResumeDocument::default();
+        long.work = vec![Work {
+            highlights,
+            ..Work::default()
+        }];
         assert_eq!(refuse_too_long(&long), Ok(()));
-        long.work = vec![
-            Work {
-                highlights: vec!["a".repeat(999); 20],
-                ..Work::default()
-            };
-            30
-        ];
+        long.basics.name = "a".into();
         assert_eq!(refuse_too_long(&long).unwrap_err().code, "resume_too_long");
     }
 
