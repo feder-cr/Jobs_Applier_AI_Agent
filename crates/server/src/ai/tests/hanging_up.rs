@@ -40,6 +40,14 @@ async fn wherever_a_computer_hangs_up_its_task_is_given_back_as_if_nobody_had_ta
     let jane = test.with_a_resume("jane.hanging@example.com").await;
     let computer = test.computer_of(&jane, AiPlan::Chatgpt).await;
     jane.api.start(score_jobs(&["job_austin"])).await.unwrap();
+    // As long as a busy disk makes it: whoever hangs up then is gone before the task is taken.
+    test.run("CREATE FUNCTION busy_disk() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(0.05); RETURN NULL; END $$")
+        .await;
+    test.run(
+        "CREATE CONSTRAINT TRIGGER busy_disk AFTER UPDATE ON ai_tasks DEFERRABLE INITIALLY DEFERRED
+         FOR EACH ROW EXECUTE FUNCTION busy_disk()",
+    )
+    .await;
     let (mut moments, mut was_taken) = (0, 0);
     let task = loop {
         moments += 1;

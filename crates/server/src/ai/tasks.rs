@@ -255,7 +255,7 @@ impl Drop for Taken {
             let mut tx = db.begin().await?;
             // Whoever hung up while it was being taken: this waits until it is, or there would be nothing to give back.
             alone(&mut tx, person).await?;
-            back.execute(&mut *tx).await?;
+            back.execute(&mut tx).await?;
             tx.commit().await
         });
     }
