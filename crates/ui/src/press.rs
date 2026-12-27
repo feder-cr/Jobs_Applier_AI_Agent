@@ -126,7 +126,8 @@ pub fn CopyButton(
     };
     rsx! {
         Button { look, size, onclick: copy,
-            span { role: "status", if failed() { "Not copied. Select it instead" } else { "{name}" } }
+            // Not role="status": Chrome then leaves the words out of the button's name.
+            span { "aria-live": "polite", if failed() { "Not copied. Select it instead" } else { "{name}" } }
         }
     }
 }
