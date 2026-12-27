@@ -1,6 +1,7 @@
 //! Rows, which are one kind for jobs, applications and mail, and what is open beside them.
 use crate::company::{CompanyLogo, Square};
 use crate::device::use_device;
+use crate::link::Anchor;
 use crate::press::{Button, Look};
 use crate::signs::{Fit, FitMark, Icon, Sign};
 use dioxus::html::{ScrollBehavior, ScrollLogicalPosition, ScrollToOptions};
@@ -99,8 +100,6 @@ pub fn Row(
         }
     }));
     let target = to.clone();
-    // The router marks the row by itself when its address is the one of this page.
-    let is_marked = router().full_route_string() == address(&to);
     rsx! {
         li { onmounted: move |at| row.set(Some(at.data())),
             if let Some(Pick { is_on, onpick }) = pick {
@@ -112,10 +111,10 @@ pub fn Row(
                     onchange: move |event| onpick.call(event.checked()),
                 }
             }
-            Link {
+            Anchor {
                 class: "row",
                 to,
-                "aria-current": (open && !is_marked).then_some("true"),
+                current: open.then_some("true"),
                 onclick: move |_| remember(&target),
                 CompanyLogo { name: "{company}", logo }
                 span { class: "row-in",
@@ -178,7 +177,14 @@ pub fn Group(
 
 /// At the foot of the list from the first moment of picking. The yellow button of the page is this one then.
 #[component]
-pub fn PickBar(count: usize, busy: Option<&'static str>, onprepare: EventHandler<()>) -> Element {
+pub fn PickBar(
+    count: usize,
+    busy: Option<&'static str>,
+    /// While it is asked about the picked ones: the yellow button is in the question then.
+    #[props(default)]
+    asked: bool,
+    onprepare: EventHandler<()>,
+) -> Element {
     let button = match count {
         0 => "Prepare applications".to_owned(),
         1 => "Prepare 1 application".to_owned(),
@@ -187,7 +193,7 @@ pub fn PickBar(count: usize, busy: Option<&'static str>, onprepare: EventHandler
     rsx! {
         div { class: "picked-bar",
             span { role: "status", if count == 0 { "None picked yet" } else { "{count} picked" } }
-            Button { look: Look::Main, disabled: count == 0, busy, onclick: move |_| onprepare.call(()), "{button}" }
+            Button { look: if asked { Look::Plain } else { Look::Main }, disabled: count == 0, busy, onclick: move |_| onprepare.call(()), "{button}" }
         }
     }
 }

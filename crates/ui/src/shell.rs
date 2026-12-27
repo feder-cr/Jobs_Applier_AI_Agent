@@ -3,11 +3,12 @@ use crate::dark::use_dark;
 use crate::device::{Keeping, use_device};
 use crate::hawk::HearingHawk;
 use crate::keys::show_keys;
+use crate::link::Anchor;
 use crate::over::Pop;
 use crate::say::Trouble;
 use crate::signs::{Count, Icon, Sign};
 use dioxus::prelude::*;
-use dioxus::router::{NavigationTarget, router};
+use dioxus::router::NavigationTarget;
 
 /// The places of the app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,11 +114,6 @@ impl Place {
     }
 }
 
-/// What the router does not say by itself: it marks a link only when it leads to exactly this page.
-fn current(is_here: bool, to: &str) -> Option<&'static str> {
-    (is_here && router().full_route_string() != to).then_some("page")
-}
-
 /// "15 applications left"
 fn left_words(left: u32) -> String {
     let (thousands, rest) = (left / 1000, left % 1000);
@@ -163,6 +159,9 @@ pub fn Shell(
     /// False while the foot of a phone belongs to a form.
     #[props(default = true)]
     tabs: bool,
+    /// As a picture of itself on the start page, where it stands in something `inert`: folded, and no page of its own.
+    #[props(default)]
+    pictured: bool,
     children: Element,
 ) -> Element {
     let device = use_device();
@@ -187,10 +186,14 @@ pub fn Shell(
         Place::Inbox => mail,
         _ => 0,
     };
-    let is_me = matches!(here, Some(Place::Account | Place::Connect | Place::You));
+    let is_me = matches!(here, Some(Place::Account | Place::Connect));
+    // What has no button of its own there is behind the last one.
+    let tab = here.map_or(Place::You, Place::tab);
     rsx! {
-        a { class: "skip", href: "#page", "Skip to the page" }
-        div { class: "app", "data-side": fold().map(Fold::word),
+        if !pictured {
+            a { class: "skip", href: "#page", "Skip to the page" }
+        }
+        div { class: "app", "data-side": if pictured { Some("folded") } else { fold().map(Fold::word) },
             nav {
                 class: "side",
                 "aria-label": "Places",
@@ -235,11 +238,11 @@ pub fn Shell(
             if tabs {
                 nav { class: "tabs", "aria-label": "Places",
                     for place in TABS {
-                        Link {
+                        Anchor {
                             key: "{place.path()}",
                             class: "tab",
                             to: place.path(),
-                            "aria-current": current(here.map(Place::tab) == Some(place), place.path()),
+                            current: (tab == place).then_some("page"),
                             span { class: "tab-icon",
                                 Icon { sign: place.sign() }
                                 Count { n: counts(place) }
@@ -256,7 +259,7 @@ pub fn Shell(
 #[component]
 fn NavLink(place: Place, is_here: bool, #[props(default)] count: u32, children: Element) -> Element {
     rsx! {
-        Link { class: "nav", to: place.path(), "aria-current": current(is_here, place.path()),
+        Anchor { class: "nav", to: place.path(), current: is_here.then_some("page"),
             Icon { sign: place.sign() }
             span { class: "nav-word", {children} }
             Count { n: count }
@@ -280,7 +283,7 @@ fn Me() -> Element {
     rsx! {
         Pop { id: ME, name: "Your account", class: "pop-up",
             for place in [Place::Account, Place::Connect] {
-                Link {
+                Anchor {
                     key: "{place.path()}",
                     class: "nav",
                     to: place.path(),
@@ -301,12 +304,13 @@ fn Me() -> Element {
                 Icon { sign: Sign::Moon }
                 "Dark mode"
             }
+            Trouble { words: use_dark().trouble() }
         }
     }
 }
 
 /// Light or dark, wherever one can choose it: in the menu of the account, on its page, and on the phone under You.
-/// `children` stand before the switch.
+/// `children` stand before the switch. Put [`Trouble`] near it, with what [`Dark::trouble`](crate::Dark::trouble) says.
 #[component]
 pub fn DarkSwitch(
     class: &'static str,
@@ -325,7 +329,6 @@ pub fn DarkSwitch(
             {children}
             span { class: "switch" }
         }
-        Trouble { words: dark.trouble() }
     }
 }
 

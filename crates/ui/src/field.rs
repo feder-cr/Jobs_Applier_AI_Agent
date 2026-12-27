@@ -110,17 +110,44 @@ pub fn TextArea(
     let described = described(&id, &hint, &wrong);
     rsx! {
         Framed { id: "{id}", label, soft, hint, wrong: wrong.clone(), whole, beside, unnamed,
-            textarea {
-                class: "field",
+            Lines {
                 id: "{id}",
-                value: "{value}",
+                value,
+                oninput,
                 "aria-invalid": wrong.map(|_| "true"),
                 "aria-describedby": described,
-                oninput: move |event| oninput.call(event.value()),
-                ..attributes,
+                attributes,
             }
         }
     }
+}
+
+/// The text field of several lines by itself, for where its name looks another way: a question in a form, a point of a
+/// resume.
+#[component]
+pub fn Lines(
+    #[props(into)] id: String,
+    #[props(into)] value: String,
+    oninput: EventHandler<String>,
+    #[props(extends = GlobalAttributes, extends = textarea)] attributes: Vec<Attribute>,
+) -> Element {
+    // In a page from the server the text stands inside of the element: there is no attribute for it.
+    let first = use_hook(|| inside(&value));
+    rsx! {
+        textarea {
+            class: "field",
+            id: "{id}",
+            value: "{value}",
+            oninput: move |event| oninput.call(event.value()),
+            dangerous_inner_html: "{first}",
+            ..attributes,
+        }
+    }
+}
+
+/// A text as it is written inside of a `<textarea>`, which drops one line break at the start.
+fn inside(text: &str) -> String {
+    format!("\n{}", text.replace('&', "&amp;").replace('<', "&lt;"))
 }
 
 /// One out of many. `options` are what is kept and what one reads.
@@ -444,6 +471,17 @@ mod tests {
             ["Austin, TX", "Paris, Texas"]
         );
         assert_eq!(separate("Baker\nCook, Waiter", true, 120), ["Baker", "Cook", "Waiter"]);
+    }
+
+    #[test]
+    fn a_text_cannot_leave_its_field() {
+        let page = dioxus::ssr::render_element(rsx! {
+            Lines { id: "it", value: "\n</textarea><script>&lt;", oninput: |_| {} }
+        });
+        assert!(
+            page.contains(">\n\n&lt;/textarea>&lt;script>&amp;lt;</textarea>"),
+            "{page}"
+        );
     }
 
     #[test]

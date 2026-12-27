@@ -14,6 +14,9 @@ workspace = true
 web = ["dioxus/web"]
 server = ["dioxus/server"]
 
+[[example]]
+name = "gallery"
+
 [dependencies]
 contract.workspace = true
 dioxus.workspace = true
@@ -35,6 +38,11 @@ web-sys = { workspace = true, features = [
     "Navigator", "Node", "Storage", "ToggleEvent", "Url", "Window",
 ] }
 
+[dev-dependencies]
+serde.workspace = true
+
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+axum.workspace = true
 dioxus = { workspace = true, features = ["ssr"] }
-tokio = { workspace = true, features = ["macros", "rt", "sync", "test-util", "time"] }
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "sync", "test-util", "time"] }
+tower-http.workspace = true

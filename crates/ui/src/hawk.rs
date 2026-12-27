@@ -38,7 +38,8 @@ impl Does {
     fn class(self) -> &'static str {
         match self {
             Does::Sit => "hawk hawk-alive",
-            Does::LookAround => "hawk does-look loops",
+            // Up as well, which is all that is seen of it with less motion.
+            Does::LookAround => "hawk does-look loops looks-up",
             Does::LookUp => "hawk hawk-alive looks-up",
             Does::LookDown => "hawk hawk-alive looks-down",
             Does::Hop => "hawk does-hop",
