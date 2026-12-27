@@ -233,18 +233,32 @@ async fn while_one_decision_is_on_its_way_there_is_no_second_one() {
 
 /// The service shows the form as waiting until the first decision is there, so nothing but our own row stops a second.
 #[tokio::test]
-async fn a_decision_that_is_written_down_stops_the_next_one_before_it_arrived() {
+async fn a_decision_that_is_written_down_stops_the_next_one_while_the_form_still_shows() {
     let test = Site::new().await;
     let jane = test.waiting().await;
     let first = "INSERT INTO review_decisions (application_id, review_id, decision, content, key_id)
-                 SELECT applications.id, $2, 'approve', '', device_keys.id FROM applications JOIN device_keys USING (person_id)
-                 WHERE person_id = $1";
+                 SELECT applications.id, $2, 'approve', '', device_keys.id
+                 FROM applications JOIN device_keys USING (person_id) WHERE person_id = $1";
     let first = sqlx::query(first).bind(jane.person.id).bind(jane.review_id.as_str());
     first.execute(&test.server.db).await.unwrap();
-    let busy = || (409, "already_deciding".to_owned());
-    assert_eq!(code(jane.approve(json!([yes()])).await), busy());
-    assert_eq!(code(jane.reject().await), busy());
+    let edits = || json!([yes()]);
+    assert_eq!(code(jane.approve(edits()).await), (409, "already_deciding".into()));
+    assert_eq!(code(jane.reject().await), (409, "already_deciding".into()));
+    test.run("UPDATE review_decisions SET outcome = 'made'").await;
+    let decided = || (409, "not_waiting".to_owned());
+    assert_eq!(code(jane.api.review(&jane.one.id).await), decided());
+    assert_eq!(code(jane.approve(edits()).await), decided());
     assert_eq!((jane.decisions(), test.left(&jane).await), (vec![], 24));
+    // Minutes later it still waits, so that decision never arrived.
+    test.run("UPDATE review_decisions SET created_at = now() - interval '3 minutes'")
+        .await;
+    jane.review().await;
+    jane.approve(edits()).await.unwrap();
+    let outcomes = [
+        outcome("approve", "refused", Some("not_arrived")),
+        outcome("approve", "made", None),
+    ];
+    assert_eq!(test.outcomes().await, outcomes);
 }
 
 #[tokio::test]

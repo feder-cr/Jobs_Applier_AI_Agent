@@ -3,10 +3,13 @@ use contract::{
     ApplicationList, ApplicationStatus, ApplicationsLeft, DetailsPatch, File, MissingPart, ProfilePatch, PublicApi,
     WorkAuthorization,
 };
+use resume::samples::nurse;
 use serde_json::json;
+use store::testing::heard;
 
 use super::*;
 use crate::service::CandidateLinks;
+use crate::service::twin::invented_form;
 use crate::testing::{invented_resume, pdf_saying};
 
 fn encoded(bytes: &[u8]) -> Option<String> {
@@ -225,6 +228,38 @@ impl Site {
     }
 }
 
+/// The first call writes the job down after the repeat looked, is refused, and clears it away. Nothing was applied to.
+#[tokio::test]
+async fn what_the_same_call_began_and_lost_is_begun_anew_and_not_called_applied_to() {
+    let test = Site::new().await;
+    let jane = test.ready(JANE).await;
+    test.make_address(&jane).await;
+    let call = yes_to(listings(&["job_austin"]));
+    let (found, mishap) = slow();
+    jane.service.next(Call::Job, [mishap]);
+    let mut gate = test.server.db.begin().await.unwrap();
+    let lock = sqlx::query("LOCK TABLE rate_limits IN ACCESS EXCLUSIVE MODE");
+    lock.execute(&mut gate).await.unwrap();
+    let first_call = async {
+        test.wait_until(1).await;
+        let begins =
+            "INSERT INTO applications (person_id, request_id, job_key, listing_id, review, request, resume_file_name)
+                      VALUES ($1, $2::uuid, 'listing:job_austin', 'job_austin', true, '', '')";
+        let begins = sqlx::query(begins).bind(jane.person.id).bind(call.request_id.as_str());
+        begins.execute(&test.server.db).await.unwrap();
+        gate.commit().await.unwrap();
+        while jane.service.made(Call::Job).is_empty() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        test.change(&jane, "DELETE FROM applications WHERE person_id = $1")
+            .await;
+        found.send(()).unwrap();
+    };
+    let both = async { tokio::join!(jane.api.apply(call.clone()), first_call) };
+    let (repeat, ()) = tokio::time::timeout(Duration::from_secs(20), both).await.unwrap();
+    assert_eq!((became(&repeat.unwrap()), sent_by(&jane).len()), (vec!["ok"], 1));
+}
+
 #[tokio::test]
 async fn a_job_refused_only_when_the_call_is_repeated_is_not_called_on_the_way() {
     let test = Site::new().await;
@@ -248,10 +283,10 @@ async fn a_call_that_broke_off_is_finished_by_the_schedule() {
     jane.api.apply(yes_to(listings(&["job_austin"]))).await.unwrap();
     let states = async || (test.column(&jane, "state").await, test.column(&jane, "reads").await);
     assert_eq!(states().await, (vec![json!("accepting")], vec![json!(1)]));
-    test.refresh().await; // it is not time yet
-    assert_eq!(states().await.0, ["accepting"]);
+    let minute = async || crate::every_minute(&test.server).await.unwrap();
+    assert_eq!((minute().await, states().await.0), (0, vec![json!("accepting")])); // it is not time yet
     test.all_due(&jane).await;
-    assert_eq!(test.refresh().await, 1);
+    assert_eq!(minute().await, 1);
     assert_eq!(states().await, (vec![json!("accepted")], vec![json!(0)]));
 }
 
@@ -274,6 +309,27 @@ async fn what_was_begun_goes_on_when_whoever_asked_has_gone() {
     answer.send(()).unwrap();
     test.later.idle().await;
     assert_eq!(test.column(&jane, "state").await, ["accepted"]);
+}
+
+/// Their yes was given and may have arrived, so it stays counted. Nothing of it comes back once the answer is there.
+#[tokio::test]
+async fn an_application_on_its_way_does_not_bring_back_what_its_person_erased() {
+    let test = Site::new().await;
+    let jane = test.ready(JANE).await;
+    let (answer, mishap) = slow();
+    jane.service.next(Call::Apply, [mishap]);
+    let erase = async {
+        while sent_by(&jane).is_empty() {
+            tokio::task::yield_now().await;
+        }
+        assert!(!jane.api.delete_data().await.unwrap().done);
+        answer.send(()).unwrap();
+    };
+    let (result, ()) = tokio::join!(jane.api.apply(yes_to(listings(&["job_austin"]))), erase);
+    assert_eq!(code(result), (409, "profile_incomplete".into()));
+    assert_eq!((test.rows(&jane).await.len(), sent_by(&jane).len()), (0, 1));
+    assert_eq!(test.left(&jane).await, 24);
+    assert_eq!(test.one::<i64>("SELECT count(*) FROM resume_versions").await, 0);
 }
 
 #[tokio::test]
@@ -679,7 +735,13 @@ async fn refused_only_after_the_person_left_it_stays_in_the_list_says_why_and_th
         .next(Call::Apply, [Mishap::LostBefore, refused(422, "site_paused")]);
     jane.api.apply(yes_to(listings(&["job_austin"]))).await.unwrap();
     test.all_due(&jane).await;
+    heard();
     test.refresh().await;
+    let [line] = &heard()[..] else { panic!("one line") };
+    is_like(
+        line,
+        json!({ "event": "application_refused_later", "person": jane.person.id, "code": "try_later" }),
+    );
     let listed = jane
         .api
         .applications(ApplicationList::default())
@@ -742,6 +804,36 @@ async fn whoever_comes_too_late_for_the_file_sends_nothing_and_breaks_nothing() 
     };
     let (again, ()) = tokio::join!(jane.api.apply(call), meanwhile);
     assert_eq!((became(&again.unwrap()), sent_by(&jane).len()), (vec!["ok"], 0));
+}
+
+#[tokio::test]
+async fn an_approved_resume_for_the_job_goes_instead_of_the_usual_one_and_the_review_says_so() {
+    let test = Site::new().await;
+    let jane = test.ready(JANE).await;
+    let me = jane.api.resumes();
+    let look = json!({ "template": "modern", "paper": "letter", "language": "en" });
+    let draft = given(json!({ "document": nurse(), "look": look }));
+    me.save_draft(draft).await.unwrap();
+    me.use_draft().await.unwrap();
+    let mut made_for_it = nurse();
+    made_for_it.skills.reverse();
+    let austin = "job_austin".into();
+    me.propose(&austin, made_for_it.clone()).await.unwrap();
+    me.approve_tailored(&austin, made_for_it).await.unwrap();
+    let made_for_it = me.render_tailored(&austin).await.unwrap();
+    let usual = jane.api.get_resume().await.unwrap();
+    for (listing, tailored, bytes) in [("job_austin", true, &made_for_it), ("job_berlin", false, &usual.bytes)] {
+        let one = test.applied(&jane, listing).await;
+        let (body, _) = sent_by(&jane).pop().unwrap();
+        assert!(body.candidate.resume_base64 == encoded(bytes), "{listing}");
+        assert!(body.candidate.skills.is_some());
+        jane.service.ask_review(&one.sent_id, invented_form());
+        let sent_with_it = jane.api.review(&one.id).await.unwrap().sent_with_it;
+        assert_eq!(
+            (sent_with_it.tailored, sent_with_it.resume_file_name),
+            (tailored, usual.file_name.clone())
+        );
+    }
 }
 
 #[tokio::test]
