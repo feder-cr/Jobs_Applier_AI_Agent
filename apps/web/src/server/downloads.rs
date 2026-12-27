@@ -28,21 +28,28 @@ pub async fn resume_for(State(site): State<Site>, Path(listing): Path<String>, r
     shown(Session::of(&site, &request), read).await
 }
 
+/// Also what it says instead of a file is about this person, so no cache keeps that either.
 async fn shown<Read: Future<Output = Reply<File>>>(session: Session, read: impl FnOnce(Me) -> Read) -> Response {
+    let headers = [
+        (header::CACHE_CONTROL, "no-store"),
+        (HeaderName::from_static("cross-origin-resource-policy"), "same-origin"),
+    ];
+    (headers, file_or_words(session, read).await).into_response()
+}
+
+async fn file_or_words<Read: Future<Output = Reply<File>>>(
+    session: Session,
+    read: impl FnOnce(Me) -> Read,
+) -> Response {
     let me = match session.someone().await {
         Ok(Some(me)) => me,
         Ok(None) => return (StatusCode::UNAUTHORIZED, "Sign in to see your resume.").into_response(),
         Err(refusal) => return refused(refusal),
     };
-    let File { bytes, file_name } = match read(me).await {
-        Ok(file) => file,
-        Err(refusal) => return refused(refusal),
-    };
-    let headers = [
-        (header::CACHE_CONTROL, "no-store"),
-        (HeaderName::from_static("cross-origin-resource-policy"), "same-origin"),
-    ];
-    (headers, as_a_file("inline", &file_name, bytes)).into_response()
+    match read(me).await {
+        Ok(File { bytes, file_name }) => as_a_file("inline", &file_name, bytes).into_response(),
+        Err(refusal) => refused(refusal),
+    }
 }
 
 fn refused(refusal: ApiError) -> Response {
