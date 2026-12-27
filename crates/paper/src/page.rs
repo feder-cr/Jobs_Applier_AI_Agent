@@ -82,7 +82,7 @@ impl Block {
         block
     }
 
-    /// Sets a paragraph from this height on. One without words is an empty line.
+    /// Sets a paragraph from this height on. One without words takes no room.
     pub fn text(&mut self, role: Role, spans: &[Span], style: Style, column: Column, top: f32) {
         let height = style.height();
         let mut runs = Vec::new();
@@ -111,7 +111,7 @@ impl Block {
             }
             y += height;
         }
-        self.height = self.height.max(y).max(top + height);
+        self.height = self.height.max(y);
         if !runs.is_empty() {
             self.texts.push(Text { role, runs });
         }

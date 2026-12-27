@@ -135,11 +135,23 @@ fn linked(placed: &Placed, letters: Identifier, page: &mut Page) -> Node {
     let (Some(to), Some(place)) = (&placed.run.link, place) else {
         return letters.into();
     };
-    let target = Target::Action(Action::Link(LinkAction::new(to.clone())));
+    let target = Target::Action(Action::Link(LinkAction::new(ascii(to))));
     let words = placed.run.text.trim().to_owned();
     let link = Annotation::new_link(LinkAnnotation::new(place, target), Some(words));
     let link = page.add_tagged_annotation(link);
     TagGroup::with_children(Tag::Link, vec![letters.into(), link.into()]).into()
+}
+
+/// An address as a PDF takes it: other letters as the bytes they are sent as.
+fn ascii(address: &str) -> String {
+    let written = |byte: u8| {
+        if byte.is_ascii() {
+            char::from(byte).into()
+        } else {
+            format!("%{byte:02X}")
+        }
+    };
+    address.bytes().map(written).collect()
 }
 
 /// What each text is, as a screen reader needs it.

@@ -93,6 +93,7 @@ fn is_space((span, glyph): &Letter) -> bool {
 }
 
 /// What stays together, and the space after it.
+#[derive(Clone, Copy, Default)]
 struct Word {
     /// How many, with the space.
     letters: usize,
@@ -100,26 +101,36 @@ struct Word {
     space: f64,
 }
 
-/// A hyphen in the file is one in what a program reads, so none is added, and only a word wider than a line is broken.
+/// A hyphen in the file is one in what a program reads, so none is added, and only a word wider than its line is broken:
+/// after a hyphen or a slash of its own, or else where the line is full.
 fn words(letters: &[Letter], width: f64) -> Vec<Word> {
     let mut words: Vec<Word> = Vec::new();
+    let mut word = Word::default();
+    // As much of the word as ends in a hyphen or a slash.
+    let mut before = Word::default();
     for letter in letters {
-        let advance = f64::from(letter.1.advance);
-        match words.last_mut().filter(|word| word.space == 0.0) {
-            Some(word) if is_space(letter) => {
-                word.letters += 1;
-                word.space = advance;
-            }
-            Some(word) if word.width + advance <= width => {
-                word.letters += 1;
-                word.width += advance;
-            }
-            _ => words.push(Word {
-                letters: 1,
-                width: advance,
-                space: 0.0,
-            }),
+        let (span, glyph) = letter;
+        let advance = f64::from(glyph.advance);
+        if is_space(letter) {
+            let (letters, space) = (word.letters + 1, advance);
+            words.push(Word { letters, space, ..word });
+            (word, before) = Default::default();
+            continue;
         }
+        if word.letters > 0 && word.width + advance > width {
+            let part = if before.letters > 0 { before } else { word };
+            (word.letters, word.width) = (word.letters - part.letters, word.width - part.width);
+            words.push(part);
+            before = Word::default();
+        }
+        word.letters += 1;
+        word.width += advance;
+        if span.text[glyph.letters.clone()].ends_with(['-', '/']) {
+            before = word;
+        }
+    }
+    if word.letters > 0 {
+        words.push(word);
     }
     words
 }
@@ -212,14 +223,15 @@ fn best_breaks(words: &[Word], width: f64, most: f64) -> Option<Vec<usize>> {
                 _ if end == words.len() => spaces / 2.0 + 10_000.0,
                 _ => spaces / 2.0,
             };
+            let one_word = start + 1 == end;
+            if room + give < 0.0 && !one_word {
+                break;
+            }
             let ratio = if give > 0.0 {
                 (room / give).min(HOPELESS)
             } else {
                 HOPELESS
             };
-            if ratio < -1.0 {
-                break;
-            }
             if ratio > most {
                 continue;
             }
