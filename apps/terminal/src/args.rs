@@ -361,3 +361,6 @@ fn words_of(error: &clap::Error, program: &str, command: Option<&str>) -> String
     };
     wrong_use(program, command, &words)
 }
+
+#[cfg(test)]
+mod tests;

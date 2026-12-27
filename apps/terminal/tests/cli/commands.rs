@@ -596,6 +596,15 @@ fn with_no_applications_left_it_ends_with_4_and_says_what_to_run() {
 }
 
 #[test]
+fn it_ends_with_4_too_when_only_the_jobs_say_that_none_are_left() {
+    let computer = Computer::new();
+    let none_left = ("lst_1".into(), "no_applications_left".into());
+    computer.site.state().refused.extend([none_left]);
+    assert_eq!(computer.run(&["apply", "lst_0", "lst_1"]).exit, 0);
+    assert_eq!(computer.run(&["apply", "lst_1", "--json"]).exit, 4);
+}
+
+#[test]
 fn an_incomplete_profile_says_what_is_missing() {
     let computer = Computer::new();
     computer.site.state().resume = Value::Null;
