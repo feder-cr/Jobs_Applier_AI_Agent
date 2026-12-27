@@ -20,7 +20,7 @@ pub fn use_keys(hints: &'static [Hint], press: impl FnMut(&str) -> bool + 'stati
     });
     use_listening(move |device| {
         *HINTS.write() = hints;
-        device.on_key(Box::new(move |name| press.call(name.to_owned())))
+        device.on_key(press)
     });
     use_drop(move || {
         if std::ptr::eq(*HINTS.peek(), hints) {
@@ -36,15 +36,14 @@ pub(crate) fn show_keys() {
 /// The list of keys. `?` opens it anywhere, and so does "Keys" in the menu of the account.
 #[component]
 pub(crate) fn KeyList() -> Element {
-    use_listening(|device| {
-        device.on_key(Box::new(|name| {
-            let asks = name == "?";
-            if asks {
-                show_keys();
-            }
-            asks
-        }))
+    let asked = use_callback(|name: String| {
+        let is_it = name == "?";
+        if is_it {
+            show_keys();
+        }
+        is_it
     });
+    use_listening(move |device| device.on_key(asked));
     let close = move |()| *SHOWN.write() = false;
     rsx! {
         Dialog { id: "keys", open: SHOWN(), title: "Keys", onclose: close, onsubmit: close,

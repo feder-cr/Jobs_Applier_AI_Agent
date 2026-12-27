@@ -67,6 +67,8 @@ pub fn Dialog(
 ) -> Element {
     let device = use_device();
     let own = id.clone();
+    // Words that are marked in a field, up to outside of the dialog, end in a click beside it. That is no press beside it.
+    let mut is_beside = use_signal(|| false);
     use_effect(use_reactive!(|open| device.show_dialog(&own, open)));
     rsx! {
         dialog {
@@ -77,12 +79,18 @@ pub fn Dialog(
                 event.prevent_default();
                 onclose.call(());
             },
-            // What is in the dialog keeps its presses to itself, so this one was beside it.
-            onclick: move |_| onclose.call(()),
+            // What is in the dialog keeps its presses to itself, so these are beside it.
+            onmousedown: move |_| is_beside.set(true),
+            onclick: move |_| {
+                if is_beside.take() {
+                    onclose.call(());
+                }
+            },
             if open {
                 form {
                     class: "dialog-in",
                     method: "dialog",
+                    onmousedown: move |event| event.stop_propagation(),
                     onclick: move |event| event.stop_propagation(),
                     onsubmit: move |event| {
                         event.prevent_default();

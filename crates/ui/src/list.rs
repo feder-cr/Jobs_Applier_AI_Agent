@@ -41,10 +41,26 @@ pub fn open_row(to: impl Into<NavigationTarget>) {
     navigator().push(to);
 }
 
+/// An address without what is asked in it.
+fn path(address: &str) -> &str {
+    address.split(['?', '#']).next().unwrap_or_default()
+}
+
+/// Scrolls until it is seen, at once.
+fn bring(at: Option<Rc<MountedData>>, vertical: ScrollLogicalPosition) {
+    let how = ScrollToOptions {
+        behavior: ScrollBehavior::Instant,
+        vertical,
+        horizontal: ScrollLogicalPosition::Nearest,
+    };
+    if let Some(at) = at {
+        spawn(async move { _ = at.scroll_to_with_options(how).await });
+    }
+}
+
 /// Whether one step back leads to `list`.
 pub(crate) fn is_behind(list: &NavigationTarget) -> bool {
     let here = router().full_route_string();
-    let path = |address: &str| address.split(['?', '#']).next().map(str::to_owned);
     OPENED
         .peek()
         .as_ref()
@@ -88,15 +104,9 @@ pub fn Row(
     let mut row = use_signal(|| None::<Rc<MountedData>>);
     // With J and K one can open what cannot be seen yet.
     use_effect(use_reactive!(|open| {
-        if let Some(row) = row().filter(|_| open) {
-            spawn(async move {
-                let how = ScrollToOptions {
-                    behavior: ScrollBehavior::Instant,
-                    vertical: ScrollLogicalPosition::Nearest,
-                    horizontal: ScrollLogicalPosition::Nearest,
-                };
-                _ = row.scroll_to_with_options(how).await;
-            });
+        let row = row();
+        if open {
+            bring(row, ScrollLogicalPosition::Nearest);
         }
     }));
     let target = to.clone();
@@ -115,7 +125,7 @@ pub fn Row(
                 class: "row",
                 to,
                 current: open.then_some("true"),
-                onclick: move |_| remember(&target),
+                go: move |()| open_row(target.clone()),
                 CompanyLogo { name: "{company}", logo }
                 span { class: "row-in",
                     span { class: "row-1",
@@ -255,10 +265,18 @@ pub fn PaneHead(
     #[props(default)] facts: Vec<Fact>,
 ) -> Element {
     let device = use_device();
-    // Drawn again with another title, or for another address, it is something else that is open.
-    let shown = (title.clone(), router().full_route_string());
+    let mut head = use_signal(|| None::<Rc<MountedData>>);
+    let address = router().full_route_string();
+    // Drawn again with other words, or for another address, it is something else that is open, and starts at its top.
+    let shown = (title.clone(), company.clone(), path(&address).to_owned());
+    let mut was = use_signal(|| shown.clone());
     use_effect(use_reactive!(|shown| {
-        if OPENED().is_some_and(|opened| opened.is_new && opened.at == shown.1) {
+        if was.replace(shown.clone()) != shown {
+            bring(head.peek().clone(), ScrollLogicalPosition::Start);
+        }
+    }));
+    use_effect(use_reactive!(|address| {
+        if OPENED().is_some_and(|opened| opened.is_new && opened.at == address) {
             device.focus(&format!("#{id}"));
             if let Some(opened) = OPENED.write().as_mut() {
                 opened.is_new = false;
@@ -266,7 +284,7 @@ pub fn PaneHead(
         }
     }));
     rsx! {
-        header { class: "pane-head",
+        header { class: "pane-head", onmounted: move |at| head.set(Some(at.data())),
             CompanyLogo { name: "{company}", logo, size: Square::Big }
             div {
                 p { class: "pane-over",

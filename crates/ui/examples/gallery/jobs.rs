@@ -224,15 +224,22 @@ fn Several(id: &'static str, name: &'static str, words: Vec<&'static str>, chose
 }
 
 #[component]
-fn JobFilters(open: bool, onclose: EventHandler<()>, found: usize) -> Element {
+fn JobFilters(
+    open: bool,
+    onclose: EventHandler<()>,
+    found: usize,
+    /// So much is asked that no job has all of it.
+    #[props(default)]
+    strict: bool,
+) -> Element {
     let words = |words: &[&str]| words.iter().map(|word| (*word).to_owned()).collect::<Vec<_>>();
     let mut titles = use_signal(|| words(&["Backend Engineer", "Platform Engineer"]));
     let mut places = use_signal(|| words(&["Berlin", "Amsterdam"]));
-    let mut posted = use_signal(|| "Last 14 days");
-    let workplace = use_signal(Vec::<String>::new);
+    let mut posted = use_signal(|| if strict { "Last 7 days" } else { "Last 14 days" });
+    let workplace = use_signal(|| words(if strict { &["Hybrid"] } else { &[] }));
     let level = use_signal(|| words(&["Mid", "Senior"]));
     let kind = use_signal(Vec::<String>::new);
-    let mut pay = use_signal(String::new);
+    let mut pay = use_signal(|| if strict { "110,000" } else { "" }.to_owned());
     let mut silent = use_signal(|| true);
     let mut without = use_signal(Vec::<String>::new);
     let mut fields = use_signal(Vec::<String>::new);
@@ -486,7 +493,7 @@ fn Loading() -> Element {
 fn Nothing() -> Element {
     rsx! {
         main { class: "two jobs none", id: "page",
-            JobFilters { open: false, onclose: |()| {}, found: 0_usize }
+            JobFilters { open: false, onclose: |()| {}, found: 0_usize, strict: true }
             Empty { title: "No job has all of this", name: "Jobs",
                 p { "Pay from €110k leaves out the most. Without it there are 9 jobs." }
                 div { class: "btns",

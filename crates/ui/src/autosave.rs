@@ -217,16 +217,15 @@ where
         }
     }));
     let leaving = saver.clone();
-    use_listening(move |device| {
-        device.on_moment(Box::new(move |moment| {
-            let is_done = leaving.borrow().is_done();
-            if moment != Moment::Seen {
-                _ = flush(&leaving);
-            }
-            // A page closed in the middle of saving asks first, and is saved by the time it is answered.
-            is_done || moment != Moment::Leaving
-        }))
+    let heard = use_callback(move |moment| {
+        let is_done = leaving.borrow().is_done();
+        if moment != Moment::Seen {
+            _ = flush(&leaving);
+        }
+        // A page closed in the middle of saving asks first, and is saved by the time it is answered.
+        is_done || moment != Moment::Leaving
     });
+    use_listening(move |device| device.on_moment(heard));
     use_drop(move || _ = flush(&saver));
     Autosave { said, flush: flush_now }
 }
@@ -238,12 +237,14 @@ mod tests {
     use dioxus::core::NoOpMutations;
     use std::collections::VecDeque;
 
+    type Asked = tokio::sync::oneshot::Sender<Result<(), ApiError>>;
+
     /// A page with one text on it, and a server that answers when it is told to.
     #[derive(Clone, Default)]
     struct Desk {
         written: Rc<RefCell<(String, bool)>>,
         sent: Rc<RefCell<Vec<String>>>,
-        asked: Rc<RefCell<VecDeque<tokio::sync::oneshot::Sender<Result<(), ApiError>>>>>,
+        asked: Rc<RefCell<VecDeque<Asked>>>,
         autosave: Rc<RefCell<Option<Autosave>>>,
         is_open: Rc<RefCell<bool>>,
     }

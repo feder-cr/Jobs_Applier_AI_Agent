@@ -69,6 +69,7 @@ pub fn Filter(
     class: &'static str,
     children: Element,
 ) -> Element {
+    let device = use_device();
     let is_on = !chosen.is_empty();
     rsx! {
         div { class: cx(["filter", if is_on { "is-on" } else { "" }]),
@@ -86,7 +87,11 @@ pub fn Filter(
                 r#type: "button",
                 "data-clear": "true",
                 "aria-label": "Clear {name}",
-                onclick: move |_| onclear.call(()),
+                onclick: move |_| {
+                    // This x goes away with what it clears.
+                    device.focus(&format!("[popovertarget={id}]"));
+                    onclear.call(());
+                },
                 Cross {}
             }
             Pop { id, name, class,

@@ -104,6 +104,12 @@ pub fn tell_hawk(news: News) {
 #[component]
 pub(crate) fn HearingHawk() -> Element {
     let (count, does) = HEARD();
+    // News from before it was there is told, but only once.
+    use_drop(|| {
+        if HEARD.peek().1.is_once() {
+            HEARD.write().1 = Does::Sit;
+        }
+    });
     rsx! {
         // Another one for each news, so that two hops in a row are two.
         for _ in [()] {

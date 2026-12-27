@@ -288,9 +288,12 @@ fn Me() -> Element {
                     class: "nav",
                     to: place.path(),
                     // The page changes under it, and the menu is not a page.
-                    onclick: {
+                    go: {
                         let device = device.clone();
-                        move |_| device.close_menu(ME)
+                        move |()| {
+                            device.close_menu(ME);
+                            navigator().push(place.path());
+                        }
                     },
                     Icon { sign: place.sign() }
                     {place.name()}
@@ -337,7 +340,7 @@ pub fn DarkSwitch(
 #[component]
 pub fn Back(#[props(into)] to: NavigationTarget, children: Element) -> Element {
     let list = to.clone();
-    let back = move |_| {
+    let back = move |()| {
         if crate::list::is_behind(&list) {
             navigator().go_back();
         } else {
@@ -345,7 +348,7 @@ pub fn Back(#[props(into)] to: NavigationTarget, children: Element) -> Element {
         }
     };
     rsx! {
-        Link { class: "pane-back", to, onclick_only: true, onclick: back,
+        Anchor { class: "pane-back", to, current: None, go: back,
             Icon { sign: Sign::Back }
             {children}
         }

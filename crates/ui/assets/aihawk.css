@@ -390,7 +390,8 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .pane-in, .act-in { width: 100%; max-width: calc(var(--read-w) + 2 * var(--s14)); margin-inline: auto; padding-inline: var(--s14); }
 .pane-in { padding-block: var(--s8) var(--s16); }
 .pane-back { display: none; }
-.pane-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 var(--s4); }
+/* Brought into view, it brings the top of what is open with it. */
+.pane-head { scroll-margin-top: 100vh; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 var(--s4); }
 .pane-head > .co { align-self: start; }   /* a title of three lines does not pull it down */
 .pane-head > div { min-width: 0; }
 .pane-over { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); color: var(--soft); line-height: 1.25rem; }
@@ -891,7 +892,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
   .filters .opts .box { position: absolute; opacity: 0; }
   .filters .opts .opt:has(:checked) { background: var(--fill); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 500; }
   .filters .opts .opt:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .filters .opt { min-height: 44px; }
+  .opt { min-height: 44px; }
   .filters .field { height: 48px; }
 
   .dialog { width: 100%; max-width: none; margin: auto 0 0; border-radius: 16px 16px 0 0; }

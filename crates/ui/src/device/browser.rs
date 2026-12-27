@@ -1,6 +1,7 @@
 //! A browser. This is the only file that knows there is one.
 use super::{Device, Download, Hand, Keeping, Later, Listening, Moment, Picture};
 use dioxus::html::{FileData, MountedData, ToggleData};
+use dioxus::prelude::Callback;
 use dioxus::web::{WebEventExt, WebFileData};
 use gloo_events::{EventListener, EventListenerOptions};
 use std::cell::RefCell;
@@ -8,8 +9,8 @@ use std::time::Duration;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
-    Document, Element, HtmlAnchorElement, HtmlCanvasElement, HtmlDialogElement, HtmlElement, HtmlImageElement,
-    HtmlInputElement, KeyboardEvent, MutationObserver, Storage, Window,
+    Document, Element, FocusOptions, HtmlAnchorElement, HtmlCanvasElement, HtmlDialogElement, HtmlElement,
+    HtmlImageElement, HtmlInputElement, KeyboardEvent, MutationObserver, Storage, Window,
 };
 
 pub struct Browser;
@@ -51,12 +52,14 @@ fn storage(how_long: Keeping) -> Option<Storage> {
     .ok()?
 }
 
-/// A title takes the focus only when it is given to it.
-fn give_focus(to: &HtmlElement) {
+/// A title takes the focus only when it is given to it. `follow`: the page goes where the focus is.
+fn give_focus(to: &HtmlElement, follow: bool) {
     if to.tab_index() < 0 {
         to.set_tab_index(-1);
     }
-    _ = to.focus();
+    let how = FocusOptions::new();
+    how.set_prevent_scroll(!follow);
+    _ = to.focus_with_options(&how);
 }
 
 const WRITES: &str = "textarea, select, input:not([type=checkbox], [type=radio]), [contenteditable]";
@@ -161,24 +164,22 @@ impl Device for Browser {
         }
     }
 
-    fn on_moment(&self, hear: Box<dyn Fn(Moment) -> bool>) -> Listening {
-        let hear = std::rc::Rc::new(hear);
-        let (seen, online, leaving) = (hear.clone(), hear.clone(), hear);
+    fn on_moment(&self, hear: Callback<Moment, bool>) -> Listening {
         let may_ask = EventListenerOptions::enable_prevent_default();
         Listening::new([
             EventListener::new(&page(), "visibilitychange", move |_| {
-                seen(if page().hidden() { Moment::Hidden } else { Moment::Seen });
+                hear.call(if page().hidden() { Moment::Hidden } else { Moment::Seen });
             }),
-            EventListener::new(&window(), "online", move |_| _ = online(Moment::Online)),
+            EventListener::new(&window(), "online", move |_| _ = hear.call(Moment::Online)),
             EventListener::new_with_options(&window(), "beforeunload", may_ask, move |event| {
-                if !leaving(Moment::Leaving) {
+                if !hear.call(Moment::Leaving) {
                     event.prevent_default();
                 }
             }),
         ])
     }
 
-    fn on_key(&self, hear: Box<dyn Fn(&str) -> bool>) -> Listening {
+    fn on_key(&self, hear: Callback<String, bool>) -> Listening {
         let ours = EventListenerOptions::enable_prevent_default();
         Listening::new(EventListener::new_with_options(
             &window(),
@@ -186,7 +187,7 @@ impl Device for Browser {
             ours,
             move |event| {
                 let name = event.dyn_ref().and_then(named);
-                if name.is_some_and(|name| hear(&name)) {
+                if name.is_some_and(|name| hear.call(name)) {
                     event.prevent_default();
                 }
             },
@@ -218,7 +219,7 @@ impl Device for Browser {
             .query_selector("[data-start]")
             .map(|at| at.or(dialog.query_selector("h2").ok()?))
         {
-            _ = first.dyn_ref().map(give_focus);
+            _ = first.dyn_ref().map(|first| give_focus(first, true));
         }
     }
 
@@ -260,7 +261,7 @@ impl Device for Browser {
     }
 
     fn focus(&self, css: &str) {
-        _ = find(css).as_ref().map(give_focus);
+        _ = find(css).map(|at| give_focus(&at, true));
     }
 
     fn keep_focus(&self) -> Listening {
@@ -284,8 +285,7 @@ impl Device for Browser {
             _ = title
                 .or_else(|| find("main h1, main h2"))
                 .and_then(|title| title.dyn_into().ok())
-                .as_ref()
-                .map(give_focus);
+                .map(|title| give_focus(&title, false));
         });
         let Ok(watch) = MutationObserver::new(changed.as_ref().unchecked_ref()) else {
             return Listening::new(came);

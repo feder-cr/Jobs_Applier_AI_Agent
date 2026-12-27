@@ -305,10 +305,11 @@ pub fn Tags(
     let mut typed = use_signal(String::new);
     let mut field = use_signal(|| None::<std::rc::Rc<MountedData>>);
     let words = use_memo(use_reactive!(|words| words));
-    let keep = move |text: &str| {
+    // It takes the text and not a view of the field, which nobody may still read while it is emptied.
+    let keep = move |text: String| {
         typed.set(String::new());
         let mut all = words.peek().clone();
-        for one in separate(text, !comma_belongs, longest) {
+        for one in separate(&text, !comma_belongs, longest) {
             if all.len() < most && !all.iter().any(|had| had.to_lowercase() == one.to_lowercase()) {
                 all.push(one);
             }
@@ -375,7 +376,7 @@ pub fn Tags(
                     let mut keep = keep;
                     move |event| {
                         let text = event.value();
-                        if text.contains(if comma_belongs { ';' } else { ',' }) { keep(&text) } else { typed.set(text) }
+                        if text.contains(if comma_belongs { ';' } else { ',' }) { keep(text) } else { typed.set(text) }
                     }
                 },
                 onpaste: {
@@ -385,7 +386,7 @@ pub fn Tags(
                         let pasted = event.data_transfer().get_as_text().unwrap_or_default();
                         if pasted.trim().contains('\n') {
                             event.prevent_default();
-                            keep(&format!("{typed}{pasted}"));
+                            keep(format!("{typed}{pasted}"));
                         }
                     }
                 },
@@ -394,7 +395,7 @@ pub fn Tags(
                     move |event| match event.key() {
                         Key::Named(NamedKey::Enter) if !event.is_composing() && !typed.peek().trim().is_empty() => {
                             event.prevent_default();
-                            keep(&typed.peek().clone());
+                            keep(typed.take());
                         }
                         Key::Named(NamedKey::Backspace) if typed.peek().is_empty() && !words.peek().is_empty() => {
                             let mut all = words.peek().clone();
@@ -406,7 +407,7 @@ pub fn Tags(
                 },
                 onblur: {
                     let mut keep = keep;
-                    move |_| keep(&typed.peek().clone())
+                    move |_| keep(typed.take())
                 },
             }
         }

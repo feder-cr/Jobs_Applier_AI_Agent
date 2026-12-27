@@ -95,11 +95,14 @@ pub trait Device {
     fn hand(&self) -> Hand;
 
     /// Tells of each [`Moment`]. What it gives back matters for `Leaving` alone: false makes the browser ask first.
-    fn on_moment(&self, hear: Box<dyn Fn(Moment) -> bool>) -> Listening;
+    ///
+    /// Moments and keys come from outside of Dioxus. A [`Callback`] can be called from there, and a closure cannot: it
+    /// would find no signal of the app.
+    fn on_moment(&self, hear: Callback<Moment, bool>) -> Listening;
     /// Tells of each key that is pressed on the page, by its name, with `mod+` before it when Control or Command is held.
     /// Keys rest while someone writes, but for those with `mod+`, and all of them while a dialog or a menu is open. True: the
     /// key was one of ours, and does nothing else.
-    fn on_key(&self, hear: Box<dyn Fn(&str) -> bool>) -> Listening;
+    fn on_key(&self, hear: Callback<String, bool>) -> Listening;
 
     /// Light or dark, for the page and for the bar that the system draws around it. At once.
     fn paint(&self, dark: bool);
@@ -143,10 +146,10 @@ impl Device for Nowhere {
     fn hand(&self) -> Hand {
         Hand::Keys
     }
-    fn on_moment(&self, _: Box<dyn Fn(Moment) -> bool>) -> Listening {
+    fn on_moment(&self, _: Callback<Moment, bool>) -> Listening {
         Listening::new(())
     }
-    fn on_key(&self, _: Box<dyn Fn(&str) -> bool>) -> Listening {
+    fn on_key(&self, _: Callback<String, bool>) -> Listening {
         Listening::new(())
     }
     fn paint(&self, _: bool) {}
