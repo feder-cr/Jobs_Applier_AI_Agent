@@ -680,6 +680,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .gap + .btn { margin-top: var(--s4); }
 .aside { margin-top: var(--s10); color: var(--soft); }
 .aside .link { color: var(--ink); }
+.empty .aside { margin-top: var(--s10); }
 .line-switch.plain { font-weight: 400; min-height: 44px; }
 .switch-btn { display: grid; place-items: center end; width: 52px; height: 44px; }
 .plans { margin-top: var(--s6); }

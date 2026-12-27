@@ -6,6 +6,7 @@ pub mod connect;
 pub mod inbox;
 pub mod jobs;
 pub mod person;
+pub mod resume;
 
 use contract::{ApiError, Details, SignInId, SignInStarted};
 use dioxus::fullstack::AsStatusCode;

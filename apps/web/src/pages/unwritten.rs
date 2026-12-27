@@ -15,8 +15,6 @@ macro_rules! unwritten {
 }
 
 unwritten! {
-    Resume {}
-    ResumeForJob { listing: String }
 }
 
 #[component]

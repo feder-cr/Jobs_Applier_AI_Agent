@@ -7,6 +7,7 @@ mod inbox;
 mod jobs;
 mod lost;
 mod person;
+mod resume;
 mod sign_in;
 #[cfg(feature = "server")]
 mod still;
@@ -36,6 +37,8 @@ split! {
     LinkComputer = "link" connect::LinkComputer, link_page(query: Query), LINK_COMPUTER;
     YourAi = "ai" ai::YourAi, ai_page(), YOUR_AI;
     Connect = "connect" connect::Connect, connect_page(), CONNECT;
+    Resume = "resume" resume::Resume, resume_page(), RESUME;
+    ResumeForJob = "resume_for" resume::ResumeForJob, resume_for_page(listing: String), RESUME_FOR_JOB;
     Setup = "setup" person::Setup, setup_page(step: Option<Said>), SETUP;
     Profile = "profile" person::Profile, profile_page(), PROFILE;
     Packs = "packs" person::Packs, packs_page(), PACKS;
