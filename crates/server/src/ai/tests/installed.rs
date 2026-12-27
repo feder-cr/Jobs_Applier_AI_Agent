@@ -39,8 +39,10 @@ impl Installed {
         std::fs::create_dir(&folder).unwrap();
         let here = concat!(env!("CARGO_MANIFEST_DIR"), "/src/ai/tests/installed.py");
         let tests = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests");
-        let mut program = Command::new(std::env::var("PYTHON").expect("PYTHON says where the terminal is installed"))
-            .args([here, tests, plan.as_str()])
+        let python = std::env::var("PYTHON").expect("PYTHON says where the terminal is installed");
+        // What it says and what goes wrong come out together.
+        let mut program = Command::new("sh")
+            .args(["-c", r#"exec "$0" "$@" 2>&1"#, &python, here, tests, plan.as_str()])
             .arg(&folder)
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
@@ -127,7 +129,12 @@ async fn does_all_three_things(plan: AiPlan, provider: AiProviderId) {
     assert!(approve_link(&test.server, &jane.person, &code).await.unwrap());
     assert_eq!(computer.says("Linked to ").await, "jane.installed@example.com.");
     computer.says("Ready.").await;
-    let status = jane.api.status().await.unwrap();
+    let mut status = jane.api.status().await.unwrap();
+    while status.active.is_none() {
+        // It says hello once more after the person signed in to ChatGPT.
+        sleep(Duration::from_millis(50)).await;
+        status = jane.api.status().await.unwrap();
+    }
     assert_eq!((status.active, status.computers.len()), (Some(provider), 1));
 
     let scored = test.ends_up(&jane, score_jobs(&["job_austin", "job_berlin"])).await;
