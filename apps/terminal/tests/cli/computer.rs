@@ -132,6 +132,8 @@ impl Computer {
     pub fn at_home(&self, program: impl AsRef<Path>, words: &[&str]) -> Command {
         let mut command = Command::new(program.as_ref());
         command.args(words).env_clear().current_dir(self.folder.path());
+        // Without it a program on Windows opens no connection at all.
+        command.envs(std::env::var_os("SystemRoot").map(|folder| ("SystemRoot", folder)));
         command
             .env("HOME", self.folder.path())
             .env("USERPROFILE", self.folder.path());
