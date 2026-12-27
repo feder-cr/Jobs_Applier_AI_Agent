@@ -1,6 +1,6 @@
 //! What the job page is looking for: the saved search, or the one in its address, so that a search can be kept as a link.
 
-use contract::{Currency, Employment, Field, JobSearch, Level, Search, Sort, Typed, Workplace};
+use contract::{Currency, Employment, Field, JobSearch, Level, Search, Sort, Typed, Workplace, is_blank};
 use std::borrow::Cow;
 use url::form_urlencoded::{Serializer, parse};
 
@@ -347,7 +347,7 @@ pub fn pay_in(typed: &str) -> i64 {
         return pay_in(&said[run..]);
     };
     let (digits, after) = said.split_at(last + 1);
-    let mut after = after.trim_start().chars();
+    let mut after = after.trim_start_matches(is_blank).chars();
     let unit = after
         .next()
         .map(|unit| unit.to_ascii_lowercase())
@@ -357,7 +357,7 @@ pub fn pay_in(typed: &str) -> i64 {
 
     let number: String = digits
         .chars()
-        .filter(|one| !matches!(one, '\'' | '’') && !one.is_whitespace())
+        .filter(|one| !matches!(one, '\'' | '’') && !is_blank(*one))
         .collect();
     // One or two digits after the last point or comma are cents, or a part of a thousand. Three are thousands.
     let (whole, part) = match number.rsplit_once(['.', ',']) {
@@ -377,7 +377,7 @@ pub fn pay_in(typed: &str) -> i64 {
 
 /// What people write between the digits of one number.
 fn is_apart(one: char) -> bool {
-    matches!(one, '.' | ',' | '\'' | '’') || one.is_whitespace()
+    matches!(one, '.' | ',' | '\'' | '’') || is_blank(one)
 }
 
 #[cfg(test)]
@@ -540,6 +540,7 @@ mod tests {
             ("80,000", 80_000),
             ("80.000", 80_000),
             ("80 000", 80_000),
+            ("1\u{feff}250\u{feff}000", 1_250_000),
             ("80,000.00", 80_000),
             ("80.000,00", 80_000),
             ("80, 5", 80_500),

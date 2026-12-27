@@ -2,7 +2,7 @@
 
 use Step::{Blank, Maybe, Of, Within};
 use chrono::{DateTime, TimeDelta, Utc};
-use contract::Message;
+use contract::{Message, is_blank};
 
 /// Nobody tells us that the person has answered, so after this long we stop saying that it waits for them.
 const FOR: TimeDelta = TimeDelta::days(14);
@@ -96,7 +96,7 @@ pub fn asks_something(mail: &Message, now: DateTime<Utc>) -> bool {
 fn sentences(text: &str) -> impl Iterator<Item = &str> {
     let mut last = ' ';
     text.split(move |one: char| {
-        if one.is_whitespace() {
+        if is_blank(one) {
             return matches!(last, '.' | '?' | '!');
         }
         last = one;
@@ -183,6 +183,7 @@ mod tests {
             ("Backend Engineer", "Please complete the coding test by Friday."),
             ("Backend Engineer", "We need your answer. Please let us know."),
             ("PLEASE REPLY", "Version 2.5 of the form is out"),
+            ("Your form", "If it fits we write.\u{feff}Pick a time for a call."),
         ] {
             assert!(asks(&mail(subject, preview)), "{subject}: {preview}");
         }

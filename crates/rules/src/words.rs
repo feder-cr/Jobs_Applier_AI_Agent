@@ -1,7 +1,7 @@
 //! Numbers, times, places and states in the few words a page has room for.
 
 use chrono::{DateTime, TimeDelta, TimeZone, Utc};
-use contract::{Application, ApplicationStatus, Job, Time, Workplace};
+use contract::{Application, ApplicationStatus, Job, Time, Workplace, is_blank};
 use std::borrow::Cow;
 
 /// How a state looks beside its words.
@@ -213,11 +213,12 @@ pub fn moment<Zone: TimeZone>(time: &Time, now: &DateTime<Zone>) -> String {
 /// "79 KB", "1.5 MB".
 pub fn file_size(bytes: i64) -> String {
     const KB: i64 = 1024;
-    if bytes < KB * KB {
-        format!("{} KB", ((bytes + KB / 2) / KB).max(1))
-    } else {
-        format!("{:.1} MB", bytes as f64 / (KB * KB) as f64)
+    const MB: i64 = KB * KB;
+    if bytes < MB {
+        return format!("{} KB", ((bytes + KB / 2) / KB).max(1));
     }
+    let tenths = (bytes * 10 + MB / 2) / MB;
+    format!("{}.{} MB", tenths / 10, tenths % 10)
 }
 
 pub const fn workplace_name(workplace: Workplace) -> &'static str {
@@ -258,7 +259,7 @@ fn city(place: &str) -> &str {
         place.contains(['/', ';', '|', '&', '(']) || [" or ", " and "].iter().any(|word| place.contains(word));
     match place.split_once(',') {
         Some((city, _)) if !is_several && Workplace::ALL.iter().all(|way| after_way(city, *way).is_none()) => {
-            city.trim_end()
+            city.trim_end_matches(is_blank)
         }
         _ => place,
     }
@@ -302,7 +303,7 @@ fn only_place(place: &str, way: Workplace) -> &str {
     }
     if let Some(rest) = after_way(place, way) {
         let inner = rest
-            .trim_start()
+            .trim_start_matches(is_blank)
             .strip_prefix('(')
             .and_then(|rest| rest.strip_suffix(')'));
         if let Some(inner) = inner.filter(|inner| !inner.contains(['(', ')'])) {
@@ -316,7 +317,7 @@ fn only_place(place: &str, way: Workplace) -> &str {
     let starts = place.char_indices().map(|(at, _)| at);
     let mut before = starts.filter_map(|at| match ends(at) {
         Some("") => before_break(&place[..at]),
-        Some(")") => place[..at].strip_suffix('(').map(str::trim_end),
+        Some(")") => place[..at].strip_suffix('(').map(|place| place.trim_end_matches(is_blank)),
         _ => None,
     });
     before.next().unwrap_or(place)
@@ -387,10 +388,6 @@ fn before_break(text: &str) -> Option<&str> {
         return Some(before.trim_end_matches(is_blank));
     }
     rest.strip_suffix(is_dash).filter(|_| rest.len() < text.len())
-}
-
-fn is_blank(one: char) -> bool {
-    one.is_whitespace()
 }
 
 fn is_dash(one: char) -> bool {
@@ -524,7 +521,10 @@ mod tests {
             ["$0", "$6", "$15", "$0.06", "$9.50", "$1,234.56", "-$0.50"]
         );
         assert_eq!([12, 81_234, 1_572_864].map(file_size), ["1 KB", "79 KB", "1.5 MB"]);
-        assert_eq!([1_048_575, 1_048_576].map(file_size), ["1024 KB", "1.0 MB"]);
+        assert_eq!(
+            [1_048_575, 1_048_576, 1_310_720].map(file_size),
+            ["1024 KB", "1.0 MB", "1.3 MB"]
+        );
     }
 
     #[test]
@@ -597,6 +597,7 @@ mod tests {
             (vec!["Berlin, Germany"], Some("hybrid"), "Berlin, hybrid"),
             (vec!["Remote, Europe"], Some("remote"), "Remote in Europe"),
             (vec!["Remote or New York"], Some("remote"), "Remote or New York"),
+            (vec!["Remote\u{feff}"], Some("remote"), "Remote"),
             (vec!["Berlin", "Lyon", "Oslo"], None, "Berlin and 2 more"),
             (vec![], Some("remote"), "Remote"),
             (vec![], None, ""),
