@@ -6,10 +6,15 @@ use serde::{Deserialize, Deserializer, Serialize};
 use std::borrow::Cow;
 use std::ops::Deref;
 
-/// Without the blanks at its ends, as the site has always cut them. Rust and JavaScript differ about two characters: a
-/// byte order mark is a blank only there, and U+0085 only here.
+/// What the site has always taken for a blank. Rust and JavaScript differ about two characters: a byte order mark is one
+/// only there, and U+0085 only here.
+pub fn is_blank(one: char) -> bool {
+    one == '\u{feff}' || (one.is_whitespace() && one != '\u{85}')
+}
+
+/// Without the blanks at its ends.
 pub fn trimmed(text: &str) -> &str {
-    text.trim_matches(|one: char| one == '\u{feff}' || (one.is_whitespace() && one != '\u{85}'))
+    text.trim_matches(is_blank)
 }
 
 /// What a person types into one line: without the blanks at its ends, and then `MIN` to `MAX` long.

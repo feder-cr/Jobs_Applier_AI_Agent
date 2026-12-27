@@ -10,7 +10,8 @@ macro_rules! pattern {
     };
 }
 
-pattern!(SPACES, r"\s+");
+// The blanks of `contract::is_blank`.
+pattern!(SPACES, r"[\s\x{feff}&&[^\x{85}]]+");
 pattern!(SPACES_IN_LINE, r"[^\S\n]+");
 pattern!(TAGGED, r"(?i-u:</?[a-z])[^<>]*>");
 // Goes on after a name only where the name ends: `<my_tag>` is no `<my>`.
@@ -258,6 +259,7 @@ mod tests {
             (r#"<a href="https://www.example.com/a">example.com</a>"#, "example.com"),
             (r#"<a href=https://example.com/a><img></a>x"#, "x"),
             ("<dt>K</dt><td>a</td><td>b</td>", "K\na b"),
+            ("<b>New</b>\u{feff}York<i>x\u{85}y</i>", "New Yorkxy"),
         ] {
             assert_eq!(plain_text(html), text, "{html}");
         }

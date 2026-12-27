@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::LazyLock;
 
+use contract::is_blank;
 use regex::Regex;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
@@ -125,8 +126,13 @@ pub fn find_place(words: &str) -> Found {
     let rest = ANYWHERE.replace_all(words, " ").replace(['(', ')'], " ");
     let parts: Vec<String> = BETWEEN
         .split(&rest)
-        .map(|part| part.trim_matches(|one: char| one == '-' || one.is_whitespace()))
-        .map(|part| part.split_whitespace().collect::<Vec<_>>().join(" "))
+        .map(|part| part.trim_matches(|one| one == '-' || is_blank(one)))
+        .map(|part| {
+            part.split(is_blank)
+                .filter(|word| !word.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
         .filter(|part| !part.is_empty())
         .collect();
     let mut found = resolve(&parts);
@@ -363,7 +369,11 @@ mod tests {
 
     #[test]
     fn a_word_nobody_knows_is_tried_as_a_city_as_it_was_written() {
-        for (words, city) in [("Atlantis", "Atlantis"), ("Bad  Tölz", "Bad Tölz")] {
+        for (words, city) in [
+            ("Atlantis", "Atlantis"),
+            ("Bad  Tölz", "Bad Tölz"),
+            ("Bad\u{feff}Tölz", "Bad Tölz"),
+        ] {
             assert_eq!(at(words), city);
             assert!(!find_place(words).known);
         }

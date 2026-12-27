@@ -3,7 +3,9 @@
 use std::collections::{BTreeMap, HashSet};
 use std::ops::RangeInclusive;
 
-use contract::{ApiError, Details, DetailsPatch, Extra, ProfilePatch, Search, SearchPatch, Typed, Workplace, trimmed};
+use contract::{
+    ApiError, Details, DetailsPatch, Extra, ProfilePatch, Search, SearchPatch, Typed, Workplace, is_blank, trimmed,
+};
 use store::text::clean_line;
 use url::Url;
 
@@ -31,10 +33,6 @@ pub fn is_email(text: &str) -> bool {
 /// As JavaScript counts it, which is how the site has always held these limits.
 fn length(text: &str) -> usize {
     text.encode_utf16().count()
-}
-
-fn is_blank(one: char) -> bool {
-    one.is_whitespace() || one == '\u{feff}'
 }
 
 /// What does not fit, by its field.

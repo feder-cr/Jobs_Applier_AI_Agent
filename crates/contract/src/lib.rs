@@ -49,7 +49,7 @@ pub use mail::*;
 pub use profile::*;
 pub use read::{Misfit, read, whole_numbers};
 pub use resume::*;
-pub use text::{Typed, trimmed};
+pub use text::{Typed, is_blank, trimmed};
 pub use time::Time;
 pub use values::{FieldValue, Is, JobUrl, No, Words, Yes};
 
