@@ -508,19 +508,20 @@ mod tests {
 
     #[test]
     fn numbers_read_as_people_write_them() {
-        let counted = [1, 2, 1000, 1_234_567].map(|count| plural(count, "application"));
+        let counted = [1, 2, 100, 1000, 1_234_567].map(|count| plural(count, "application"));
         assert_eq!(
             counted,
             [
                 "1 application",
                 "2 applications",
+                "100 applications",
                 "1,000 applications",
                 "1,234,567 applications"
             ]
         );
         assert_eq!(
-            [600, 1500, 6, 950, 123_456, -50].map(dollars),
-            ["$6", "$15", "$0.06", "$9.50", "$1,234.56", "-$0.50"]
+            [0, 600, 1500, 6, 950, 123_456, -50].map(dollars),
+            ["$0", "$6", "$15", "$0.06", "$9.50", "$1,234.56", "-$0.50"]
         );
         assert_eq!([12, 81_234, 1_572_864].map(file_size), ["1 KB", "79 KB", "1.5 MB"]);
         assert_eq!([1_048_575, 1_048_576].map(file_size), ["1024 KB", "1.0 MB"]);

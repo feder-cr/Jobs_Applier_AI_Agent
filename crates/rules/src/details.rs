@@ -174,6 +174,8 @@ mod tests {
         for permit in Permit::ALL {
             assert_eq!(Permit::of(&permit.in_country("US")), permit);
         }
+        let words: std::collections::BTreeSet<_> = Permit::ALL.into_iter().map(Permit::words).collect();
+        assert_eq!(words.len(), Permit::ALL.len());
         let neither = WorkAuthorization {
             country: "US".into(),
             authorized: false,

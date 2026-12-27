@@ -198,6 +198,7 @@ mod tests {
             "If your profile fits, we would like to talk to you in the coming weeks.",
             "This mailbox is not read. Please do not reply to this email.",
             "Bookings are open every daytime, and we picked timeless furniture.",
+            "We overbook the time of our people.",
             "Take a look at what we wrote about the many years before there was any test.",
         ] {
             assert!(!asks(&mail("Your application", preview)), "{preview}");
