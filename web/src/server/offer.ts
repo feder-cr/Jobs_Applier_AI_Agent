@@ -7,7 +7,7 @@ export const FREE_APPLICATIONS = 25;
 export const PRICE_CENTS = 6;
 export const PACKS = PACK_SIZES.map((applications) => ({ applications, amountCents: applications * PRICE_CENTS }));
 /** The date of the terms people accept today. Stored with each person who does. */
-export const TERMS_VERSION = "2026-12-24";
+export const TERMS_VERSION = "2026-12-27";
 
 /** A site without a payment account works, and sells nothing. */
 export function packsOnSale(): boolean {

@@ -3,6 +3,8 @@
 @import "../ui/mascot/mascot.css";
 @import "../ui/landing/landing.css";
 
+@custom-variant dark (&:where([data-look="dark"] *));
+
 /* Letters the first file of each face lacks. The browser fetches one only when a name needs it. */
 @font-face {
   font-family: "Hedvig Sans More";
@@ -53,7 +55,7 @@
   unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
 }
 
-/* The colors of a hawk: white, black and brown. The page is white, or black at night. Brown is what waits for the person, and
+/* The colors of a hawk: white, black and brown. The page is white, or black for someone who switched dark mode on. Brown is what waits for the person, and
    the amber of the eye is only ever in the eye. Each of these sets every name below for what stands on it, so a part looks
    right wherever it is put. */
 :root {
@@ -95,40 +97,39 @@
   --open: #ede4db;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-  }
-  :root,
-  .room,
-  .sheet {
-    --ground: #14110e;
-    --ink: #f4f0ec;
-    --muted: #aba096;
-    --rule: #2f2924;
-    --edge: #7f7368;
-    --hover: #1c1814;
-    --open: #27211c;
-    --field: #14110e;
-    --go: #f4f0ec;
-    --on-go: #14110e;
-    --go-hover: #d8c4b0;
-    --good: #f4f0ec;
-    --bad: #f0907a;
-    --wait: #d8a777;
-    --thread: #f4f0ec;
-    --plume: #a8754b;
-    --tail: #c0693f;
-    --eye: #e3a93a;
-    --pupil: #14110e;
-  }
-  .wait {
-    --ground: #211a14;
-    --rule: #3b2f25;
-    --hover: #2a2119;
-    --open: #34291f;
-    --field: #14110e;
-  }
+/* Dark mode. `:where` adds no weight, so these stand where they are written, as if there were one set of colors. */
+:root:where([data-look="dark"]) {
+  color-scheme: dark;
+}
+:root:where([data-look="dark"]),
+:where([data-look="dark"]) .room,
+:where([data-look="dark"]) .sheet {
+  --ground: #14110e;
+  --ink: #f4f0ec;
+  --muted: #aba096;
+  --rule: #2f2924;
+  --edge: #7f7368;
+  --hover: #1c1814;
+  --open: #27211c;
+  --field: #14110e;
+  --go: #f4f0ec;
+  --on-go: #14110e;
+  --go-hover: #d8c4b0;
+  --good: #f4f0ec;
+  --bad: #f0907a;
+  --wait: #d8a777;
+  --thread: #f4f0ec;
+  --plume: #a8754b;
+  --tail: #c0693f;
+  --eye: #e3a93a;
+  --pupil: #14110e;
+}
+:where([data-look="dark"]) .wait {
+  --ground: #211a14;
+  --rule: #3b2f25;
+  --hover: #2a2119;
+  --open: #34291f;
+  --field: #14110e;
 }
 
 /* The app: one screen, with the hawk and every place on the left. A page starts at the top of the window. */

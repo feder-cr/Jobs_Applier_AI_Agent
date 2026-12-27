@@ -58,7 +58,7 @@ If you did not ask for it, ignore this email.`,
   const signedIn = await verify(started.signInId, ` ${started.code.slice(0, 3)} ${started.code.slice(3)}`);
   expect(signedIn).toMatchObject({ email: "jane.doe@example.com", created: true });
   const [person] = await people();
-  expect(person).toMatchObject({ mailbox: "jane.doe@example.com", spent: 0, terms_version: "2026-12-24" });
+  expect(person).toMatchObject({ mailbox: "jane.doe@example.com", spent: 0, terms_version: "2026-12-27" });
   expect((await findKey(signedIn.apiKey, "person"))?.id).toBe(person.id);
   expect(JSON.stringify(out.mock.calls)).not.toContain("jane.doe");
 });

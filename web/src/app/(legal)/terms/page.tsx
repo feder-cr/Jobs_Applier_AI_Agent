@@ -15,7 +15,7 @@ const list = new Intl.ListFormat("en-GB", { type: "disjunction" });
 export default async function TermsPage() {
   const { freeApplications, priceCents, packs } = await (await backend()).offer();
   return (
-    <Paper title="Terms" date="2026-12-24">
+    <Paper title="Terms" date="2026-12-27">
       <Says title="Who runs this">
         <p>
           AIHawk is an open source project, started by Federico Elia. This website is run by Tsenta, Inc., and these

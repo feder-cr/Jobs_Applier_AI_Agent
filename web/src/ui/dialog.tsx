@@ -44,7 +44,7 @@ export function Dialog({
       className={cx(
         "sheet slide-up m-0 mt-auto max-h-[92dvh] w-full max-w-none flex-col overflow-hidden rounded-b-none rounded-t-lg p-0 backdrop:bg-[#16120e]/35 open:flex",
         "sm:rise sm:m-auto sm:max-h-[86dvh] sm:rounded-b-lg",
-        // At night the page under it is as dark as it is, so a thin line says where it ends.
+        // In dark mode the page under it is as dark as it is, so a thin line says where it ends.
         "dark:border-edge/60 dark:border-t dark:backdrop:bg-black/60 dark:sm:border",
         wide ? "sm:max-w-2xl" : "sm:max-w-lg",
         sheet && "h-[92dvh]",

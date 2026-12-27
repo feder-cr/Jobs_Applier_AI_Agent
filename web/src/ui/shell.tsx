@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cx } from "./cx";
 import { Dialog } from "./dialog";
+import { Switch } from "./field";
 import { Mascot, tellHawk } from "./mascot";
 import { PLACES, type Place, under } from "./nav";
 import { Drawn } from "./signs";
+import { useSay } from "./toast";
+import { useAct } from "./use-act";
 
 function useHere() {
   const path = usePathname();
@@ -29,8 +32,60 @@ const REST: Place[] = [
   { href: "/account", label: "Account" },
 ];
 
+interface Dark {
+  on: boolean;
+  flip: () => void;
+}
+
+const page = () => document.documentElement;
+const isDarkNow = () => page().dataset.look === "dark";
+function whenLookChanges(changed: () => void) {
+  const watch = new MutationObserver(changed);
+  watch.observe(page(), { attributeFilter: ["data-look"] });
+  return () => watch.disconnect();
+}
+
+/**
+ * Dark mode. The page changes at once, and changes back if this browser could not keep it. Whether it is on is read from
+ * the page itself, which also changes when it was switched in another tab and this one asks the server again.
+ */
+function useDark(startsDark: boolean): Dark {
+  const on = useSyncExternalStore(whenLookChanges, isDarkNow, () => startsDark);
+  const { busy, run } = useAct();
+  const say = useSay();
+  const show = (dark: boolean) => {
+    if (dark) page().dataset.look = "dark";
+    else delete page().dataset.look;
+    // The browser's own bar around the page.
+    const ground = getComputedStyle(page()).getPropertyValue("--ground").trim();
+    document.querySelector("meta[name=theme-color]")?.setAttribute("content", ground);
+  };
+  const flip = async () => {
+    if (busy) return;
+    show(!on);
+    const kept = await run<void>(async () =>
+      (await fetch("/data/look", { method: "POST", body: JSON.stringify({ on: !on }) })).json(),
+    );
+    if (kept.ok) return;
+    show(on);
+    say(kept.message, { bad: true });
+  };
+  return { on, flip };
+}
+
 /** What is around everything in the app: the hawk and every place beside it, or at the foot of a phone. */
-export function Shell({ packs, waiting, children }: { packs: ReactNode; waiting: number; children: ReactNode }) {
+export function Shell({
+  packs,
+  waiting,
+  startsDark,
+  children,
+}: {
+  packs: ReactNode;
+  waiting: number;
+  startsDark: boolean;
+  children: ReactNode;
+}) {
+  const dark = useDark(startsDark);
   // Reading a form has its own buttons at the foot of a phone, and one way back at the top. After it, all is as before.
   const reading = usePathname().endsWith("/review");
   const known = useRef(waiting);
@@ -57,21 +112,37 @@ export function Shell({ packs, waiting, children }: { packs: ReactNode; waiting:
           {packs}
         </Link>
       </header>
-      <Side packs={packs} waiting={waiting} />
+      <Side packs={packs} waiting={waiting} dark={dark} />
       <div className="min-w-0 border-rule lg:border-l">{children}</div>
-      <Thumbs waiting={waiting} className={reading ? "hidden max-lg:group-has-[[data-after]]/shell:flex" : "flex"} />
+      <Thumbs
+        waiting={waiting}
+        dark={dark}
+        className={reading ? "hidden max-lg:group-has-[[data-after]]/shell:flex" : "flex"}
+      />
     </div>
   );
 }
 
-function Side({ packs, waiting }: { packs: ReactNode; waiting: number }) {
+function Side({ packs, waiting, dark }: { packs: ReactNode; waiting: number; dark: Dark }) {
   return (
     <aside className="room sticky top-0 flex h-dvh flex-col overflow-y-auto pb-3 pl-3 [scrollbar-width:none] max-lg:hidden">
       {/* The line it comes up from runs from edge to edge. */}
       <Mascot className="mt-1.5 -ml-3 block h-auto w-58 shrink-0" />
-      <Link href="/jobs" className="display mt-2.5 w-fit shrink-0 pl-3 text-d3" aria-label="AIHawk, jobs">
-        AIHawk
-      </Link>
+      <div className="mt-2.5 flex shrink-0 items-center justify-between">
+        <Link href="/jobs" className="display pl-3 text-d3" aria-label="AIHawk, jobs">
+          AIHawk
+        </Link>
+        <button
+          type="button"
+          onClick={dark.flip}
+          aria-pressed={dark.on}
+          aria-label="Dark mode"
+          title="Dark mode"
+          className="-my-1 grid size-11 place-items-center rounded-lg text-muted hover:text-ink aria-pressed:text-ink"
+        >
+          <Drawn sign="dark" className="size-5" />
+        </button>
+      </div>
       <nav aria-label="Main" className="mt-4 grid gap-0.5">
         {PLACES.map((place) => (
           <Item key={place.href} place={place}>
@@ -115,7 +186,7 @@ function Item({ place, children }: { place: { href: string; label: ReactNode }; 
   );
 }
 
-function Thumbs({ waiting, className }: { waiting: number; className: string }) {
+function Thumbs({ waiting, dark, className }: { waiting: number; dark: Dark; className: string }) {
   const here = useHere();
   const path = usePathname();
   const [more, setMore] = useState(false);
@@ -177,6 +248,11 @@ function Thumbs({ waiting, className }: { waiting: number; className: string }) 
             </Link>
           ))}
         </nav>
+        <div className="-mx-5 border-rule border-t px-5 pt-3 text-lg text-muted">
+          <Switch checked={dark.on} onChange={dark.flip}>
+            Dark mode
+          </Switch>
+        </div>
       </Dialog>
     </>
   );
