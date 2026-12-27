@@ -282,12 +282,14 @@ select.field, .pick-one { appearance: none; padding-right: 34px; background: var
 /* Facts: what is asked, what it says, and where that comes from. The whole line is the button. */
 .facts > div { display: grid; grid-template-columns: 184px minmax(0, 1fr) auto; gap: var(--s4); padding: 8px 0; }
 .facts dt { font-weight: 400; color: var(--soft); text-wrap: pretty; }
-.facts dd { overflow-wrap: anywhere; }
+.facts dd { overflow-wrap: anywhere; white-space: pre-line; }
 .facts .from { color: var(--soft); font-size: var(--t-sm); }
 .facts > div:has(.change) { position: relative; margin: 0 calc(var(--s2) * -1); padding: 10px var(--s2); border-radius: var(--r-md); transition: background var(--quick); }
 .facts > div:has(.change:hover) { background: var(--hover); }
 .change { display: flex; align-items: center; gap: var(--s2); width: 100%; }
 .change::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-md); }
+/* What else can be pressed in such a line lies above it. */
+.facts .link { position: relative; z-index: 1; }
 .change .icon { width: 16px; height: 16px; color: var(--soft); opacity: 0; transition: opacity var(--quick); }
 .change:is(:hover, :focus-visible) .icon { opacity: 1; }
 .change:focus-visible { outline: none; }
@@ -454,6 +456,8 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .ask legend, .ask .q { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 0; font-size: var(--t-lg); line-height: 1.5rem; font-weight: 600; }
 .ask-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-top: var(--s2); color: var(--soft); font-size: var(--t-sm); }
 .ask-foot .btn { color: var(--ink); font-size: var(--t-md); }
+.draft { display: grid; justify-items: start; gap: var(--s1); margin-top: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r-md); background: var(--fill); overflow-wrap: anywhere; white-space: pre-line; }
+.draft .btn { margin-top: var(--s2); }
 .filled, .then { margin-top: var(--s10); }
 .part-title { font-size: var(--t-h3); line-height: 1.5rem; }
 .part-title + p { margin-top: 2px; }
@@ -466,11 +470,14 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .became p { margin: var(--s1) 0 var(--s4); max-width: 38em; font-size: var(--t-lg); line-height: 1.5625rem; }
 .act { position: sticky; bottom: 0; margin-top: auto; background: var(--page); border-top: 1px solid var(--line); }
 .act-in { display: flex; align-items: center; padding-block: 14px; }
+/* What gets the focus is not left under the foot. */
+.pane:has(> .act), html:has(.act) { scroll-padding-block: var(--s6) 120px; }
 .perch { flex: none; margin: 0 var(--s2) 0 var(--s5); align-self: end; }
 .perch.is-empty .hawk { visibility: hidden; }
 .act-say { flex: 1; line-height: 1.1875rem; }
 .act-say b, .act-say span { display: block; }
 .act-say span { font-size: var(--t-sm); color: var(--soft); }
+.act-say .wrong { margin: 0; color: var(--bad); }
 .act-in > .btn-bare { margin-right: -14px; }
 .sent .lead { margin-top: var(--s1); }
 .sent .btns { margin-top: var(--s5); }
@@ -481,6 +488,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 /* a mail */
 .mail-do { display: flex; align-items: center; gap: var(--s3); margin-top: var(--s6); }
 .mail { margin-top: var(--s6); }
+.mail-text { overflow-wrap: anywhere; white-space: pre-line; }
 
 /* one column */
 .one { overflow: auto; height: 100dvh; }
