@@ -105,10 +105,17 @@ clap = { version = "4.6.10", features = ["derive"] }
 crossterm = "0.29.0"
 webbrowser = "1.2.9"
 which = "8.0.7"
-rusqlite = { version = "0.44.0", features = ["bundled"] }
+# The newest that sqlx lets stand beside it: only one of the two may name the library.
+rusqlite = { version = "0.43.0", features = ["bundled"] }
 jsonwebtoken = "12.0.0"
 serde-saphyr = "3.2.0"
 jiff = "1.1.1"
+gethostname = "1.1.0"
+shlex = "2.0.1"
+tempfile = "3.27.0"
+win32job = "2.1.0"
+# For tests alone: a site with a certificate that nobody trusts.
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

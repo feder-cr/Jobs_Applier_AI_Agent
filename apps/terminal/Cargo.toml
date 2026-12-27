@@ -1,16 +1,48 @@
 [package]
 name = "aihawk"
 description = "aihawk: AIHawk in the terminal"
-version.workspace = true
+# Above the 1.0.0 of the version in Python, which this one takes the place of.
+version = "1.1.0"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
+repository.workspace = true
 
 [lints]
 workspace = true
 
 [dependencies]
-contract.workspace = true
-rules.workspace = true
-client.workspace = true
+base64.workspace = true
+chrono.workspace = true
 clap.workspace = true
+client.workspace = true
+contract.workspace = true
+crossterm.workspace = true
+gethostname.workspace = true
+jsonwebtoken = { workspace = true, features = ["aws_lc_rs"] }
+percent-encoding.workspace = true
+rand.workspace = true
+regex.workspace = true
+reqwest = { workspace = true, features = ["form"] }
+rules.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde-saphyr.workspace = true
+sha2.workspace = true
+shlex.workspace = true
+subtle.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
+unicode-properties.workspace = true
+url.workspace = true
+uuid.workspace = true
+webbrowser.workspace = true
+which.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+win32job.workspace = true
