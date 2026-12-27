@@ -475,9 +475,14 @@ mod tests {
 
     #[test]
     fn a_text_cannot_leave_its_field() {
-        let page = dioxus::ssr::render_element(rsx! {
-            Lines { id: "it", value: "\n</textarea><script>&lt;", oninput: |_| {} }
-        });
+        fn page() -> Element {
+            rsx! {
+                Lines { id: "it", value: "\n</textarea><script>&lt;", oninput: |_| {} }
+            }
+        }
+        let mut dom = VirtualDom::new(page);
+        dom.rebuild_in_place();
+        let page = dioxus::ssr::render(&dom);
         assert!(
             page.contains(">\n\n&lt;/textarea>&lt;script>&amp;lt;</textarea>"),
             "{page}"
