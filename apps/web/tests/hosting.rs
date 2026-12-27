@@ -3,12 +3,13 @@
 use axum::extract::State;
 use axum::http::StatusCode;
 use serde_json::{Value, json};
+use server::testing::invented_resume;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::process::{Child, Command};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use store::testing::TestDatabase;
 
@@ -36,20 +37,22 @@ struct Answer {
 /// Whoever sends the emails. It takes its time, so that one can see who waits for it.
 struct Post {
     url: String,
-    sent: Arc<AtomicUsize>,
+    sent: Sent,
 }
+
+type Sent = Arc<Mutex<Vec<String>>>;
 
 const SLOW: Duration = Duration::from_millis(700);
 
 impl Post {
     fn open() -> Self {
-        let sent = Arc::new(AtomicUsize::new(0));
+        let sent = Sent::default();
         let listener = TcpListener::bind("127.0.0.1:0").expect("a port is free");
         listener.set_nonblocking(true).expect("it can be waited for");
         let url = format!("http://{}", listener.local_addr().expect("it has an address"));
-        let take = |State(sent): State<Arc<AtomicUsize>>| async move {
+        let take = |State(sent): State<Sent>, email: String| async move {
             tokio::time::sleep(SLOW).await;
-            sent.fetch_add(1, Ordering::SeqCst);
+            sent.lock().unwrap_or_else(PoisonError::into_inner).push(email);
             (StatusCode::OK, r#"{"id":"1"}"#)
         };
         let app = axum::Router::new().fallback(take).with_state(sent.clone());
@@ -61,6 +64,19 @@ impl Post {
             })
         });
         Self { url, sent }
+    }
+
+    fn count(&self) -> usize {
+        self.sent.lock().unwrap_or_else(PoisonError::into_inner).len()
+    }
+
+    /// The code in the last email.
+    fn code(&self) -> String {
+        let sent = self.sent.lock().unwrap_or_else(PoisonError::into_inner);
+        let email: Value = serde_json::from_str(sent.last().expect("one was sent")).expect("it is JSON");
+        let text = email["text"].as_str().expect("it has a text");
+        let mut words = text.split(|sign: char| !sign.is_ascii_digit());
+        words.find(|word| word.len() == 8).expect("a code is in it").to_owned()
     }
 }
 
@@ -126,8 +142,8 @@ impl Site {
         serde_json::from_slice(&bytes).expect("it speaks JSON")
     }
 
-    /// Asks, and says how long it took until the bridge heard that the request is over, once the answer was out.
-    fn ask(&mut self, method: &str, path: &str, headers: &str, body: &[u8]) -> (Answer, Duration) {
+    /// Sends a request and does not wait for the answer.
+    fn send(&self, method: &str, path: &str, headers: &str, body: &[u8]) -> (TcpStream, u64) {
         let id = self.asked.fetch_add(1, Ordering::SeqCst);
         let mut stream = TcpStream::connect(("127.0.0.1", self.port)).expect("it listens");
         let head = format!(
@@ -138,6 +154,12 @@ impl Site {
         stream.write_all(head.as_bytes()).expect("it takes the head");
         // It may hang up before it has all of a body that is too large.
         _ = stream.write_all(body);
+        (stream, id)
+    }
+
+    /// Asks, and says how long it took until the bridge heard that the request is over, once the answer was out.
+    fn ask(&mut self, method: &str, path: &str, headers: &str, body: &[u8]) -> (Answer, Duration) {
+        let (mut stream, id) = self.send(method, path, headers, body);
         let mut all = Vec::new();
         _ = stream.read_to_end(&mut all);
         let begun = Instant::now();
@@ -161,6 +183,24 @@ impl Site {
         )
     }
 
+    /// Asks with a key for something that goes well.
+    fn call(&mut self, method: &str, path: &str, key: &str, input: Value) -> Value {
+        let headers = format!("content-type: application/json\r\n{}", with_key(key));
+        let body = if input.is_null() {
+            String::new()
+        } else {
+            input.to_string()
+        };
+        let (answer, _) = self.ask(method, path, &headers, body.as_bytes());
+        assert!(
+            (200..300).contains(&answer.status),
+            "{path}: {} {}",
+            answer.status,
+            answer.text
+        );
+        serde_json::from_str(&answer.text).unwrap_or_default()
+    }
+
     /// Asks it to stop as a host does, and waits until it has.
     fn stop(mut self) {
         let asked = Command::new("kill")
@@ -177,7 +217,45 @@ impl Drop for Site {
     }
 }
 
-fn cron(secret: &str) -> String {
+/// The file of a stranger is read by this program, started once more for it.
+fn reads_a_resume(site: &mut Site, key: &str) {
+    let headers = format!(
+        "content-type: application/pdf\r\nx-file-name: jane.pdf\r\n{}",
+        with_key(key)
+    );
+    let (kept, _) = site.ask("PUT", "/api/v1/resume", &headers, &invented_resume().bytes);
+    assert_eq!(kept.status, 200, "{}", kept.text);
+    let read = site.call("POST", "/api/v1/resume/draft/read-upload", key, Value::Null);
+    assert!(read.to_string().contains("Harborlight"), "{read}");
+}
+
+/// A computer that hangs up while it waits for work leaves the work to whoever asks next.
+fn hangs_up(site: &mut Site, key: &str) {
+    let started = site.call("POST", "/api/v1/link/start", "", json!({ "device": "A laptop" }));
+    let form = format!(
+        "content-type: application/x-www-form-urlencoded\r\norigin: http://localhost\r\ncookie: __Host-aihawk={key}\r\n"
+    );
+    let code = format!("code={}", started["code"].as_str().expect("a code"));
+    let (linked, _) = site.ask("POST", "/api/v1/link/approve", &form, code.as_bytes());
+    assert!(linked.head.contains("location: /link?linked"), "{}", linked.head);
+    let secret = json!({ "secret": started["secret"] });
+    let given = site.call("POST", "/api/v1/link/poll", "", secret);
+    let computer = given["apiKey"].as_str().expect("a key");
+    let hello = json!({ "tasksVersion": rules::ai_tasks::tasks_version(), "plan": "claude", "state": "ready" });
+    site.call("POST", "/api/v1/link/hello", computer, hello);
+
+    let (waiting, _) = site.send("GET", "/api/v1/link/next", &with_key(computer), b"");
+    std::thread::sleep(Duration::from_millis(500));
+    drop(waiting);
+    let task = json!({ "kind": "score_jobs", "listingIds": ["job_austin"] });
+    let begun = site.call("POST", "/api/v1/ai/tasks", key, task);
+    std::thread::sleep(Duration::from_millis(1500));
+    let same = format!("/api/v1/ai/tasks/{}", begun["taskId"].as_str().expect("an id"));
+    let stands = site.call("GET", &same, key, Value::Null);
+    assert_eq!(stands["state"], "waiting", "someone who had left took it");
+}
+
+fn with_key(secret: &str) -> String {
     format!("authorization: Bearer {secret}\r\n")
 }
 
@@ -247,12 +325,24 @@ async fn everything(on_vercel: bool) {
     assert_eq!(started.status, 202, "{}", started.text);
     if on_vercel {
         assert!(begun.elapsed() > SLOW, "it was over after {:?}", begun.elapsed());
-        assert_eq!(post.sent.load(Ordering::SeqCst), 1);
+        assert_eq!(post.count(), 1);
+    }
+    while post.count() == 0 {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let id: Value = serde_json::from_str(&started.text).expect("it is JSON");
+    let proof = json!({ "signInId": id["signInId"], "code": post.code(), "acceptTerms": true, "device": "A test" });
+    let signed_in = site.call("POST", "/api/v1/sign-in/verify", "", proof);
+    let key = signed_in["apiKey"].as_str().expect("a key");
+    reads_a_resume(&mut site, key);
+    // Vercel's crate tells nobody that a caller has left, so there the request goes on until its wait is over.
+    if !on_vercel {
+        hangs_up(&mut site, key);
     }
 
     assert_eq!(site.ask("GET", "/api/cron/refresh", "", b"").0.status, 401);
     assert_eq!(
-        site.ask("GET", "/api/cron/refresh", &cron("another-secret-for-it"), b"")
+        site.ask("GET", "/api/cron/refresh", &with_key("another-secret-for-it"), b"")
             .0
             .status,
         401
@@ -262,7 +352,7 @@ async fn everything(on_vercel: bool) {
     assert_eq!(refused.status, 413);
 
     // Asked to stop, it finishes what it has begun.
-    let sent = post.sent.load(Ordering::SeqCst);
+    let sent = post.count();
     let (again, _) = site.ask(
         "POST",
         "/api/v1/sign-in/start",
@@ -271,7 +361,7 @@ async fn everything(on_vercel: bool) {
     );
     assert_eq!(again.status, 202);
     site.stop();
-    assert!(post.sent.load(Ordering::SeqCst) > sent, "the email is lost");
+    assert!(post.count() > sent, "the email is lost");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -292,6 +382,6 @@ async fn as_an_ordinary_server() {
 async fn the_schedule_does_its_work() {
     let database = TestDatabase::new().await;
     let mut site = Site::start(true, &database.address(), &Post::open());
-    let (ran, _) = site.ask("GET", "/api/cron/refresh", &cron("a-secret-for-the-tests"), b"");
+    let (ran, _) = site.ask("GET", "/api/cron/refresh", &with_key("a-secret-for-the-tests"), b"");
     assert_eq!(ran.status, 200, "{}", ran.text);
 }
