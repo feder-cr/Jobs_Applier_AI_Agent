@@ -2,14 +2,14 @@
 //! of the person who asked, and that a change comes from one of our own pages.
 use super::host::Background;
 use super::session::{Session, invalid};
-use super::{Site, page_at};
+use super::{Site, api::too_large, page_at};
 use crate::address::twice;
 use crate::data::Refusal;
 use axum::body::{Body, Bytes};
 use axum::extract::{Request, State};
-use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, Uri, header};
 use axum::middleware::Next;
-use axum::response::{IntoResponse, Json, Response};
+use axum::response::{IntoResponse, Json, Redirect, Response};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use contract::ApiError;
@@ -130,9 +130,20 @@ pub async fn page_or_nothing(State(pages): State<FullstackState>, request: Reque
     }
 }
 
+/// Where a page is that was asked for with a slash too much, so that each has one address. A browser reads two slashes, or
+/// one and a `\`, as the start of another server, so neither is ever sent back.
+fn one_address(asked: &Uri) -> Option<String> {
+    let parts = asked.path().split(['/', '\\']).filter(|part| !part.is_empty());
+    let right = format!("/{}", parts.collect::<Vec<_>>().join("/"));
+    let query = asked.query().map(|query| format!("?{query}")).unwrap_or_default();
+    (right != asked.path()).then(|| right + &query)
+}
+
 pub async fn around(State(site): State<Site>, mut request: Request, next: Next) -> Response {
     let path = request.uri().path().to_owned();
-    let mut answer = if is_page(&path) {
+    let mut answer = if let Some(right) = one_address(request.uri()) {
+        Redirect::permanent(&right).into_response()
+    } else if is_page(&path) {
         page(&site, request, next, &path).await
     } else {
         if path.starts_with("/data/") {
@@ -143,6 +154,10 @@ pub async fn around(State(site): State<Site>, mut request: Request, next: Next) 
             // Dioxus itself, about an input it could not read. It quotes that.
             misread if path.starts_with("/data/") && misread.status() == StatusCode::INTERNAL_SERVER_ERROR => {
                 refused(&invalid())
+            }
+            // Axum itself, about a body over the limit.
+            large if large.status() == StatusCode::PAYLOAD_TOO_LARGE && is_a(large.headers(), "text/plain") => {
+                refused(&too_large())
             }
             answer => answer,
         }
@@ -159,6 +174,11 @@ pub async fn around(State(site): State<Site>, mut request: Request, next: Next) 
         );
     }
     answer
+}
+
+fn is_a(headers: &HeaderMap, kind: &str) -> bool {
+    let sent = headers.get(header::CONTENT_TYPE);
+    sent.is_some_and(|sent| sent.as_bytes().starts_with(kind.as_bytes()))
 }
 
 async fn page(site: &Site, mut request: Request, next: Next, path: &str) -> Response {
@@ -181,10 +201,7 @@ async fn page(site: &Site, mut request: Request, next: Next, path: &str) -> Resp
 
     let mut answer = next.run(request).await;
     let headers = answer.headers_mut();
-    let is_html = headers
-        .get(header::CONTENT_TYPE)
-        .is_some_and(|kind| kind.as_bytes().starts_with(b"text/html"));
-    if !is_html {
+    if !is_a(headers, "text/html") {
         return answer;
     }
     let dev = cfg!(debug_assertions) && dioxus::cli_config::is_cli_enabled();

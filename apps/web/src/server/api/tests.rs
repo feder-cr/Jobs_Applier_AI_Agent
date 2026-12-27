@@ -181,20 +181,41 @@ async fn input_is_checked_against_the_contract_and_the_answer_says_what_is_wrong
     );
 }
 
-#[tokio::test]
-async fn a_nul_in_a_text_is_left_out() {
+/// The server that says what it read.
+fn echo() -> Router {
     async fn echo(Raw(input): Raw) -> Json<Value> {
         Json(input)
     }
-    let echo = Router::new()
+    Router::new()
         .route("/api/v1/test", post(echo))
-        .with_state(Site::invented(Background::here()));
-    let said = send(
-        &echo,
-        asks("POST", "/test", None, r#"{"reviewId":"a\u0000b","all":["\u0000"]}"#),
-    )
-    .await;
+        .with_state(Site::invented(Background::here()))
+}
+
+#[tokio::test]
+async fn a_nul_in_a_text_is_left_out() {
+    let sent = r#"{"reviewId":"a\u0000b","all":["\u0000"]}"#;
+    let said = send(&echo(), asks("POST", "/test", None, sent)).await;
     assert_eq!(said.body, json!({ "reviewId": "ab", "all": [""] }));
+}
+
+/// A program that cuts a text after so many letters can cut one in half.
+#[tokio::test]
+async fn half_a_letter_is_read_as_one_that_is_unknown() {
+    let whole = r#"["🦊 \ud83e\uDD8A \\ud83e \"\u00e9\\"]"#;
+    for (sent, read) in [
+        (whole.as_bytes(), "🦊 🦊 \\ud83e \"é\\"),
+        (br#"["Nurse \ud83e"]"#, "Nurse \u{fffd}"),
+        (br#"["\ud83e\ud83e\udd8a\udd8a"]"#, "\u{fffd}🦊\u{fffd}"),
+        (br#"["\udd8a\n\u0041"]"#, "\u{fffd}\nA"),
+        (b"[\"Nurse \xf0\x9f\"]", "Nurse \u{fffd}"),
+    ] {
+        let said = send(&echo(), asks("POST", "/test", None, sent)).await;
+        assert_eq!(said.body, json!([read]), "{}", String::from_utf8_lossy(sent));
+    }
+    for broken in [r#"["\ud83"]"#, r#"["\ud83é"]"#, r#"["\"#, r#"["\u"#] {
+        let said = send(&echo(), asks("POST", "/test", None, broken)).await;
+        assert_eq!(said.refusal(), (400, "invalid_request"), "{broken}");
+    }
 }
 
 #[tokio::test]
@@ -232,11 +253,8 @@ async fn without_a_key_only_the_offer_and_signing_in_are_open() {
         for method in method.captures_iter(&route[2]) {
             all += 1;
             let method = method[1].to_uppercase();
-            let said = send(
-                &site,
-                asks(&method, &path, None, if method == "GET" { "" } else { "{}" }),
-            )
-            .await;
+            let body = if method == "GET" { "" } else { "{}" };
+            let said = send(&site, asks(&method, path.trim_end_matches('/'), None, body)).await;
             assert_eq!(said.header(header::CACHE_CONTROL), "no-store", "{path}");
             if said.status != 401 {
                 open.push(format!("{method} {path}"));

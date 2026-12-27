@@ -372,7 +372,6 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .is-on { background: var(--fill); color: var(--ink); }
 .is-on:hover { background: var(--fill-hover); }
 .is-on .x { display: grid; }
-.is-on .filter-open { padding-right: 2px; }
 .is-on .filter-open .icon { display: none; }
 .is-on .filter-open { padding-right: 3px; }
 .pop-pay { width: 280px; padding: var(--s4); }
@@ -629,6 +628,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .alone h1 { margin-top: var(--s4); }
 .alone .lead { margin-top: var(--s1); }
 .alone form { margin-top: var(--s6); }
+.alone .btns { margin-top: var(--s5); }
 .alone form .btn-main { width: 100%; margin-top: var(--s4); }
 .alone .fine { margin-top: var(--s5); color: var(--soft); }
 .code { height: 56px; font-size: 1.5rem; letter-spacing: 0.34em; font-weight: 500; padding-left: var(--s4); }
@@ -833,6 +833,8 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
   .pane.is-open { display: flex; position: fixed; inset: 0; z-index: 6; background: var(--page); }
   /* What is under it is not there for the keyboard and for a screen reader either, and keeps its place. */
   .two:has(> :is(.pane, .filters).is-open) > :not(.is-open), .app:has(> .two > :is(.pane, .filters).is-open) > .tabs { visibility: hidden; }
+  /* But for the name of the page, under which the headings of what is open stand. */
+  .two:has(> :is(.pane, .filters).is-open) h1 { visibility: visible; }
   .pane-back { display: flex; align-items: center; gap: 4px; flex: none; position: sticky; top: 0; z-index: 3; min-height: 48px; padding: 0 12px; background: var(--page); font-weight: 500; }
   .pane-in { padding-block: var(--s2) var(--s10); }
   .pane-head { gap: 0 var(--s3); }

@@ -75,10 +75,32 @@ impl FromRequest<Site> for Raw {
         if bytes.is_empty() {
             return Ok(Self(Value::Object(Map::new())));
         }
-        let mut input: Value = serde_json::from_slice(&bytes)
+        let mut text = String::from_utf8_lossy(&bytes).into_owned().into_bytes();
+        without_halves(&mut text);
+        let mut input: Value = serde_json::from_slice(&text)
             .map_err(|_| ApiError::new(400, "invalid_request", "This request is not JSON."))?;
         without_nul(&mut input);
         Ok(Self(input))
+    }
+}
+
+/// Half a letter becomes an unknown one, as JavaScript reads it: a program that cuts a long text can cut an emoji in two.
+fn without_halves(json: &mut [u8]) {
+    let unit = |json: &[u8], at: usize| {
+        let digits = json.get(at..at + 6)?.strip_prefix(br"\u")?;
+        u16::from_str_radix(std::str::from_utf8(digits).ok()?, 16).ok()
+    };
+    let mut at = 0;
+    while at < json.len() {
+        at += match (unit(json, at), unit(json, at + 6)) {
+            (Some(0xd800..=0xdbff), Some(0xdc00..=0xdfff)) => 12,
+            (Some(0xd800..=0xdfff), _) => {
+                json[at..at + 6].copy_from_slice(br"\ufffd");
+                6
+            }
+            _ if json[at] == b'\\' => 2,
+            _ => 1,
+        };
     }
 }
 
@@ -92,9 +114,12 @@ fn without_nul(value: &mut Value) {
     }
 }
 
+pub fn too_large() -> ApiError {
+    ApiError::new(413, "too_large", "This is too large to send.")
+}
+
 /// Reads a body and stops at the limit, whatever length it claims.
 pub async fn read_bytes(mut body: Body, limit: usize) -> Result<Bytes, ApiError> {
-    let too_large = || ApiError::new(413, "too_large", "This is too large to send.");
     let claims = axum::body::HttpBody::size_hint(&body).lower();
     if claims > limit as u64 {
         return Err(too_large());

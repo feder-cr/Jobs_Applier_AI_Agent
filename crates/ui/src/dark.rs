@@ -155,7 +155,7 @@ mod tests {
         page.press("Dark mode").await;
         page.press("Go").await;
         page.wait(2_000).await;
-        assert_eq!(page.inside(|| KEPT()), 1);
+        assert_eq!(page.inside(|| *KEPT.read()), 1);
         page.press("Go").await;
         page.press("Dark mode").await;
         assert_eq!(page.attribute("Dark mode", "aria-checked"), Some("false"));

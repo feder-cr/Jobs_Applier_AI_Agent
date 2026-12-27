@@ -175,6 +175,11 @@ fn Steps(next: String) -> Element {
     }
 }
 
+/// The code in what was typed, or pasted with the words around it.
+fn code_in(typed: &str) -> String {
+    typed.chars().filter(char::is_ascii_digit).take(DIGITS).collect()
+}
+
 /// What is wrong, with how often one can still try.
 fn words(refusal: &ApiError) -> String {
     match refusal.extra.tries_left {
@@ -208,7 +213,7 @@ fn Code(sent: Sent, next: String, resend: Callback<()>, refused: Option<String>,
 
     let id = sent.started.sign_in_id.clone();
     let verify = use_callback(move |()| {
-        let digits: String = typed.peek().chars().filter(char::is_ascii_digit).collect();
+        let digits = typed();
         if digits.len() != DIGITS || act.is_busy() || *is_in.peek() {
             return;
         }
@@ -260,7 +265,7 @@ fn Code(sent: Sent, next: String, resend: Callback<()>, refused: Option<String>,
                     "aria-invalid": wrong_now.is_some().then_some("true"),
                     "aria-describedby": wrong_now.is_some().then_some("code-wrong"),
                     oninput: move |event| {
-                        typed.set(event.value());
+                        typed.set(code_in(&event.value()));
                         wrong.set(None);
                         verify.call(());
                     },
@@ -288,6 +293,13 @@ fn Code(sent: Sent, next: String, resend: Callback<()>, refused: Option<String>,
 mod tests {
     use super::*;
     use contract::Extra;
+
+    #[test]
+    fn a_code_is_found_in_the_words_it_was_copied_with() {
+        assert_eq!(code_in("1234 5678"), "12345678");
+        assert_eq!(code_in("12345678 is your code. It works for 10 minutes."), "12345678");
+        assert_eq!(code_in("My code"), "");
+    }
 
     #[test]
     fn a_wrong_code_says_how_often_one_can_still_try() {

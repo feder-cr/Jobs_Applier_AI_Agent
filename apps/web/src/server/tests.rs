@@ -187,7 +187,7 @@ async fn only_the_consent_page_may_send_its_form_on_to_another_app() {
     );
     assert!(
         browser
-            .open("/applications/oauth/")
+            .open("/applications/oauth")
             .await
             .policy()
             .contains("form-action 'self'")
@@ -423,6 +423,37 @@ async fn what_is_nowhere_is_a_404_in_words() {
     let page = browser.open("/no/such/page").await;
     assert_eq!(page.status, 404);
     assert!(page.text.contains("There is no page here") && page.text.contains("Ada Rossi"));
+}
+
+#[tokio::test]
+async fn each_page_has_one_address_and_what_is_written_differently_leads_there() {
+    let mut browser = Browser::new();
+    for (written, right) in [
+        ("/terms/", "/terms"),
+        ("/jobs/?title=R%26D", "/jobs?title=R%26D"),
+        ("//", "/"),
+        ("/applications//app_1/", "/applications/app_1"),
+        ("/api/v1/keys/", "/api/v1/keys"),
+        // Never to the server of someone else: a browser reads both of these as the start of one.
+        ("//evil.example/", "/evil.example"),
+        ("/\\evil.example/", "/evil.example"),
+        ("/%2F%2Fevil.example/", "/%2F%2Fevil.example"),
+    ] {
+        let page = browser.open(written).await;
+        let to = page.header(header::LOCATION);
+        assert_eq!((page.status.as_u16(), to), (308, right), "{written}");
+        assert_eq!(page.header("x-content-type-options"), "nosniff");
+    }
+    for right in ["/", "/terms", "/terms?a=//b/", "/%2F%2Fevil.example"] {
+        assert!(!browser.open(right).await.status.is_redirection(), "{right}");
+    }
+}
+
+#[tokio::test]
+async fn more_than_a_page_may_send_is_refused_in_words_the_page_can_show() {
+    let more = json!({ "on": "x".repeat(contract::MAX_RESUME_BYTES + 400_000) });
+    let answer = Browser::new().call("/data/look", more).await;
+    assert_eq!(answer.refusal(), (413, json!("too_large")));
 }
 
 #[tokio::test]
