@@ -2,7 +2,7 @@
 use crate::data::person::{Pdf, delete_resume, refuses, upload_resume};
 use crate::when::use_now;
 use contract::{ApiError, Profile, ResumeFile};
-use dioxus::html::FileData;
+use dioxus::html::{FileData, HasFileData};
 use dioxus::prelude::*;
 use rules::words::file_size;
 use ui::{Button, ButtonLink, Dialog, Drop, Icon, Look, Sign, Size, Trouble, say, use_act, use_device};

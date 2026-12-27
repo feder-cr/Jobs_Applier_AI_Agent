@@ -125,8 +125,8 @@ pub async fn packs() -> Result<Shop, Refusal> {
 pub async fn buy(applications: i64) -> Result<String, Refusal> {
     call(|session| async move {
         let applications = PackSize::try_from(applications).map_err(|_| invalid())?;
-        let started = session.person().await?.start_purchase(PurchaseInput { applications });
-        Ok(started.await?.checkout_url)
+        let me = session.person().await?;
+        Ok(me.start_purchase(PurchaseInput { applications }).await?.checkout_url)
     })
     .await
 }
