@@ -619,6 +619,54 @@ async fn a_lost_approval_that_was_sent_meanwhile_is_sent_with_the_answers_they_a
     assert_eq!(test.outcomes().await, [outcome("approve", "made", None)]);
 }
 
+/// A yes from before arrived after all, just as they say no, and nobody hears what became of the no.
+#[tokio::test]
+async fn a_no_that_came_too_late_gives_nothing_back_for_what_was_sent() {
+    for (sent, status, left) in [(true, "sent", 24), (false, "not_confirmed", 25)] {
+        let test = Site::new().await;
+        let jane = test.waiting().await;
+        let read = || jane.service.made(Call::Application).len();
+        let ((shown, held), before) = (slow(), read());
+        jane.service.next(Call::Application, [held]);
+        jane.service.next(Call::Review, [Mishap::LostBefore]);
+        let service = async {
+            until(|| read() > before).await;
+            let id = &jane.one.sent_id;
+            match sent {
+                true => jane.service.submit(id, SubmissionProof::ConfirmationPage),
+                false => jane.service.fail(id, FailureReason::OutcomeUnconfirmed, false),
+            }
+            shown.send(()).unwrap();
+        };
+        let (rejected, ()) = tokio::join!(jane.reject(), service);
+        assert_eq!(code(rejected), (409, "not_waiting".into()));
+        jane.is_like(json!({ "status": status, "charged": sent })).await;
+        assert_eq!(test.left(&jane).await, left);
+        let outcomes = [outcome("reject", "refused", Some("not_awaiting_review"))];
+        assert_eq!(test.outcomes().await, outcomes);
+    }
+}
+
+/// The yes is under way, and by the time its answer is there the employer asks something else.
+#[tokio::test]
+async fn a_form_that_came_in_the_middle_of_a_yes_to_the_one_before_is_there_to_review() {
+    let test = Site::new().await;
+    let jane = test.waiting().await;
+    let (answer, held) = slow();
+    jane.service.next(Call::Review, [held]);
+    let employer = async {
+        until(|| !jane.decisions().is_empty()).await;
+        let next = jane.ask_again(invented_form());
+        test.make_due(&jane.one).await;
+        test.refresh().await;
+        answer.send(()).unwrap();
+        next
+    };
+    let (approved, next) = tokio::join!(jane.approve(json!([yes()])), employer);
+    is_like(&approved.unwrap(), json!({ "status": "needs_review" }));
+    is_like(&jane.review().await, json!({ "reviewId": next.review_id }));
+}
+
 /// The page is closed as soon as the button is pressed.
 #[tokio::test]
 async fn a_yes_that_is_on_its_way_is_written_down_when_whoever_gave_it_has_gone() {

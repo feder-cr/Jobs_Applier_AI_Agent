@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use contract::{
-    ApiError, DetailsPatch, File, MAX_RESUME_BYTES, ProfilePatch, ResumeFile, ResumeUploaded, SearchPatch, Suggestions,
+    ApiError, DetailsPatch, File, MAX_RESUME_BYTES, ProfilePatch, ResumeDocument, ResumeFile, ResumeUploaded,
+    SearchPatch, Suggestions,
 };
 use resume::read::facts_of;
 use serde_json::{Map, Value, json};
@@ -21,6 +22,16 @@ use crate::people::{Known, Person, change_profile, patched};
 use crate::{Result, Server};
 
 pub async fn put_resume(server: &Server, person: &Person, file: File) -> Result<ResumeUploaded> {
+    put(server, person, file, None).await
+}
+
+/// With what it says, when it was built here.
+pub(super) async fn put(
+    server: &Server,
+    person: &Person,
+    file: File,
+    built_from: Option<&ResumeDocument>,
+) -> Result<ResumeUploaded> {
     if file.bytes.len() > MAX_RESUME_BYTES {
         return Err(too_large().into());
     }
@@ -43,6 +54,7 @@ pub async fn put_resume(server: &Server, person: &Person, file: File) -> Result<
     // A text made for it keeps this busy for a while.
     let suggestions = aside(move || facts_of(&read)).await;
 
+    // All in one, so that a deletion in the middle leaves nothing of it.
     let mut tx = server.db.begin().await?;
     hold_person(&mut tx, person.id).await?;
     let kept = keep(server, &mut tx, person.id, &file.file_name, &pdf).await?;
@@ -55,9 +67,20 @@ pub async fn put_resume(server: &Server, person: &Person, file: File) -> Result<
     .execute(&mut tx)
     .await?;
     drop_unused(&mut tx, person.id).await?;
+    if let Some(document) = built_from {
+        let secret = &server.settings.secret;
+        sqlx::query(
+            "INSERT INTO built_resumes (person_id, sha256, document) VALUES ($1, $2, $3)
+             ON CONFLICT (person_id) DO UPDATE SET sha256 = excluded.sha256, document = excluded.document",
+        )
+        .bind(person.id)
+        .bind(&Sha256::digest(&*pdf)[..])
+        .bind(secret.seal_json(Purpose::BuiltResume, person.id, document))
+        .execute(&mut tx)
+        .await?;
+    }
+    change_profile(server, &mut tx, person, |now| missing_of(now, &suggestions)).await?;
     tx.commit().await?;
-
-    change_profile(server, person, |now| missing_of(now, &suggestions)).await?;
     Ok(ResumeUploaded {
         resume: ResumeFile {
             file_name: kept.file_name,

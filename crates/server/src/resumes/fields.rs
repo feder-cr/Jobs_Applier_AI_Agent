@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use contract::ResumeDocument;
 use resume::link_to;
+use sqlx::PgExecutor;
 use url::Url;
 
 use super::draft::document_in_use;
@@ -15,9 +16,15 @@ use crate::{Result, Server};
 const LONGEST_DESCRIPTION: usize = 3000;
 
 /// Writes into the application what the resume in use says in fields: work, education, skills and links. Only for one
-/// built here, because the person has checked those. A link that is there already stays.
-pub async fn structured_for(server: &Server, person: &Person, candidate: &mut Candidate) -> Result<()> {
-    if let Some(document) = document_in_use(server, person).await? {
+/// built here, because the person has checked those. A link that is there already stays. Read in the transaction that takes
+/// the file, both are of the same resume.
+pub async fn structured_for(
+    server: &Server,
+    on: impl PgExecutor<'_>,
+    person: &Person,
+    candidate: &mut Candidate,
+) -> Result<()> {
+    if let Some(document) = document_in_use(server, on, person).await? {
         fill_in(&document, candidate);
     }
     Ok(())

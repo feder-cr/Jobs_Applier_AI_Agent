@@ -30,15 +30,23 @@ pub async fn address_for(server: &Server, person: &Person, profile: &Profile) ->
         Some("member_unavailable") => still_deleting(),
         _ => error.into(),
     })?;
-    sqlx::query("UPDATE profiles SET inbox_address = $2 WHERE person_id = $1")
+    let kept = sqlx::query("UPDATE profiles SET inbox_address = $2 WHERE person_id = $1")
         .bind(person.id)
         .bind(&address)
         .execute(&server.db)
         .await?;
+    if kept.rows_affected() == 0 {
+        // They erased everything while it was made, so it has to be erased there as well.
+        sqlx::query("UPDATE people SET delete_due_at = now() WHERE id = $1 AND delete_due_at IS NULL")
+            .bind(person.id)
+            .execute(&server.db)
+            .await?;
+        return Err(still_deleting());
+    }
     Ok(address)
 }
 
-fn still_deleting() -> Error {
+pub fn still_deleting() -> Error {
     let words = "Your data is still being deleted. Try again in a few minutes.";
     ApiError::new(503, "try_later", words).into()
 }

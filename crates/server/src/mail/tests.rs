@@ -35,6 +35,12 @@ impl TestServer {
 
     async fn with_a_profile(&self, email: &str) -> SignedIn {
         let someone = self.signed_in(email).await;
+        self.begin(&someone).await;
+        someone
+    }
+
+    /// They say who they are, the first time or again.
+    async fn begin(&self, someone: &SignedIn) {
         let name = DetailsPatch {
             first_name: Some("Jane".into()),
             ..Default::default()
@@ -44,7 +50,6 @@ impl TestServer {
             search: None,
         };
         someone.api.update_profile(patch).await.unwrap();
-        someone
     }
 
     async fn address(&self, of: &SignedIn) -> Result<String> {
@@ -493,6 +498,7 @@ async fn deleting_the_data_leaves_the_account_its_keys_what_was_used_and_what_wa
     assert_eq!((account.has_bought, account.applications_left.total), (true, 124));
     // And they can begin again.
     assert_eq!(jane.api.profile().await.unwrap().mail.address, None);
+    test.begin(&jane).await;
     test.address(&jane).await.unwrap();
     assert_eq!(jane.service.made(Call::CreateInbox).len(), 2);
 }
@@ -555,9 +561,26 @@ async fn a_deletion_the_service_cannot_finish_yet_is_done_here_at_once_and_goes_
     jane.service
         .next(Call::CreateInbox, [Mishap::Refused(refusal(409, "member_unavailable"))]);
     assert_eq!(words(test.address(&jane).await), (503, "try_later".into()));
+    test.begin(&jane).await;
     test.address(&jane).await.unwrap();
     test.ask_again().await;
     assert_eq!(jane.service.made(Call::DeleteMember).len(), 4);
+}
+
+/// Their first application was about to make them an inbox, and everything was deleted before it did.
+#[tokio::test]
+async fn an_inbox_that_was_made_as_the_data_was_deleted_is_deleted_there_too() {
+    let test = TestServer::new().await;
+    let jane = test.with_a_profile("jane.doe@example.com").await;
+    let before = jane.api.profile().await.unwrap();
+    assert!(jane.api.delete_data().await.unwrap().done);
+    let made = address_for(&test.server, &jane.person, &before).await;
+    assert_eq!(words(made), (503, "try_later".into()));
+    let waits = "SELECT delete_due_at IS NOT NULL FROM people";
+    assert!(test.one::<bool>(waits).await);
+    test.ask_again().await;
+    assert_eq!(jane.service.made(Call::DeleteMember).len(), 2);
+    assert!(!test.one::<bool>(waits).await);
 }
 
 #[tokio::test]

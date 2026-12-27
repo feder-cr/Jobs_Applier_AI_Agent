@@ -11,13 +11,13 @@ use contract::{
 use regex::Regex;
 use resume::{clean_document, file_name_for, refuse_too_long, texts};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
+use sqlx::PgExecutor;
 use sqlx::types::Json;
 use store::limits::{Limit, count_against};
 use store::seal::Purpose;
 
 use super::drawing::{draw, pdf, pdf_to_send, pictures};
-use super::file::{get_resume, put_resume};
+use super::file::{get_resume, put};
 use super::reading::pdf_resume;
 use crate::people::{Person, read_profile};
 use crate::{Error, Result, Server};
@@ -122,28 +122,16 @@ pub(crate) async fn use_draft(server: &Server, person: &Person) -> Result<Resume
         return Err(ApiError::new(409, "no_draft", "There is no resume to use yet. Save it first.").into());
     };
     let bytes = pdf_to_send(server, person, &document, look).await?;
-    let hash = Sha256::digest(&bytes);
     let file_name = file_name_for(&document);
-    let uploaded = put_resume(server, person, File { bytes, file_name }).await?;
-    sqlx::query(
-        "INSERT INTO built_resumes (person_id, sha256, document) VALUES ($1, $2, $3)
-         ON CONFLICT (person_id) DO UPDATE SET sha256 = excluded.sha256, document = excluded.document",
-    )
-    .bind(person.id)
-    .bind(&hash[..])
-    .bind(
-        server
-            .settings
-            .secret
-            .seal_json(Purpose::BuiltResume, person.id, &document),
-    )
-    .execute(&server.db)
-    .await?;
-    Ok(uploaded)
+    put(server, person, File { bytes, file_name }, Some(&document)).await
 }
 
 /// What the resume in use says, when it was built here. None for an upload, whose fields nobody has checked.
-pub(super) async fn document_in_use(server: &Server, person: &Person) -> Result<Option<ResumeDocument>> {
+pub(super) async fn document_in_use(
+    server: &Server,
+    on: impl PgExecutor<'_>,
+    person: &Person,
+) -> Result<Option<ResumeDocument>> {
     let sealed: Option<Vec<u8>> = sqlx::query_scalar(
         "SELECT document FROM built_resumes
          JOIN profiles USING (person_id)
@@ -152,7 +140,7 @@ pub(super) async fn document_in_use(server: &Server, person: &Person) -> Result<
          WHERE built_resumes.person_id = $1",
     )
     .bind(person.id)
-    .fetch_optional(&server.db)
+    .fetch_optional(on)
     .await?;
     let secret = &server.settings.secret;
     let open = |sealed: Vec<u8>| secret.open_json(Purpose::BuiltResume, person.id, &sealed);

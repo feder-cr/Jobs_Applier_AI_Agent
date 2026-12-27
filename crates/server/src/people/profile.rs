@@ -7,6 +7,7 @@ use rules::search::empty_search;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+use store::Tx;
 use store::seal::Purpose;
 
 use super::details::{Known, patched};
@@ -95,24 +96,26 @@ fn over<T: Serialize + DeserializeOwned>(empty: T, saved: Option<Value>) -> Resu
 }
 
 pub async fn update_profile(server: &Server, person: &Person, patch: ProfilePatch) -> Result<Profile> {
-    change_profile(server, person, |_| patch).await?;
+    let mut tx = server.db.begin().await?;
+    change_profile(server, &mut tx, person, |_| patch).await?;
+    tx.commit().await?;
     read_profile(server, person).await
 }
 
 /// Changes details and wishes, one change after the other, so that two devices do not undo each other.
 pub async fn change_profile(
     server: &Server,
+    tx: &mut Tx,
     person: &Person,
     change: impl FnOnce(&Known) -> ProfilePatch,
 ) -> Result<()> {
-    let mut tx = server.db.begin().await?;
     sqlx::query("INSERT INTO profiles (person_id) VALUES ($1) ON CONFLICT DO NOTHING")
         .bind(person.id)
-        .execute(&mut tx)
+        .execute(&mut *tx)
         .await?;
     let (details, search) = sqlx::query_as("SELECT details, search FROM profiles WHERE person_id = $1 FOR UPDATE")
         .bind(person.id)
-        .fetch_one(&mut tx)
+        .fetch_one(&mut *tx)
         .await?;
     let now = known(server, person, details, search)?;
     let patch = change(&now);
@@ -125,8 +128,7 @@ pub async fn change_profile(
         .bind(person.id)
         .bind(sealed)
         .bind(sqlx::types::Json(next.search))
-        .execute(&mut tx)
+        .execute(tx)
         .await?;
-    tx.commit().await?;
     Ok(())
 }

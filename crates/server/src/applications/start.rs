@@ -44,6 +44,15 @@ struct Found {
 /// What became of a job, by its key. One that was not begun may come with the application that stands in its way.
 type Outcomes = HashMap<String, Result<Application, (Refusal, Option<Application>)>>;
 
+/// What stands in the way of one more for the same job, whether that was sent by listing or by address. The parameters
+/// are the person, the key of the job, its listing, the address it is named by, and the address the listing has.
+macro_rules! stands {
+    () => {
+        "person_id = $1 AND blocks_job
+           AND (job_key = $2 OR listing_id = $3 OR job_url = $4 OR job_key = 'url:' || $5)"
+    };
+}
+
 const NOTHING_LEFT: Result<Application, (Refusal, Option<Application>)> = Err((NONE_LEFT, None));
 
 impl From<WhichJob> for Job {
@@ -211,7 +220,7 @@ impl Call {
     async fn begin(&self, profile: &Profile, jobs: Vec<Job>) -> Result<Outcomes> {
         let mut outcomes = Outcomes::new();
         for job in &jobs {
-            if let Some(application) = self.standing(job).await? {
+            if let Some(application) = self.standing(job, None).await? {
                 outcomes.insert(job.key.clone(), Err((ALREADY_APPLIED, Some(application))));
             }
         }
@@ -226,7 +235,7 @@ impl Call {
         let WrittenDown { ids, over } = self.write_down(profile, &found).await?;
 
         let every_job = OnceLock::new();
-        let sent = in_turn(found.iter().map(async |Found { job, .. }| {
+        let sent = in_turn(found.iter().map(async |Found { job, url, .. }| {
             let Some(id) = ids.get(&job.key) else {
                 return Ok(None); // another call was faster, and has it now
             };
@@ -240,7 +249,7 @@ impl Call {
             }
             self.clear(*id).await?;
             let standing = match refusal.code {
-                ApplyRefusal::AlreadyApplied => self.standing(job).await?,
+                ApplyRefusal::AlreadyApplied => self.standing(job, url.as_deref()).await?,
                 _ => None,
             };
             Ok(Some((job.key.clone(), Err((refusal, standing)))))
@@ -252,11 +261,11 @@ impl Call {
         // This same call may be running a second time and have the others in its hands. Both then say the same about them.
         let others: Vec<_> = jobs.into_iter().filter(|job| !ids.contains_key(&job.key)).collect();
         outcomes.extend(self.go_on(&others).await?);
-        for Found { job, .. } in found {
+        for Found { job, url, .. } in found {
             if outcomes.contains_key(&job.key) {
                 continue;
             }
-            if let Some(application) = self.standing(&job).await? {
+            if let Some(application) = self.standing(&job, url.as_deref()).await? {
                 outcomes.insert(job.key, Err((ALREADY_APPLIED, Some(application))));
             } else if over.contains(&job.key) {
                 outcomes.insert(job.key, NOTHING_LEFT);
@@ -283,20 +292,21 @@ impl Call {
         Ok(tx.commit().await?)
     }
 
-    /// The application that stands in the way of this one, whether it was sent by listing or by address. What this same
-    /// call has begun for the job, running a second time, is not in its way.
-    async fn standing(&self, job: &Job) -> Result<Option<Application>> {
+    /// The application that stands in the way of this one. What this same call has begun for the job, running a second
+    /// time, is not in its way.
+    async fn standing(&self, job: &Job, url: Option<&str>) -> Result<Option<Application>> {
         let standing: Option<Row> = sqlx::query_as(concat!(
             "SELECT ",
             row!(),
-            " FROM applications
-             WHERE person_id = $1 AND blocks_job AND (job_key = $2 OR listing_id = $3 OR job_url = $4)
-               AND NOT (request_id = $5::uuid AND job_key = $2) LIMIT 1"
+            " FROM applications WHERE ",
+            stands!(),
+            " AND NOT (request_id = $6::uuid AND job_key = $2) LIMIT 1"
         ))
         .bind(self.person.id)
         .bind(&job.key)
         .bind(job.listing())
         .bind(job.url())
+        .bind(url)
         .bind(&self.request)
         .fetch_optional(&self.server.db)
         .await?;
@@ -352,18 +362,23 @@ impl Call {
     /// Takes an application for each row it writes, in the order the person gave, for as long as there are any left.
     async fn write_down(&self, profile: &Profile, jobs: &[Found]) -> Result<WrittenDown> {
         let (server, person) = (&self.server, self.person.id);
-        let mut candidate = Candidate::default();
-        resumes::structured_for(server, &self.person, &mut candidate).await?;
-        let candidate = filled_in(candidate, profile);
         let mut tx = server.db.begin().await?;
         // Held from here on, so that no deletion and no new upload drops the file these applications still need.
         let left = usize::try_from(hold_left(&mut tx, person).await?.total).unwrap_or(0);
-        let usual: Option<Option<Uuid>> =
-            sqlx::query_scalar("SELECT resume_version_id FROM profiles WHERE person_id = $1")
+        let usual: Option<(Option<Uuid>, bool)> =
+            sqlx::query_as("SELECT resume_version_id, inbox_address IS NULL FROM profiles WHERE person_id = $1")
                 .bind(person)
                 .fetch_optional(&mut tx)
                 .await?;
-        let usual = usual.flatten().ok_or_else(|| incomplete(vec![MissingPart::Resume]))?;
+        let usual = match usual {
+            // They erased everything since this began, and what it knows of them is from before.
+            Some((_, true)) => return Err(mail::still_deleting()),
+            Some((Some(usual), _)) => usual,
+            _ => return Err(incomplete(vec![MissingPart::Resume])),
+        };
+        let mut candidate = Candidate::default();
+        resumes::structured_for(server, &mut tx, &self.person, &mut candidate).await?;
+        let candidate = filled_in(candidate, profile);
         let mut written = WrittenDown::default();
         for found in jobs {
             let key = &found.job.key;
@@ -384,7 +399,7 @@ impl Call {
         Ok(written)
     }
 
-    /// None when someone began the same job in the meantime.
+    /// None when someone began the same job in the meantime, or it is in the same call twice.
     async fn write(&self, tx: &mut Tx, found: &Found, resume: Uuid, candidate: &Candidate) -> Result<Option<Uuid>> {
         // Everything but the PDF, exactly as it will be sent.
         let body = ApplicationBody {
@@ -393,19 +408,22 @@ impl Call {
             candidate: candidate.clone(),
         };
         let secret = &self.server.settings.secret;
-        let written = sqlx::query_scalar(
+        let written = sqlx::query_scalar(concat!(
             // Sent by this call. Should it break off, the row is due once no call can still be running.
-            "INSERT INTO applications (person_id, request_id, job_key, listing_id, job_url, title, company, review,
+            "INSERT INTO applications (person_id, job_key, listing_id, job_url, request_id, title, company, review,
                request, resume_version_id, resume_file_name, tailored, next_read_at)
-             VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10,
-               (SELECT file_name FROM resume_versions WHERE id = $10), $11, now() + interval '10 minutes')
-             ON CONFLICT DO NOTHING RETURNING id",
-        )
+             SELECT $1, $2, $3, $5, $6::uuid, $7, $8, $9, $10, $11,
+               (SELECT file_name FROM resume_versions WHERE id = $11), $12, now() + interval '10 minutes'
+             WHERE NOT EXISTS (SELECT 1 FROM applications WHERE ",
+            stands!(),
+            ") ON CONFLICT DO NOTHING RETURNING id",
+        ))
         .bind(self.person.id)
-        .bind(&self.request)
         .bind(&found.job.key)
         .bind(found.job.listing())
+        .bind(found.job.url())
         .bind(&found.url)
+        .bind(&self.request)
         .bind(&found.title)
         .bind(&found.company)
         .bind(self.review)

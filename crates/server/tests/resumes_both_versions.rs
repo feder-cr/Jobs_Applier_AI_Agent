@@ -73,7 +73,7 @@ async fn read(test: &TestServer, someone: &SignedIn) -> Read {
     let usual = api.get_resume().await.unwrap();
     let approved = approved_resume_for(server, person, &austin).await.unwrap().unwrap();
     let mut fields = Candidate::default();
-    structured_for(server, person, &mut fields).await.unwrap();
+    structured_for(server, &server.db, person, &mut fields).await.unwrap();
     let mut fields = json(fields);
     // What every application has, and is not from the resume.
     for field in ["firstName", "lastName", "email", "phone"] {

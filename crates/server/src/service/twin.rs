@@ -18,6 +18,8 @@ use super::*;
 #[derive(Debug)]
 pub enum Mishap {
     Refused(ServiceError),
+    /// It arrived and was refused, which is told once this comes.
+    RefusedLate(ServiceError, oneshot::Receiver<()>),
     /// It never arrived.
     LostBefore,
     /// It was made, and its answer never came back.
@@ -99,6 +101,7 @@ enum After {
     Nothing,
     Lost,
     Slow(oneshot::Receiver<()>),
+    Refused(ServiceError, oneshot::Receiver<()>),
 }
 
 impl Line {
@@ -122,6 +125,7 @@ impl Line {
         self.calls.push(asked);
         match mishap {
             Some(Mishap::Refused(error)) => Err(error),
+            Some(Mishap::RefusedLate(error, until)) => Ok(After::Refused(error, until)),
             Some(Mishap::LostBefore | Mishap::LostAfter) => Ok(After::Lost),
             Some(Mishap::Slow(until)) => Ok(After::Slow(until)),
             None => Ok(After::Nothing),
@@ -130,14 +134,20 @@ impl Line {
 }
 
 impl After {
-    async fn then<T>(self, answer: T) -> Answered<T> {
+    async fn then<T>(self, answer: Answered<T>) -> Answered<T> {
+        // A test that lets go of the other end has waited long enough.
         match self {
-            Self::Nothing => {}
-            Self::Lost => return Err(ServiceError::NoAnswer),
-            // A test that lets go of the other end has waited long enough.
-            Self::Slow(until) => drop(until.await),
+            Self::Nothing => answer,
+            Self::Lost => Err(ServiceError::NoAnswer),
+            Self::Slow(until) => {
+                drop(until.await);
+                answer
+            }
+            Self::Refused(error, until) => {
+                drop(until.await);
+                Err(error)
+            }
         }
-        Ok(answer)
     }
 }
 
@@ -222,7 +232,7 @@ impl Mail {
             };
             (after, page)
         };
-        after.then(page).await
+        after.then(Ok(page)).await
     }
 }
 
@@ -394,7 +404,11 @@ impl TwinService {
         let (after, answer) = {
             let mut state = self.lock();
             let after = state.line.arrive(asked)?;
-            (after, work(&mut state)?)
+            let answer = match &after {
+                After::Refused(error, _) => Err(error.clone()), // nothing is done for it
+                _ => work(&mut state),
+            };
+            (after, answer)
         };
         after.then(answer).await
     }

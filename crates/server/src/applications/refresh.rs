@@ -93,9 +93,10 @@ async fn refresh(server: &Server, due: &Due) -> Result<()> {
     };
     let wait = wait_after(&event, due);
     if !apply_event(server, due.person_id, due.id, event).await? {
-        // Nothing new, so it is read later each time.
+        // Nothing new, so it is read later each time. What someone else brought to its end meanwhile is read no more.
         sqlx::query(
-            "UPDATE applications SET reads = reads + 1, next_read_at = now() + make_interval(secs => $2) WHERE id = $1",
+            "UPDATE applications SET reads = reads + 1, next_read_at = now() + make_interval(secs => $2)
+             WHERE id = $1 AND next_read_at IS NOT NULL",
         )
         .bind(due.id)
         .bind(wait)
@@ -180,6 +181,15 @@ async fn close(server: &Server, person: PersonId, id: Uuid) -> Result<()> {
     Ok(tx.commit().await?)
 }
 
+/// Whether it ended, and for certain without reaching the company.
+pub(super) fn was_not_sent(event: &ApplicationEvent) -> bool {
+    let reason = match &event.failure {
+        Some(failure) => Some(failure.reason.as_str()),
+        None => event.failure_reason.as_deref(),
+    };
+    event.status == ApplicationStatus::Failed && reason != Some(FailureReason::OutcomeUnconfirmed.as_str())
+}
+
 /// Records what the service said, once, and gives the application back with it when it says so. An older word never
 /// replaces a newer one. Returns whether it was news.
 pub(super) async fn apply_event(server: &Server, person: PersonId, id: Uuid, event: ApplicationEvent) -> Result<bool> {
@@ -189,11 +199,7 @@ pub(super) async fn apply_event(server: &Server, person: PersonId, id: Uuid, eve
         true => until_they_answer(&event),
         false => 5.0,
     };
-    let reason = match &event.failure {
-        Some(failure) => Some(failure.reason.as_str()),
-        None => event.failure_reason.as_deref(),
-    };
-    let may_have_arrived = reason == Some(FailureReason::OutcomeUnconfirmed.as_str());
+    let not_sent = was_not_sent(&event);
     let open = match (&event.questions, &event.review) {
         (Some(questions), _) => questions.len(),
         (None, Some(review)) => review.fields.iter().filter(|field| field.needs_answer).count(),
@@ -231,7 +237,7 @@ pub(super) async fn apply_event(server: &Server, person: PersonId, id: Uuid, eve
     .bind(event.review.as_ref().map(|review| &review.review_id))
     .bind(event.review.as_ref().map(|review| &review.expires_at))
     .bind(i32::try_from(open).unwrap_or(i32::MAX))
-    .bind(event.status != Failed || may_have_arrived)
+    .bind(!not_sent)
     .bind(kept.submission.as_ref().map(|submission| &submission.submitted_at))
     .bind(event.listing_id)
     .bind(event.job_url)

@@ -174,6 +174,13 @@ fn slow() -> (oneshot::Sender<()>, Mishap) {
     (answer, Mishap::Slow(until))
 }
 
+/// Waits for what another one of the calls at the same moment does.
+async fn until(happened: impl Fn() -> bool) {
+    while !happened() {
+        tokio::task::yield_now().await;
+    }
+}
+
 /// One application on its way.
 struct OnItsWay {
     id: ApplicationId,

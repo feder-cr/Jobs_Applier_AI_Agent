@@ -370,6 +370,37 @@ async fn one_job_two_devices_at_the_same_moment_one_application() {
     assert_eq!(test.left(&jane).await, 24);
 }
 
+/// An AI names the same job in both ways, or two devices do at the same moment.
+#[tokio::test]
+async fn one_job_named_by_listing_and_by_address_is_sent_once() {
+    let test = Site::new().await;
+    let by_address = || address("https://jobs.example.com/job_austin");
+    for address_first in [false, true] {
+        let jane = test.ready(JANE).await;
+        let mut both = listings(&["job_austin"]);
+        both.insert(usize::from(!address_first), by_address());
+        let result = jane.api.apply(yes_to(both)).await.unwrap();
+        assert_eq!(became(&result), ["ok", "already_applied"]);
+        let [Some(begun), Some(standing)] = &applications(&result)[..] else {
+            panic!("{result:?}")
+        };
+        assert_eq!(begun.application_id, standing.application_id);
+        assert_eq!((sent_by(&jane).len(), test.left(&jane).await), (1, 24));
+
+        let there = test.ready(JANE).await;
+        test.make_address(&there).await;
+        let calls = [listings(&["job_austin"]), vec![by_address()]].map(|jobs| there.api.apply(yes_to(jobs)));
+        let results = test.meet(&there, calls.into()).await;
+        let mut results: Vec<_> = results
+            .iter()
+            .map(|result| became(result.as_ref().unwrap())[0])
+            .collect();
+        results.sort_unstable();
+        assert_eq!(results, ["already_applied", "ok"]);
+        assert_eq!((sent_by(&there).len(), test.left(&there).await), (1, 24));
+    }
+}
+
 #[tokio::test]
 async fn a_job_applied_to_before_is_not_sent_again_by_listing_or_by_address() {
     let test = Site::new().await;
@@ -637,6 +668,37 @@ async fn while_the_first_is_still_on_its_way_nobody_else_can_give_it_back() {
     assert_eq!(test.column(&jane, "state").await, ["accepted"]);
 }
 
+/// The first one hears that our account is empty while the second one's answer is still out: that one was taken.
+#[tokio::test]
+async fn trouble_with_our_account_gives_nothing_back_while_the_same_is_sent_once_more() {
+    let test = Site::new().await;
+    let jane = test.ready(JANE).await;
+    let ((told, refused), (taken, second)) = (oneshot::channel(), slow());
+    let late = Mishap::RefusedLate(refusal(402, "credit_required"), refused);
+    jane.service.next(Call::Apply, [late, second]);
+    let call = yes_to(listings(&["job_austin"]));
+    let first = async {
+        let first = jane.api.apply(call.clone()).await;
+        taken.send(()).unwrap();
+        first
+    };
+    let repeat = async {
+        until(|| sent_by(&jane).len() == 1).await;
+        jane.api.apply(call.clone()).await
+    };
+    let answers = async {
+        until(|| sent_by(&jane).len() == 2).await;
+        told.send(()).unwrap();
+    };
+    let (first, second, ()) = tokio::join!(first, repeat, answers);
+    assert_eq!(
+        (became(&first.unwrap()), became(&second.unwrap())),
+        (vec!["ok"], vec!["ok"])
+    );
+    assert_eq!(test.column(&jane, "state").await, ["accepted"]);
+    assert_eq!(test.left(&jane).await, 24);
+}
+
 /// Two sent the same, and both write down what they heard at the same moment. The first word counts, and nothing is taken
 /// or given back twice.
 #[tokio::test]
@@ -797,6 +859,56 @@ async fn the_resume_that_was_sent_is_the_one_of_that_day_and_no_copy_stays_once_
     let [(body, _)] = &sent[..] else { panic!("one arrived") };
     assert_eq!(body.candidate.resume_base64, encoded(&invented_resume().bytes));
     assert_eq!(test.one::<String>(kept).await, "new.pdf");
+}
+
+/// They put in another resume at the moment an application begins.
+#[tokio::test]
+async fn what_a_resume_says_in_fields_never_goes_with_the_file_of_another_one() {
+    let test = Site::new().await;
+    let jane = test.ready(JANE).await;
+    let look = json!({ "template": "modern", "paper": "letter", "language": "en" });
+    let draft = given(json!({ "document": nurse(), "look": look }));
+    jane.api.resumes().save_draft(draft).await.unwrap();
+    jane.api.resumes().use_draft().await.unwrap();
+    test.make_address(&jane).await;
+    let mut gate = test.server.db.begin().await.unwrap();
+    hold_person(&mut gate, jane.person.id).await.unwrap();
+    let apply = async {
+        test.wait_until(1).await; // whoever waits first comes first
+        let open = async {
+            test.wait_until(2).await;
+            gate.commit().await.unwrap();
+        };
+        tokio::join!(jane.api.apply(yes_to(listings(&["job_austin"]))), open).0
+    };
+    let ((), applied) = tokio::join!(new_resume(&jane), apply);
+    assert_eq!(became(&applied.unwrap()), ["ok"]);
+    let (body, _) = sent_by(&jane).pop().unwrap();
+    let new = jane.api.get_resume().await.unwrap();
+    assert_eq!(new.file_name, "new.pdf");
+    assert_eq!(body.candidate.resume_base64, encoded(&new.bytes));
+    assert_eq!((body.candidate.work_history, body.candidate.skills), (None, None));
+}
+
+/// They erase everything and begin anew while an application from before is still being looked up.
+#[tokio::test]
+async fn nothing_they_erased_goes_out_once_they_have_begun_anew() {
+    let test = Site::new().await;
+    let jane = test.ready(JANE).await;
+    test.make_address(&jane).await;
+    let (answer, held) = slow();
+    jane.service.next(Call::Job, [held]);
+    let anew = async {
+        until(|| !jane.service.made(Call::Job).is_empty()).await;
+        assert!(jane.api.delete_data().await.unwrap().done);
+        jane.get_ready().await;
+        answer.send(()).unwrap();
+    };
+    let call = yes_to(listings(&["job_austin"]));
+    let (applied, ()) = tokio::join!(jane.api.apply(call.clone()), anew);
+    assert_eq!(code(applied), (503, "try_later".into()));
+    assert_eq!((sent_by(&jane).len(), test.left(&jane).await), (0, 25));
+    assert_eq!(became(&jane.api.apply(call).await.unwrap()), ["ok"]);
 }
 
 /// It was accepted between the two looks of another one that wanted to send it too.

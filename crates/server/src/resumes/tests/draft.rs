@@ -14,7 +14,7 @@ use crate::testing::{SignedIn, TestServer, pdf_saying};
 
 async fn fields_of(test: &TestServer, someone: &SignedIn) -> Candidate {
     let mut candidate = Candidate::default();
-    structured_for(&test.server, &someone.person, &mut candidate)
+    structured_for(&test.server, &test.server.db, &someone.person, &mut candidate)
         .await
         .unwrap();
     candidate
@@ -284,6 +284,9 @@ async fn the_draft_becomes_the_resume_that_goes_with_applications_and_says_its_f
     let sent = me.get_resume().await.unwrap().bytes;
     assert_eq!(read_resume(sent).unwrap().document.work, engineer().work);
     assert_eq!(jobs_in(&fields_of(&test, &zofia).await), Some(6));
+    // In one go: neither goes without the other, nor stays when everything is erased in between.
+    let together = "SELECT (SELECT xmin::text FROM built_resumes) = (SELECT xmin::text FROM resume_versions)";
+    assert!(test.one::<bool>(together).await);
     // A later change of the draft is not in the PDF, so it is not in the fields.
     me.resumes().save_draft(input(nurse())).await.unwrap();
     assert_eq!(jobs_in(&fields_of(&test, &zofia).await), Some(6));

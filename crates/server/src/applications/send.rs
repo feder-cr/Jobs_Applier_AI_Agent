@@ -56,9 +56,10 @@ pub(super) async fn send(
         Ok(answer) => return accepted(server, person, id, answer).await.map(|()| None),
         Err(error) => error,
     };
-    // Trouble with our own account ends the first try. A later one waits: the first may have arrived after all.
-    if is_refused(&error) || (error.is_our_trouble() && sent_before == 0) {
-        return refused(server, person, id, code_of(&error)).await;
+    if (is_refused(&error) || error.is_our_trouble())
+        && let Some(refusal) = refused(server, person, id, &error).await?
+    {
+        return Ok(Some(refusal));
     }
     let wait = LONGEST_WAIT.min(5.0 * 2_f64.powi(sent_before));
     sqlx::query(
@@ -121,16 +122,25 @@ pub(super) fn name_of(job: &CatalogJobDetail) -> (String, String) {
     (clean_line(&job.title), clean_line(&job.company_name))
 }
 
-/// A refusal frees the job for another try and gives the application back. The row stays and says what happened.
-async fn refused(server: &Server, person: PersonId, id: Uuid, code: Option<&str>) -> Result<Option<Refusal>> {
+/// A refusal frees the job for another try and gives the application back. The row stays and says what happened. Trouble
+/// with our own account ends it only when nobody else has sent the same: that one may have arrived after all.
+async fn refused(server: &Server, person: PersonId, id: Uuid, error: &ServiceError) -> Result<Option<Refusal>> {
+    let code = code_of(error);
     let mut tx = server.db.begin().await?;
     hold_person(&mut tx, person).await?;
     let settled = sqlx::query(
         "UPDATE applications SET state = 'refused', refusal_code = $2, blocks_job = false,
            resume_version_id = NULL, next_read_at = NULL, updated_at = now()
-         WHERE id = $1 AND state = 'accepting'",
+         WHERE id = $1 AND state = 'accepting' AND ($3 OR reads = 1)",
     );
-    let settled = settled.bind(id).bind(code).execute(&mut tx).await?.rows_affected() > 0;
+    let settled = settled
+        .bind(id)
+        .bind(code)
+        .bind(is_refused(error))
+        .execute(&mut tx)
+        .await?
+        .rows_affected()
+        > 0;
     if settled {
         give_back(&mut tx, id).await?;
     }

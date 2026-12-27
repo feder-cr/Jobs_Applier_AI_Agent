@@ -127,17 +127,7 @@ impl TestServer {
     /// Someone who can apply: with details and a resume.
     pub async fn ready(&self, email: &str) -> SignedIn {
         let someone = self.signed_in(email).await;
-        let patch = json!({ "details": {
-            "firstName": "Jane",
-            "lastName": "Doe",
-            "phone": "+1 312 555 0123",
-            "country": "US",
-            "postalCode": "60616",
-        } });
-        let patch = serde_json::from_value(patch).expect("this changes details");
-        someone.api.update_profile(patch).await.expect("these details fit");
-        let resume = someone.api.put_resume(invented_resume()).await;
-        resume.expect("this is a resume");
+        someone.get_ready().await;
         someone
     }
 
@@ -153,6 +143,23 @@ impl TestServer {
             person,
             api_key,
         }
+    }
+}
+
+impl SignedIn {
+    /// With the invented Jane Doe's details and resume, the first time or again.
+    pub async fn get_ready(&self) {
+        let patch = json!({ "details": {
+            "firstName": "Jane",
+            "lastName": "Doe",
+            "phone": "+1 312 555 0123",
+            "country": "US",
+            "postalCode": "60616",
+        } });
+        let patch = serde_json::from_value(patch).expect("this changes details");
+        self.api.update_profile(patch).await.expect("these details fit");
+        let resume = self.api.put_resume(invented_resume()).await;
+        resume.expect("this is a resume");
     }
 }
 

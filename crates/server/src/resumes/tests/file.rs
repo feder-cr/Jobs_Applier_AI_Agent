@@ -103,6 +103,17 @@ async fn what_the_resume_says_fills_what_was_empty_and_never_what_the_person_typ
     assert_eq!(profile.resume.unwrap().file_name, "jane.pdf");
 }
 
+/// In one go, so that nothing of them comes back when they erase everything in the middle of an upload.
+#[tokio::test]
+async fn what_a_resume_says_of_its_owner_is_kept_together_with_it_or_not_at_all() {
+    let test = TestServer::new().await;
+    let me = test.signed_in("jane.doe@example.com").await.api;
+    me.put_resume(invented_resume()).await.unwrap();
+    assert_eq!(me.profile().await.unwrap().details.first_name, "Jane");
+    let together = "SELECT (SELECT xmin::text FROM profiles) = (SELECT xmin::text FROM resume_versions)";
+    assert!(test.one::<bool>(together).await);
+}
+
 #[tokio::test]
 async fn another_persons_resume_does_not_mix_two_names() {
     let test = TestServer::new().await;

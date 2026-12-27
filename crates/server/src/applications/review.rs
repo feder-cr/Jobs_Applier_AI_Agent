@@ -15,7 +15,7 @@ use uuid::Uuid;
 use super::edits::{NOT_ANSWERED, NOT_TAKEN, carried_over, changes_of, problem, problems_in};
 use super::form::{edit_for_the_service, edit_of, field_of, lines_of};
 use super::read::{application_now, row_of};
-use super::refresh::{apply_event, read_event};
+use super::refresh::{apply_event, read_event, was_not_sent};
 use super::row::{Kept, Row, State};
 use super::to_its_end;
 use crate::ai::answer_drafts_for;
@@ -320,14 +320,17 @@ impl<'a> Deciding<'a> {
         settle(&mut tx, self.claim, "made", None).await?;
         if self.decision == ReviewDecision::Approve {
             let answers = lines_of(&self.draft.fields, &self.draft.edits);
+            // Another form that arrived in the meantime still waits for them.
             sqlx::query(
                 "UPDATE applications SET answers = $2, updated_at = now(), reads = 0,
-                   status = CASE WHEN status = 'NEEDS_REVIEW' THEN 'SUBMITTING' ELSE status END,
-                   next_read_at = CASE WHEN status = 'NEEDS_REVIEW' THEN now() + interval '5 seconds' ELSE next_read_at END
+                   status = CASE WHEN status = 'NEEDS_REVIEW' AND review_id = $3 THEN 'SUBMITTING' ELSE status END,
+                   next_read_at = CASE WHEN status = 'NEEDS_REVIEW' AND review_id = $3 THEN now() + interval '5 seconds'
+                     ELSE next_read_at END
                  WHERE id = $1",
             )
             .bind(id)
             .bind(secret.seal_json(Purpose::Answers, person, &answers))
+            .bind(&self.review_id)
             .execute(&mut tx)
             .await?;
         } else {
@@ -370,6 +373,12 @@ impl<'a> Deciding<'a> {
                 apply_event(self.server, person, id, event).await?;
                 self.settle("unknown", Some("another_form")).await?;
                 return Err(form_changed().into());
+            }
+            if self.decision == ReviewDecision::Reject && !was_not_sent(&event) {
+                // A yes from before arrived after all, and this no came too late.
+                self.settle("refused", Some("not_awaiting_review")).await?;
+                apply_event(self.server, person, id, event).await?;
+                return Err(not_waiting().into());
             }
             self.made().await?;
             apply_event(self.server, person, id, event).await?;

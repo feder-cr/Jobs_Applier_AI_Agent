@@ -252,6 +252,28 @@ async fn while_nothing_happens_it_is_read_less_and_less_often() {
     assert!(waits.is_sorted(), "{waits:?}");
 }
 
+/// The schedule asks, and before its answer is there the person looks and is told the end.
+#[tokio::test]
+async fn what_came_to_its_end_while_someone_else_read_it_is_never_read_again() {
+    let test = Site::new().await;
+    let jane = test.ready(JANE).await;
+    let one = test.applied(&jane, "job_austin").await;
+    jane.service.submit(&one.sent_id, SubmissionProof::ConfirmationPage);
+    test.later.idle().await;
+    test.make_due(&one).await;
+    let read = || jane.service.made(Call::Application).len();
+    let ((answer, held), before) = (slow(), read());
+    jane.service.next(Call::Application, [held]);
+    let person = async {
+        until(|| read() > before).await;
+        assert_eq!(code(jane.api.review(&one.id).await), (409, "not_waiting".into()));
+        answer.send(()).unwrap();
+    };
+    assert_eq!(tokio::join!(test.refresh(), person).0, 1);
+    test.is_like(&jane, &one, json!({ "status": "sent" })).await;
+    assert_eq!(test.wait_of(&one).await, None);
+}
+
 #[tokio::test]
 async fn a_read_that_fails_is_tried_again_in_a_minute_and_does_not_hold_up_the_others() {
     let test = Site::new().await;
@@ -612,6 +634,50 @@ async fn answers_whose_fate_is_unknown_are_looked_up_and_never_sent_twice() {
         json!({ "status": "sending" }),
     );
     assert_eq!(jane.service.made(Call::Answer).len(), 1);
+}
+
+/// The employer asks something else while an answer is under way, whether it arrives or not.
+#[tokio::test]
+async fn new_questions_that_come_in_the_middle_of_an_answer_are_there_to_be_answered() {
+    let test = Site::new().await;
+    let jane = test.ready(JANE).await;
+    let asks = |one: &OnItsWay, id: &str| {
+        let questions = vec![question(id, "Another question", None)];
+        jane.service.ask_questions(&one.sent_id, questions);
+    };
+    let two_weeks = || given(json!({ "answers": [{ "questionId": "notice", "value": "Two weeks" }] }));
+    let new = json!({ "status": "needs_answers", "questions": [{ "questionId": "start" }] });
+    let waits = json!({ "status": "needs_answers", "questionCount": 1 });
+
+    let one = test.applied_with(&jane, "job_austin", Some(false)).await;
+    asks(&one, "notice");
+    let read = || jane.service.made(Call::Application).len();
+    let ((shown, held), before) = (slow(), read());
+    jane.service.next(Call::Application, [held]);
+    jane.service.next(Call::Answer, [Mishap::LostBefore]);
+    let employer = async {
+        until(|| read() > before).await;
+        asks(&one, "start");
+        shown.send(()).unwrap();
+    };
+    let (lost, ()) = tokio::join!(jane.api.answer(&one.id, two_weeks()), employer);
+    is_like(&lost.unwrap(), waits.clone());
+    test.is_like(&jane, &one, new.clone()).await;
+
+    let two = test.applied_with(&jane, "job_berlin", Some(false)).await;
+    asks(&two, "notice");
+    let (arrived, held) = slow();
+    jane.service.next(Call::Answer, [held]);
+    let employer = async {
+        until(|| !jane.service.made(Call::Answer).is_empty()).await;
+        asks(&two, "start");
+        test.make_due(&two).await;
+        test.refresh().await;
+        arrived.send(()).unwrap();
+    };
+    let (late, ()) = tokio::join!(jane.api.answer(&two.id, two_weeks()), employer);
+    is_like(&late.unwrap(), waits);
+    test.is_like(&jane, &two, new).await;
 }
 
 #[tokio::test]

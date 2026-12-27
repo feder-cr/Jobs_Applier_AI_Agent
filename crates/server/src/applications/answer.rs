@@ -65,16 +65,20 @@ async fn give(server: &Server, person: &Person, id: &ApplicationId, input: Answe
                                  minute.";
                     ApiError::new(503, "unknown_outcome", words)
                 })?;
+                // Whatever it says now, new questions too, is what the person has to see.
                 apply_event(server, person.id, id, news).await?;
+                return Ok(());
             }
         }
     }
+    // Only while these are still the questions that were answered: a look in the meantime may have brought new ones.
     sqlx::query(
         "UPDATE applications SET status = 'SUBMITTING', reads = 0, next_read_at = now() + interval '5 seconds',
            updated_at = now()
-         WHERE id = $1 AND status = 'NEEDS_ANSWERS'",
+         WHERE id = $1 AND status = 'NEEDS_ANSWERS' AND last_event_id = $2",
     )
     .bind(id)
+    .bind(event.event_id)
     .execute(&server.db)
     .await?;
     Ok(())
