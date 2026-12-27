@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Json};
 use base64::prelude::{BASE64_STANDARD, Engine};
-use contract::{ApiKey, File, PersonApi, PublicApi, Reply, Visitor};
+use contract::{ApiKey, File, PublicApi, Reply, Visitor};
 use futures_util::future::join_all;
 use http::{HeaderMap, HeaderName, Method};
 use resume::samples::engineer;
@@ -677,12 +677,16 @@ async fn the_same_in_both_at_the_same_moment_counts_once() {
         .unwrap();
     let purchase = both.shop.lock().unwrap().orders[0]["metadata"].clone();
     let paid = event("payment.succeeded", "pay_1", &purchase);
-    both.meet(&key, "hear", same(paid)).await.map(Result::unwrap);
+    for heard in both.meet(&key, "hear", same(paid)).await {
+        heard.unwrap();
+    }
     assert_eq!(both.see_the_same(&key).await.0, 100);
     let half = json!({ "refund_id": "ref_1", "status": "succeeded", "amount": 300 });
     both.shop.lock().unwrap().refunds.push(half);
     let refunded = event("refund.succeeded", "pay_1", &Value::Null);
-    both.meet(&key, "hear", same(refunded)).await.map(Result::unwrap);
+    for heard in both.meet(&key, "hear", same(refunded)).await {
+        heard.unwrap();
+    }
     assert_eq!(both.see_the_same(&key).await.0, 50);
 
     // A yes and a no to the same form: one of them is made, and only a no gives something back.
