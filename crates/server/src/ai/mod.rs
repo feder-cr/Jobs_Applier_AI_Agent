@@ -1,66 +1,37 @@
-//! What the person's own AI worked out, the tasks it has, and the computers it runs on.
-#![expect(unused_variables, reason = "what is `todo!()` is still to be written")]
+//! What the person's own AI worked out, the tasks it has, and the computers it runs on. Only the plans people pay for
+//! themselves do the thinking, on their computers: there is no key to an AI here, and no sign-in to one.
 
+mod answer;
+mod computers;
+mod drafts;
 mod link;
+mod score;
+mod tailor;
+mod tasks;
+#[cfg(test)]
+mod tests;
 
-use std::collections::HashMap;
-
-use contract::{
-    AiStatus, AiTask, AiTaskInput, AnswerDraft, ApplicationId, ComputerId, FieldId, JobScore, ListingId,
-    ProposedAnswer, Saved, Score, TaskId,
-};
+use contract::{ApiError, File};
+use store::limits::{Limit, count_against};
+use store::text::clean;
 use store::{PersonId, Tx};
 
 use crate::people::Person;
-use crate::{Result, Server};
+use crate::{Error, Result, Server, resumes};
 
+pub(crate) use computers::{forget_computer, status};
+pub(crate) use drafts::save_answer_drafts;
+pub(crate) use score::save_scores;
+pub(crate) use tasks::{start, task};
+
+pub use computers::offered_plans;
+pub use drafts::answer_drafts_for;
 pub use link::{
-    AskedToLink, HandedOut, LinkStarted, Linked, TaskResult, approve_link, find_link, greet, next_task, offered_plans,
-    poll_link, start_link, sweep_links, take_result,
+    AskedToLink, approve_link, computer_with, find_link, greet, next_task, place_of, poll_link, require_offered,
+    start_link, sweep_links, take_result,
 };
-
-pub(crate) async fn status(server: &Server, person: &Person) -> Result<AiStatus> {
-    todo!()
-}
-
-pub(crate) async fn forget_computer(server: &Server, person: &Person, computer: &ComputerId) -> Result<AiStatus> {
-    todo!()
-}
-
-pub(crate) async fn start(server: &Server, person: &Person, input: AiTaskInput) -> Result<AiTask> {
-    todo!()
-}
-
-pub(crate) async fn task(server: &Server, person: &Person, task: &TaskId) -> Result<AiTask> {
-    todo!()
-}
-
-pub(crate) async fn save_scores(server: &Server, person: &Person, scores: Vec<JobScore>) -> Result<Saved> {
-    todo!()
-}
-
-pub(crate) async fn save_answer_drafts(
-    server: &Server,
-    person: &Person,
-    application: &ApplicationId,
-    drafts: Vec<ProposedAnswer>,
-) -> Result<Saved> {
-    todo!()
-}
-
-/// The saved scores of these jobs.
-pub async fn scores_for(server: &Server, person: &Person, listings: &[ListingId]) -> Result<HashMap<ListingId, Score>> {
-    todo!()
-}
-
-/// The answers proposed for the form of this application.
-pub async fn answer_drafts_for(
-    server: &Server,
-    person: &Person,
-    application: &ApplicationId,
-) -> Result<HashMap<FieldId, AnswerDraft>> {
-    todo!()
-}
+pub use score::scores_for;
+pub use tasks::sweep_tasks;
 
 /// The words of the resume that goes with applications, with the name of its file. Empty when it is a picture of a page.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,7 +41,16 @@ pub struct ResumeText {
 }
 
 pub async fn resume_text(server: &Server, person: &Person) -> Result<ResumeText> {
-    todo!()
+    /// More than a resume of ten pages has.
+    const LONGEST: usize = 60_000;
+    let File { bytes, file_name } = resumes::get_resume(server, person).await?;
+    count_against(&server.db, Limit::Resume, person.id).await?;
+    let read = resumes::read_pdf(bytes).await;
+    let text = read.map(|read| clean(&read.text)).unwrap_or_default();
+    Ok(ResumeText {
+        file_name,
+        text: first(&text, LONGEST).to_owned(),
+    })
 }
 
 /// Deletes scores, drafts, tasks and any AI key left from before, in the transaction that deletes all of the person's
@@ -87,7 +67,22 @@ pub async fn erase_ai(tx: &mut Tx, person: PersonId) -> Result<(), sqlx::Error> 
     Ok(())
 }
 
-/// For the schedule: tasks nobody works on any more.
-pub async fn sweep_tasks(server: &Server) -> Result<()> {
-    todo!()
+fn no_answer() -> Error {
+    ApiError::new(422, "no_answer", "Your AI gave no usable answer. Try again.").into()
+}
+
+/// As JavaScript counts it, which is how the site has always held these limits.
+fn length(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
+/// The beginning of a text, `most` long as JavaScript counts it, and never half a letter.
+fn first(text: &str, most: usize) -> &str {
+    let mut left = most;
+    let end = text.char_indices().find(|(_, one)| {
+        let fits = one.len_utf16() <= left;
+        left = left.saturating_sub(one.len_utf16());
+        !fits
+    });
+    end.map_or(text, |(at, _)| &text[..at])
 }
