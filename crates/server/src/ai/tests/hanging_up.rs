@@ -33,33 +33,37 @@ impl TestServer {
     }
 }
 
-/// Lets go of the call after each of the moments at which it waits for something, until it gets to its end.
+/// Lets go of the call at each of the moments at which it waits for something, until it gets to its end: as soon as it
+/// waits, when what it asked for is still under way, and when that has arrived.
 #[tokio::test]
 async fn wherever_a_computer_hangs_up_its_task_is_given_back_as_if_nobody_had_taken_it() {
     let test = TestServer::new().await;
     let jane = test.with_a_resume("jane.hanging@example.com").await;
     let computer = test.computer_of(&jane, AiPlan::Chatgpt).await;
     jane.api.start(score_jobs(&["job_austin"])).await.unwrap();
-    // As long as a busy disk makes it: whoever hangs up then is gone before the task is taken.
-    test.run("CREATE FUNCTION busy_disk() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(0.05); RETURN NULL; END $$")
-        .await;
+    // As slow as a busy disk: who hangs up now is gone before it is written that the task is taken.
     test.run(
-        "CREATE CONSTRAINT TRIGGER busy_disk AFTER UPDATE ON ai_tasks DEFERRABLE INITIALLY DEFERRED
-         FOR EACH ROW EXECUTE FUNCTION busy_disk()",
+        "CREATE FUNCTION busy_disk() RETURNS trigger LANGUAGE plpgsql AS
+           $$ BEGIN PERFORM pg_sleep(0.03); RETURN NULL; END $$;
+         CREATE CONSTRAINT TRIGGER busy_disk AFTER UPDATE ON ai_tasks DEFERRABLE INITIALLY DEFERRED
+           FOR EACH ROW EXECUTE FUNCTION busy_disk()",
     )
     .await;
     let (mut moments, mut was_taken) = (0, 0);
     let task = loop {
         moments += 1;
-        let mut left = moments;
+        let (mut left, at_once) = (moments / 2, moments % 2 == 1);
         let mut call = Box::pin(next_task_within(&test.server, &computer, Duration::ZERO));
-        // One that is polled only when it is woken, so many times.
         let ended = std::future::poll_fn(|context| {
-            if left == 0 {
+            if left == 0 && !at_once {
+                return Poll::Ready(None);
+            }
+            let ended = call.as_mut().poll(context).map(Some);
+            if ended.is_pending() && left == 0 {
                 return Poll::Ready(None);
             }
             left -= 1;
-            call.as_mut().poll(context).map(Some)
+            ended
         });
         if let Some(ended) = ended.await {
             break ended.unwrap().expect("nobody else has it");
