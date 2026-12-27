@@ -342,7 +342,7 @@ select.field, .pick-one, .tags select { appearance: none; padding-right: 34px; b
 /* A question over the page. It is a <dialog>. */
 .dialog { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 0; border-radius: var(--r-lg); background: var(--page); color: var(--ink); box-shadow: var(--shadow); }
 .dialog::backdrop { background: var(--scrim); }
-.dialog-in { display: grid; gap: var(--s5); padding: var(--s6); }
+.dialog-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s5); padding: var(--s6); overflow-wrap: anywhere; }
 .dialog h2 { font-size: var(--t-h1); line-height: 1.75rem; }
 .dialog p { font-size: var(--t-lg); line-height: 1.5rem; }
 .dialog h3 + *, .dialog p + .takes { margin-top: var(--s1); }
@@ -370,6 +370,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .list-body, .pane, .one, .editor, .sheet-side { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .list-note { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 0 var(--s3) var(--s3) var(--gutter); font-size: var(--t-sm); color: var(--soft); }
 .list-note b { color: var(--ink); font-weight: 400; }
+.list-note > span { min-width: 0; overflow-wrap: anywhere; }
 .list-more { display: grid; justify-items: center; gap: var(--s2); padding: var(--s5) var(--s3); }
 .picked-bar { display: none; align-items: center; justify-content: space-between; gap: var(--s3); padding: 10px var(--s3) 10px var(--gutter); border-top: 1px solid var(--line); }
 .list[data-picking] .picked-bar { display: flex; }
@@ -404,7 +405,8 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 /* What is open: a job, a form, a mail */
 .pane { container-type: inline-size; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .pane-in, .act-in { width: 100%; max-width: calc(var(--read-w) + 2 * var(--s14)); margin-inline: auto; padding-inline: var(--s14); }
-.pane-in { padding-block: var(--s8) var(--s16); }
+/* What companies write can hold a word that is wider than the page: an address, a file, a title without a blank. */
+.pane-in { padding-block: var(--s8) var(--s16); overflow-wrap: anywhere; }
 .pane-back { display: none; }
 /* Brought into view, it brings the top of what is open with it. */
 .pane-head { scroll-margin-top: 100vh; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 var(--s4); }

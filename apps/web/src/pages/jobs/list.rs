@@ -5,8 +5,9 @@ use super::more::{More, MoreJobs};
 use super::nothing::ToFilters;
 use super::open::{mark, place_facts};
 use super::words::{fit, state_words};
+use crate::pages::applications::is_going;
 use crate::when::Now;
-use contract::{Job, ListingId, Sort};
+use contract::{Job, JobApplication, ListingId, Sort};
 use dioxus::prelude::*;
 use rules::words::{age, pay_words};
 use ui::{Button, Fit, Group, Look, Menu, Pick, PickBar, Row, RowBones, Size, State, use_device};
@@ -72,7 +73,8 @@ pub fn List(
     let count = groups.iter().flatten().map(|(_, jobs)| jobs.len()).sum::<usize>();
     let row = |job: &Job| {
         let application = job.application.as_ref();
-        let state = application.map(|application| state_words(application.status));
+        let state = application
+            .map(|JobApplication { application_id, status }| state_words(*status, is_going(application_id, *status)));
         let picked = job.clone();
         rsx! {
             Row {

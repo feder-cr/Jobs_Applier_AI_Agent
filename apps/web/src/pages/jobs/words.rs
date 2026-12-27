@@ -41,9 +41,11 @@ pub fn fit(job: &Job) -> Option<Fit> {
     job.score.as_ref().map(|score| Fit::of(score.value))
 }
 
-/// What stands beside a job someone applied to. How many questions are left is known only in the application.
-pub const fn state_words(status: ApplicationStatus) -> (&'static str, Tone) {
+/// What stands beside a job someone applied to. How many questions are left is known only in the application. `is_going`
+/// when its form was read and sent from this tab.
+pub const fn state_words(status: ApplicationStatus, is_going: bool) -> (&'static str, Tone) {
     match status {
+        _ if is_going => ("Sending", Tone::Working),
         ApplicationStatus::NeedsAnswers => ("Questions left", Tone::Waiting),
         status => status_alone(status),
     }
