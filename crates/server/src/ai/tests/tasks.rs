@@ -1,6 +1,7 @@
 use contract::{AiApi, AiPlan, AiTaskState, LinkTask, PersonApi, PlanState, TaskData};
 use futures_util::future::join_all;
 use serde_json::{Value, json};
+use store::limits::{Limit, count_against};
 
 use super::{BUILT, has_failed, hello, jobs_of, score_jobs, scored};
 use crate::Error;
@@ -66,15 +67,18 @@ async fn the_computer_gets_the_persons_data_apart_from_any_instructions_and_only
 async fn an_answer_lands_on_the_job_once_and_only_from_the_computer_that_was_asked() {
     let test = TestServer::new().await;
     let jane = test.with_a_resume("jane.computer@example.com").await;
+    let her_other = test.computer_of(&jane, AiPlan::Claude).await;
     let computer = test.computer_of(&jane, AiPlan::Chatgpt).await;
     let john = test.with_a_resume("john.computer@example.com").await;
     let johns = test.computer_of(&john, AiPlan::Chatgpt).await;
     jane.api.start(score_jobs(&["job_austin"])).await.unwrap();
     assert_eq!(test.next(&johns).await, None, "it is not his");
     let task = test.next(&computer).await.unwrap();
-    let four = contract::read(four()).unwrap();
-    let stolen = take_result(&test.server, &johns, &task.task_id, four).await;
-    assert!(matches!(stolen, Err(Error::Refused(no)) if (no.status, no.code.as_str()) == (404, "task_not_found")));
+    for wrong in [&johns, &her_other] {
+        let four = contract::read(four()).unwrap();
+        let stolen = take_result(&test.server, wrong, &task.task_id, four).await;
+        assert!(matches!(stolen, Err(Error::Refused(no)) if (no.status, no.code.as_str()) == (404, "task_not_found")));
+    }
 
     assert_eq!(
         test.ends(&computer, &task.task_id, self::four()).await.state,
@@ -87,9 +91,13 @@ async fn an_answer_lands_on_the_job_once_and_only_from_the_computer_that_was_ask
     );
     // Once it is done, whatever else comes for it changes nothing.
     let other = json!({ "output": scored(&[("job_austin", 1, "Not at all.")]) });
-    for late in [other, json!({ "problem": "failed" })] {
+    for late in [other, json!({ "problem": "failed" }), json!({ "problem": "limit" })] {
         assert_eq!(test.ends(&computer, &task.task_id, late).await.state, AiTaskState::Done);
     }
+    assert!(
+        jane.api.status().await.unwrap().active.is_some(),
+        "its plan is not at a limit"
+    );
     assert_eq!(test.score_of(&jane, "job_austin").await.unwrap().0, 4);
 
     for wrong in [
@@ -137,12 +145,19 @@ async fn what_comes_back_after_the_person_deleted_their_data_is_not_kept() {
     let computer = test.computer_of(&jane, AiPlan::Chatgpt).await;
     jane.api.start(score_jobs(&["job_austin"])).await.unwrap();
     let task = test.next(&computer).await.unwrap();
+    test.run(
+        "INSERT INTO job_scores SELECT id, 'job_berlin', '' FROM people;
+         INSERT INTO link_codes (secret, code, device, person_id) SELECT '', 'CCCCCCC', 'laptop', id FROM people;
+         INSERT INTO ai_keys (person_id, provider, key, last_four) SELECT id, 'openai', '', '' FROM people",
+    )
+    .await;
+    let kept = "SELECT concat_ws(' ', (SELECT count(*) FROM job_scores), (SELECT count(*) FROM ai_tasks),
+       (SELECT count(*) FROM link_codes), (SELECT count(*) FROM ai_keys))";
+    assert_eq!(test.one::<String>(kept).await, "1 1 1 1");
     jane.api.delete_data().await.unwrap();
     let late = take_result(&test.server, &computer, &task.task_id, contract::read(four()).unwrap()).await;
     assert!(matches!(late, Err(Error::Refused(no)) if no.status == 404));
-    for table in ["SELECT count(*) FROM job_scores", "SELECT count(*) FROM ai_tasks"] {
-        assert_eq!(test.one::<i64>(table).await, 0, "{table}");
-    }
+    assert_eq!(test.one::<String>(kept).await, "0 0 0 0");
 }
 
 #[tokio::test]
@@ -178,7 +193,7 @@ async fn two_at_once_for_one_person_and_the_same_work_is_not_done_twice() {
     let jane = test.with_a_resume("jane.many@example.com").await;
     let computer = test.computer_of(&jane, AiPlan::Chatgpt).await;
     let jobs = ["job_austin", "job_berlin", "job_remote", "job_data"];
-    let asked = jobs.iter().chain(["job_austin"].iter());
+    let asked = ["job_austin"; 5].iter().chain(&jobs);
     let started = join_all(asked.map(|job| jane.api.start(score_jobs(&[job, job])))).await;
     let mut ids: Vec<_> = started.into_iter().map(|task| task.unwrap().task_id).collect();
     ids.sort();
@@ -233,6 +248,10 @@ async fn pressed_again_after_turning_to_the_other_plan_the_waiting_task_goes_to_
         .await
         .unwrap();
     assert_eq!(test.next(&computer).await, None, "it was asked of Claude");
+    jane.api.start(score_jobs(&["job_berlin"])).await.unwrap();
+    let newer = test.next(&computer).await.unwrap();
+    assert_eq!(jobs_of(&newer), ["job_berlin"], "the older one still waits for Claude");
+    test.run("DELETE FROM ai_tasks WHERE state = 'working'").await;
     let again = jane.api.start(score_jobs(&["job_austin"])).await.unwrap();
     assert_eq!(
         (again.task_id, again.state),
@@ -272,8 +291,19 @@ async fn what_may_work_in_a_while_is_tried_again_and_what_will_not_is_over() {
         assert_eq!(test.next(&computer).await, None, "not at once");
         test.run("UPDATE ai_tasks SET due_at = now()").await;
     }
+    // Nor is it lost when so much was read in this minute that there is no more to be read.
+    while count_against(&test.server.db, Limit::Resume, jane.person.id)
+        .await
+        .is_ok()
+    {}
+    let started = jane.api.start(score_jobs(&["job_berlin"])).await.unwrap();
+    assert_eq!(test.next(&computer).await, None);
+    let stands = jane.api.task(&started.task_id).await.unwrap();
+    assert_eq!((stands.state, stands.message), (AiTaskState::Waiting, None));
+
+    test.run("DELETE FROM rate_limits; DELETE FROM ai_tasks; DELETE FROM catalog")
+        .await;
     jane.service.close("job_austin");
-    test.run("DELETE FROM catalog").await;
     let closed = jane.api.start(score_jobs(&["job_austin"])).await.unwrap();
     assert_eq!(test.next(&computer).await, None);
     let closed = jane.api.task(&closed.task_id).await.unwrap();

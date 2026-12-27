@@ -1,7 +1,7 @@
 //! Answers an AI proposes for the employer's form. They stand beside the question with what they are based on, and are
 //! sent only when the person makes one of them their own answer.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use contract::{
     AnswerDraft, ApiError, ApplicationId, Extra, FieldId, Place, Problem, ProposedAnswer, ReviewField, Saved, Words,
@@ -102,18 +102,15 @@ pub async fn keep_drafts(
     drafts: Vec<ProposedAnswer>,
 ) -> Result<Saved> {
     let secret = &server.settings.secret;
-    let latest: HashMap<_, _> = drafts.into_iter().map(|one| (one.field_id.clone(), one)).collect();
+    // As with the scores: the last one counts, and in one order.
+    let drafts = drafts.into_iter().map(|one| (one.field_id, (one.value, one.basis)));
+    let latest: BTreeMap<_, _> = drafts.map(|(field, draft)| (field.into_string(), draft)).collect();
     let (fields, sealed): (Vec<_>, Vec<_>) = latest
         .into_iter()
-        .map(|(field, ProposedAnswer { value, basis, .. })| {
-            let draft = AnswerDraft {
-                value: value.into(),
-                basis,
-            };
-            (
-                field.into_string(),
-                secret.seal_json(Purpose::AnswerDraft, person.id, &draft),
-            )
+        .map(|(field, (value, basis))| {
+            let value = value.into();
+            let draft = AnswerDraft { value, basis };
+            (field, secret.seal_json(Purpose::AnswerDraft, person.id, &draft))
         })
         .unzip();
     sqlx::query(

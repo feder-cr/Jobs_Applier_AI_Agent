@@ -163,6 +163,7 @@ fn which_questions_an_ai_may_be_asked() {
         "Nationalité",
         "Votre âge",
         "GÉNERO",
+        "Combien êtes-vous payé ?",
         "Date of birth",
         "Do you have a disability?",
         "Have you ever been convicted of a felony?",
@@ -343,6 +344,19 @@ async fn answers_are_proposed_only_from_what_the_person_said_and_never_about_who
         ));
     }
     assert_eq!(test.drafts(&jane, &application).await, HashMap::new());
+
+    // What they said about one country answers for no other.
+    let said = json!([in_the_us()[0], { "country": "CA", "authorized": false, "needsSponsorship": true }]);
+    let patch: ProfilePatch = contract::read(json!({ "details": { "workAuthorizations": said } })).unwrap();
+    jane.api.update_profile(patch).await.unwrap();
+    let both = [
+        answer("canada", "0", allowed, "details"),
+        answer("us", "1", allowed, "details"),
+    ];
+    let (asked, _) = runs(json!({ "answers": both })).await;
+    assert_eq!(asked, ["weekends", "tool", "us", "canada"]);
+    let drafts = test.drafts(&jane, &application).await;
+    assert!(drafts.len() == 1 && drafts.contains_key("us"), "{drafts:?}");
 }
 
 #[tokio::test]

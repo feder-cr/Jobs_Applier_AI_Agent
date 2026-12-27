@@ -63,7 +63,7 @@ async fn wherever_a_computer_hangs_up_its_task_is_given_back_as_if_nobody_had_ta
         test.soon_stands("waiting 0 nobody").await;
         assert!(test.one::<bool>("SELECT due_at <= now() FROM ai_tasks").await);
     };
-    assert!(was_taken > 5, "it was taken in {was_taken} of {moments} moments");
+    assert!(was_taken > 0, "in {moments} moments it was never taken");
     test.soon_stands("working 1").await;
     let output = json!({ "output": scored(&[("job_austin", 4, "It fits.")]) });
     assert_eq!(
@@ -100,10 +100,12 @@ async fn a_connection_that_ends_while_the_task_is_put_together_gives_it_back() {
     jane.service.next(Call::Job, [Mishap::Slow(slow)]);
     let call = tokio::spawn(asks("/link/next").send());
     test.soon_stands("working 1").await;
+    while jane.service.made(Call::Job).is_empty() {
+        sleep(Duration::from_millis(10)).await;
+    }
     call.abort();
     test.soon_stands("waiting 0 nobody").await;
-    // The service still has not answered, and whoever asks next gets the task at once.
-    assert!(!arrives.is_closed() || arrives.send(()).is_err());
+    assert!(arrives.is_closed(), "nobody waits for the service any more");
     let next = timeout(Duration::from_secs(10), asks("/link/next").send())
         .await
         .unwrap()

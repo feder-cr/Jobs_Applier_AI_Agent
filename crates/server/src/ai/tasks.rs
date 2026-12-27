@@ -304,16 +304,6 @@ async fn in_hand(server: &Server, person: &Person, id: &TaskId) -> Result<Task> 
 
 /// Checks an answer, whoever gave it, and keeps what it is worth.
 async fn finish(server: &Server, person: &Person, task: &Task, output: Map<String, Value>) -> Result<()> {
-    // An AI takes its time. Meanwhile the person can have deleted their data, or another try has taken this over.
-    let still: bool =
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM ai_tasks WHERE id = $1 AND tries = $2 AND state = 'working')")
-            .bind(task.id)
-            .bind(task.tries)
-            .fetch_one(&server.db)
-            .await?;
-    if !still {
-        return Ok(());
-    }
     let output = Value::Object(output);
     match &*task.input {
         AiTaskInput::ScoreJobs { listing_ids } => {

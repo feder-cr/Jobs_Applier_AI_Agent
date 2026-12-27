@@ -1,6 +1,6 @@
 //! How well jobs fit the person's resume, as their AI judges it.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use contract::{ApiError, JobAsData, JobDetail, JobScore, JobToScore, JobsToScore, ListingId, Saved, Score};
 use futures_util::{StreamExt, stream};
@@ -101,15 +101,17 @@ pub fn shortened(text: &str, most: usize) -> String {
 }
 
 pub async fn save_scores(server: &Server, person: &Person, scores: Vec<JobScore>) -> Result<Saved> {
-    // The last word on a job counts: Postgres refuses to write one row twice in a statement.
-    let latest: HashMap<_, _> = scores.into_iter().map(|one| (one.listing_id, one.score)).collect();
+    // The last word on a job counts: Postgres refuses to write one row twice in a statement. The rows are in one order,
+    // or two calls at once could each wait for the other.
+    let scores = scores.into_iter().map(|one| (one.listing_id.into_string(), one.score));
+    let latest: BTreeMap<_, _> = scores.collect();
     let (listings, sealed): (Vec<_>, Vec<_>) = latest
         .into_iter()
         .map(|(listing, Score { value, reason })| {
             let reason = clean_line(&reason);
             let secret = &server.settings.secret;
             let sealed = secret.seal_json(Purpose::Score, person.id, &Score { value, reason });
-            (listing.into_string(), sealed)
+            (listing, sealed)
         })
         .unzip();
     sqlx::query(

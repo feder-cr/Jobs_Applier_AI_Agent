@@ -29,12 +29,15 @@ fn code_of<T: std::fmt::Debug>(answer: Result<T>) -> (u16, String) {
     (refusal.status, refusal.code)
 }
 
+fn visitor() -> Visitor {
+    Visitor {
+        ip: "203.0.113.7".into(),
+    }
+}
+
 impl TestServer {
     async fn begins(&self) -> LinkStarted {
-        let visitor = Visitor {
-            ip: "203.0.113.7".into(),
-        };
-        let started = start_link(&self.server, " Jane's\nlaptop ", Some("São Paulo, BR"), &visitor).await;
+        let started = start_link(&self.server, " Jane's\nlaptop ", Some("São Paulo, BR"), &visitor()).await;
         started.unwrap()
     }
 
@@ -148,6 +151,13 @@ async fn codes_are_for_ten_minutes_and_guessing_them_ends_after_a_few() {
     // Not even the right one now.
     let late = approve_link(&test.server, &jane.person, &fresh.code).await;
     assert_eq!(code_of(late), (429, "rate_limited".into()));
+
+    // Nor are links begun without end from one place.
+    for _ in 2..20 {
+        test.begins().await;
+    }
+    let one_more = start_link(&test.server, "A laptop", None, &visitor()).await;
+    assert_eq!(code_of(one_more), (429, "rate_limited".into()));
 }
 
 #[test]
