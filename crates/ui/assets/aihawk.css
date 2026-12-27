@@ -594,6 +594,8 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .editor-in { padding: 0 var(--s8) var(--s16); }
 .editor-in > p.soft { line-height: 1.3125rem; }
 .editor-in > p.soft + p.soft { margin-top: var(--s2); }
+.editor-in > p + .drop { margin-top: var(--s3); }
+.editor-wrong { margin-bottom: var(--s2); }
 .editor-in > h2 { margin: var(--s8) 0 var(--s4); }
 .editor-in > h2 + p { margin-top: calc(var(--s3) * -1); }
 .ask-line { display: flex; align-items: center; gap: 10px; margin-top: var(--s4); min-height: 32px; }
@@ -639,7 +641,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 /* As the server draws it, a picture for each page, which has the shape of its own paper. */
 .paper:has(> img) { aspect-ratio: auto; }
 .paper > img { display: block; width: 100%; height: auto; }
-.paper + .paper { margin-top: var(--s4); }
+.paper + .paper, .paper-on > .btns + .paper, .paper-on > :has(> .wrong) + .paper { margin-top: var(--s4); }
 /* What was drawn last, while something keeps it from being drawn again. */
 .paper-old { opacity: 0.4; }
 
