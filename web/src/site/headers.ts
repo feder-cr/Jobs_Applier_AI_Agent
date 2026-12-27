@@ -15,7 +15,10 @@ export const SECURITY_HEADERS = [
  * after the rest of the page. */
 const DISPLAY_NONE = "'sha256-aqNNdDLnnrDOnTNdkJpYlAxKVJtLt9CtFLklmInuUAE='";
 
-/** Nothing from anyone else's server: no script, no font, no picture, no frame. */
+/** Draws the logo of a company by its web address, and asks to be embedded: https://docs.context.dev/brand/logo-link */
+export const LOGOS = "https://logos.context.dev";
+
+/** Nothing from anyone else's server but the logos of companies: no script, no font, no frame. */
 export function contentPolicy(nonce: string, { path, dev }: { path: string; dev: boolean }): string {
   // The consent page answers with a redirect to the app that asked, which `form-action` would stop. The address it
   // goes to is checked there, against the ones that app registered.
@@ -25,7 +28,7 @@ export function contentPolicy(nonce: string, { path, dev }: { path: string; dev:
   const styles = dev ? "'unsafe-inline'" : `'nonce-${nonce}'; style-src-attr 'unsafe-hashes' ${DISPLAY_NONE}`;
   return (
     `default-src 'self'; script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${scripts}; style-src 'self' ${styles}; ` +
-    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; " +
+    `img-src 'self' data: blob: ${LOGOS}; font-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; ` +
     `base-uri 'none'; ${forms}frame-ancestors 'none'`
   );
 }

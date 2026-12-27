@@ -77,11 +77,9 @@ export function roughly(iso: string, now: number): string {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
-const SAID = {
-  remote: /^remote\b[\s,:\p{Pd}]*|[\s,:\p{Pd}]*\(?\bremote\)?$/iu,
-  hybrid: /^hybrid\b[\s,:\p{Pd}]*|[\s,:\p{Pd}]*\(?\bhybrid\)?$/iu,
-  onsite: /^on[\s\p{Pd}]?site\b[\s,:\p{Pd}]*|[\s,:\p{Pd}]*\(?\bon[\s\p{Pd}]?site\)?$/iu,
-};
+const WAYS = { remote: "(?:fully |100% )?remote", hybrid: "hybrid", onsite: "on[\\s\\p{Pd}]?site" };
+const BETWEEN = "(?:\\s*[,;:|/]\\s*|\\s+\\p{Pd}+\\s*|\\p{Pd}\\s+)";
+const NO_PLACE = new RegExp(`^(?:(?:${Object.values(WAYS).join("|")}|or|and)(?:[\\s,;:|/&()\\p{Pd}]+|$))+$`, "iu");
 const WORKPLACE = { remote: "Remote", hybrid: "Hybrid", onsite: "On site" };
 
 /** "Berlin, Germany and 2 more", with the way of working when it adds something. */
@@ -99,16 +97,21 @@ export function whereWords({
   workplace,
 }: Pick<Job, "locations" | "workplace">): Record<"place" | "way", string> {
   const way = workplace ? WORKPLACE[workplace] : "";
-  const said = workplace && SAID[workplace];
-  // "Remote, Europe", "Remote - US" and "Remote (any state)" are Europe, US and any state.
-  const places = locations.map((place) => (said ? place.replace(said, "").replace(/^\((.*)\)$/, "$1") : place));
+  const places = workplace ? locations.map((place) => onlyPlace(place, WAYS[workplace])) : locations;
   const [first, ...rest] = [...new Set(places)].filter(Boolean);
   return { way, place: first ? (rest.length > 0 ? `${first} and ${rest.length} more` : first) : "" };
 }
 
-/** "PM" for Pell & Marlow, "N" for Northwind. */
+/** Europe of "Remote, Europe", and US of "Remote (US)". What cannot be taken apart, as "Remote or New York", stays. */
+const onlyPlace = (place: string, way: string) =>
+  place
+    .replace(NO_PLACE, "")
+    .replace(new RegExp(`^${way}\\s*\\(([^()]*)\\)$`, "iu"), "$1")
+    .replace(new RegExp(`^${way}${BETWEEN}|(?:${BETWEEN}${way}|\\s*\\(${way}\\))$`, "iu"), "");
+
+/** "PM" for Pell & Marlow, "N" for Northwind, and the sign itself for a name of signs. */
 export const initials = (name: string) =>
-  (name.match(/[\p{L}\p{N}]+/gu) ?? [])
+  (name.match(/[\p{L}\p{N}]+/gu) ?? [name.trim()])
     .slice(0, 2)
     .map((word) => [...word][0]?.toUpperCase())
     .join("");

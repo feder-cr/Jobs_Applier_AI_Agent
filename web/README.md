@@ -71,7 +71,7 @@ Everything is forgotten when the server restarts. `/oauth/authorize` and `/link`
 - **The balance.** An application is taken from it in the transaction that writes the application down, and given back once if it fails or is not sent. The 25 free ones go first.
 - **Packs.** Only `settle` in `purchases.ts` writes down what was paid, and it asks the payment company. The webhook wakes it, and so does someone who looks at a purchase that is still pending. Neither is believed. The refresh asks about the ones nobody looked at, less and less often, for four days.
 - **Mail.** Everyone gets an address for companies to write to with their first application. The mail of all people is read in one go. Then the refresh emails each person a company wrote to, once in half an hour at most, and tries again when that email did not go.
-- **Logos.** A company's logo comes through `/logo` on the site itself, so nobody else learns which jobs someone reads. Only companies in a list of jobs can be asked for, and nothing is stored: browsers and the network in front of the site keep a logo for a day.
+- **Logos.** The browser asks [context.dev](https://docs.context.dev/brand/logo-link) for a company's logo by its web address, which is how that service wants to be used. It is the only other site a page takes anything from (`site/headers.ts`), and it learns that the request comes from this site, not which job it is for.
 - **Searches.** A page of jobs, and a job, is kept for ten minutes for everyone who asks for the same, because the account has only so many searches a minute. What is not kept yet counts against the person who asks. Nothing kept says who asked.
 
 ## Add a page

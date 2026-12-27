@@ -57,11 +57,17 @@ export function JobRow({
         <CompanyLogo company={job.company} logo={job.logo} />
         <span className="grid min-w-0 flex-1 grid-cols-1 gap-0.5 text-sm">
           <Line end={job.postedAt && <When at={job.postedAt} className="nums text-muted" />}>
-            <span className="truncate text-[1.0625rem]">{job.title}</span>
+            <span dir="auto" className="truncate text-[1.0625rem]">
+              {job.title}
+            </span>
           </Line>
-          <Line end={job.salary && <span className="nums text-muted">{job.salary.replace(" a year", "")}</span>}>
-            <span className="truncate">{job.company}</span>
-          </Line>
+          {/* The company gives way to the pay, but some of its name always stays. */}
+          <span className="flex min-h-5.5 min-w-0 items-center justify-between gap-4">
+            <span dir="auto" className="min-w-16 shrink-99 truncate">
+              {job.company}
+            </span>
+            {job.salary && <span className="nums max-w-[68%] truncate text-muted">{shortPay(job.salary)}</span>}
+          </span>
           <Line
             end={
               applied ? (
@@ -78,7 +84,7 @@ export function JobRow({
               {way && (
                 <Fact
                   sign={job.workplace ?? "place"}
-                  className={cx(place && "shrink-0", applied && "@max-[27rem]:hidden")}
+                  className={place && cx("shrink-0", applied && "@max-[27rem]:sr-only")}
                 >
                   {way}
                 </Fact>
@@ -90,6 +96,11 @@ export function JobRow({
     </li>
   );
 }
+
+const PERIODS = { " a year": "", " a month": "/mo", " a week": "/wk", " an hour": "/h" };
+/** "€3,500 to €4,200/mo". Pay is a year's when nothing else is said. */
+const shortPay = (pay: string) =>
+  pay.replace(/ an? (?:year|month|week|hour)$/, (said) => PERIODS[said as keyof typeof PERIODS]);
 
 /** What it is about at the start, and at the end what one compares from row to row. The start gives way. */
 const Line = ({ children, end }: { children: ReactNode; end: ReactNode }) => (

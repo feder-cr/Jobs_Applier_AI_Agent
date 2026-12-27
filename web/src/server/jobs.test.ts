@@ -202,13 +202,14 @@ test("a search that began before there were filters goes on", async () => {
 
 test("a job in the words a person reads", async () => {
   const { api, service } = await signedInPerson();
+  const before = service.jobs;
   const { jobs, nextCursor, unknownPlaces } = await api.searchJobs({ title: ["backend engineer"], place: ["Austin"] });
   expect(jobs).toEqual([
     {
       listingId: "job_austin",
       title: "Backend Engineer",
       company: "Harborlight",
-      logo: null,
+      logo: "https://logos.context.dev/?publicClientId=logos_test&domain=harborlight.example.com&type=icon&theme=light",
       locations: ["Austin, TX"],
       workplace: "onsite",
       employment: "Full-time",
@@ -220,6 +221,9 @@ test("a job in the words a person reads", async () => {
     },
   ]);
   expect([nextCursor, unknownPlaces]).toEqual([null, []]);
+  service.jobs = many(1, "Nurse").map((one) => ({ ...one, companyDomain: null }));
+  expect((await api.searchJobs({ title: ["nurse"] })).jobs.map(({ logo }) => logo)).toEqual([null]);
+  service.jobs = before;
   const job = await api.job("job_austin");
   expect(job.description).toBe("You will build the services our customers use every day.\n\n- Go or Python");
   expect(job.tailoredResume).toBeNull();

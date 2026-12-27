@@ -27,7 +27,7 @@ function Tile({ company, logo, className }: Props) {
       {initials(company)}
       {logo && (
         // On white in dark mode too: that is what logos are drawn for.
-        // biome-ignore lint/performance/noImgElement: it is small already, and kept by the network in front of the site
+        // biome-ignore lint/performance/noImgElement: it is small already, and its service wants to be asked directly
         <img
           // One that came before the page was awake does not say so any more.
           ref={(image) => {
@@ -35,6 +35,7 @@ function Tile({ company, logo, className }: Props) {
           }}
           src={logo}
           alt=""
+          referrerPolicy="origin"
           loading="lazy"
           decoding="async"
           onLoad={() => setHere(true)}

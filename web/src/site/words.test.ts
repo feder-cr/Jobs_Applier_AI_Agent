@@ -66,16 +66,25 @@ test("a place and a way of working, each with a sign of its own, are not said tw
   expect(where("")).toEqual(["", "Remote"]);
   expect(where("Remote, Europe", null)).toEqual(["Remote, Europe", ""]);
   expect(where("Remoteville, ON")).toEqual(["Remoteville, ON", "Remote"]);
+  expect(where("London / Remote")).toEqual(["London", "Remote"]);
+  expect(where("Remote; US")).toEqual(["US", "Remote"]);
+  expect(where("Remote (US)")).toEqual(["US", "Remote"]);
+  for (const whole of ["Fully Remote", "Hybrid Remote", "Remote or On-site"])
+    expect(where(whole)).toEqual(["", "Remote"]);
+  // What cannot be taken apart is left as the company wrote it.
+  for (const whole of ["Remote or New York", "Remote (US) or London (UK)", "US Remote", "Remote-first, Berlin"])
+    expect(where(whole)).toEqual([whole, "Remote"]);
   expect(whereWords({ locations: ["Remote", "Oslo", "Lyon"], workplace: "remote" }).place).toBe("Oslo and 1 more");
 });
 
 test("a company without a logo has its first letters", () => {
-  expect(["Pell & Marlow", "Northwind", "3M", "élan vital group", "日本 会社", "&"].map(initials)).toEqual([
+  expect(["Pell & Marlow", "Northwind", "3M", "élan vital group", "日本 会社", "🦊", " "].map(initials)).toEqual([
     "PM",
     "N",
     "3",
     "ÉV",
     "日会",
+    "🦊",
     "",
   ]);
 });

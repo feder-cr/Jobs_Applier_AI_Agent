@@ -44,6 +44,7 @@ export function testServer(): void {
       TSENTA_API_URL: "https://service.example.com/v1",
       SITE_URL: "https://aihawk.example.com",
       CRON_SECRET: "a-secret-for-the-tests",
+      LOGOS_CLIENT_ID: "logos_test",
     });
     await migrate(url.href);
     replaceService({
