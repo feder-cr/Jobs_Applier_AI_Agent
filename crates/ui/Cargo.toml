@@ -9,6 +9,28 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# For the page of all parts alone (examples/gallery): `dx` turns on one for the browser and the other for the server.
+web = ["dioxus/web"]
+server = ["dioxus/server"]
+
 [dependencies]
+contract.workspace = true
 dioxus.workspace = true
 dioxus-timers.workspace = true
+futures-util.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# It is only ever here for `dioxus::web`, which says what an event was in the browser.
+dioxus = { workspace = true, features = ["web"] }
+gloo-events.workspace = true
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = [
+    "Blob", "BlobPropertyBag", "CanvasRenderingContext2d", "Clipboard", "css", "CssStyleDeclaration", "Document",
+    "DomRect", "Element", "Event", "EventTarget", "Location", "File", "FileList", "FileReader", "HtmlAnchorElement", "HtmlBodyElement",
+    "HtmlCanvasElement", "HtmlDialogElement", "HtmlElement", "HtmlImageElement", "HtmlInputElement", 
+    "ImageData", "KeyboardEvent", "MediaQueryList", "MutationObserver", "MutationObserverInit",
+    "Navigator", "Node", "Storage", "ToggleEvent", "Url", "Window",
+] }
