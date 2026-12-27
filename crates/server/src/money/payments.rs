@@ -188,15 +188,9 @@ impl Payments<'_> {
 
     /// Whether a webhook was signed with our secret, no more than five minutes ago. <https://www.standardwebhooks.com>
     pub fn is_signed(&self, headers: &HeaderMap, body: &[u8]) -> bool {
-        let secret = self
-            .settings
-            .payments
-            .webhook_secret
-            .as_ref()
-            .map(|secret| secret.reveal());
+        let secret = self.settings.payments.webhook_secret.as_ref();
         secret
-            .filter(|secret| !secret.trim_start_matches("whsec_").is_empty())
-            .and_then(|secret| Webhook::new(secret).ok())
+            .and_then(|secret| Webhook::new(secret.reveal()).ok())
             .is_some_and(|webhook| webhook.verify(body, headers).is_ok())
     }
 }
