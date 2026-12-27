@@ -132,7 +132,7 @@ async fn anything_unexpected_is_a_503_with_an_id_and_its_detail_stays_out_of_the
     }
     let broken = Router::new()
         .route("/api/v1/test", get(breaks))
-        .layer(from_fn(unexpected));
+        .layer(from_fn_with_state(Site::invented(Background::here()), unexpected));
     heard();
     let said = send(&broken, asks("GET", "/test?title=nurse", None, "")).await;
     assert_eq!(said.refusal(), (503, "unavailable"));

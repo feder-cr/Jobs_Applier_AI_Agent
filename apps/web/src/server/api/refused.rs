@@ -1,5 +1,8 @@
 //! How a program hears that something did not go.
-use axum::extract::Request;
+use super::WAITS;
+use crate::server::Site;
+use crate::server::headers::background_of;
+use axum::extract::{Request, State};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use contract::{ApiError, Extra, Misfit};
@@ -34,10 +37,18 @@ impl Failure for Panicked {
 
 /// Anything nobody expected is a 503 with an id, and what there is to know of it stays in the log. The path has ids at
 /// most. The query can hold what someone searched for, so it stays out.
-pub async fn unexpected(request: Request, next: Next) -> Response {
+///
+/// Whatever was asked for is done to its end, also when whoever asked has left: half a change is worse than none.
+pub async fn unexpected(State(site): State<Site>, request: Request, next: Next) -> Response {
     let (method, path) = (request.method().to_string(), request.uri().path().to_owned());
-    let answer = AssertUnwindSafe(next.run(request)).catch_unwind().await;
-    answer.unwrap_or_else(|_| {
+    let background = background_of(&site, &request);
+    let answer = next.run(request);
+    let answer = if path == WAITS {
+        AssertUnwindSafe(answer).catch_unwind().await.ok()
+    } else {
+        background.answer(answer).await
+    };
+    answer.unwrap_or_else(|| {
         let id = log_failure("request_failed", &Panicked, json!({ "method": method, "path": path }));
         let words = "AIHawk cannot do this right now. Try again in a minute.";
         let refusal = ApiError::new(503, "unavailable", words).with(Extra {

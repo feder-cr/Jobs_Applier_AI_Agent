@@ -7,20 +7,22 @@ use axum::extract::{FromRequest, FromRequestParts, Request};
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use bytes::{Bytes, BytesMut};
-use contract::{ApiError, ApiKey, Misfit, PersonApi, Visitor};
+use contract::{ApiError, ApiKey, Misfit, PersonApi, Visitor, is_blank, trimmed};
 use http_body_util::BodyExt;
+use schemars::{JsonSchema, schema_for};
 use serde::de::DeserializeOwned;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use std::convert::Infallible;
 use std::sync::Arc;
 use store::limits::visitor_of;
+use url::form_urlencoded;
 
 const MAX_JSON_BYTES: usize = 256 * 1024;
 
 /// The person whose key was sent: `Authorization: Bearer ahk_…`.
 pub struct Me(pub Arc<dyn PersonApi>);
 
-fn key_in(parts: &Parts) -> Option<ApiKey> {
+pub fn key_in(parts: &Parts) -> Option<ApiKey> {
     let sent = parts.headers.get(AUTHORIZATION)?.to_str().ok()?;
     let (kind, key) = sent.split_once(' ')?;
     let key = key.trim_start_matches(' ');
@@ -52,6 +54,36 @@ impl FromRequestParts<Site> for Guest {
     }
 }
 
+/// A query of the contract, read by the shape it has there: a list takes a name as often as it comes, and what is a
+/// number or a yes in JSON is written out here.
+pub struct Asked<T>(pub T);
+
+impl<T: DeserializeOwned + garde::Validate<Context = ()> + JsonSchema> FromRequestParts<Site> for Asked<T> {
+    type Rejection = Refused;
+
+    async fn from_request_parts(parts: &mut Parts, _: &Site) -> Result<Self, Refused> {
+        let query = parts.uri.query().unwrap_or_default();
+        let given: Vec<_> = form_urlencoded::parse(query.as_bytes())
+            .filter(|(_, value)| !value.chars().all(is_blank))
+            .collect();
+        let shape = schema_for!(T);
+        let mut input = Map::new();
+        for (name, field) in shape.get("properties").and_then(Value::as_object).into_iter().flatten() {
+            let mut values = given.iter().filter(|(one, _)| one == name).map(|(_, value)| &**value);
+            let Some(first) = values.next() else { continue };
+            let value = match field["type"].as_str() {
+                Some("array") => std::iter::once(first).chain(values).collect(),
+                // What is no number stays a text, which is refused.
+                Some("integer" | "number") => trimmed(first).parse::<f64>().ok().map_or(json!(first), Value::from),
+                Some("boolean") => first.parse().map_or(json!(first), Value::Bool),
+                _ => json!(first),
+            };
+            input.insert(name.clone(), value);
+        }
+        Ok(Self(contract::read(input.into())?))
+    }
+}
+
 /// A body of the contract, or what does not fit in it. `input?` refuses it as `invalid_request`.
 pub struct Sent<T>(pub Result<T, Misfit>);
 
@@ -60,7 +92,12 @@ impl<T: DeserializeOwned + garde::Validate<Context = ()>> FromRequest<Site> for 
 
     async fn from_request(request: Request, site: &Site) -> Result<Self, Refused> {
         let Raw(input) = Raw::from_request(request, site).await?;
-        Ok(Self(contract::read(input)))
+        // serde would read a list as well, by the order of the fields.
+        Ok(Self(contract::read(if input.is_object() {
+            input
+        } else {
+            Value::Null
+        })))
     }
 }
 
@@ -112,6 +149,12 @@ fn without_nul(value: &mut Value) {
         Value::Object(fields) => fields.values_mut().for_each(without_nul),
         _ => {}
     }
+}
+
+/// The fields of a form that a page of ours sends.
+pub async fn form_of(body: Body, limit: usize) -> Result<Vec<(String, String)>, ApiError> {
+    let form = read_bytes(body, limit).await?;
+    Ok(form_urlencoded::parse(&form).into_owned().collect())
 }
 
 pub fn too_large() -> ApiError {

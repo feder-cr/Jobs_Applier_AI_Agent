@@ -238,7 +238,7 @@ fn refused(refusal: &ApiError) -> Response {
     (Refusal(refusal.clone()).as_status_code(), Json(body)).into_response()
 }
 
-fn is_ours(headers: &HeaderMap) -> bool {
+pub fn is_ours(headers: &HeaderMap) -> bool {
     rules::origin::same_origin(|name| headers.get(name)?.to_str().ok())
 }
 

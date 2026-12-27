@@ -15,8 +15,8 @@ default = ["server"]
 web = ["dioxus/web", "dep:js-sys", "dep:web-sys"]
 server = [
     "dioxus/server", "dep:axum", "dep:base64", "dep:bytes", "dep:chrono", "dep:futures-util", "dep:garde", "dep:http-body", "dep:http-body-util",
-    "dep:rand", "dep:server", "dep:store", "dep:tokio", "dep:tokio-util", "dep:tower-http", "dep:tower-service",
-    "dep:vercel_runtime",
+    "dep:rand", "dep:resume", "dep:schemars", "dep:server", "dep:store", "dep:tokio", "dep:tokio-util", "dep:tower-http",
+    "dep:tower-service", "dep:url", "dep:vercel_runtime",
 ]
 # The site in memory, with invented people: `AIHAWK_FAKE=1`. Never part of a build that is optimised.
 invented = ["server", "dep:invented"]
@@ -53,12 +53,15 @@ http-body = { workspace = true, optional = true }
 http-body-util = { workspace = true, optional = true }
 invented = { workspace = true, optional = true }
 rand = { workspace = true, optional = true }
+resume = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
 server = { workspace = true, optional = true }
 store = { workspace = true, optional = true }
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"], optional = true }
 tokio-util = { workspace = true, optional = true }
 tower-http = { workspace = true, optional = true }
 tower-service = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
 vercel_runtime = { workspace = true, optional = true }
 
 [dev-dependencies]

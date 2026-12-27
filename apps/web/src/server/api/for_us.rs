@@ -13,7 +13,7 @@ use store::seal::same_secret;
 
 const MAX_EVENT_BYTES: usize = 1024 * 1024;
 
-fn real(site: &Site) -> Result<&Server, Refused> {
+pub fn real(site: &Site) -> Result<&Server, Refused> {
     let nothing = || ApiError::new(404, "not_found", "There is nothing at this address.");
     Ok(site.server.as_ref().ok_or_else(nothing)?)
 }

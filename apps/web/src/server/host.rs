@@ -37,10 +37,11 @@ impl Background {
         }
     }
 
-    /// Runs `work` for a request on the server's own runtime, where its connections are. None when it panicked.
+    /// Runs `work` for a request on the server's own runtime, where its connections are, to its end also when nobody waits
+    /// for the answer any more. None when it panicked.
     pub async fn answer<T: Send + 'static>(&self, work: impl Future<Output = T> + Send + 'static) -> Option<T> {
         let work = OF_THIS_REQUEST.scope(self.clone(), work);
-        self.runtime.spawn(work).await.ok()
+        self.tasks.spawn_on(work, &self.runtime).await.ok()
     }
 
     async fn done(&self) {

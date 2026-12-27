@@ -10,6 +10,8 @@ use axum::http::{HeaderMap, HeaderValue};
 use contract::{ApiError, ApiKey, PersonApi, PublicApi, Reply, Visitor};
 use dioxus::fullstack::FullstackContext;
 use rules::look::{DARK_COOKIE, DARK_LASTS, is_dark};
+use server::people::{Person, Scope, find_key};
+use server::{Server, told};
 use std::sync::Arc;
 use store::limits::visitor_of;
 use tokio::sync::OnceCell;
@@ -26,6 +28,7 @@ pub struct Session(Arc<Asking>);
 
 struct Asking {
     api: Arc<dyn PublicApi>,
+    server: Option<Server>,
     background: Background,
     visitor: Visitor,
     key: Option<ApiKey>,
@@ -48,6 +51,7 @@ impl Session {
         let key = cookie(headers, SESSION_COOKIE).filter(|key| !key.is_empty());
         Self(Arc::new(Asking {
             api: site.api.clone(),
+            server: site.server.clone(),
             background: background_of(site, request),
             visitor: visitor_of(headers),
             key: key.map(ApiKey::new),
@@ -78,14 +82,38 @@ impl Session {
     }
 
     pub async fn person(&self) -> Reply<Arc<dyn PersonApi>> {
-        let signed_out = || ApiError::new(401, "signed_out", "You are signed out. Sign in and try again.");
         self.someone().await?.ok_or_else(signed_out)
+    }
+
+    /// What no trait of the contract has, because no app does it: linking a computer and letting an app in. The invented
+    /// site has neither, and there this is a 404.
+    pub fn server(&self) -> Reply<&Server> {
+        let nothing = || ApiError::new(404, "not_found", "There is nothing at this address.");
+        self.0.server.as_ref().ok_or_else(nothing)
+    }
+
+    /// Who is signed in, as the functions of the server take them.
+    pub async fn person_here(&self) -> Reply<Person> {
+        let server = self.server()?;
+        self.person().await?;
+        let found = match &self.0.key {
+            Some(key) => told(
+                "signed_in",
+                find_key(server, key, Scope::Person).await.map_err(Into::into),
+            )?,
+            None => None,
+        };
+        found.ok_or_else(signed_out)
     }
 
     /// The key may be one that was signed out from elsewhere, so that it is there is not enough.
     pub async fn is_dark(&self) -> bool {
         self.0.wants_dark && self.someone().await.is_ok_and(|person| person.is_some())
     }
+}
+
+fn signed_out() -> ApiError {
+    ApiError::new(401, "signed_out", "You are signed out. Sign in and try again.")
 }
 
 fn unavailable() -> ApiError {

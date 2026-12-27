@@ -1,5 +1,7 @@
 //! The server: it draws the pages, answers the API, and does what the schedule calls for.
 mod api;
+mod apps;
+mod downloads;
 mod headers;
 mod host;
 mod others;
@@ -13,7 +15,7 @@ use crate::route::Route;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::middleware::{from_fn, from_fn_with_state};
-use axum::routing::get;
+use axum::routing::{any, get, post};
 use contract::PublicApi;
 use dioxus::server::{DioxusRouterExt, FullstackState, ServeConfig, render_handler};
 use host::{Background, Failure};
@@ -32,6 +34,10 @@ pub struct Site {
 }
 
 pub fn main() -> ExitCode {
+    // This program reads the files of strangers in another process of itself, which does that and nothing else.
+    if ::server::resumes::child() {
+        return ExitCode::SUCCESS;
+    }
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build();
     let command = std::env::args().nth(1);
     let done = runtime
@@ -112,8 +118,10 @@ compile_error!("The invented site opens for everyone, so it is never part of an 
 
 /// Everything the site answers.
 fn router(site: Site) -> Router {
-    let pages = Router::<FullstackState>::new()
+    let others = Router::<FullstackState>::new()
         .nest("/api", api::router(site.clone()))
+        .merge(for_apps(site.clone()));
+    let pages = others
         .route("/robots.txt", get(others::robots))
         .route("/sitemap.xml", get(others::sitemap))
         // The start page has no program to keep an address in the tab, so its form brings it.
@@ -135,6 +143,19 @@ fn router(site: Site) -> Router {
         .layer(DefaultBodyLimit::max(contract::MAX_RESUME_BYTES + 400_000))
         .layer(from_fn(headers::same_origin))
         .layer(from_fn_with_state(site, headers::around))
+}
+
+/// What AI apps call, and the files a person opens. Each looks for itself who is asking.
+fn for_apps(site: Site) -> Router<FullstackState> {
+    let all = Router::new()
+        .route("/oauth/decision", post(apps::decided))
+        .route("/profile/resume.pdf", get(downloads::resume))
+        .route("/resume/for/{listing}/resume.pdf", get(downloads::resume_for))
+        .layer(from_fn(api::which_methods));
+    let addresses = ::server::agents::ADDRESSES.into_iter();
+    addresses
+        .fold(all, |all, address| all.route(address, any(apps::asked)))
+        .with_state(site)
 }
 
 /// The page at an address, as the router reads it.
