@@ -9,7 +9,7 @@ use contract::{
     WhichJob,
 };
 use dioxus::prelude::*;
-use rules::words::place_words;
+use rules::words::{place_words, plural};
 use std::cell::RefCell;
 use std::rc::Rc;
 use ui::{
@@ -123,10 +123,15 @@ pub fn Prepare(
     let busy = act.is_busy();
     if let Some(outcome) = now.outcome {
         return rsx! {
-            Came { outcome, jobs: now.all, trouble: now.trouble, busy, onclose: close,
+            Came { rest: outcome.rest(&now.jobs), outcome, jobs: now.all, trouble: now.trouble, busy, onclose: close,
                 onsend: move |jobs| send.call((jobs, false)),
+                onagain: move |jobs| send.call((jobs, now.review)),
                 onskip: move |()| {
-                    if let Some(outcome) = question.write().as_mut().and_then(|question| question.outcome.as_mut()) {
+                    if let Some(now) = question.write().as_mut()
+                        && let Some(outcome) = now.outcome.as_mut()
+                    {
+                        let blind = outcome.blind();
+                        now.jobs.retain(|job| !blind.contains(&job.listing_id));
                         outcome.skip_blind();
                     }
                 },
@@ -274,11 +279,15 @@ fn Came(
     outcome: Outcome,
     /// All that were asked about.
     jobs: Vec<Job>,
+    /// Those that no answer came for: many jobs go in several requests, and one of them did not get through.
+    rest: Vec<ListingId>,
     trouble: Option<ApiError>,
     busy: bool,
     onclose: EventHandler<()>,
     /// Without a review.
     onsend: EventHandler<Vec<ListingId>>,
+    /// As the first time.
+    onagain: EventHandler<Vec<ListingId>>,
     onskip: EventHandler<()>,
 ) -> Element {
     let (started, refused, blind) = (outcome.started(), outcome.refused(), outcome.blind());
@@ -316,6 +325,12 @@ fn Came(
                 if count == 1 { "Send it without review" } else { "Send these {count} without review" }
             }
             Button { look: Look::Bare, size: Size::Big, disabled: busy, onclick: move |_| onskip.call(()), "Skip" }
+        }
+    } else if !rest.is_empty() {
+        let rest = rest.clone();
+        rsx! {
+            Button { look: Look::Main, size: Size::Big, busy: busy.then_some("Starting"), onclick: move |_| onagain.call(rest.clone()), "Try again" }
+            Button { look: Look::Bare, size: Size::Big, onclick: move |_| onclose.call(()), "Keep looking" }
         }
     } else {
         rsx! {
@@ -364,7 +379,12 @@ fn Came(
                 }
             }
             if let Some(refusal) = trouble {
-                Refused { refusal }
+                div {
+                    if !rest.is_empty() {
+                        h3 { "No answer yet for {plural(rest.len() as i64, \"application\")}" }
+                    }
+                    Refused { refusal }
+                }
             }
         }
     }

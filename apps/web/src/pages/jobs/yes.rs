@@ -80,6 +80,16 @@ impl Outcome {
         self.0.iter().filter(is_refused).collect()
     }
 
+    /// Those of `jobs` nobody said anything of yet, in their order. Asked for again they are the same requests.
+    pub fn rest(&self, jobs: &[Job]) -> Vec<ListingId> {
+        let is_open = |id: &&ListingId| !self.0.iter().any(|one| listing(one) == Some(*id));
+        jobs.iter()
+            .map(|job| &job.listing_id)
+            .filter(is_open)
+            .cloned()
+            .collect()
+    }
+
     pub fn skip_blind(&mut self) {
         self.0.retain(|one| !is_blind(one));
     }
@@ -260,6 +270,21 @@ mod tests {
         assert_eq!(outcome.refused().len(), 2);
         let mixed = "One form shows up under Applications for you to read. The other is being sent.";
         assert_eq!(outcome.follow(), mixed);
+    }
+
+    #[test]
+    fn what_no_answer_came_for_can_be_asked_for_again_and_nothing_else() {
+        let jobs = ["a", "b", "c", "d"].map(|id| {
+            let job = json!({ "listingId": id, "title": "Baker", "company": "Northwind", "logo": null, "locations": [],
+                "workplace": null, "employment": null, "salary": null, "postedAt": null, "url": "https://example.com",
+                "application": null, "score": null });
+            serde_json::from_value::<Job>(job).expect("it is a job")
+        });
+        let mut outcome = Outcome::default();
+        outcome.take_in(came(vec![started("a", true), refused("b", "job_closed")]));
+        assert_eq!(outcome.rest(&jobs), ids(&["c", "d"]));
+        outcome.take_in(came(vec![started("c", true), started("d", true)]));
+        assert_eq!(outcome.rest(&jobs), []);
     }
 
     #[test]
