@@ -15,6 +15,7 @@ pub mod next;
 pub mod origin;
 pub mod pdf;
 pub mod questions;
+pub mod resume_form;
 pub mod review_form;
 pub mod saver;
 pub mod search;

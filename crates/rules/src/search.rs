@@ -175,15 +175,8 @@ impl Wanted {
                 let words = all(name).map(contract::trimmed).filter(|word| fits(word));
                 words.take(limits.words).map(str::to_owned).collect()
             };
-            let days = first("postedWithinDays")
-                .parse()
-                .ok()
-                .filter(|days| DAYS.contains(days));
-            let pay = first("payFrom")
-                .trim()
-                .parse()
-                .ok()
-                .filter(|pay| (0..=MOST_PAY).contains(pay));
+            let days = whole(first("postedWithinDays")).filter(|days| DAYS.contains(days));
+            let pay = whole(first("payFrom")).filter(|pay| (0..=MOST_PAY).contains(pay));
             let wanted = Self {
                 title: words("title", TITLES),
                 place: words("place", PLACES),
@@ -333,6 +326,12 @@ fn some<T>(list: Vec<T>) -> Option<Vec<T>> {
     (!list.is_empty()).then_some(list)
 }
 
+/// A whole number in an address, which someone may have written by hand: "7", " 7 " and "7.0" are the same.
+fn whole(text: &str) -> Option<i64> {
+    let number: f64 = contract::trimmed(text).parse().ok()?;
+    (number.fract() == 0.0).then_some(number as i64)
+}
+
 const MOST_PAY: i64 = 100_000_000;
 
 /// What someone typed as their pay a year: "80,000", "$80k", "80.000", "80,000.00", "1.2m". 0 when it says nothing.
@@ -473,6 +472,9 @@ mod tests {
         left.filters.level = vec![Level::Mid];
         assert_eq!(read, Some(left));
         assert_eq!(Wanted::read("payFrom=lots").unwrap().filters.pay_from, 0);
+        assert_eq!(Wanted::read("payFrom=1.5").unwrap().filters.pay_from, 0);
+        let by_hand = Wanted::read("payFrom=+5e4&postedWithinDays=7.0").unwrap();
+        assert_eq!((by_hand.filters.pay_from, by_hand.posted_within_days), (50_000, 7));
     }
 
     #[test]

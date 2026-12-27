@@ -1,7 +1,7 @@
 //! Where someone goes after signing in.
 
 use crate::links::encoded;
-use url::Url;
+use url::{Url, quirks};
 
 /// Where people go who were on their way to nothing else.
 pub const HOME: &str = "/jobs";
@@ -15,9 +15,10 @@ pub fn safe_next(next: &str) -> Option<String> {
     // The parser decides, because it reads as the browser will: "/\evil.example" is "//evil.example" to both.
     let here = Url::parse("https://here.invalid").expect("this is an address");
     let url = here.join(next).ok()?;
-    let path = url.path();
+    let path = quirks::pathname(&url);
     let is_ours = url.origin() == here.origin() && !path.starts_with("//") && !path.starts_with("/sign-in");
-    is_ours.then(|| url[url::Position::BeforePath..].to_owned())
+    // As a page reads its own address: a "?" or "#" with nothing after it is not there.
+    is_ours.then(|| [path, quirks::search(&url), quirks::hash(&url)].concat())
 }
 
 pub fn sign_in_path(next: Option<&str>) -> String {
@@ -36,7 +37,7 @@ pub fn after_sign_in(next: &str, created: bool) -> &str {
 pub fn why_sign_in(next: &str) -> Option<&'static str> {
     let is_link = next
         .strip_prefix("/link")
-        .is_some_and(|rest| !rest.starts_with(|one: char| one.is_alphanumeric()));
+        .is_some_and(|rest| !rest.starts_with(|one: char| one.is_ascii_alphanumeric() || one == '_'));
     if next.starts_with("/oauth/authorize?") {
         Some("An app wants to use AIHawk for you. Sign in, then you decide.")
     } else {
@@ -58,6 +59,7 @@ mod tests {
         ] {
             assert_eq!(safe_next(path).as_deref(), Some(path));
         }
+        assert_eq!(safe_next("/jobs?#").as_deref(), Some("/jobs"));
     }
 
     #[test]
