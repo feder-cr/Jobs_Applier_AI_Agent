@@ -9,12 +9,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from aihawk.api import ApiError
-from aihawk.chatgpt import ChatGptError
-from aihawk.llm import error_name, explain, known
+from aihawk.worker import PlanError
 
 LOG = "errors.log"
 # The file is kept under this many bytes by dropping the oldest entries: it is something a person attaches to a message.
 LIMIT = 200_000
+# What a person reads of an error nobody foresaw.
+UNFORESEEN = "Something went wrong. Try again in a moment."
 # Anything that looks like a key is masked: the log is sent to other people.
 KEY = re.compile(r"(sk-|ahk_|eyJ|Bearer )[A-Za-z0-9_.\-]{6,}")
 
@@ -58,16 +59,14 @@ def record(error: BaseException) -> None:
 def explained(error: Exception) -> str:
     """What a failed call says in plain words. An error that is not one of the known kinds is written to the log, and the line
     says where."""
-    if isinstance(error, ApiError | ChatGptError):
+    if isinstance(error, ApiError | PlanError):
         return error.message
-    if not known(error):
-        record(error)
-        return f"{explain(error)} Details are in {LOG}."
-    return explain(error)
+    record(error)
+    return f"{UNFORESEEN} Details are in {LOG}."
 
 
 def named(error: Exception) -> str:
     """An error's name for the counters: never its words, which may hold what the person typed."""
-    if isinstance(error, ChatGptError):
-        return f"ChatGptError {error.kind}"
-    return f"ApiError {error.code}" if isinstance(error, ApiError) else error_name(error)
+    if isinstance(error, PlanError):
+        return f"{type(error).__name__} {error.kind}"
+    return f"ApiError {error.code}" if isinstance(error, ApiError) else type(error).__name__

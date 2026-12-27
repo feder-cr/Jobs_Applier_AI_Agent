@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import signal
+import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import ClassVar
@@ -138,6 +140,9 @@ class AIHawk(Steps):
         self.run_worker(asyncio.to_thread(before.tidy, self.session.config), group="tidy")
         if dry_run():
             self.say(f"This is a trial, because {DRY_RUN_ENV} is set: nothing is sent and nothing is bought.")
+        if sys.platform != "win32":
+            # Its window was closed. It ends as with Ctrl+C, and so does what it started.
+            asyncio.get_running_loop().add_signal_handler(signal.SIGHUP, self.exit)
         self.talk(self.start)
 
     async def on_unmount(self) -> None:
@@ -223,7 +228,7 @@ class AIHawk(Steps):
         waits = len(session.waiting())
         parts = [
             f"Page {self.page + 1}" if self.pages else "", f"{len(self.selected)} selected" if self.selected else "",
-            f"{waits} to review" if waits else "", "Using ChatGPT plan" if self.size.width >= WIDE_ENOUGH and session.on_plan() else "",
+            f"{waits} to review" if waits else "", self.using() if self.size.width >= WIDE_ENOUGH else "",
             (left_words(session.left()) if self.size.width >= WIDE_ENOUGH else f"{session.left():,} left") if session.account else "",
         ]
         self.query_one("#count", Static).update(" · ".join(part for part in parts if part))
@@ -369,7 +374,7 @@ class AIHawk(Steps):
         session = self.session
 
         def missing() -> bool:
-            # A ChatGPT plan has a limit, and is not spent on a page that the person may never turn to.
+            # A plan has a limit, and is not spent on a page that the person may never turn to.
             ahead = 1 if session.on_plan() and self.wanted is None else 2
             return len(self.pages) < self.page + ahead
 
@@ -417,7 +422,7 @@ class AIHawk(Steps):
         except ApiError:
             raise
         except Exception as error:  # noqa: BLE001  The jobs are here without their scores, and the line says why.
-            reasons.append(session.refuse_key() if await session.wrong_key(error) else f"These jobs have no scores. {errors.explained(error)}")
+            reasons.append(f"These jobs have no scores. {errors.explained(error)}")
         why = " ".join(reasons)
         if why and why != self.no_scores:
             self.say(why)
@@ -529,20 +534,33 @@ class AIHawk(Steps):
         session = self.session
         assert session.profile is not None and session.account is not None
         search, details, resume = session.profile["search"], session.profile["details"], session.profile["resume"]
-        key = "with your OrcaRouter key" if session.config.api_key() else "off: use your ChatGPT plan (new), or a key"
         rows = [
             ("search", "What you look for", " · ".join(part for part in (", ".join(search["titles"]) or "every job", "; ".join(search["places"])) if part)),
             ("resume", "Resume", resume["fileName"] if resume else "none yet"),
             ("details", "Your details", " ".join(part for part in (details["firstName"], details["lastName"]) if part) or "none yet"),
             ("mail", "Your mail", session.profile["mail"]["address"] or NO_ADDRESS),
             ("packs", "Applications", left_words(session.left())),
-            ("scores", "Scores", f"Using ChatGPT plan, {session.chatgpt.email()}" if session.on_plan() else key),
+            ("scores", "Scores", self.scores_row()),
             ("account", "Signed in as", session.account["email"]),
             ("folder", "Your files", str(session.config.workspace)),
         ]
         if before.browser_profile(session.config):
             rows.append(("browser", "Old browser", "an earlier version signed in to your mail there: delete it"))
         return rows
+
+    def using(self) -> str:
+        """Which plan gives the scores, for the heading."""
+        worker = self.session.worker()
+        return f"Using {worker.name} plan" if worker else ""
+
+    def scores_row(self) -> str:
+        session = self.session
+        worker = session.worker()
+        if worker is session.plan:
+            return f"Using ChatGPT plan, {session.chatgpt.email()}"
+        if worker is not None:
+            return "Using Claude plan, through Claude Code here"
+        return "off: use your ChatGPT or Claude plan (new)"
 
     def action_settings(self) -> None:
         self.talk(self.settings)

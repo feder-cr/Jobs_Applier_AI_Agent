@@ -1,5 +1,5 @@
 {
-  "about": "What a person's own AI is asked to do for them, on this website with a key they gave and on their computer with their ChatGPT plan. The computer has its own copy of this file and takes only a task's kind and data from the server. A change that needs a new copy there gets a new version.",
+  "about": "What a person's own AI is asked to do for them, on their own computer, with their ChatGPT or Claude plan. The computer has its own copy of this file and takes only a task's kind and data from the server. A change that needs a new copy there gets a new version.",
   "version": 1,
   "tasks": {
     "score_jobs": {

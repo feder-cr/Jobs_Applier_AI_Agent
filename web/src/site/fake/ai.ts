@@ -1,16 +1,8 @@
-// The invented person's own AI. It answers after a few seconds, and only when somebody looks, like everything here.
+// The invented person's own AI, a computer with their plan. It answers after a few seconds, and only when somebody looks,
+// like everything here.
 import type { AiApi } from "@/contract/api";
 import { ApiError } from "@/contract/errors";
-import type {
-  AiKeyInput,
-  AiKeyProvider,
-  AiProviderId,
-  AiStatus,
-  AiTask,
-  AiTaskInput,
-  Job,
-  Score,
-} from "@/contract/schema";
+import type { AiProviderId, AiStatus, AiTask, AiTaskInput, Job, Score } from "@/contract/schema";
 
 /** Where the work of the AI ends up, which is with the person. */
 export interface Desk {
@@ -28,12 +20,10 @@ interface Doing {
   begun: number;
 }
 
-const NAMES = { openrouter: "OpenRouter", orcarouter: "OrcaRouter", anthropic: "Anthropic", openai: "OpenAI" };
 const TAKES = { score_jobs: 4000, tailor_resume: 6000, draft_answers: 4000 };
 const refuse = (status: number, code: string, message: string) => new ApiError(status, code, message);
 
 export class FakeAi implements AiApi {
-  private keys: (AiStatus["keys"][number] & { key: string })[] = [];
   private computers: AiStatus["computers"] = [];
   private readonly doing = new Map<string, Doing>();
 
@@ -44,43 +34,33 @@ export class FakeAi implements AiApi {
   ) {
     if (!settled) return;
     const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
-    this.keep("openrouter", "sk-or-v1-invented-k7Qd", ago(70));
-    if (offered()) {
-      this.computers = [
-        { computerId: "cmp_1", name: "ada-laptop", online: true, lastSeenAt: ago(0), chatgpt: "ready" },
-        { computerId: "cmp_2", name: "ada-desktop", online: false, lastSeenAt: ago(52), chatgpt: "signed_out" },
-      ];
+    const { chatgpt, claude } = offered();
+    if (chatgpt) {
+      this.computers.push({
+        computerId: "cmp_1",
+        name: "ada-laptop",
+        online: true,
+        lastSeenAt: ago(0),
+        plan: "chatgpt",
+        state: "ready",
+      });
     }
-  }
-
-  private keep(provider: AiKeyProvider, key: string, addedAt = new Date().toISOString()) {
-    const kept = { provider, key, lastFour: key.slice(-4), addedAt, problem: null };
-    this.keys = [kept, ...this.keys.filter((one) => one.provider !== provider)];
+    if (claude) {
+      this.computers.push({
+        computerId: "cmp_2",
+        name: "ada-desktop",
+        online: !chatgpt,
+        lastSeenAt: ago(chatgpt ? 52 : 0),
+        plan: "claude",
+        state: "ready",
+      });
+    }
   }
 
   async status(): Promise<AiStatus> {
-    const onPlan = offered() && this.computers.some(({ online, chatgpt }) => online && chatgpt === "ready");
-    const key = this.keys.find(({ problem }) => !problem) ?? this.keys[0];
-    return {
-      active: onPlan ? "chatgpt_plan" : (key?.provider ?? null),
-      keys: this.keys.map(({ key: _, ...shown }) => shown),
-      computers: this.computers,
-      chatgptPlanOffered: offered(),
-    };
-  }
-  async setKey({ provider, key }: AiKeyInput) {
-    if (/^sk-ant-(oat|sid)|^eyJ/.test(key)) {
-      throw refuse(422, "not_a_key", "That is a Claude sign-in, not a key. Use Connect Claude instead.");
-    }
-    if (key.endsWith("refused")) {
-      throw refuse(422, "key_refused", `${NAMES[provider]} does not take this key. Make a new one there and add it.`);
-    }
-    this.keep(provider, key);
-    return this.status();
-  }
-  async deleteKey(provider: AiKeyProvider) {
-    this.keys = this.keys.filter((one) => one.provider !== provider);
-    return this.status();
+    const plans = offered();
+    const working = this.computers.find(({ online, state, plan }) => online && state === "ready" && plans[plan]);
+    return { active: working ? `${working.plan}_plan` : null, computers: this.computers, offered: plans };
   }
   async forgetComputer(computerId: string) {
     this.computers = this.computers.filter((one) => one.computerId !== computerId);
@@ -89,7 +69,7 @@ export class FakeAi implements AiApi {
 
   async start(input: AiTaskInput): Promise<AiTask> {
     const { active } = await this.status();
-    if (!active) throw refuse(409, "no_ai", "Connect your AI first, or add a key for one.");
+    if (!active) throw refuse(409, "no_ai", "Connect your AI first.");
     const task: AiTask = { taskId: crypto.randomUUID(), kind: input.kind, state: "waiting", message: null };
     this.doing.set(task.taskId, { task, input, provider: active, begun: Date.now() });
     return task;
@@ -103,22 +83,16 @@ export class FakeAi implements AiApi {
 
   settle() {
     for (const doing of this.doing.values()) {
-      const { task, input, provider, begun } = doing;
+      const { task, input, begun } = doing;
       if (task.state === "done" || task.state === "failed") continue;
-      const key = this.keys.find((one) => one.provider === provider);
-      const takes = TAKES[input.kind] * (key?.key.endsWith("slow") ? 8 : 1);
-      const message = Date.now() - begun < takes ? undefined : this.finish(input, key);
+      const message = Date.now() - begun < TAKES[input.kind] ? undefined : this.finish(input);
       if (message === undefined) doing.task = { ...task, state: Date.now() - begun < 800 ? "waiting" : "working" };
       else doing.task = { ...task, state: message ? "failed" : "done", message };
     }
   }
 
   /** Null when it went well, else what the person reads. */
-  private finish(input: AiTaskInput, key?: FakeAi["keys"][number]): string | null {
-    if (key?.key.endsWith("empty")) {
-      key.problem = `Your ${NAMES[key.provider]} account has no credit left. Add some there, then try again.`;
-      return key.problem;
-    }
+  private finish(input: AiTaskInput): string | null {
     if (!this.desk.hasResume()) return "There is no resume yet. Add yours as a PDF.";
     if (input.kind === "score_jobs") for (const listingId of input.listingIds) this.desk.score(listingId);
     if (input.kind === "tailor_resume") this.desk.tailor(input.listingId);
@@ -135,7 +109,10 @@ export class FakeAi implements AiApi {
   }
 }
 
-const offered = () => process.env.CHATGPT_PLAN_LINK === "on";
+const offered = (): AiStatus["offered"] => ({
+  chatgpt: process.env.CHATGPT_PLAN_LINK !== "off",
+  claude: process.env.CLAUDE_PLAN_LINK !== "off",
+});
 
 /** What this AI thinks of a job for Ada, who builds backends. */
 export function inventedScore({ title }: Pick<Job, "title">): Score {

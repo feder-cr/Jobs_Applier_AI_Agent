@@ -4,7 +4,6 @@ import type { Queryable } from "../db";
 import type { Person } from "../keys";
 import { forgetComputer } from "./computers";
 import { saveAnswerDrafts } from "./drafts";
-import { deleteKey, setKey } from "./keys";
 import { saveScores } from "./scores";
 import { readStatus, readTask, startTask } from "./tasks";
 
@@ -15,8 +14,6 @@ export function aiApi(person: Person): AiApi {
   const status = () => readStatus(person);
   return {
     status,
-    setKey: (input) => setKey(person, input).then(status),
-    deleteKey: (provider) => deleteKey(person, provider).then(status),
     forgetComputer: (computerId) => forgetComputer(person, computerId).then(status),
     start: (input) => startTask(person, input),
     task: (taskId) => readTask(person, taskId),
@@ -25,7 +22,7 @@ export function aiApi(person: Person): AiApi {
   };
 }
 
-/** Deletes scores, drafts, tasks and AI keys, in the transaction that deletes all of the person's data. */
+/** Deletes scores, drafts, tasks and any AI key left from before, in the transaction that deletes all of the person's data. */
 export async function eraseAi(personId: string, on: Queryable): Promise<void> {
   // The drafts go with their applications.
   for (const table of ["job_scores", "ai_keys", "ai_tasks", "link_codes"]) {

@@ -31,7 +31,7 @@ AIHawk holds a person's resume and details, reads what strangers write, and send
 
 **At the companies that send AIHawk's email and take the payments.** The first gets the person's email address with what AIHawk writes to it: the code of a sign-in, or that a company wrote, with its name and the subject. The second gets the email address, the pack and the card. AIHawk never sees the card, and keeps what was paid and refunded.
 
-**On the person's computer.** `~/.aihawk` holds the key of this computer to AIHawk (`account`), and, for those who use them, an OrcaRouter key (`key`), the sign-in to ChatGPT (`chatgpt.json`) and the key of `aihawk link` (`link`). On macOS and Linux only the person can read these files. [What else is there](docs/configuration.md).
+**On the person's computer.** `~/.aihawk` holds the key of this computer to AIHawk (`account`), and, for those who use them, the sign-in to ChatGPT (`chatgpt.json`), which plan does the AI work (`plan`) and the key of `aihawk link` (`link`). A `key` file of an earlier version is left there, unread. Claude Code keeps its own sign-in, which AIHawk does not read. On macOS and Linux only the person can read these files. [What else is there](docs/configuration.md).
 
 A person can sign each device and agent out, and erase their data, on the website under Account. Erasing keeps the account, how many applications were used and what was bought, so that the free ones are given once. It takes nothing back from a company that already has an application. What the service has is deleted as soon as nothing of the person's is being sent any more.
 

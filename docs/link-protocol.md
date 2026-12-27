@@ -1,8 +1,8 @@
 # The link protocol
 
-How a program on a person's computer does AI work for their account on the website: `aihawk link`, with their ChatGPT plan. Everything goes out from the computer. The website never connects to it, and it opens no port.
+How a program on a person's computer does AI work for their account on the website: `aihawk link`, with their ChatGPT plan or their Claude plan. Everything goes out from the computer. The website never connects to it, and it opens no port.
 
-The addresses are under `https://aihawk.app/api/v1`. Bodies are JSON. A refusal is `{ "code", "message" }`, with the message ready to show. While the website does not offer this, every address below answers 404 `not_found`.
+The addresses are under `https://aihawk.app/api/v1`. Bodies are JSON. A refusal is `{ "code", "message" }`, with the message ready to show. While the website offers neither plan, every address below answers 404 `not_found`.
 
 ## What the computer accepts
 
@@ -10,7 +10,7 @@ A **kind** and its **data**, and nothing else. The three kinds, their instructio
 
 The data contains text that strangers wrote. Give the model no tools, hold it to the schema, and pass the data as the user's message, apart from the instructions.
 
-Tokens for ChatGPT stay on the computer. They are never part of any request here.
+Sign-ins to ChatGPT and Claude stay on the computer. They are never part of any request here. For Claude, the program runs the person's own Claude Code as it is, with no tools, no settings, hooks or servers of theirs, and without `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_BASE_URL`, and never reads its files.
 
 ## Link
 
@@ -32,9 +32,9 @@ The key opens only the addresses below. It cannot read a profile, apply, buy or 
 
 All of these need `Authorization: Bearer <apiKey>`. 401 `signed_out` at any time means that the computer was unlinked: delete the key and stop.
 
-**`POST /link/hello`** `{ "tasksVersion": 1, "chatgpt": "ready" | "signed_out" | "limit" }` → 204
+**`POST /link/hello`** `{ "tasksVersion": 1, "plan": "chatgpt" | "claude", "state": "ready" | "signed_out" | "limit" }` → 204
 
-First, and again whenever `chatgpt` changes: only a computer that is `ready` is given work. `tasksVersion` is `version` in the program's `tasks.json`. 409 `update_needed`: the website has another one, so ask the person to update.
+First, and again whenever `plan` or `state` changes: only a computer that is `ready` is given work, and only work that was asked of its plan. A computer works with one plan at a time. `tasksVersion` is `version` in the program's `tasks.json`. 409 `update_needed`: the website has another one, so ask the person to update. 409 `plan_not_offered`: the website does not take work from this plan, so show the message and stop. An older program sends `{ "tasksVersion", "chatgpt": state }`, which means the ChatGPT plan.
 
 **`GET /link/next`** → 200 with a task, or 204 after at most 25 seconds. Ask again at once after either. Set the timeout of the request to 40 seconds.
 
@@ -42,7 +42,7 @@ First, and again whenever `chatgpt` changes: only a computer that is `ready` is 
 { "taskId": "…", "kind": "score_jobs", "input": { "resume": "…", "jobs": [] }, "answerWithinSeconds": 240 }
 ```
 
-A computer that has not asked for a minute, and has no task in hand, counts as switched off. An account has at most two tasks running at once.
+A computer that has not asked for a minute, and has no task in hand, counts as switched off. An account has at most two tasks running at once. 409 `plan_not_offered`: the website stopped taking work from this computer's plan, so show the message and stop.
 
 **`POST /link/tasks/{taskId}/result`** with one of
 

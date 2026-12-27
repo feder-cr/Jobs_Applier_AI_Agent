@@ -71,8 +71,8 @@ export function Questions() {
         <Question asks="Do I need an AI of my own?">
           <p>
             No. Finding and applying work without any. If you bring one, it scores jobs, proposes answers and rewrites
-            your resume for one job. That is Claude through the connector, or a key of your own from Anthropic, OpenAI,
-            OpenRouter or OrcaRouter.
+            your resume for one job. That is the ChatGPT or Claude plan you already pay for, working on your own
+            computer or through the connector. AIHawk takes nothing for it.
           </p>
           <p>
             A proposal may rephrase, reorder and leave out. AIHawk refuses one that adds an employer, a date, a number

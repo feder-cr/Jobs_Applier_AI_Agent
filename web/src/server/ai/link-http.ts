@@ -28,10 +28,14 @@ export const computerRoute = <Params extends object = object>(
 
 export const startInput = z.object({ device: z.string().trim().min(1).max(60) });
 export const pollInput = z.object({ secret: z.string().min(1).max(100) });
-export const helloInput = z.object({
-  tasksVersion: z.number().int(),
-  chatgpt: z.enum(["ready", "signed_out", "limit"]),
-});
+const planState = z.enum(["ready", "signed_out", "limit"]);
+/** `{ chatgpt }` is how a program spoke before there were two plans. */
+export const helloInput = z.union([
+  z.object({ tasksVersion: z.number().int(), plan: z.enum(["chatgpt", "claude"]), state: planState }),
+  z
+    .object({ tasksVersion: z.number().int(), chatgpt: planState })
+    .transform(({ tasksVersion, chatgpt }) => ({ tasksVersion, plan: "chatgpt" as const, state: chatgpt })),
+]);
 export const resultInput = z.union([
   z.object({ output: z.record(z.string(), z.unknown()) }),
   z.object({ problem: z.enum(["signed_out", "limit", "failed"]) }),

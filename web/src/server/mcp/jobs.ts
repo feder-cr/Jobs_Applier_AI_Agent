@@ -1,7 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
-  type Job,
   jobDetailSchema,
   jobPageSchema,
   jobSchema,
@@ -15,9 +14,8 @@ import { addTool } from "./tool";
 import { FROM_COMPANIES, listingId, page } from "./words";
 
 const LONGEST_DESCRIPTION = 20_000;
-
-/** The logo is for the pages of the site: its address opens nothing in someone's AI. */
-const withoutLogo = <One extends Job>({ logo: _, ...job }: One) => job;
+/** The address of a logo opens nothing in someone's AI. */
+const forPages = { logo: true } as const;
 
 export function addJobTools(server: McpServer, agent: Agent): void {
   addTool(server, "find_jobs", {
@@ -32,7 +30,7 @@ export function addJobTools(server: McpServer, agent: Agent): void {
       limit: z.number().int().min(1).max(50).default(20),
       unscored: z.boolean().optional().describe("Leave out jobs that have a score. A page can then be shorter."),
     },
-    output: { ...jobPageSchema.shape, jobs: z.array(jobSchema.omit({ logo: true })) },
+    output: { ...jobPageSchema.shape, jobs: z.array(jobSchema.omit(forPages)) },
     async run({ unscored, ...search }) {
       const found = await agent.searchJobs(search);
       const jobs = unscored ? found.jobs.filter(({ score }) => score === null) : found.jobs;
@@ -40,7 +38,7 @@ export function addJobTools(server: McpServer, agent: Agent): void {
       const more = found.nextCursor ? " There are more." : "";
       return {
         says: `${count(jobs.length, "job")}.${more}${unknown}`,
-        data: { ...found, jobs: jobs.map(withoutLogo) },
+        data: { ...found, jobs },
       };
     },
   });
@@ -50,11 +48,11 @@ export function addJobTools(server: McpServer, agent: Agent): void {
     description: `Reads one job with its description. ${FROM_COMPANIES}`,
     effect: "read",
     input: { listingId },
-    output: jobDetailSchema.omit({ logo: true }).shape,
+    output: jobDetailSchema.omit(forPages).shape,
     async run(input) {
       const job = await agent.job(input.listingId);
       const description = job.description?.slice(0, LONGEST_DESCRIPTION) ?? null;
-      return { says: `${job.title} at ${job.company}.`, data: { ...withoutLogo(job), description } };
+      return { says: `${job.title} at ${job.company}.`, data: { ...job, description } };
     },
   });
 

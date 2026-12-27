@@ -21,6 +21,13 @@ const SCRIPTS = "https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agen
 export const TERMINAL = `curl -LsSf ${SCRIPTS}/run.sh | sh`;
 export const POWERSHELL = `irm ${SCRIPTS}/run.ps1 | iex`;
 
+/** One line that gets the terminal app when it is not there yet, and links this computer with that plan. */
+export const linkCommands = (plan: "chatgpt" | "claude") => ({
+  installed: `aihawk link ${plan}`,
+  unix: `curl -LsSf ${SCRIPTS}/run.sh | sh -s -- link ${plan}`,
+  windows: `& ([scriptblock]::Create((irm ${SCRIPTS}/run.ps1))) link ${plan}`,
+});
+
 /** Something to say to an agent once it is connected. */
 export const FIRST_WORDS =
   "Use AIHawk to find backend jobs in Berlin from the last week, tell me which five fit my resume best and why, and prepare those applications.";

@@ -303,8 +303,13 @@ class Api:
     async def poll_link(self, secret: str) -> Linked:
         return await self._ask("POST", "/link/poll", repeatable=False, json={"secret": secret})
 
-    async def greet_link(self, tasks_version: int, chatgpt: str) -> None:
-        await self._ask("POST", "/link/hello", repeatable=False, json={"tasksVersion": tasks_version, "chatgpt": chatgpt})
+    async def greet_link(self, tasks_version: int, plan: str, state: str) -> None:
+        """Which plan this computer works with, and whether it can now: ready, signed_out or limit."""
+        hello: dict[str, Any] = {"tasksVersion": tasks_version, "plan": plan, "state": state}
+        if plan == "chatgpt":
+            # A website from before the Claude plan asks for this shape, and a newer one leaves it.
+            hello["chatgpt"] = state
+        await self._ask("POST", "/link/hello", repeatable=False, json=hello)
 
     async def next_task(self) -> Any:
         """Work for this computer, or None when none came: the website holds the call for up to 25 seconds."""

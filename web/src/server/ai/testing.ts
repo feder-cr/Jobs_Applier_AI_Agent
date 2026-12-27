@@ -1,82 +1,55 @@
-// For tests: the four AI providers in memory. They answer in their own shapes to requests in their own shapes.
-import { afterEach, beforeEach, spyOn } from "bun:test";
-import type { AiKeyProvider } from "../../contract/schema";
-import { idle } from "../later";
-
-const HOSTS: Record<string, AiKeyProvider> = {
-  "api.anthropic.com": "anthropic",
-  "api.openai.com": "openai",
-  "openrouter.ai": "openrouter",
-  "api.orcarouter.ai": "orcarouter",
-};
+// For tests: a linked computer whose plan answers what the test tells it to. It asks for work and sends its answers as
+// the program on a person's computer does, without HTTP.
+import { afterEach, beforeEach } from "bun:test";
+import { TASKS_VERSION } from "../../ai-tasks/tasks";
+import type { AiPlan, AiTask } from "../../contract/schema";
+import { createKey, findKey, type Person } from "../keys";
+import type { SignedInPerson } from "../testing";
+import { greet, nextTask, takeResult } from "./link";
 
 export interface Asked {
-  provider: AiKeyProvider;
-  path: string;
-  key: string;
-  // biome-ignore lint/suspicious/noExplicitAny: each provider has a shape of its own, and tests look into all of them.
-  body: any;
-  /** What the person gave and what strangers wrote, read back from the message. */
+  taskId: string;
+  kind: string;
+  /** What the person gave and what strangers wrote, as the computer got it. */
   // biome-ignore lint/suspicious/noExplicitAny: it depends on the task.
   input: any;
 }
-type Reply = object | Response | Error | ((asked: Asked) => object | Promise<object>);
+type Problem = { problem: "signed_out" | "limit" | "failed" };
+type Reply = object | Problem | ((asked: Asked) => object | Promise<object>);
 
-export const KEYS: Record<AiKeyProvider, string> = {
-  anthropic: "sk-ant-api03-invented-key-AAAA",
-  openai: "sk-proj-invented-key-BBBB",
-  openrouter: "sk-or-v1-invented-key-CCCC",
-  orcarouter: "sk-orca-invented-key-DDDD",
-};
-
-/** Call it once in a test file. What is in `replies` is given to the next questions in turn. */
-export function fakeAi() {
-  const fake = {
-    asked: [] as Asked[],
-    replies: [] as Reply[],
-    /** The questions, without the requests that only try a key. */
-    questions: () => fake.asked.filter(({ body }) => body !== null),
-  };
-  const answer = async (address: unknown, init: RequestInit = {}): Promise<Response> => {
-    const url = new URL(String(address));
-    const provider = HOSTS[url.host];
-    if (!provider) throw new Error(`A test reached for ${url.host}.`);
-    const headers = new Headers(init.headers);
-    const key = headers.get("x-api-key") ?? headers.get("authorization")?.replace("Bearer ", "") ?? "";
-    const body = init.body ? JSON.parse(String(init.body)) : null;
-    const question = body?.input ?? body?.messages?.findLast(({ role }: { role: string }) => role === "user")?.content;
-    const asked = { provider, path: url.pathname, key, body, input: question ? JSON.parse(question) : null };
-    fake.asked.push(asked);
-    if (url.pathname === "/api/v1/auth/keys") return Response.json({ key: KEYS.openrouter });
-    if (key !== KEYS[provider]) return Response.json({ error: { message: "No such key" } }, { status: 401 });
-    if (!body) return Response.json({ data: [] });
-    const reply = fake.replies.shift();
-    if (!reply) throw new Error("A test asked more of an AI than it has replies for.");
-    if (reply instanceof Error) throw reply;
-    if (reply instanceof Response) return reply;
-    return Response.json(wrapped(provider, JSON.stringify(typeof reply === "function" ? await reply(asked) : reply)));
-  };
-  let spy: ReturnType<typeof spyOn>;
+/** Call it once in a test file. What is in `replies` is given to the next tasks in turn. Both plans are offered. */
+export function fakeComputers() {
+  const fake = { asked: [] as Asked[], replies: [] as Reply[] };
   beforeEach(() => {
-    spy = spyOn(globalThis, "fetch").mockImplementation(answer as typeof fetch);
+    process.env.CHATGPT_PLAN_LINK = "on";
+    process.env.CLAUDE_PLAN_LINK = "on";
     fake.asked = [];
     fake.replies = [];
   });
-  afterEach(async () => {
-    await idle();
-    spy.mockRestore();
+  afterEach(() => {
+    delete process.env.CHATGPT_PLAN_LINK;
+    delete process.env.CLAUDE_PLAN_LINK;
   });
   return fake;
 }
 
-function wrapped(provider: AiKeyProvider, text: string): object {
-  if (provider === "anthropic") {
-    const thinking = { type: "thinking", thinking: "", signature: "x" };
-    return { stop_reason: "end_turn", content: [thinking, { type: "text", text }] };
-  }
-  if (provider === "openai") {
-    const message = { type: "message", content: [{ type: "output_text", text }] };
-    return { status: "completed", error: null, output: [{ type: "reasoning", summary: [] }, message] };
-  }
-  return { choices: [{ finish_reason: "stop", message: { role: "assistant", content: text } }] };
+/** Links a computer to the person, and says that its plan is ready. */
+export async function withComputer(someone: SignedInPerson, plan: AiPlan = "chatgpt"): Promise<Person> {
+  const { apiKey } = await createKey(someone.person.id, `${plan} laptop`, "computer");
+  const computer = await findKey(apiKey, "computer");
+  if (!computer) throw new Error("A computer key opens the computer's addresses.");
+  await greet(computer, { tasksVersion: TASKS_VERSION, plan, state: "ready" });
+  return computer;
+}
+
+/** The computer takes the next task, if one is due, and answers it with the next reply. Null when it got none. */
+export async function work(fake: ReturnType<typeof fakeComputers>, computer: Person): Promise<AiTask | null> {
+  const task = await nextTask(computer, new AbortController().signal, 0);
+  if (!task) return null;
+  const asked = { taskId: task.taskId, kind: task.kind, input: task.input };
+  fake.asked.push(asked);
+  const reply = fake.replies.shift();
+  if (!reply) throw new Error("A test asked more of a computer than it has replies for.");
+  const answer = typeof reply === "function" ? await reply(asked) : reply;
+  return takeResult(computer, task.taskId, "problem" in answer ? (answer as Problem) : { output: answer });
 }

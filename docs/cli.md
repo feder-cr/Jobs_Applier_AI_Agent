@@ -92,24 +92,28 @@ An `apply` whose answer got lost can be run again as it was: no job is applied t
 | `aihawk connect claude` | Adds AIHawk to Claude Code, for every folder, after showing the command. | |
 | `aihawk connect codex`, `aihawk connect cursor` | Prints what to run, or to open, for Codex or Cursor. | |
 | `aihawk web` | Opens the website. | |
-| `aihawk link` | New. Lets the website use your ChatGPT plan, through this computer, while it runs. See [below](#your-chatgpt-plan). | |
-| `aihawk link --sign-out` | Signs out of ChatGPT on this computer, and forgets its link to the website. | |
+| `aihawk link` | New. Lets the website use your ChatGPT plan or your Claude plan, through this computer, while it runs: the one used here before, or else ChatGPT. See [below](#your-chatgpt-plan-or-claude-plan). | |
+| `aihawk link chatgpt`, `aihawk link claude` | The same, with that plan. It is the one used here from then on, also for the scores in the app. | |
+| `aihawk link --sign-out` | Signs out of ChatGPT on this computer, stops using Claude, and forgets its link to the website. Claude Code stays signed in: `claude auth logout` signs it out. | |
 
-## Your ChatGPT plan
+## Your ChatGPT plan or Claude plan
 
 This is new: tell us when something goes wrong.
 
-Your plan can score jobs, fit your resume to a job, and suggest answers to a company's questions. AIHawk charges nothing for it, and it counts toward your plan's own limits. Sign in once, in the app (`e`, then Scores) or with `aihawk link`. You do it in your browser, on ChatGPT's own page. The sign-in stays on this computer. AIHawk's servers never get it.
+Your plan can score jobs, fit your resume to a job, and suggest answers to a company's questions. AIHawk charges nothing for it, and it counts toward your plan's own limits.
 
-The app scores the jobs you look at with it. For the website, run `aihawk link` and leave it open. While the website does not offer this, the command says so and ends. When it does:
+- **ChatGPT.** Sign in once, in the app (`e`, then Scores) or with `aihawk link chatgpt`. You do it in your browser, on ChatGPT's own page. The sign-in stays on this computer. AIHawk's servers never get it.
+- **Claude.** Install [Claude Code](https://code.claude.com/docs/en/setup), version 2.1.259 or newer, and sign in to it with your Claude account, then run `aihawk link claude`. AIHawk runs Claude Code as it is, and never reads, copies or sends its sign-in. If it is not signed in, AIHawk offers to run Claude's own sign-in (`claude auth login`) in the same window. It has to be signed in with a Claude plan: an Anthropic Console key or a company's cloud account (Bedrock, Vertex, Foundry) is not used. On Windows, use Claude Code from its own installer, not from npm. Claude Code tells the model the email address of your Claude account and the folder it runs in, so AIHawk takes those out of each answer.
+
+The app scores the jobs you look at with it. For the website, run `aihawk link` and leave it open. While the website does not offer this, or not for that plan, the command says so and ends. When it does:
 
 1. It shows a code. Type it on the website, where you are signed in, and say yes to this computer.
-2. It opens ChatGPT in your browser, unless you are signed in already.
+2. With ChatGPT, it opens ChatGPT in your browser, unless you are signed in already. With Claude, it checks that Claude Code is signed in.
 3. From then on it asks the website for work, says what it did, and sends the answer back. Ctrl+C stops it.
 
-It does those three things and nothing else. The website sends the job, or a company's questions, with what your resume and details say. It never sends instructions, and the model has no tools: it cannot open files, run commands or visit pages. No port is opened for the website. It runs once on a computer, and it goes on by itself after a lost connection.
+It does those three things and nothing else. The website sends the job, or a company's questions, with what your resume and details say. It never sends instructions, and the model has no tools: it cannot open files, run commands or visit pages. Claude Code is run with no settings, plugins, MCP servers or folder instructions of yours, in an empty folder, and the job goes in as data, never as instructions. No port is opened for the website. It runs once on a computer, and it goes on by itself after a lost connection.
 
-At your plan's limit it waits a quarter of an hour before it tries again. When your plan resets, and how much of it AIHawk may use, is in [ChatGPT's settings](https://chatgpt.com/settings/usage).
+At your plan's limit it waits a quarter of an hour before it tries again. Only your plan is used: if Claude goes on with paid extra usage past the limit, AIHawk keeps the answers it had asked for by then, which may be billed, and asks nothing more until your plan can be used again, also after a new start. When your plan resets, and how much of it is used, is in [ChatGPT's settings](https://chatgpt.com/settings/usage) or [Claude's settings](https://claude.ai/settings/usage).
 
 ## The JSON
 

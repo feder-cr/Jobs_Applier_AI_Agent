@@ -30,7 +30,10 @@ export default function PrivacyPage() {
               "What companies write to your AIHawk address,",
               "so that you can read it here, and because some send a code before they take an application.",
             ],
-            ["What your own AI made for you, and its key,", "if you connect one."],
+            [
+              "What your own AI made for you, and the computers you linked for it,",
+              "if you connect one. AIHawk never gets your sign-in to ChatGPT or Claude.",
+            ],
             ["What you bought and how many applications you used,", "to know what you have left."],
             [
               "What is signed in as you,",
@@ -38,10 +41,7 @@ export default function PrivacyPage() {
             ],
           ]}
         />
-        <p>
-          One cookie keeps you signed in. Another lasts ten minutes, while you connect OpenRouter. A third remembers
-          dark mode, if you switch it on. There are no others.
-        </p>
+        <p>One cookie keeps you signed in. Another remembers dark mode, if you switch it on. There are no others.</p>
       </Says>
       <Says title="Who gets what">
         <Lines
@@ -60,7 +60,7 @@ export default function PrivacyPage() {
             ],
             [
               "Your own AI,",
-              "if you give AIHawk a key, gets your resume, the job or the questions you ask it about, and your details when it answers questions.",
+              "if you link a computer, gets your resume, the job or the questions you ask it about, and your details when it answers questions. They go from that computer to OpenAI or Anthropic, under your own account.",
             ],
             [
               "An app you connect,",

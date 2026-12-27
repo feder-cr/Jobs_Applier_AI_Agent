@@ -98,6 +98,9 @@ class FakeApi:
         self.linked = False
         self.approved = True
         self.greeted: list[str] = []
+        # The plan each hello named; the website takes work from these.
+        self.plans: list[str] = []
+        self.offered = {"chatgpt", "claude"}
         self.tasks: list[dict[str, Any]] = []
         self.in_hand: dict[str, dict[str, Any]] = {}
         self.results: dict[str, dict[str, Any]] = {}
@@ -420,10 +423,15 @@ class FakeApi:
         return {"state": "linked", "apiKey": self.link_key, "email": "jane@example.com"}
 
     def greet_link(self, _: httpx.Request, body: Any) -> Any:
-        assert body.keys() == {"tasksVersion", "chatgpt"} and body["chatgpt"] in ("ready", "signed_out", "limit")
+        assert body["state"] in ("ready", "signed_out", "limit")
+        # A ChatGPT computer also says its state the way websites from before the Claude plan ask for it.
+        assert body == {"tasksVersion": body["tasksVersion"], "plan": body["plan"], "state": body["state"]} | ({"chatgpt": body["state"]} if body["plan"] == "chatgpt" else {})
         if body["tasksVersion"] != 1:
             return self.refusal(409, "update_needed", "AIHawk on this computer is out of date. Update it and link it again.")
-        self.greeted.append(body["chatgpt"])
+        if body["plan"] not in self.offered:
+            return self.refusal(409, "plan_not_offered", "This website does not take work from your Claude plan yet.")
+        self.plans.append(body["plan"])
+        self.greeted.append(body["state"])
         return httpx.Response(204)
 
     def next_task(self) -> Any:

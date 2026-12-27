@@ -27,7 +27,7 @@ def test_every_key_the_config_reads_is_documented_and_no_other() -> None:
 
 def test_every_variable_of_the_environment_is_documented_and_no_other() -> None:
     source = "".join(path.read_text(encoding="utf-8") for path in (ROOT / "src" / "aihawk").glob("*.py"))
-    assert documented("Environment variables") == set(re.findall(r'"(AIHAWK_[A-Z_]+|ORCAROUTER_API_KEY)"', source)) | {"NO_COLOR"}
+    assert documented("Environment variables") == set(re.findall(r'"(AIHAWK_[A-Z_]+)"', source)) | {"NO_COLOR"}
 
 
 @pytest.mark.parametrize("text", ["a: [", "- a"])
@@ -56,5 +56,14 @@ def test_a_key_is_kept_for_its_owner_alone_also_over_a_file_others_could_read(tm
 
 def test_a_key_saved_with_a_byte_order_mark_is_read(tmp_path: Path) -> None:
     # Windows editors write one at the start of a text file: it is not part of what the file says.
-    (tmp_path / "key").write_bytes(b"\xef\xbb\xbfsk-orca-typed\n")
-    assert Config(tmp_path).api_key() == "sk-orca-typed"
+    (tmp_path / "account").write_bytes(b"\xef\xbb\xbfahk_typed\n")
+    assert Config(tmp_path).account_key() == "ahk_typed"
+
+
+def test_the_plan_chosen_here_is_kept_and_anything_else_is_none(tmp_path: Path) -> None:
+    config = Config(tmp_path / "new")
+    assert config.chosen_plan() == ""
+    config.choose_plan("claude")
+    assert config.chosen_plan() == "claude"
+    config.plan_file.write_text("gemini", encoding="utf-8")
+    assert config.chosen_plan() == ""

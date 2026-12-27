@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Tone } from "@/site/words";
 import { Mark } from "@/ui/status";
 
-/** One thing that is connected: a key, a computer or an app. */
+/** One thing that is connected: a computer or an app. */
 export function Row({
   tone,
   name,

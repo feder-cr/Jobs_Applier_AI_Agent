@@ -33,7 +33,7 @@ const { startSignIn, verifySignIn } = await import("./actions/sign-in");
 const { deleteData, signOut } = await import("./actions/account");
 const { DARK_COOKIE, isDark } = await import("./look");
 const { POST: keepLook } = await import("@/app/data/look/route");
-const { saveAiKey } = await import("./actions/ai");
+const { forgetComputer } = await import("./actions/ai");
 const { dataFor } = await import("./data");
 const { saveResume, sendWithApplications } = await import("./actions/resume");
 const { POST: drawResume } = await import("@/app/data/resume/route");
@@ -225,18 +225,11 @@ test("of two tabs, the one with the older resume neither saves nor sends it unas
   });
 });
 
-test("a key for an AI goes in and never comes back, and what is no key is said in words", async () => {
+test("a computer is forgotten only from this site", async () => {
   await signIn("new.person@example.com");
-  const key = "sk-invented-key-of-hers-9aBc";
-  const saved = await saveAiKey({ provider: "openai", key });
-  expect(saved).toMatchObject({ ok: true, value: { active: "openai", keys: [{ lastFour: "9aBc" }] } });
-  expect(JSON.stringify(saved)).not.toContain(key);
-  for (const other of ["", "sk-ant-oat01-invented-sign-in", "x".repeat(5000)]) {
-    const refused = await saveAiKey({ provider: "anthropic", key: other });
-    expect(refused).toMatchObject({ ok: false, code: "not_a_key" });
-  }
+  expect(await forgetComputer({ computerId: "cmp_none" })).toMatchObject({ ok: true });
   sent.origin = "https://evil.example";
-  expect(await saveAiKey({ provider: "openai", key })).toMatchObject({ ok: false, code: "other_site" });
+  expect(await forgetComputer({ computerId: "cmp_none" })).toMatchObject({ ok: false, code: "other_site" });
 });
 
 test("the page after paying knows the purchase in its address", async () => {
