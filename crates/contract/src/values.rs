@@ -1,6 +1,6 @@
 //! Small values and checks that the shapes share.
 
-use crate::text::{length, trimmed};
+use crate::text::trimmed;
 use crate::time::Time;
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::de::Error as _;
@@ -128,7 +128,7 @@ pub(crate) fn moment(at: &Option<Option<Time>>, (): &()) -> Checked {
 /// What a person changed in a form.
 pub(crate) fn edited(value: &Option<FieldValue>, (): &()) -> Checked {
     match value {
-        Some(FieldValue::Text(text)) => fits(length(text) <= 10_000, "This is too long."),
+        Some(FieldValue::Text(text)) => long(text, 10_000),
         Some(FieldValue::List(texts)) => listed(texts, 200, 1000),
         _ => Ok(()),
     }
@@ -136,17 +136,18 @@ pub(crate) fn edited(value: &Option<FieldValue>, (): &()) -> Checked {
 
 pub(crate) fn answered(value: &Words, (): &()) -> Checked {
     match value {
-        Words::One(text) => fits(length(text) <= 3000, "This is too long."),
+        Words::One(text) => long(text, 3000),
         Words::Several(texts) => listed(texts, 100, 3000),
     }
 }
 
+fn long(text: &str, most: usize) -> Checked {
+    fits(text.chars().count() <= most, "This is too long.")
+}
+
 fn listed(texts: &[String], most: usize, longest: usize) -> Checked {
     fits(texts.len() <= most, "These are too many.")?;
-    fits(
-        texts.iter().all(|text| length(text) <= longest),
-        "One of these is too long.",
-    )
+    texts.iter().try_for_each(|text| long(text, longest))
 }
 
 /// The address of a job, without the blanks around it.
@@ -186,8 +187,6 @@ impl JsonSchema for JobUrl {
 }
 
 pub(crate) fn address(url: &JobUrl, (): &()) -> Checked {
-    fits(
-        length(url.as_str()) <= 2048 && url::Url::parse(url.as_str()).is_ok(),
-        "This is no web address.",
-    )
+    fits(url::Url::parse(url.as_str()).is_ok(), "This is no web address.")?;
+    long(url.as_str(), 2048)
 }

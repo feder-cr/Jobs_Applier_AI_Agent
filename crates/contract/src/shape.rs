@@ -9,6 +9,7 @@
 //! | `city?: String \| null` | `Option<Option<String>>` | `None` is left out, `Some(None)` is `null` |
 
 use schemars::Schema;
+use serde::de::Visitor;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
@@ -59,9 +60,28 @@ macro_rules! fields {
         $(#[$about])*
         #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, garde::Validate, schemars::JsonSchema)]
         #[garde(allow_unvalidated)]
-        #[serde(rename_all = "camelCase")]
+        #[serde(remote = "Self", rename_all = "camelCase")]
         #[schemars(description = "")]
         pub struct $name { $($done)* }
+
+        $crate::shape::only_from_an_object!($name);
+    };
+}
+
+/// serde would read a list for a shape as well, by the order of the fields, and the empty list for one in which everything
+/// may be left out. With `#[serde(remote = "Self")]` its own two are left to be called from here.
+macro_rules! only_from_an_object {
+    ($name:ident) => {
+        impl serde::Serialize for $name {
+            fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+                Self::serialize(self, to)
+            }
+        }
+        impl<'de> serde::Deserialize<'de> for $name {
+            fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+                Self::deserialize($crate::shape::FromAnObject(from))
+            }
+        }
     };
 }
 
@@ -81,7 +101,23 @@ macro_rules! names {
     )* };
 }
 
-pub(crate) use {fields, names, shape};
+pub(crate) use {fields, names, only_from_an_object, shape};
+
+/// Whatever is asked for, an object is read or nothing.
+pub(crate) struct FromAnObject<D>(pub D);
+
+impl<'de, D: Deserializer<'de>> Deserializer<'de> for FromAnObject<D> {
+    type Error = D::Error;
+
+    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, D::Error> {
+        self.0.deserialize_map(visitor)
+    }
+
+    serde::forward_to_deserialize_any! {
+        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf option unit unit_struct
+        newtype_struct seq tuple tuple_struct map struct enum identifier ignored_any
+    }
+}
 
 /// A field that may be left out: what is there has to fit, so `null` is refused where the shape does not name it.
 pub(crate) fn given<'de, T: Deserialize<'de>, D: Deserializer<'de>>(from: D) -> Result<Option<T>, D::Error> {

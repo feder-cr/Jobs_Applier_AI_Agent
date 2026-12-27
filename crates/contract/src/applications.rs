@@ -2,7 +2,7 @@
 
 use crate::account::ApplicationsLeft;
 use crate::ids::{ApplicationId, FieldId, ListingId, QuestionId, RequestId, ReviewId};
-use crate::shape::{names, shape};
+use crate::shape::{names, only_from_an_object, shape};
 use crate::time::Time;
 use crate::values::{FieldValue, JobUrl, No, Words, Yes};
 use garde::Validate;
@@ -79,7 +79,7 @@ shape! {
         status?: ApplicationStatus,
         #[garde(range(min = 1, max = 100))]
         limit?: i64,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         cursor?: String,
     }
 
@@ -112,7 +112,7 @@ shape! {
 
     /// What the person changed in one line. Null empties it.
     Edit {
-        #[garde(length(utf16, min = 1, max = 640))]
+        #[garde(length(chars, min = 1, max = 640))]
         field_id: FieldId,
         #[garde(custom(crate::values::edited))]
         value: FieldValue | null,
@@ -142,14 +142,14 @@ shape! {
 
     /// The version of the form the person read, with what they changed in it.
     ReviewDraftInput {
-        #[garde(length(utf16, min = 1, max = 128))]
+        #[garde(length(chars, min = 1, max = 128))]
         review_id: ReviewId,
         #[garde(length(max = 200), dive)]
         edits: Vec<Edit>,
     }
 
     ReviewRejectInput {
-        #[garde(length(utf16, min = 1, max = 128))]
+        #[garde(length(chars, min = 1, max = 128))]
         review_id: ReviewId,
     }
 
@@ -171,7 +171,7 @@ shape! {
 
     /// The person's answer to one question. A date is written 2026-12-24, yes or no as `true` or `false`.
     Answer {
-        #[garde(length(utf16, min = 1, max = 400))]
+        #[garde(length(chars, min = 1, max = 400))]
         question_id: QuestionId,
         #[garde(custom(crate::values::answered))]
         value: Words,
@@ -180,11 +180,11 @@ shape! {
 
 /// A job to apply to: one from the lists here, or one somebody found elsewhere.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Validate, JsonSchema)]
-#[serde(untagged, rename_all_fields = "camelCase")]
+#[serde(remote = "Self", untagged, rename_all_fields = "camelCase")]
 #[schemars(inline, description = "")]
 pub enum WhichJob {
     Listing {
-        #[garde(length(utf16, min = 1, max = 128))]
+        #[garde(length(chars, min = 1, max = 128))]
         listing_id: ListingId,
     },
     Address {
@@ -192,10 +192,11 @@ pub enum WhichJob {
         job_url: JobUrl,
     },
 }
+only_from_an_object!(WhichJob);
 
 /// What became of one job of an [`ApplyInput`]. `ok` in the JSON says which of the two it is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(untagged, rename_all_fields = "camelCase")]
+#[serde(remote = "Self", untagged, rename_all_fields = "camelCase")]
 #[schemars(inline, description = "")]
 pub enum Applied {
     Started {
@@ -223,3 +224,4 @@ pub enum Applied {
         application: Option<Box<Application>>,
     },
 }
+only_from_an_object!(Applied);

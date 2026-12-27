@@ -17,35 +17,35 @@ names! {
 shape! {
     #[derive(Default)]
     Location {
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         city: String | null,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         region: String | null,
-        #[garde(length(utf16, max = 2))]
+        #[garde(length(chars, max = 2))]
         country_code: String | null,
     }
 
     #[derive(Default)]
     WebProfile {
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         network: String,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         url: String,
     }
 
     #[derive(Default)]
     Basics {
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         name: String,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         label: String | null,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         email: String | null,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         phone: String | null,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         url: String | null,
-        #[garde(length(utf16, max = 2000))]
+        #[garde(length(chars, max = 2000))]
         summary: String | null,
         #[garde(dive)]
         location: Location,
@@ -55,11 +55,11 @@ shape! {
 
     #[derive(Default)]
     Work {
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         name: String,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         position: String,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         location: String | null,
         #[garde(custom(crate::values::month))]
         #[schemars(extend("pattern" = crate::values::MONTH))]
@@ -67,17 +67,17 @@ shape! {
         #[garde(custom(crate::values::month))]
         #[schemars(extend("pattern" = crate::values::MONTH))]
         end_date: String | null,
-        #[garde(length(max = 20), inner(length(utf16, max = 1000)))]
+        #[garde(length(max = 20), inner(length(chars, max = 1000)))]
         highlights: Vec<String>,
     }
 
     #[derive(Default)]
     School {
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         institution: String,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         study_type: String | null,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         area: String | null,
         #[garde(custom(crate::values::month))]
         #[schemars(extend("pattern" = crate::values::MONTH))]
@@ -85,36 +85,36 @@ shape! {
         #[garde(custom(crate::values::month))]
         #[schemars(extend("pattern" = crate::values::MONTH))]
         end_date: String | null,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         score: String | null,
     }
 
     #[derive(Default)]
     Skill {
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         name: String,
-        #[garde(length(max = 60), inner(length(utf16, max = 400)))]
+        #[garde(length(max = 60), inner(length(chars, max = 400)))]
         keywords: Vec<String>,
     }
 
     #[derive(Default)]
     Project {
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         name: String,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         url: String | null,
         #[garde(custom(crate::values::month))]
         #[schemars(extend("pattern" = crate::values::MONTH))]
         date: String | null,
-        #[garde(length(utf16, max = 1000))]
+        #[garde(length(chars, max = 1000))]
         description: String | null,
     }
 
     #[derive(Default)]
     Certificate {
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         name: String,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         issuer: String | null,
         #[garde(custom(crate::values::month))]
         #[schemars(extend("pattern" = crate::values::MONTH))]
@@ -123,9 +123,9 @@ shape! {
 
     #[derive(Default)]
     Spoken {
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         language: String,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         fluency: String | null,
     }
 
@@ -164,7 +164,7 @@ shape! {
         document: ResumeDocument,
         look: ResumeLook,
         /// The guesses the person has not checked yet. Without them, the whole draft counts as checked.
-        #[garde(length(max = 500), inner(inner(length(utf16, max = 100))))]
+        #[garde(length(max = 500), inner(inner(length(chars, max = 100))))]
         unsure?: Vec<String>,
         /// The `updated_at` of the draft this was written from, or null when there was none. When another was saved
         /// since, this one is refused with 409 `draft_changed`. Without it, whatever is saved is replaced.

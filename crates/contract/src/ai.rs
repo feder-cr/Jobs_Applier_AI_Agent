@@ -2,7 +2,7 @@
 
 use crate::ids::{ApplicationId, ComputerId, FieldId, ListingId, TaskId};
 use crate::jobs::Score;
-use crate::shape::{names, shape};
+use crate::shape::{names, only_from_an_object, shape};
 use crate::time::Time;
 use crate::values::Words;
 use garde::Validate;
@@ -62,19 +62,25 @@ shape! {
 
 /// Work for the person's AI.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Validate, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case", rename_all_fields = "camelCase")]
+#[serde(
+    remote = "Self",
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
 #[schemars(description = "")]
 pub enum AiTaskInput {
     ScoreJobs {
-        #[garde(length(min = 1, max = 10), inner(length(utf16, min = 1, max = 128)))]
+        #[garde(length(min = 1, max = 10), inner(length(chars, min = 1, max = 128)))]
         listing_ids: Vec<ListingId>,
     },
     TailorResume {
-        #[garde(length(utf16, min = 1, max = 128))]
+        #[garde(length(chars, min = 1, max = 128))]
         listing_id: ListingId,
     },
     DraftAnswers {
-        #[garde(length(utf16, min = 1, max = 128))]
+        #[garde(length(chars, min = 1, max = 128))]
         application_id: ApplicationId,
     },
 }
+only_from_an_object!(AiTaskInput);

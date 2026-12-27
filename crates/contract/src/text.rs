@@ -1,18 +1,12 @@
-//! Text as the site has always counted and trimmed it: as JavaScript does. The limits of the contract are lengths in
-//! UTF-16, so that nobody's name or resume gets another limit than before.
+//! Text a person types into one line.
 
-use garde::{Path, Report, Validate, rules::length::utf16};
+use garde::{Path, Report, Validate, rules::length::chars};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Deserializer, Serialize};
 use std::borrow::Cow;
 use std::ops::Deref;
 
-/// How long JavaScript says a text is.
-pub fn length(text: &str) -> usize {
-    text.encode_utf16().count()
-}
-
-/// Without the blanks at its ends. Rust and JavaScript differ about two characters: a byte order mark is a blank only
+/// Without the blanks at its ends, as the site has always cut them. Rust and JavaScript differ about two characters: a byte order mark is a blank only
 /// there, and U+0085 only here.
 pub fn trimmed(text: &str) -> &str {
     text.trim_matches(|one: char| one == '\u{feff}' || (one.is_whitespace() && one != '\u{85}'))
@@ -27,7 +21,9 @@ impl<const MIN: usize, const MAX: usize> Typed<MIN, MAX> {
     /// None when it is too short or too long.
     pub fn new(text: &str) -> Option<Self> {
         let text = trimmed(text);
-        (MIN..=MAX).contains(&length(text)).then(|| Self(text.to_owned()))
+        (MIN..=MAX)
+            .contains(&text.chars().count())
+            .then(|| Self(text.to_owned()))
     }
 
     pub fn into_string(self) -> String {
@@ -54,7 +50,7 @@ impl<const MIN: usize, const MAX: usize> Validate for Typed<MIN, MAX> {
     type Context = ();
 
     fn validate_into(&self, (): &(), parent: &mut dyn FnMut() -> Path, report: &mut Report) {
-        if let Err(error) = utf16::apply(&self.0, (MIN, MAX)) {
+        if let Err(error) = chars::apply(&self.0, (MIN, MAX)) {
             report.append(parent(), error);
         }
     }

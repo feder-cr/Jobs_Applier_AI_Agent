@@ -68,7 +68,7 @@ shape! {
     Score {
         #[garde(range(min = 1, max = 5))]
         value: u8,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         reason: String,
     }
 
@@ -133,7 +133,7 @@ shape! {
         sort?: Sort,
         #[garde(range(min = 1, max = 100))]
         limit?: i64,
-        #[garde(length(utf16, max = 4000))]
+        #[garde(length(chars, max = 4000))]
         cursor?: String,
     }
 

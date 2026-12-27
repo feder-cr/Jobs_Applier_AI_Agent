@@ -18,7 +18,7 @@
 //! # Limits
 //!
 //! Types that come from outside carry their limits, and [`read()`] is the way in: it gives a value that fits, or says
-//! which fields do not. Lengths count as JavaScript counts them ([`length()`]).
+//! which fields do not. Texts are counted in characters (`chars()`), which is what zod does: an emoji is one.
 
 mod account;
 mod ai;
@@ -47,7 +47,7 @@ pub use mail::*;
 pub use profile::*;
 pub use read::{Misfit, read};
 pub use resume::*;
-pub use text::{Typed, length, trimmed};
+pub use text::{Typed, trimmed};
 pub use time::Time;
 pub use values::{FieldValue, Is, JobUrl, No, Words, Yes};
 

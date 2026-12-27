@@ -8,7 +8,7 @@ use crate::time::Time;
 
 shape! {
     WorkAuthorization {
-        #[garde(length(utf16, equal = 2))]
+        #[garde(length(chars, equal = 2))]
         country: String,
         authorized: bool,
         needs_sponsorship: bool,

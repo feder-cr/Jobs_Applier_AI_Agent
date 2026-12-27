@@ -24,7 +24,7 @@ shape! {
     PageInput {
         #[garde(range(min = 1, max = 100))]
         limit?: i64,
-        #[garde(length(utf16, max = 400))]
+        #[garde(length(chars, max = 400))]
         cursor?: String,
     }
 }

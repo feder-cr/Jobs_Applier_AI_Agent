@@ -1,7 +1,6 @@
 //! What things are called. Each kind of id is a type of its own, so that none is handed in where another belongs.
 
-use crate::text::length;
-use garde::rules::length::utf16::HasUtf16CodeUnits;
+use garde::rules::length::chars::HasChars;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -52,9 +51,9 @@ macro_rules! ids {
             }
         }
 
-        impl HasUtf16CodeUnits for $name {
-            fn num_code_units(&self) -> usize {
-                length(&self.0)
+        impl HasChars for $name {
+            fn num_chars(&self) -> usize {
+                self.0.chars().count()
             }
         }
     )* };
