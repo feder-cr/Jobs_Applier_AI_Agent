@@ -35,6 +35,7 @@ subtle.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
+tokio-util.workspace = true
 unicode-properties.workspace = true
 url.workspace = true
 uuid.workspace = true
