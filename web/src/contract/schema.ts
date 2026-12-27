@@ -87,12 +87,55 @@ export const detailsSchema = z.object({
   workAuthorizations: z.array(workAuthorizationSchema),
 });
 
+export const WORKPLACES = ["remote", "hybrid", "onsite"] as const;
+export const LEVELS = ["internship", "entry", "mid", "senior"] as const;
+export const EMPLOYMENTS = ["full_time", "part_time", "contract"] as const;
+export const FIELDS = [
+  "software",
+  "data",
+  "product",
+  "design",
+  "it",
+  "engineering",
+  "research",
+  "marketing",
+  "sales",
+  "operations",
+  "people",
+  "finance",
+  "consulting",
+  "legal",
+  "healthcare",
+  "education",
+] as const;
+export const CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "CHF", "INR", "SGD"] as const;
+
+/** What narrows a search beside the titles and the places. An empty list, 0 and false ask for nothing. */
+const filters = {
+  /** With "remote" and a place, remote jobs count from anywhere in the country of that place. */
+  workplace: z.array(z.enum(WORKPLACES)).max(WORKPLACES.length),
+  level: z.array(z.enum(LEVELS)).max(LEVELS.length),
+  employment: z.array(z.enum(EMPLOYMENTS)).max(EMPLOYMENTS.length),
+  field: z.array(z.enum(FIELDS)).max(FIELDS.length),
+  /** A year, in `payCurrency`. Only jobs that say what they pay are found then. */
+  payFrom: z.number().int().min(0).max(100_000_000),
+  payCurrency: z.enum(CURRENCIES),
+  company: z.array(z.string().trim().min(2).max(80)).max(5),
+  excludeCompany: z.array(z.string().trim().min(2).max(80)).max(20),
+  /** Employers that sponsored a visa in the United States before, without the jobs that say they do not. */
+  visa: z.boolean(),
+  /** Without the jobs that ask for a security clearance or for US citizenship. */
+  noClearance: z.boolean(),
+};
+
 export const searchSchema = z.object({
   titles: z.array(z.string()),
   places: z.array(z.string()),
+  /** Remote jobs too, beside those in the places. */
   remote: z.boolean(),
   exclude: z.array(z.string()),
   postedWithinDays: z.number().int(),
+  ...filters,
 });
 
 export const resumeSchema = z.object({ fileName: z.string(), bytes: z.number().int(), uploadedAt: iso });
@@ -164,6 +207,7 @@ export const jobSearchInput = z.object({
   exclude: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
   remote: z.boolean().optional(),
   postedWithinDays: z.number().int().min(1).max(30).optional(),
+  ...z.object(filters).partial().shape,
   sort: z.enum(["relevance", "newest"]).optional(),
   limit: z.number().int().min(1).max(100).optional(),
   cursor: z.string().max(4000).optional(),

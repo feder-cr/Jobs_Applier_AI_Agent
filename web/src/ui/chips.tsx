@@ -33,23 +33,24 @@ export function Chip({
 }
 
 /** The single ones in what was typed or pasted. */
-export function separate(text: string, { commas }: { commas: boolean }): string[] {
+export function separate(text: string, { commas, longest }: { commas: boolean; longest?: number }): string[] {
   return text
     .split(ends(commas))
-    .map((one) => one.trim())
+    .map((one) => one.trim().slice(0, longest).trim())
     .filter((one) => one.length > 1);
 }
 const ends = (commas: boolean) => (commas ? /[,\n]/ : /[;\n]/);
 
 /**
  * Several words or phrases in one box. Enter or a comma keeps one, Backspace in an empty box takes the last one back.
- * With `commas` false a comma is part of what is typed, as in "Austin, TX".
+ * With `commas` false a comma is part of what is typed, as in "Austin, TX" or "Example, Inc.".
  */
 export function ChipsInput({
   control,
   value,
   onChange,
   max,
+  longest = 120,
   placeholder,
   commas = true,
   className,
@@ -59,6 +60,8 @@ export function ChipsInput({
   value: string[];
   onChange: (value: string[]) => void;
   max: number;
+  /** Letters in one of them. */
+  longest?: number;
   placeholder: string;
   commas?: boolean;
   className?: string;
@@ -67,7 +70,7 @@ export function ChipsInput({
   const [typed, setTyped] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const keep = (text: string) => {
-    const added = separate(text, { commas }).filter(
+    const added = separate(text, { commas, longest }).filter(
       (one) => !value.some((had) => had.toLowerCase() === one.toLowerCase()),
     );
     setTyped("");
@@ -104,7 +107,7 @@ export function ChipsInput({
         value={typed}
         disabled={value.length >= max}
         placeholder={value.length >= max ? "" : placeholder}
-        maxLength={120}
+        maxLength={longest}
         enterKeyHint="done"
         onChange={(event) =>
           ends(commas).test(event.target.value) ? keep(event.target.value) : setTyped(event.target.value)

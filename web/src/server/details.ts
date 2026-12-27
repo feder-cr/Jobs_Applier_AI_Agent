@@ -1,10 +1,26 @@
 // Checks what people type about themselves and about the jobs they want, and says in words what does not fit.
 import { ApiError } from "../contract/errors";
-import type { Details, ProfilePatch, Search } from "../contract/schema";
+import { type Details, type ProfilePatch, type Search, WORKPLACES } from "../contract/schema";
 import { countryName, NO_POSTAL_CODES, ZIP_COUNTRIES } from "./places";
 import { cleanLine } from "./text";
 
-export const EMPTY_SEARCH: Search = { titles: [], places: [], remote: false, exclude: [], postedWithinDays: 14 };
+export const EMPTY_SEARCH: Search = {
+  titles: [],
+  places: [],
+  remote: false,
+  exclude: [],
+  postedWithinDays: 14,
+  workplace: [],
+  level: [],
+  employment: [],
+  field: [],
+  payFrom: 0,
+  payCurrency: "USD",
+  company: [],
+  excludeCompany: [],
+  visa: false,
+  noClearance: false,
+};
 
 export const emptyDetails = (email: string): Details => ({
   firstName: "",
@@ -101,7 +117,8 @@ export function webAddress(typed: string, home: string | null): string | null {
 }
 
 function patchSearch(now: Search, patch: Partial<Search>, problems: Problems): Search {
-  const words = (field: "titles" | "places" | "exclude", most: number, shortest: number, longest: number) => {
+  type Words = "titles" | "places" | "exclude" | "company" | "excludeCompany";
+  const words = (field: Words, most: number, shortest: number, longest: number) => {
     const typed = patch[field];
     if (!typed) return now[field];
     const lines: string[] = [];
@@ -116,11 +133,37 @@ function patchSearch(now: Search, patch: Partial<Search>, problems: Problems): S
   };
   const postedWithinDays = patch.postedWithinDays ?? now.postedWithinDays;
   if (postedWithinDays < 1 || postedWithinDays > 30) problems["search.postedWithinDays"] = "From 1 to 30 days.";
+  const chosen = <One>(now: One[], next: One[] | undefined) => [...new Set(next ?? now)];
   return {
     titles: words("titles", 8, 2, 120),
     places: words("places", 8, 2, 120),
     exclude: words("exclude", 20, 1, 60),
-    remote: patch.remote ?? now.remote,
     postedWithinDays,
+    ...waysOf(now, patch),
+    level: chosen(now.level, patch.level),
+    employment: chosen(now.employment, patch.employment),
+    field: chosen(now.field, patch.field),
+    payFrom: patch.payFrom ?? now.payFrom,
+    payCurrency: patch.payCurrency ?? now.payCurrency,
+    company: words("company", 5, 2, 80),
+    excludeCompany: words("excludeCompany", 20, 2, 80),
+    visa: patch.visa ?? now.visa,
+    noClearance: patch.noClearance ?? now.noClearance,
   };
+}
+
+/** The terminal says only "remote jobs too", and the site names each way of working. What one of them says holds for both. */
+function waysOf(now: Search, patch: Partial<Search>): Pick<Search, "remote" | "workplace"> {
+  if (patch.workplace) {
+    const workplace = [...new Set(patch.workplace)];
+    return { workplace, remote: patch.remote ?? workplace.includes("remote") };
+  }
+  const { remote = now.remote } = patch;
+  const { workplace } = now;
+  if (patch.remote === undefined || workplace.length === 0 || remote === workplace.includes("remote")) {
+    return { remote, workplace };
+  }
+  if (remote) return { remote, workplace: [...workplace, "remote"] };
+  // With all of them ticked, the remote ones were beside those in the places. Without them, that is no filter.
+  return { remote, workplace: workplace.length < WORKPLACES.length ? workplace.filter((way) => way !== "remote") : [] };
 }

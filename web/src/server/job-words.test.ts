@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { salaryOf } from "./job-words";
+import { placeOf, salaryOf } from "./job-words";
 
 const pay = (salaryMin: number | null, salaryMax: number | null, salaryPeriod: string | null, salaryCurrency = "USD") =>
   salaryOf({ salaryMin, salaryMax, salaryPeriod, salaryCurrency });
@@ -13,4 +13,16 @@ test("pay is said the way people say it", () => {
   expect(pay(9000, 12_000, null, "")).toBe("9,000 to 12k");
   expect(pay(null, null, "yearly")).toBeNull();
   expect(pay(0, 0, "yearly")).toBeNull();
+});
+
+test("a place is said once, without the holes in it", () => {
+  expect(placeOf("Sedgemoor, Weston-Super-Mare, , United Kingdom", ["GB"])).toBe(
+    "Sedgemoor, Weston-Super-Mare, United Kingdom",
+  );
+  expect(placeOf("Muscat, Muscat, Oman", ["OM"])).toBe("Muscat, Oman");
+  expect(placeOf("SAU,,", ["SA"])).toBe("Saudi Arabia");
+  // California is not Canada, and New York City is not the whole country.
+  expect(placeOf("CA", ["US"])).toBe("CA");
+  expect(placeOf("NYC", ["US"])).toBe("NYC");
+  expect(placeOf(" , ", ["US"])).toBe("");
 });

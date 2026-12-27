@@ -177,6 +177,9 @@ export class FakeService extends Line<keyof Service> implements Service {
   searchJobs: Service["searchJobs"] = (query) =>
     this.answered("searchJobs", query, () => {
       const { cursor, limit = 25, ...asked } = query;
+      if (asked.salaryMin !== undefined && !(asked.salaryCurrency && asked.salaryPeriod)) {
+        throw refusal(400, "invalid_input");
+      }
       if (!["q", "roleFamily", "jobType", "state", "city", "companyName"].some((name) => name in asked)) {
         throw refusal(400, "invalid_input");
       }
@@ -343,7 +346,10 @@ function stands({ status, failure }: ApplicationEvent): boolean {
 }
 
 function matches(job: CatalogJobDetail, query: CatalogJobsQuery): boolean {
-  const { q, country, state, city, workplaceType, companyName, canApply, postedWithinDays = 7 } = query;
+  const { q, country, state, city, companyName, canApply, postedWithinDays = 7 } = query;
+  const { salaryMin = 0, salaryCurrency, salaryPeriod, employerH1b, excludeClearance, excludeCitizenOnly } = query;
+  // As there: these hold the very words of the listing.
+  const same = ["workplaceType", "jobType", "employmentType", "roleFamily"] as const;
   const title = job.title.toLowerCase();
   return (
     (!q ||
@@ -354,7 +360,14 @@ function matches(job: CatalogJobDetail, query: CatalogJobsQuery): boolean {
     (!country || job.countries.includes(country)) &&
     (!state || job.states.includes(state)) &&
     (!city || job.cities.some((known) => known.toLowerCase() === city.toLowerCase())) &&
-    (!workplaceType || job.workplaceType === workplaceType) &&
+    same.every((name) => query[name] === undefined || job[name] === query[name]) &&
+    (!salaryMin ||
+      (job.salaryCurrency === salaryCurrency &&
+        job.salaryPeriod === salaryPeriod &&
+        (job.salaryMax ?? job.salaryMin ?? 0) >= salaryMin)) &&
+    (employerH1b === undefined || job.employerH1b?.hasFilings === employerH1b) &&
+    !(excludeClearance && job.clearanceRequired) &&
+    !(excludeCitizenOnly && job.citizenOnly) &&
     (!companyName || job.companyName.toLowerCase().includes(companyName.toLowerCase())) &&
     (canApply === undefined || job.canApply === canApply) &&
     Date.parse(job.postedAt) >= Date.now() - postedWithinDays * DAY

@@ -11,3 +11,8 @@ test("several lines are several of them", () => {
   expect(separate("Austin, TX\r\nParis, Texas\n\n", { commas: false })).toEqual(["Austin, TX", "Paris, Texas"]);
   expect(separate("Baker\nCook, Waiter", { commas: true })).toEqual(["Baker", "Cook", "Waiter"]);
 });
+
+test("a company keeps its comma, and what is too long is cut", () => {
+  expect(separate("Example, Inc.", { commas: false })).toEqual(["Example, Inc."]);
+  expect(separate("Northwind Traders", { commas: false, longest: 9 })).toEqual(["Northwind"]);
+});

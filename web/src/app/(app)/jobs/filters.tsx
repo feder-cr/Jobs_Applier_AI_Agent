@@ -1,19 +1,39 @@
 "use client";
 
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { DAYS, type Wanted } from "@/site/job-search";
+import { DAYS, isSameSearch, NO_FILTERS, type Wanted } from "@/site/job-search";
 import { plural } from "@/site/words";
 import { Button } from "@/ui/button";
 import { ChipsInput } from "@/ui/chips";
 import { cx } from "@/ui/cx";
 import { Dialog } from "@/ui/dialog";
-import { Checkbox, Field, Select, Tick } from "@/ui/field";
+import { Field, Select } from "@/ui/field";
+import { Menu } from "@/ui/menu";
+import {
+  type Change,
+  EMPLOYMENT,
+  Employments,
+  FIELD,
+  Fields,
+  LEVEL,
+  Levels,
+  type Part,
+  Pay,
+  PLACES,
+  TheRest,
+  TITLES,
+  WAYS,
+  Words,
+  Workplace,
+} from "@/ui/search-parts";
 
 interface Props {
   wanted: Wanted;
-  onChange: (wanted: Wanted) => void;
-  /** Keeps this search as the one the page opens with. Absent when it is that one already. */
-  onSave?: () => void;
+  /** Looks again, with this part changed. */
+  onChange: Change;
+  /** The search the page opens with. */
+  saved: Wanted;
+  onSave: (wanted: Wanted) => void;
 }
 
 const TITLE_BOX = "titles";
@@ -26,10 +46,39 @@ export function goToTitles() {
   requestAnimationFrame(() => document.querySelector<HTMLElement>("dialog[open] input")?.focus());
 }
 
-const TITLES = { name: "title", max: 8, label: "Titles", empty: "Job title, like Backend Engineer" } as const;
-const PLACES = { name: "place", max: 8, label: "Places", empty: "Place, like Austin, TX" } as const;
-const WITHOUT = { name: "exclude", max: 20, label: "Without these words in the title", empty: "senior" } as const;
-type Kind = typeof TITLES | typeof PLACES | typeof WITHOUT;
+/** "Remote", "Remote and 1 more", or null when nothing is chosen. */
+function chosen<One extends string>(value: One[], names: Record<One, string>): string | null {
+  const first = (Object.keys(names) as One[]).find((one) => value.includes(one));
+  if (!first) return null;
+  return value.length === 1 ? names[first] : `${names[first]} and ${value.length - 1} more`;
+}
+
+/** Pay in few letters: "$120k", "€95.5k". */
+const inShort = ({ payFrom, payCurrency }: Wanted) =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: payCurrency,
+    notation: "compact",
+    maximumFractionDigits: 1,
+  })
+    .format(payFrom)
+    .replace("K", "k");
+
+const moreOf = ({ company, excludeCompany, exclude, visa, noClearance }: Wanted) =>
+  [company.length, excludeCompany.length, exclude.length, visa, noClearance].filter(Boolean).length;
+
+/** Every way of working. That leaves nothing out: it adds the remote jobs of the country. */
+const isEverywhere = ({ workplace }: Wanted) => workplace.length === Object.keys(WAYS).length;
+
+/** How many filters are on. Several choices in one of them are one. */
+export const countFilters = (wanted: Wanted) =>
+  [
+    wanted.workplace.length > 0 && !isEverywhere(wanted),
+    wanted.level.length,
+    wanted.employment.length,
+    wanted.field.length,
+    wanted.payFrom,
+  ].filter(Boolean).length + moreOf(wanted);
 
 /** Escape gives the keys back to the list. */
 const leave = (event: KeyboardEvent) => event.key === "Escape" && (event.target as HTMLElement).blur();
@@ -38,43 +87,76 @@ const leave = (event: KeyboardEvent) => event.key === "Escape" && (event.target 
  * words, and a sheet to change it. */
 export function Filters(props: Props) {
   const { wanted, onChange } = props;
-  const change = (part: Partial<Wanted>) => onChange({ ...wanted, ...part });
   return (
     <search className="block min-w-0 flex-1">
       {/* biome-ignore lint/a11y/noStaticElementInteractions: it only hears Escape */}
       <div onKeyDown={leave} className="hidden items-center min-[77.5rem]:flex">
-        <Box id={TITLE_BOX} kind={TITLES} wanted={wanted} change={change} />
-        <Box id="places" kind={PLACES} wanted={wanted} change={change}>
-          {/* biome-ignore lint/a11y/noLabelWithoutControl: the box inside is the control */}
-          <label className="flex h-11 shrink-0 items-center gap-2 pl-1 pointer-coarse:h-12">
-            <Checkbox checked={wanted.remote} onChange={(event) => change({ remote: event.target.checked })} />
-            Remote
-          </label>
-        </Box>
+        <Box id={TITLE_BOX} kind={TITLES} wanted={wanted} change={onChange} />
+        <Box id="places" kind={PLACES} wanted={wanted} change={onChange} />
+        <Order wanted={wanted} change={onChange} className="ml-auto pl-4" />
       </div>
       <InWords {...props} />
     </search>
   );
 }
 
-/** The rest of the search: how far back, in what order, and what is left out. `children` is what can be done with it. */
+/** The filters, each in words that say what is chosen in it, and the order. `children` is what can be done with the list. */
 export function MoreFilters({ children, ...props }: Props & { children?: ReactNode }) {
-  const { wanted, onChange, onSave } = props;
+  const { wanted, onChange, saved, onSave } = props;
+  const count = countFilters(wanted);
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: it only hears Escape
-    <div onKeyDown={leave} className="flex min-h-11 flex-wrap items-center gap-x-4">
-      <Order {...props} />
-      <Box
-        id="without"
-        kind={WITHOUT}
-        wanted={wanted}
-        change={(part) => onChange({ ...wanted, ...part })}
-        before="Without"
-        className="hidden min-w-56 flex-1 basis-0 min-[77.5rem]:block"
-      />
+    <div className="flex min-h-11 flex-wrap items-center gap-x-4">
+      <search
+        aria-label="Filters"
+        className="mr-auto -ml-1.5 hidden flex-wrap items-center gap-x-1.5 min-[77.5rem]:flex"
+      >
+        <Select
+          aria-label="Posted"
+          value={wanted.postedWithinDays}
+          onChange={(event) => onChange({ postedWithinDays: Number(event.target.value) })}
+          className={WORD}
+        >
+          <Days />
+        </Select>
+        <One
+          {...props}
+          name="Workplace"
+          words={isEverywhere(wanted) ? "Remote too" : chosen(wanted.workplace, WAYS)}
+          clear={["workplace"]}
+        >
+          {(draft, set) => <Workplace wanted={draft} change={set} />}
+        </One>
+        <One {...props} name="Field" words={chosen(wanted.field, FIELD)} clear={["field"]} wide>
+          {(draft, set) => <Fields wanted={draft} change={set} />}
+        </One>
+        <One {...props} name="Level" words={chosen(wanted.level, LEVEL)} clear={["level"]}>
+          {(draft, set) => <Levels wanted={draft} change={set} />}
+        </One>
+        <One {...props} name="Type" words={chosen(wanted.employment, EMPLOYMENT)} clear={["employment"]}>
+          {(draft, set) => <Employments wanted={draft} change={set} />}
+        </One>
+        <One {...props} name="Pay" words={wanted.payFrom > 0 ? `From ${inShort(wanted)}` : null} clear={["payFrom"]}>
+          {(draft, set) => <Pay wanted={draft} change={set} />}
+        </One>
+        <One
+          {...props}
+          name="More"
+          words={moreOf(wanted) > 0 ? `${moreOf(wanted)} more` : null}
+          clear={["company", "excludeCompany", "exclude", "visa", "noClearance"]}
+          wide
+        >
+          {(draft, set) => <TheRest wanted={draft} change={set} />}
+        </One>
+        {count > 0 && (
+          <Button look="quiet" onClick={() => onChange(NO_FILTERS)}>
+            Clear all
+          </Button>
+        )}
+      </search>
+      <Order wanted={wanted} change={onChange} className="mr-auto -ml-1.5 min-[77.5rem]:hidden" />
       {children}
-      {onSave && (
-        <Button look="quiet" onClick={onSave} className="-mr-1.5 max-lg:hidden">
+      {!isSameSearch(wanted, saved) && (
+        <Button look="quiet" onClick={() => onSave(wanted)} className="-mr-1.5 max-lg:hidden">
           Keep search
         </Button>
       )}
@@ -82,28 +164,99 @@ export function MoreFilters({ children, ...props }: Props & { children?: ReactNo
   );
 }
 
+const Order = ({ wanted, change, className }: Part & { className: string }) => (
+  <Select
+    aria-label="Order"
+    value={wanted.sort}
+    onChange={(event) => change({ sort: event.target.value === "newest" ? "newest" : "relevance" })}
+    className={cx(WORD, "shrink-0", className)}
+  >
+    <option value="relevance">Best match</option>
+    <option value="newest">Newest</option>
+  </Select>
+);
+
+/** One filter. What is ticked in it is looked for when it closes, in one search and not in one for every tick. */
+function One({
+  name,
+  words,
+  clear,
+  wanted,
+  onChange,
+  wide,
+  children,
+}: Pick<Props, "wanted" | "onChange"> & {
+  name: string;
+  /** What is chosen in it, or null. */
+  words: string | null;
+  clear: (keyof typeof NO_FILTERS)[];
+  wide?: boolean;
+  children: (draft: Wanted, change: Change) => ReactNode;
+}) {
+  const { draft, change, open, close } = useDraft(wanted, onChange);
+  return (
+    <Menu name={name} words={words ?? name} on={words !== null} onOpen={open} onClose={close} wide={wide}>
+      {(shut) => (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            shut();
+          }}
+        >
+          {children(draft, change)}
+          <div className="mt-3 flex items-center gap-2">
+            <Button look="main" size="sm" type="submit">
+              Show jobs
+            </Button>
+            {clear.some((part) => String(draft[part]) !== String(NO_FILTERS[part])) && (
+              <Button
+                look="quiet"
+                size="sm"
+                onClick={() => {
+                  change(Object.fromEntries(clear.map((part) => [part, NO_FILTERS[part]])));
+                  shut();
+                }}
+              >
+                Clear
+              </Button>
+            )}
+          </div>
+        </form>
+      )}
+    </Menu>
+  );
+}
+
+/**
+ * What is being chosen, until it is looked for. Only what was changed here is passed on: the rest may have been changed
+ * elsewhere since. The last word typed is kept while it closes, so it is read then, and not from what was last drawn.
+ */
+function useDraft(wanted: Wanted, onChange: Change) {
+  const changed = useRef<Partial<Wanted>>({});
+  const [draft, setDraft] = useState(wanted);
+  const now = () => ({ ...wanted, ...changed.current });
+  return {
+    draft,
+    now,
+    change: (part: Partial<Wanted>) => {
+      changed.current = { ...changed.current, ...part };
+      setDraft(now());
+    },
+    open: () => {
+      changed.current = {};
+      setDraft(wanted);
+    },
+    close: () => {
+      if (!isSameSearch(now(), wanted)) onChange(changed.current);
+    },
+  };
+}
+
 /**
  * One line high and as wide as what is in it. What does not fit is counted after the last that does, and shows over the
  * page while someone is there. The words in it speak for themselves, so its name is only read out.
  */
-function Box({
-  id,
-  kind,
-  before,
-  wanted,
-  change,
-  className,
-  children,
-}: {
-  id: string;
-  kind: Kind;
-  /** Said in front of the words, where they mean nothing alone. */
-  before?: string;
-  wanted: Wanted;
-  change: (part: Partial<Wanted>) => void;
-  className?: string;
-  children?: ReactNode;
-}) {
+function Box({ id, kind, wanted, change }: Part & { id: string; kind: typeof TITLES | typeof PLACES }) {
   const chips = useRef<HTMLDivElement>(null);
   const [below, setBelow] = useState(0);
   const [end, setEnd] = useState(0);
@@ -129,21 +282,12 @@ function Box({
       className={cx(
         "h-11 border-rule border-l pl-1 pointer-coarse:h-12",
         // The one with the most in it makes room for the others. Never below one in all, or the line outgrows the page.
-        className ??
-          (value.length > 2
-            ? cx("shrink-60", children ? "min-w-80" : "min-w-56")
-            : value.length === 2
-              ? "min-w-0 shrink-7"
-              : "min-w-0"),
+        value.length > 2 ? "min-w-56 shrink-60" : value.length === 2 ? "min-w-0 shrink-7" : "min-w-0",
       )}
     >
       <div className="group relative flex max-h-11 items-start overflow-hidden rounded bg-ground outline-wait pointer-coarse:max-h-12 has-[.chips:focus-within]:z-20 has-[.chips:focus-within]:max-h-none has-[.chips>div>input:focus]:outline-2">
-        <label
-          htmlFor={id}
-          className={before ? "flex h-11 shrink-0 items-center pr-1 pl-2 text-muted pointer-coarse:h-12" : "sr-only"}
-        >
-          {before && <span aria-hidden="true">{before}</span>}
-          <span className="sr-only">{kind.label}</span>
+        <label htmlFor={id} className="sr-only">
+          {kind.label}
         </label>
         <div
           ref={chips}
@@ -163,8 +307,9 @@ function Box({
             value={value}
             onChange={(next) => change({ [kind.name]: next })}
             max={kind.max}
-            commas={kind !== PLACES}
-            placeholder={value.length > 0 ? "Add" : before ? "a word" : kind.empty}
+            longest={kind.longest}
+            commas={kind.commas}
+            placeholder={value.length > 0 ? "Add" : kind.empty}
           />
         </div>
         {below > 0 && (
@@ -176,7 +321,6 @@ function Box({
             +{below}
           </span>
         )}
-        {children}
       </div>
     </div>
   );
@@ -193,107 +337,82 @@ const Days = () =>
 const WORD =
   "[&>select]:field-sizing-content [&>select]:border-0 [&>select]:bg-transparent [&>select]:pr-5.5 [&>select]:pl-1.5 [&>select]:hover:bg-hover [&>select]:focus-visible:outline-2 [&>svg]:right-1";
 
-/** How far back and in what order. Where the search is in words, the days are asked for with the rest of it. */
-function Order({ wanted, onChange }: Props) {
-  return (
-    <div className="mr-auto -ml-1.5 flex gap-1.5 min-[77.5rem]:mr-0">
-      <Select
-        aria-label="Posted"
-        value={wanted.postedWithinDays}
-        onChange={(event) => onChange({ ...wanted, postedWithinDays: Number(event.target.value) })}
-        className={cx(WORD, "hidden min-[77.5rem]:block")}
-      >
-        <Days />
-      </Select>
-      <Select
-        aria-label="Order"
-        value={wanted.sort}
-        onChange={(event) => onChange({ ...wanted, sort: event.target.value === "newest" ? "newest" : "relevance" })}
-        className={WORD}
-      >
-        <option value="relevance">Best match</option>
-        <option value="newest">Newest</option>
-      </Select>
-    </div>
-  );
-}
-
-function InWords(props: Props) {
+function InWords({ wanted, onChange, saved, onSave }: Props) {
   const [open, setOpen] = useState(false);
-  const { wanted, onChange, onSave } = props;
-  const change = (part: Partial<Wanted>) => onChange({ ...wanted, ...part });
-  const places = [...wanted.place, ...(wanted.remote ? ["remote"] : [])].join("; ") || "Anywhere";
-  const without = wanted.exclude.length > 0 ? `, without ${wanted.exclude.join(", ")}` : "";
-  const chips = (label: string, kind: Kind) => (
-    <Field label={label}>
-      {(control) => (
-        <ChipsInput
-          control={control}
-          value={wanted[kind.name]}
-          onChange={(next) => change({ [kind.name]: next })}
-          max={kind.max}
-          commas={kind !== PLACES}
-          placeholder={wanted[kind.name].length > 0 ? "Add" : kind.empty}
-        />
-      )}
-    </Field>
+  const { draft, now, change, open: begin, close } = useDraft(wanted, onChange);
+  const filters = countFilters(wanted);
+  const shut = () => {
+    setOpen(false);
+    close();
+  };
+  const group = (label: string, part: ReactNode) => (
+    <fieldset>
+      <legend className="mb-1.5 text-muted">{label}</legend>
+      {part}
+    </fieldset>
   );
   return (
     <>
       <button
         id={CHANGE}
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          begin();
+          setOpen(true);
+        }}
         className="flex min-h-12 w-full items-center justify-end gap-3 text-left min-[77.5rem]:hidden"
       >
         <span className="min-w-0 flex-1 text-sm leading-snug">
           <span className="block truncate">{wanted.title.join(", ") || "Any title"}</span>
           <span className="block truncate text-muted">
-            {places}, last {plural(wanted.postedWithinDays, "day")}
-            {without}
+            {wanted.place.join("; ") || "Anywhere"}, last {plural(wanted.postedWithinDays, "day")}
           </span>
         </span>
-        <span className="link">Change</span>
+        <span className="link">{filters > 0 ? plural(filters, "filter") : "Filters"}</span>
       </button>
       <Dialog
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={shut}
         title="What you look for"
+        sheet
         actions={
           <>
-            <Button look="main" onClick={() => setOpen(false)} className="max-sm:flex-1">
+            <Button look="main" onClick={shut} className="max-sm:flex-1">
               Show jobs
             </Button>
-            {onSave && (
-              <Button look="quiet" onClick={onSave}>
+            {countFilters(draft) > 0 && (
+              <Button look="quiet" onClick={() => change(NO_FILTERS)}>
+                Clear filters
+              </Button>
+            )}
+            {!isSameSearch(draft, saved) && (
+              <Button look="quiet" onClick={() => onSave(now())}>
                 Keep search
               </Button>
             )}
           </>
         }
       >
-        <div className="grid gap-5">
-          {chips("Titles", TITLES)}
-          <div>
-            {chips("Places", PLACES)}
-            <div className="mt-1.5">
-              <Tick checked={wanted.remote} onChange={(event) => change({ remote: event.target.checked })}>
-                Remote
-              </Tick>
-            </div>
-          </div>
-          {chips("Leave out titles with", WITHOUT)}
+        <div className="grid gap-6">
+          <Words kind={TITLES} wanted={draft} change={change} />
+          <Words kind={PLACES} wanted={draft} change={change} />
           <Field label="Posted">
             {(control) => (
               <Select
                 {...control}
-                value={wanted.postedWithinDays}
+                value={draft.postedWithinDays}
                 onChange={(event) => change({ postedWithinDays: Number(event.target.value) })}
               >
                 <Days />
               </Select>
             )}
           </Field>
+          {group("Workplace", <Workplace wanted={draft} change={change} />)}
+          {group("Level", <Levels wanted={draft} change={change} />)}
+          {group("Type", <Employments wanted={draft} change={change} />)}
+          <Pay wanted={draft} change={change} />
+          {group("Field", <Fields wanted={draft} change={change} />)}
+          {group("More", <TheRest wanted={draft} change={change} />)}
         </div>
       </Dialog>
     </>

@@ -1,4 +1,5 @@
 import type { MessageDetail, Profile } from "@/contract/schema";
+import { EMPTY_SEARCH } from "@/server/details";
 
 const DAY = 86_400_000;
 /** Where companies write to, from the first application on. */
@@ -21,7 +22,7 @@ export function emptyProfile(email: string): Profile {
       workAuthorizations: [],
     },
     resume: null,
-    search: { titles: [], places: [], remote: false, exclude: [], postedWithinDays: 30 },
+    search: { ...EMPTY_SEARCH, postedWithinDays: 30 },
     mail: { address: null },
     ready: { resume: false, details: false, missing: ["resume", "details"] },
   };
@@ -45,6 +46,7 @@ export function adaRossi(email: string, now: number): Profile {
     },
     resume: { fileName: "Ada-Rossi.pdf", bytes: 81_234, uploadedAt: new Date(now - 9 * DAY).toISOString() },
     search: {
+      ...EMPTY_SEARCH,
       titles: ["Backend Engineer", "Platform Engineer"],
       places: ["Berlin", "Amsterdam"],
       remote: true,

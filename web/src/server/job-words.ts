@@ -1,5 +1,6 @@
 // A job of the API's jobs database as the person reads it.
 import type { Job } from "../contract/schema";
+import { countryName } from "./places";
 import { cleanLine, webLink } from "./text";
 import type { CatalogEmploymentType, CatalogJob, CatalogJobDetail } from "./tsenta/client";
 
@@ -21,13 +22,25 @@ export function jobOf(job: CatalogJob | CatalogJobDetail): Omit<Job, "applicatio
     listingId: job.listingId,
     title: cleanLine(job.title),
     company: cleanLine(job.companyName),
-    locations: job.locations.map(cleanLine).filter(Boolean),
+    locations: [...new Set(job.locations.map((place) => placeOf(place, job.countries)))].filter(Boolean),
     workplace: WORKPLACES[job.workplaceType] ?? null,
     employment: (job.employmentType && EMPLOYMENT[job.employmentType]) || null,
     salary: salaryOf(job),
     postedAt: job.postedAt,
     url: webLink(job.url) ?? "",
   };
+}
+
+/** "Muscat, Muscat, Oman" and "Weston, , Kent" as someone would write them, and "SAU" as the country it stands for. */
+export function placeOf(place: string, countries: string[]): string {
+  const parts = cleanLine(place)
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part, at, all) => part && part.toLowerCase() !== all[at - 1]?.toLowerCase());
+  const [only = "", ...others] = parts;
+  const code = others.length === 0 && /^[A-Z]{2,3}$/.test(only);
+  const country = code ? countries.find((one) => only.startsWith(one)) : undefined;
+  return (country && countryName(country)) || parts.join(", ");
 }
 
 type Pay = Pick<CatalogJob, "salaryMin" | "salaryMax" | "salaryCurrency" | "salaryPeriod">;

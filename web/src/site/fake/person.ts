@@ -404,8 +404,8 @@ export class FakePerson implements PersonApi {
   async searchJobs(asked: JobSearch): Promise<JobPage> {
     this.settle();
     const saved = this.profileNow.search;
-    const own = asked.title ?? asked.place ?? asked.exclude ?? asked.remote ?? asked.postedWithinDays;
-    const search = own === undefined ? { ...saved, title: saved.titles, place: saved.places } : asked;
+    const { limit: _limit, cursor: _cursor, sort: _sort, ...own } = asked;
+    const search = Object.keys(own).length === 0 ? { ...saved, title: saved.titles, place: saved.places } : asked;
     const words = (text: string) =>
       text
         .toLowerCase()
@@ -419,9 +419,20 @@ export class FakePerson implements PersonApi {
       if (search.title?.length && !search.title.some((wanted) => words(wanted).every((word) => title.includes(word))))
         return false;
       if (search.exclude?.some((word) => title.includes(word.toLowerCase()))) return false;
-      const remote = Boolean(search.remote) && job.workplace === "remote";
+      const ways = search.workplace ?? [];
+      const remote = (search.remote || ways.includes("remote")) && job.workplace === "remote";
       const near = places.some((place) => job.locations.join(" ").toLowerCase().includes(place.toLowerCase()));
       if ((places.length > 0 || search.remote) && !near && !remote) return false;
+      if (ways.length > 0 && !(job.workplace && ways.includes(job.workplace))) return false;
+      const name = job.company.toLowerCase();
+      if (search.company?.length && !search.company.some((one) => name.includes(one.toLowerCase()))) return false;
+      if (search.excludeCompany?.some((one) => name.includes(one.toLowerCase()))) return false;
+      const level = /senior|staff|principal/i.test(job.title) ? "senior" : /junior/i.test(job.title) ? "entry" : "mid";
+      if (search.level?.length && !search.level.includes(level)) return false;
+      const employment = job.employment?.toLowerCase().replace("-", "_");
+      if (search.employment?.length && !search.employment.some((one) => one === employment)) return false;
+      const most = Math.max(0, ...[...(job.salary ?? "").matchAll(/([\d.]+)k/g)].map(([, k]) => Number(k) * 1000));
+      if (search.payFrom && most < search.payFrom) return false;
       return Date.parse(job.postedAt ?? "") >= since;
     });
     if (search.sort === "newest") found.sort((a, b) => (b.postedAt ?? "").localeCompare(a.postedAt ?? ""));
