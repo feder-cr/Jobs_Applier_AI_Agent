@@ -124,7 +124,9 @@ class Plan:
 
     async def _write(self, kind: str, data: dict[str, Any], shaped: bool) -> str:
         words, shape = tasks.instructions(kind), tasks.schema(kind)
-        request: dict[str, Any] = {"model": await self.model(), "store": False, "stream": True, "input": [{"role": "user", "content": json.dumps(data, ensure_ascii=False)}]}
+        # Half an emoji, cut by the website, becomes a question mark: nothing can send it as it is.
+        given = json.dumps(data, ensure_ascii=False).encode("utf-8", "replace").decode()
+        request: dict[str, Any] = {"model": await self.model(), "store": False, "stream": True, "input": [{"role": "user", "content": given}]}
         if shaped:
             request |= {"instructions": words, "text": {"format": {"type": "json_schema", "name": kind, "strict": True, "schema": shape}}}
         else:
