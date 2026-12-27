@@ -77,7 +77,7 @@ fn slow() -> File {
             .to_vec();
     bytes.extend(format!("4 0 obj << /Filter /FlateDecode /Length {} >>\nstream\n", page.len()).bytes());
     bytes.extend(page);
-    bytes.extend(b"\nendstream endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n");
+    bytes.extend(b"\nendstream endobj\ntrailer << /Root 1 0 R >>\nstartxref\n0\n%%EOF\n");
     File {
         bytes,
         file_name: "slow.pdf".into(),
