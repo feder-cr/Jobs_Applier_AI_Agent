@@ -208,6 +208,7 @@ b, dt { font-weight: 500; }
 /* Rows. No rules between them. First the title and an age, then the company and a state, then the facts and the pay. The title and the company give way, the rest never does. */
 .group { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--s2); height: 34px; padding: 2px var(--s3) 0; background: var(--page); font-size: var(--t-sm); line-height: 1.25rem; font-weight: 500; color: var(--soft); }
 .group .btn { margin-left: auto; margin-right: -8px; }
+.group > [role="status"]:not(:empty) { margin-left: auto; }
 .rows { padding-bottom: var(--s3); }
 .rows > li { position: relative; }
 .rows > li + li { margin-top: 1px; }
@@ -341,6 +342,8 @@ select.field, .pick-one, .tags select { appearance: none; padding-right: 34px; b
 .dialog-in { display: grid; gap: var(--s5); padding: var(--s6); }
 .dialog h2 { font-size: var(--t-h1); line-height: 1.75rem; }
 .dialog p { font-size: var(--t-lg); line-height: 1.5rem; }
+.dialog h3 + *, .dialog p + .takes { margin-top: var(--s1); }
+.dialog p + .btns { margin-top: var(--s3); }
 .dialog-foot { display: flex; align-items: center; gap: var(--s2); }
 .dialog-foot > .soft { margin-left: auto; font-size: var(--t-md); line-height: 1.25rem; }
 
