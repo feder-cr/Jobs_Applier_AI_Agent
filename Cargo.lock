@@ -1461,13 +1461,10 @@ dependencies = [
 [[package]]
 name = "dioxus-fullstack-core"
 version = "0.8.0-alpha.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e12063bae512b8a69d125688abd9e87760d462ad436cfe9db49569b7a226b761"
 dependencies = [
  "anyhow",
  "axum-core",
  "base64 0.22.1",
- "ciborium",
  "dioxus-document",
  "dioxus-history",
  "dioxus-hooks",

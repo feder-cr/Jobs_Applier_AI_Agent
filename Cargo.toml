@@ -157,5 +157,8 @@ strip = "none"
 # server's page) and #6312 (the title is set without `eval`, which the content policy forbids).
 [patch.crates-io]
 dioxus-web = { path = "vendor/dioxus-web" }
+# What the server read for a page goes along with it as JSON, not as CBOR. The browser reads every answer of the server as
+# JSON already, so it needs no second reader for each of the types.
+dioxus-fullstack-core = { path = "vendor/dioxus-fullstack-core" }
 # In a browser `url` goes without its tables of all the world's letters, 39 KB less to download. The server keeps them.
 idna_adapter = { path = "vendor/idna_adapter" }
