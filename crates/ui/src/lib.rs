@@ -4,30 +4,40 @@
 //!
 //! [`Root`] stands around the whole app, once.
 mod act;
+mod autosave;
 mod company;
 mod dark;
 pub mod device;
 mod field;
+mod filter;
 mod hawk;
 mod keys;
+mod list;
 mod over;
+mod page;
 mod press;
 mod root;
 mod say;
+mod shell;
 mod signs;
 mod style;
 
 pub use act::{Act, use_act};
+pub use autosave::{Autosave, Saved, all_saved, use_autosave};
 pub use company::{CompanyLogo, Square, initials};
 pub use dark::{DARK_COOKIE, DARK_ROOT, Dark, KeepDark, ground, is_dark, use_dark};
 pub use device::{Device, Hand, use_device, use_device_provider, use_listening};
 pub use field::{Choice, Drop, Field, Opt, Select, Switch, Tags, TextArea};
+pub use filter::{Filter, Filters};
 pub use hawk::{Does, Flight, Hawk, News, Perch, tell_hawk, use_flight};
 pub use keys::{Hint, use_keys};
+pub use list::{Fact, Go, Group, PaneBones, PaneHead, Pick, PickBar, Row, RowBones, open_row};
 pub use over::{Dialog, Menu, Pop};
+pub use page::{Alone, Empty, Progress, Step, Thing};
 pub use press::{Button, ButtonLink, CopyButton, Look, Size};
 pub use root::Root;
 pub use say::{Trouble, say};
+pub use shell::{Back, DarkSwitch, Place, Shell};
 pub use signs::{Brand, Count, Cross, Dot, Fit, FitMark, Icon, Logo, Mark, Sign, State, Tick};
 pub use style::StartStyle;
 

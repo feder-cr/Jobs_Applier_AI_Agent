@@ -34,3 +34,7 @@ web-sys = { workspace = true, features = [
     "ImageData", "KeyboardEvent", "MediaQueryList", "MutationObserver", "MutationObserverInit",
     "Navigator", "Node", "Storage", "ToggleEvent", "Url", "Window",
 ] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+dioxus = { workspace = true, features = ["ssr"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "test-util", "time"] }

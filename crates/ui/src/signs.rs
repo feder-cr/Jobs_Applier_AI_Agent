@@ -174,7 +174,7 @@ pub fn Dot() -> Element {
 
 /// How many of something wait for the person. Never for "18 jobs". Nothing is shown for none.
 #[component]
-pub fn Count(n: u32, #[props(default = "wait for you")] says: &'static str) -> Element {
+pub fn Count(n: u32) -> Element {
     if n == 0 {
         return rsx! {};
     }
@@ -182,7 +182,7 @@ pub fn Count(n: u32, #[props(default = "wait for you")] says: &'static str) -> E
         span { class: "count",
             span { class: "sr", ", " }
             "{n}"
-            span { class: "sr", " {says}" }
+            span { class: "sr", if n == 1 { " waits for you" } else { " wait for you" } }
         }
     }
 }

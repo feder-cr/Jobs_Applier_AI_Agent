@@ -1,0 +1,295 @@
+//! Rows, which are one kind for jobs, applications and mail, and what is open beside them.
+use crate::company::{CompanyLogo, Square};
+use crate::device::use_device;
+use crate::press::{Button, Look};
+use crate::signs::{Fit, FitMark, Icon, Sign};
+use dioxus::html::{ScrollBehavior, ScrollLogicalPosition, ScrollToOptions};
+use dioxus::prelude::*;
+use dioxus::router::{NavigationTarget, router};
+use std::rc::Rc;
+
+/// What a person opened last from a list.
+#[derive(Clone, PartialEq)]
+struct Opened {
+    list: String,
+    at: String,
+    /// Its title gets the focus once, when it is there.
+    is_new: bool,
+}
+
+static OPENED: GlobalSignal<Option<Opened>> = Signal::global(|| None);
+
+fn address(to: &NavigationTarget) -> &str {
+    let (NavigationTarget::Internal(address) | NavigationTarget::External(address)) = to;
+    address
+}
+
+fn remember(to: &NavigationTarget) {
+    let opened = Opened {
+        list: router().full_route_string(),
+        at: address(to).to_owned(),
+        is_new: true,
+    };
+    *OPENED.write() = Some(opened);
+}
+
+/// Opens something out of a list by its key, as a press on its row does.
+pub fn open_row(to: impl Into<NavigationTarget>) {
+    let to = to.into();
+    remember(&to);
+    navigator().push(to);
+}
+
+/// Whether one step back leads to `list`.
+pub(crate) fn is_behind(list: &NavigationTarget) -> bool {
+    let here = router().full_route_string();
+    let path = |address: &str| address.split(['?', '#']).next().map(str::to_owned);
+    OPENED
+        .peek()
+        .as_ref()
+        .is_some_and(|opened| opened.at == here && path(&opened.list) == path(address(list)))
+}
+
+/// A fact and its icon: the pin and "Berlin".
+pub type Fact = (Sign, String);
+
+/// The box over a row while jobs are picked.
+#[derive(Clone, PartialEq)]
+pub struct Pick {
+    pub is_on: bool,
+    pub onpick: EventHandler<bool>,
+}
+
+/// One row. First the title and an age, then the company and a state, then the facts and the pay. What an application or
+/// a mail has no word for stays empty: "not specified" is never written.
+#[component]
+pub fn Row(
+    #[props(into)] to: NavigationTarget,
+    title: String,
+    company: String,
+    logo: Option<String>,
+    /// "3 h", "Yesterday", "2 days"
+    #[props(default)]
+    when: String,
+    /// In the place of the company: what a mail is about.
+    says: Option<String>,
+    /// A [`State`](crate::State) at the right.
+    end: Option<Element>,
+    #[props(default)] facts: Vec<Fact>,
+    pay: Option<String>,
+    /// Where the rows are not in groups by it.
+    fit: Option<Fit>,
+    /// It is what stands beside the list.
+    #[props(default)]
+    open: bool,
+    pick: Option<Pick>,
+) -> Element {
+    let mut row = use_signal(|| None::<Rc<MountedData>>);
+    // With J and K one can open what cannot be seen yet.
+    use_effect(use_reactive!(|open| {
+        if let Some(row) = row().filter(|_| open) {
+            spawn(async move {
+                let how = ScrollToOptions {
+                    behavior: ScrollBehavior::Instant,
+                    vertical: ScrollLogicalPosition::Nearest,
+                    horizontal: ScrollLogicalPosition::Nearest,
+                };
+                _ = row.scroll_to_with_options(how).await;
+            });
+        }
+    }));
+    let target = to.clone();
+    // The router marks the row by itself when its address is the one of this page.
+    let is_marked = router().full_route_string() == address(&to);
+    rsx! {
+        li { onmounted: move |at| row.set(Some(at.data())),
+            if let Some(Pick { is_on, onpick }) = pick {
+                input {
+                    class: "pick",
+                    r#type: "checkbox",
+                    "aria-label": "Pick {title} at {company}",
+                    checked: is_on,
+                    onchange: move |event| onpick.call(event.checked()),
+                }
+            }
+            Link {
+                class: "row",
+                to,
+                "aria-current": (open && !is_marked).then_some("true"),
+                onclick: move |_| remember(&target),
+                CompanyLogo { name: "{company}", logo }
+                span { class: "row-in",
+                    span { class: "row-1",
+                        span { class: "row-title", "{title}" }
+                        if let Some(fit) = fit {
+                            FitMark { fit, says: true }
+                        }
+                        if !when.is_empty() {
+                            span { class: "row-when", "{when}" }
+                        }
+                    }
+                    span { class: "row-2",
+                        span { class: "row-co", {says.unwrap_or(company)} }
+                        {end}
+                    }
+                    if !facts.is_empty() || pay.is_some() {
+                        span { class: "row-3",
+                            span { class: "row-facts",
+                                for (sign , words) in facts {
+                                    span { key: "{words}",
+                                        Icon { sign }
+                                        "{words}"
+                                    }
+                                }
+                            }
+                            if let Some(pay) = pay {
+                                span { class: "row-pay", "{pay}" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Rows that belong together, under a title that stays while they pass. Without rows, leave it out.
+#[component]
+pub fn Group(
+    name: String,
+    fit: Option<Fit>,
+    /// A small button at the right of the title.
+    end: Option<Element>,
+    children: Element,
+) -> Element {
+    rsx! {
+        section { "aria-label": "{name}",
+            h2 { class: "group",
+                if let Some(fit) = fit {
+                    FitMark { fit }
+                }
+                span { "{name}" }
+                {end}
+            }
+            ul { class: "rows", {children} }
+        }
+    }
+}
+
+/// At the foot of the list from the first moment of picking. The yellow button of the page is this one then.
+#[component]
+pub fn PickBar(count: usize, busy: Option<&'static str>, onprepare: EventHandler<()>) -> Element {
+    let button = match count {
+        0 => "Prepare applications".to_owned(),
+        1 => "Prepare 1 application".to_owned(),
+        _ => format!("Prepare {count} applications"),
+    };
+    rsx! {
+        div { class: "picked-bar",
+            span { role: "status", if count == 0 { "None picked yet" } else { "{count} picked" } }
+            Button { look: Look::Main, disabled: count == 0, busy, onclick: move |_| onprepare.call(()), "{button}" }
+        }
+    }
+}
+
+/// Gray lines where the rows will be. They show after a moment, so that nothing flickers when the answer is quick. The
+/// title of the list says what is waited for, as a `role="status"`.
+#[component]
+pub fn RowBones(#[props(default = 11)] count: usize) -> Element {
+    rsx! {
+        ul { class: "rows bones", "aria-hidden": "true",
+            for _ in 0..count {
+                li { class: "bone-row",
+                    span { class: "bone bone-co" }
+                    span { class: "bone" }
+                    span { class: "bone" }
+                }
+            }
+        }
+    }
+}
+
+/// The same for what is open.
+#[component]
+pub fn PaneBones() -> Element {
+    rsx! {
+        div { class: "pane pane-bones bones", "aria-hidden": "true",
+            div { class: "pane-in",
+                div { class: "pane-head",
+                    span { class: "bone bone-co-big" }
+                    div { class: "bone-two",
+                        span { class: "bone" }
+                        span { class: "bone bone-title" }
+                    }
+                }
+                span { class: "bone" }
+                span { class: "bone bone-btn" }
+                for lines in [4, 3] {
+                    span { class: "bone bone-title bone-text" }
+                    for _ in 0..lines {
+                        span { class: "bone" }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The head of what is open: the square, the company, the title, then a line of facts. After a press on a row its title
+/// gets the focus.
+#[component]
+pub fn PaneHead(
+    /// Of the title. What is open is named by it: `aria-labelledby`.
+    id: &'static str,
+    title: String,
+    company: String,
+    logo: Option<String>,
+    /// At the right of the company: a [`Go`] to its page.
+    go: Option<Element>,
+    #[props(default)] facts: Vec<Fact>,
+) -> Element {
+    let device = use_device();
+    // Drawn again with another title, or for another address, it is something else that is open.
+    let shown = (title.clone(), router().full_route_string());
+    use_effect(use_reactive!(|shown| {
+        if OPENED().is_some_and(|opened| opened.is_new && opened.at == shown.1) {
+            device.focus(&format!("#{id}"));
+            if let Some(opened) = OPENED.write().as_mut() {
+                opened.is_new = false;
+            }
+        }
+    }));
+    rsx! {
+        header { class: "pane-head",
+            CompanyLogo { name: "{company}", logo, size: Square::Big }
+            div {
+                p { class: "pane-over",
+                    span { "{company}" }
+                    {go}
+                }
+                h2 { id, tabindex: "-1", "{title}" }
+            }
+            if !facts.is_empty() {
+                ul { class: "meta",
+                    for (sign , words) in facts {
+                        li { key: "{words}",
+                            Icon { sign }
+                            "{words}"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A soft link beside the company: "Company's page", which leads out of here, or "Read the job".
+#[component]
+pub fn Go(#[props(into)] to: NavigationTarget, #[props(default)] out: bool, children: Element) -> Element {
+    rsx! {
+        Link { class: "go", to, new_tab: out,
+            {children}
+            Icon { sign: if out { Sign::Out } else { Sign::Next } }
+        }
+    }
+}

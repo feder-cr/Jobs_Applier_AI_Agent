@@ -209,7 +209,7 @@ b, dt { font-weight: 500; }
 .rows > li + li { margin-top: 1px; }
 .row { display: flex; gap: var(--s3); padding: 9px var(--s3); border-radius: 10px; transition: background var(--quick); }
 .row:hover { background: var(--hover); }
-.row:active, .row[aria-current="true"] { background: var(--picked); }
+.row:active, .row[aria-current] { background: var(--picked); }
 .row-in { flex: 1; min-width: 0; }
 .row-1, .row-2, .row-3 { display: flex; align-items: center; gap: var(--s3); line-height: 1.25rem; white-space: nowrap; }
 .row-2, .row-3 { font-size: var(--t-sm); line-height: 1.1875rem; color: var(--soft); }
@@ -228,7 +228,7 @@ b, dt { font-weight: 500; }
 .list[data-picking] .pick { display: block; appearance: none; position: absolute; inset: 0; z-index: 1; margin: 0; border-radius: 10px; cursor: pointer; }
 .list[data-picking] .row { padding-left: 44px; }
 .list[data-picking] .rows > li:not(:has(.pick)) .row-title { color: var(--soft); font-weight: 400; }
-.list[data-picking] .row[aria-current="true"] { background: none; }
+.list[data-picking] .row[aria-current] { background: none; }
 .list[data-picking] .rows > li:has(.pick:hover) .row { background: var(--hover); }
 .list[data-picking] .rows > li:has(.pick:checked) .row { background: var(--picked); }
 .pick::before { content: ""; position: absolute; left: 13px; top: 20px; }
@@ -818,7 +818,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
   .group { top: 60px; height: 38px; padding-top: 0; padding-inline: var(--s2); }
   .rows { padding-bottom: var(--s3); }
   .row { padding: 12px var(--s2); }
-  .row[aria-current="true"] { background: none; }
+  .row[aria-current] { background: none; }
   .row:active { background: var(--picked); }
   .row-title { font-size: var(--t-lg); line-height: 1.3125rem; }
   .row-1 { align-items: baseline; }
