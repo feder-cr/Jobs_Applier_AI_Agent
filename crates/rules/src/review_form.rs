@@ -142,10 +142,10 @@ pub fn sections_of(fields: &[ReviewField]) -> impl Iterator<Item = &[ReviewField
 
 /// The order a form is read in: what was left to the person or came back from the company first, then what is filled in.
 /// A question keeps its place once it is answered, so that nothing moves under their hands.
-pub fn in_order<'a>(
-    fields: &'a [ReviewField],
+pub fn in_order(
+    fields: &[ReviewField],
     came_back: impl Fn(&FieldId) -> bool,
-) -> (Vec<&'a ReviewField>, Vec<&'a ReviewField>) {
+) -> (Vec<&ReviewField>, Vec<&ReviewField>) {
     let is_theirs = |field: &&ReviewField| field.needs_answer || came_back(&field.field_id);
     fields.iter().partition(is_theirs)
 }
