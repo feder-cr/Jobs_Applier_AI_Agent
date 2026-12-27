@@ -31,7 +31,7 @@ ROLES = ("Backend Engineer", "Platform Engineer", "Data Engineer", "Software Eng
 def job(number: int, **changes: Any) -> dict[str, Any]:
     company = COMPANIES[number % len(COMPANIES)]
     return {
-        "listingId": f"lst_{number}", "title": ROLES[number % len(ROLES)], "company": company, "locations": ["Berlin, Germany"], "workplace": "hybrid",
+        "listingId": f"lst_{number}", "title": ROLES[number % len(ROLES)], "company": company, "logo": None, "locations": ["Berlin, Germany"], "workplace": "hybrid",
         "employment": "Full time", "salary": "€70k to €90k a year", "postedAt": "2026-12-20T09:00:00.000Z", "url": f"https://jobs.example.com/{number}",
         "application": None, "score": None, **changes,
     }  # fmt: skip

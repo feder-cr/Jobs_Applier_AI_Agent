@@ -123,6 +123,7 @@ class Job(TypedDict):
     listingId: str
     title: str
     company: str
+    logo: str | None
     locations: list[str]
     workplace: str | None
     employment: str | None
