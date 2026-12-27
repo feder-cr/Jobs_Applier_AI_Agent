@@ -386,8 +386,7 @@ impl Layout<'_> {
     fn row(&self, row: &Row, first: bool) -> Block {
         let top = if first { 0.0 } else { self.design.row_gap };
         let Design { text, strong, .. } = self.design;
-        let mut block = Block::default();
-        block.flows = true;
+        let mut block = Block::flowing();
         if let Head::Margin { by, margin, .. } = &self.design.head {
             let name = format!("{}:", row.name);
             if !row.name.is_empty() {

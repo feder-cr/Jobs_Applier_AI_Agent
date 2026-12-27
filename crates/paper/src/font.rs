@@ -1,7 +1,7 @@
 //! The faces of the four templates, and a text as their letters. They have no kerning and no joined letters, because
 //! programs that read resumes take a wide kern for a space and a joined letter for a strange one.
 
-use harfrust::{Buffer, Font as Shaping, ShapeOptions, ShaperFont, shape};
+use harfrust::{Buffer, ClusterLevel, Font as Shaping, ShapeOptions, ShaperFont, shape};
 use skrifa::instance::{LocationRef, Size};
 use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::{FontRef, GlyphId, MetadataProvider};
@@ -90,6 +90,8 @@ impl Font {
         let mut buffer = Buffer::new();
         buffer.push_str(text);
         buffer.guess_segment_properties();
+        // Each accent stands for itself: a program that reads the file would find its letter once more with it.
+        buffer.set_cluster_level(ClusterLevel::MonotoneCharacters);
         shape(&ShaperFont::new(&self.shaping), &mut buffer, ShapeOptions::default())
             .expect("a fresh buffer that knows its direction can be shaped");
         let drawn = buffer.glyph_infos().iter().zip(buffer.glyph_positions());
@@ -101,11 +103,17 @@ impl Font {
                 letters: info.cluster as usize..text.len(),
             })
             .collect();
-        // A letter and its accents stand for the same bytes, up to where the next letter's begin.
-        for at in (1..glyphs.len()).rev() {
-            let Range { start, end } = glyphs[at].letters;
-            let before = &mut glyphs[at - 1].letters;
-            before.end = if before.start == start { end } else { start };
+        let mut end = text.len();
+        for at in (0..glyphs.len()).rev() {
+            let start = glyphs[at].letters.start;
+            let last = text[start..end].char_indices().next_back().map_or(0, |(last, _)| last);
+            // Of a letter drawn in pieces, each has one of its accents, and the first has the rest.
+            let in_pieces = at > 0 && glyphs[at - 1].letters.start == start;
+            let own = if in_pieces { start + last } else { start };
+            glyphs[at].letters = own..end;
+            if own > start || !in_pieces {
+                end = own;
+            }
         }
         glyphs
     }

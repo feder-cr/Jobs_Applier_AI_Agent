@@ -7,12 +7,15 @@ mod page;
 mod pdf;
 mod picture;
 mod templates;
+#[cfg(test)]
+mod tests;
 
 use contract::{ApiError, Extra};
 use layout::Layout;
 use page::Block;
-use resume::{Language, Paper, ResumeDocument, ResumeLook, clean_document, labels, refuse_too_long, texts};
+use resume::{Language, Paper, ResumeDocument, ResumeLook, clean_document, each_text, labels, refuse_too_long, texts};
 use templates::Design;
+use unicode_normalization::char::{decompose_canonical, is_combining_mark};
 
 /// A resume laid out in one of the templates.
 #[derive(Debug)]
@@ -31,6 +34,7 @@ impl Drawing {
         refuse_too_long(&resume)?;
         let design = templates::design(look.template);
         refuse_unprintable(&resume, design)?;
+        let resume = each_text(&resume, accents_apart);
         let size = match look.paper {
             Paper::Letter => (612.0, 792.0),
             Paper::A4 => (595.28, 841.89),
@@ -57,6 +61,21 @@ impl Drawing {
             language: look.language,
         })
     }
+}
+
+/// Takes a letter apart that has one more accent than any letter of its own: a font may draw it in as many pieces, and
+/// each of them needs something in the file to stand for.
+fn accents_apart(text: &str) -> String {
+    let mut apart = String::with_capacity(text.len());
+    let mut letters = text.chars().peekable();
+    while let Some(letter) = letters.next() {
+        if letters.peek().copied().is_some_and(is_combining_mark) {
+            decompose_canonical(letter, |part| apart.push(part));
+        } else {
+            apart.push(letter);
+        }
+    }
+    apart
 }
 
 /// The renderer would print a wrong letter instead, or none.

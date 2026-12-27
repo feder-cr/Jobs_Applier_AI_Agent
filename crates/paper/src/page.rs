@@ -74,7 +74,7 @@ pub struct Block {
     pub texts: Vec<Text>,
     pub rules: Vec<Rule>,
     /// It may go on over the next page all the same.
-    pub flows: bool,
+    flows: bool,
     /// How much room has to be left below it, or else it starts the next page.
     pub ahead: f32,
 }
@@ -83,6 +83,13 @@ impl Block {
     pub fn space(height: f32) -> Self {
         Self {
             height,
+            ..Self::default()
+        }
+    }
+
+    pub fn flowing() -> Self {
+        Self {
+            flows: true,
             ..Self::default()
         }
     }
@@ -191,7 +198,11 @@ pub fn pages(mut blocks: Vec<Block>, room: f32) -> Vec<Block> {
         let (mut used, mut whole, mut end) = (0.0, 0, 0);
         for block in &blocks {
             let after = blocks[whole + 1..].iter().map(|block| block.height);
-            let ahead = if end > 0 && block.ahead > 0.0 { block.ahead.min(after.sum()) } else { 0.0 };
+            let ahead = if end > 0 && block.ahead > 0.0 {
+                block.ahead.min(after.sum())
+            } else {
+                0.0
+            };
             if used + block.height + ahead > room {
                 break;
             }

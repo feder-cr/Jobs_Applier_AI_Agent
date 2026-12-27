@@ -1,0 +1,394 @@
+engineer {"template":"classic","paper":"letter","language":"en"}
+1 240.23 67.83 Zofia Wój
+1 243.88 83 Senior Ba
+1 180.4 99.84 London, U
+1 136.49 113.62 linkedin.
+1 56 141.46 Summary
+1 56 161.31 Backend e
+1 56 175.11 contracts
+1 56 202.46 Experienc
+1 56 222.83 Senior Ba
+1 471.58 222.31 Mar 2022
+1 56 235.96 Northmoor
+1 56 251.46 • Led the
+1 67 265.26 customers
+1 56 281.06 • Designe
+1 67 294.86 charges w
+1 56 310.66 • Raised
+1 67 324.46 month.
+1 56 340.26 • Mentor
+1 56 362.58 Backend E
+1 470.01 362.06 Jan 2019
+1 56 375.71 Affinity
+1 56 391.21 • Built t
+1 56 407.01 • Reduced
+1 56 422.81 • Wrote t
+1 56 445.13 Software
+1 471.93 444.61 Jul 2017
+1 56 458.26 Kowalczyk
+1 56 473.76 • Shipped
+1 56 489.56 • Replace
+1 56 511.88 Software
+1 469.27 511.36 Feb 2015
+1 56 525.01 Harbour &
+1 56 540.51 • Moved a
+1 67 554.31 on its ow
+1 56 570.11 • Traced
+1 56 585.91 • Set up
+1 56 601.71 • Added r
+1 56 624.03 Junior De
+1 470.62 623.51 Sep 2012
+1 56 637.16 Officina
+1 56 652.66 • Kept th
+1 56 668.46 • Turned
+1 56 684.26 • Wrote t
+1 56 706.58 Intern
+1 464.68 706.06 May 2012
+1 56 719.71 Trafficfl
+1 56 735.21 • Plotted
+2 56 67.91 Education
+2 56 88.28 MSc Compu
+2 470.73 87.76 Oct 2010
+2 56 101.41 Example U
+2 56 114.91 Grade: 4.
+2 56 136.93 BSc Compu
+2 473.81 136.41 Oct 2007
+2 56 150.06 Example U
+2 56 177.11 Projects
+2 56 197.48 ledgerfmt
+2 536 196.96 2020
+2 56 210.61 github.co
+2 56 224.41 Open-sour
+2 56 251.76 Skills
+2 56 271.61 Languages
+2 56 286.41 Systems:
+2 56 301.21 Practice:
+2 56 328.56 Certifica
+2 56 348.41 AWS Certi
+2 56 375.76 Languages
+2 56 395.61 Polish (N
+
+engineer {"template":"modern","paper":"letter","language":"en"}
+1 54 70.22 Zofia Wój
+1 54 87.11 Senior Ba
+1 54 104.22 London, U
+1 54 118.62 linkedin.
+1 54 151.41 Summary
+1 54 168.26 Backend e
+1 54 182.14 boring de
+1 54 214.16 Experienc
+1 54 231.74 Senior Ba
+1 474.55 230.77 Mar 2022
+1 54 245.25 Northmoor
+1 54 261.29 • Led the
+1 65 275.16 customers
+1 54 291.04 • Designe
+1 65 304.91 with no m
+1 54 320.79 • Raised
+1 65 334.66 month.
+1 54 350.54 • Mentor
+1 54 374.14 Backend E
+1 469.24 373.17 Jan 2019
+1 54 387.65 Affinity
+1 54 403.69 • Built t
+1 54 419.56 • Reduced
+1 54 435.44 • Wrote t
+1 54 459.04 Software
+1 473.54 458.07 Jul 2017
+1 54 472.55 Kowalczyk
+1 54 488.59 • Shipped
+1 54 504.46 • Replace
+1 54 528.06 Software
+1 471.44 527.09 Feb 2015
+1 54 541.58 Harbour &
+1 54 557.61 • Moved a
+1 65 571.49 its own.
+1 54 587.36 • Traced
+1 54 603.24 • Set up
+1 54 619.11 • Added r
+1 54 642.71 Junior De
+1 470.85 641.74 Sep 2012
+1 54 656.23 Officina
+1 54 672.26 • Kept th
+1 54 688.14 • Turned
+1 54 704.01 • Wrote t
+2 54 64.69 Intern
+2 467.45 63.72 May 2012
+2 54 78.2 Trafficfl
+2 54 94.24 • Plotted
+2 54 126.26 Projects
+2 54 143.84 ledgerfmt
+2 535.67 142.87 2020
+2 54 157.11 github.co
+2 54 170.99 Open-sour
+2 54 203.01 Education
+2 54 220.59 MSc Compu
+2 471.81 219.62 Oct 2010
+2 54 234.1 Example U
+2 54 247.88 Grade: 4.
+2 54 271.14 BSc Compu
+2 473.33 270.17 Oct 2007
+2 54 284.65 Example U
+2 54 316.33 Skills
+2 54 333.19 Languages
+2 54 348.06 Systems:
+2 54 362.94 Practice:
+2 54 394.96 Certifica
+2 54 411.81 AWS Certi
+2 54 443.83 Languages
+2 54 460.69 Polish (N
+
+engineer {"template":"compact","paper":"letter","language":"en"}
+1 42 53.14 Zofia Wój
+1 42 66.7 Senior Ba
+1 42 82.35 London, U
+1 42 95.85 linkedin.
+1 42 121.8 Summary
+1 42 136 Backend e
+1 42 148.4 deploymen
+1 42 173.25 Skills
+1 42 187.45 Languages
+1 42 199.85 Systems:
+1 42 212.25 Practice:
+1 42 237.1 Experienc
+1 42 251.53 Senior Ba
+1 42 267.3 • Led the
+1 42 280.7 • Designe
+1 51 293.1 fixes sin
+1 42 306.5 • Raised
+1 42 319.9 • Mentor
+1 42 337.54 Backend E
+1 42 353.31 • Built t
+1 42 366.71 • Reduced
+1 42 380.11 • Wrote t
+1 42 397.74 Software
+1 42 413.51 • Shipped
+1 42 426.91 • Replace
+1 42 444.55 Software
+1 42 460.32 • Moved a
+1 42 473.72 • Traced
+1 42 487.12 • Set up
+1 42 500.52 • Added r
+1 42 518.15 Junior De
+1 42 533.92 • Kept th
+1 42 547.32 • Turned
+1 42 560.72 • Wrote t
+1 42 578.36 Intern |
+1 42 594.13 • Plotted
+1 42 618.98 Projects
+1 42 633.41 ledgerfmt
+1 42 645.68 github.co
+1 42 658.08 Open-sour
+1 42 682.93 Education
+1 42 697.37 MSc Compu
+1 42 714.87 BSc Compu
+2 42 57.97 Certifica
+2 42 72.17 AWS Certi
+2 42 97.02 Languages
+2 42 111.22 Polish (N
+
+engineer {"template":"timeline","paper":"letter","language":"en"}
+1 50 70.55 Zofia Wój
+1 50 84.58 Senior Ba
+1 50 100.93 London, U
+1 50 114.88 linkedin.
+1 50 149.36 Summary
+1 50 167.21 Backend e
+1 50 180.62 deploymen
+1 50 214.31 Experienc
+1 154 232.67 Senior Ba
+1 154 245.92 Northmoor
+1 50 231.9 Mar 2022
+1 154 261.15 • Led the
+1 164 274.56 for 1,900
+1 154 289.97 • Designe
+1 164 303.39 of freigh
+1 154 318.8 • Raised
+1 164 332.21 failover
+1 154 347.63 • Mentor
+1 154 370.55 Backend E
+1 154 383.8 Affinity
+1 50 369.78 Jan 2019
+1 154 399.03 • Built t
+1 154 414.44 • Reduced
+1 164 427.86 efficient
+1 154 443.27 • Wrote t
+1 154 466.19 Software
+1 154 479.44 Kowalczyk
+1 50 465.43 Jul 2017
+1 154 494.68 • Shipped
+1 154 510.09 • Replace
+1 164 523.5 of a day
+1 154 546.43 Software
+1 154 559.67 Harbour &
+1 50 545.66 Feb 2015
+1 154 574.91 • Moved a
+1 164 588.32 finance t
+1 154 603.73 • Traced
+1 164 617.14 upstream.
+1 154 632.56 • Set up
+1 154 647.97 • Added r
+1 154 670.89 Junior De
+1 154 684.14 Officina
+1 50 670.13 Sep 2012
+1 154 699.38 • Kept th
+1 154 714.79 • Turned
+1 154 730.2 • Wrote t
+2 154 66.99 Intern
+2 154 80.24 Trafficfl
+2 50 66.23 May 2012
+2 154 95.48 • Plotted
+2 50 129.17 Education
+2 154 147.52 MSc Compu
+2 154 160.77 Example U
+2 154 174.26 Grade: 4.
+2 50 146.76 Oct 2010
+2 154 197.01 BSc Compu
+2 154 210.26 Example U
+2 50 196.24 Oct 2007
+2 50 243.77 Projects
+2 154 262.13 ledgerfmt
+2 50 261.36 2020
+2 154 275.12 github.co
+2 154 288.53 Open-sour
+2 50 322.23 Skills
+2 50 339.81 Languages
+2 154 340.33 Go, Java,
+2 50 355.31 Systems:
+2 154 355.83 PostgreSQ
+2 50 370.81 Practice:
+2 154 371.33 API desig
+2 50 404.85 Certifica
+2 154 422.95 AWS Certi
+2 50 422.44 May 2024
+2 50 456.48 Languages
+2 154 474.58 Polish (N
+
+buyer {"template":"classic","paper":"a4","language":"de"}
+1 225.55 67.83 Jörg Süßm
+1 263 83 Einkaufsl
+1 149.18 99.84 Köln, Deu
+1 231.34 113.62 linkedin.
+1 56 141.46 Profil
+1 56 161.31 Einkaufsl
+1 56 175.11 vertraut
+1 56 202.46 Berufserf
+1 56 222.83 Einkaufsl
+1 470.91 222.31 04/2019 –
+1 56 235.96 Beispiel
+1 56 251.46 • Führung
+1 56 267.26 • Senkung
+1 56 283.06 • Einführ
+1 56 305.38 Einkäufer
+1 462.9 304.86 09/2013 –
+1 56 318.51 Musterhof
+1 56 334.01 • Verantw
+1 56 349.81 • Jährlic
+1 56 377.16 Ausbildun
+1 56 397.53 Diplom Be
+1 462.9 397.01 10/2009 –
+1 56 410.66 Hochschul
+1 56 424.16 Note: 1,8
+1 56 451.21 Kenntniss
+1 56 471.06 Einkauf:
+1 56 485.86 Software:
+1 56 513.21 Zertifika
+1 56 533.06 Ausbilder
+1 56 560.41 Sprachen
+1 56 580.26 Deutsch (
+
+buyer {"template":"modern","paper":"a4","language":"de"}
+1 54 70.22 Jörg Süßm
+1 54 87.11 Einkaufsl
+1 54 104.22 Köln, Deu
+1 54 118.62 linkedin.
+1 54 151.41 Profil
+1 54 168.26 Einkaufsl
+1 54 182.14 vertraut
+1 54 214.16 Berufserf
+1 54 231.74 Einkaufsl
+1 472.49 230.77 04/2019 –
+1 54 245.25 Beispiel
+1 54 261.29 • Führung
+1 54 277.16 • Senkung
+1 54 293.04 • Einführ
+1 54 316.64 Einkäufer
+1 461.94 315.67 09/2013 –
+1 54 330.15 Musterhof
+1 54 346.19 • Verantw
+1 54 362.06 • Jährlic
+1 54 394.08 Ausbildun
+1 54 411.66 Diplom Be
+1 462.31 410.69 10/2009 –
+1 54 425.18 Hochschul
+1 54 438.95 Note: 1,8
+1 54 470.63 Kenntniss
+1 54 487.49 Einkauf:
+1 54 502.36 Software:
+1 54 534.38 Zertifika
+1 54 551.24 Ausbilder
+1 54 583.26 Sprachen
+1 54 600.11 Deutsch (
+
+buyer {"template":"compact","paper":"a4","language":"de"}
+1 42 53.14 Jörg Süßm
+1 42 66.7 Einkaufsl
+1 42 82.35 Köln, Deu
+1 42 95.85 linkedin.
+1 42 121.8 Profil
+1 42 136 Einkaufsl
+1 42 148.4 Lieferket
+1 42 173.25 Kenntniss
+1 42 187.45 Einkauf:
+1 42 199.85 Software:
+1 42 224.7 Berufserf
+1 42 239.13 Einkaufsl
+1 42 254.9 • Führung
+1 42 268.3 • Senkung
+1 42 281.7 • Einführ
+1 42 299.34 Einkäufer
+1 42 315.11 • Verantw
+1 42 328.51 • Jährlic
+1 42 353.36 Ausbildun
+1 42 367.79 Diplom Be
+1 42 392.51 Zertifika
+1 42 406.71 Ausbilder
+1 42 431.56 Sprachen
+1 42 445.76 Deutsch (
+
+buyer {"template":"timeline","paper":"a4","language":"de"}
+1 50 70.55 Jörg Süßm
+1 50 84.58 Einkaufsl
+1 50 100.93 Köln, Deu
+1 50 114.88 linkedin.
+1 50 149.36 Profil
+1 50 167.21 Einkaufsl
+1 50 180.62 Lieferket
+1 50 214.31 Berufserf
+1 154 232.67 Einkaufsl
+1 154 245.92 Beispiel
+1 50 231.9 04/2019 –
+1 154 261.15 • Führung
+1 154 276.56 • Senkung
+1 164 289.97 Österreic
+1 154 305.39 • Einführ
+1 154 328.31 Einkäufer
+1 154 341.56 Musterhof
+1 50 327.54 09/2013 –
+1 154 356.79 • Verantw
+1 154 372.21 • Jährlic
+1 50 405.9 Ausbildun
+1 154 424.26 Diplom Be
+1 154 437.5 Hochschul
+1 154 450.99 Note: 1,8
+1 50 423.49 10/2009 –
+1 50 484.51 Kenntniss
+1 50 502.1 Einkauf:
+1 154 502.61 Vertragsr
+1 50 517.6 Software:
+1 154 518.11 SAP Ariba
+1 50 551.63 Zertifika
+1 154 569.73 Ausbilder
+1 50 569.22 11/2016
+1 50 603.26 Sprachen
+1 154 621.36 Deutsch (

@@ -16,6 +16,10 @@ harfrust.workspace = true
 krilla.workspace = true
 resume.workspace = true
 skrifa.workspace = true
+unicode-normalization.workspace = true
 
 [dev-dependencies]
+hayro-syntax.workspace = true
+regex.workspace = true
 resume = { workspace = true, features = ["read"] }
+serde_json.workspace = true

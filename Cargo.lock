@@ -1725,7 +1725,6 @@ dependencies = [
  "generational-box",
  "gloo-timers",
  "js-sys",
- "lazy-js-bundle",
  "rustc-hash 2.1.5",
  "send_wrapper",
  "serde",
@@ -3366,9 +3365,13 @@ dependencies = [
  "chrono",
  "contract",
  "harfrust",
+ "hayro-syntax",
  "krilla",
+ "regex",
  "resume",
+ "serde_json",
  "skrifa 0.50.0",
+ "unicode-normalization",
 ]
 
 [[package]]
