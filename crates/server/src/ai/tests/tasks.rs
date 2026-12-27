@@ -1,7 +1,10 @@
+use std::time::Duration;
+
 use contract::{AiApi, AiPlan, AiTaskState, LinkTask, PersonApi, PlanState, TaskData};
 use futures_util::future::join_all;
 use serde_json::{Value, json};
 use store::limits::{Limit, count_against};
+use tokio::time::sleep;
 
 use super::{BUILT, has_failed, hello, jobs_of, score_jobs, scored};
 use crate::Error;
@@ -193,8 +196,19 @@ async fn two_at_once_for_one_person_and_the_same_work_is_not_done_twice() {
     let jane = test.with_a_resume("jane.many@example.com").await;
     let computer = test.computer_of(&jane, AiPlan::Chatgpt).await;
     let jobs = ["job_austin", "job_berlin", "job_remote", "job_data"];
-    let asked = ["job_austin"; 5].iter().chain(&jobs);
-    let started = join_all(asked.map(|job| jane.api.start(score_jobs(&[job, job])))).await;
+    // Both of the first two have looked for the same work before either can write its own down.
+    let mut held = test.server.db.begin().await.unwrap();
+    let hold = sqlx::query("LOCK TABLE ai_tasks IN EXCLUSIVE MODE");
+    hold.execute(&mut held).await.unwrap();
+    let austin = || jane.api.start(score_jobs(&["job_austin"]));
+    let let_go = async {
+        sleep(Duration::from_millis(300)).await;
+        held.commit().await.unwrap();
+    };
+    let (first, second, ()) = tokio::join!(austin(), austin(), let_go);
+    assert_eq!(first.unwrap().task_id, second.unwrap().task_id);
+
+    let started = join_all(jobs.map(|job| jane.api.start(score_jobs(&[job, job])))).await;
     let mut ids: Vec<_> = started.into_iter().map(|task| task.unwrap().task_id).collect();
     ids.sort();
     ids.dedup();
