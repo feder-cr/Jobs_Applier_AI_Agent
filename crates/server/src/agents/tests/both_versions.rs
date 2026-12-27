@@ -711,11 +711,14 @@ async fn a_message_that_is_nearly_one_is_answered_the_same() {
             [Here, There].map(|version| both.send(version, ("POST", "/mcp"), &headers, message.to_string()));
         let (here, there) = (here.await, there.await);
         both.test.run("DELETE FROM rate_limits").await;
-        // An app may begin here whatever it says of its own abilities, because nothing depends on them.
-        let only_begins_here = here.body.contains("serverInfo") && there.body.contains("-32603");
+        // What an app says of its own abilities and looks is not read here, because nothing depends on it. The other
+        // version names the part of it that is not as it should be.
+        let is_not_read = [r#"\"capabilities\",\n"#, r#"\"clientInfo\",\n"#]
+            .iter()
+            .any(|part| there.body.contains(part));
         let is_same = (here.status, &here.body) == (there.status, &there.body);
         assert!(
-            is_same || only_begins_here,
+            is_same || is_not_read,
             "{message}\nhere: {}\nthere: {}",
             here.body,
             there.body
