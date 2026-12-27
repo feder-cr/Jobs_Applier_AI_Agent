@@ -4246,6 +4246,7 @@ dependencies = [
  "contract",
  "futures-util",
  "http",
+ "miniz_oxide 0.9.1",
  "paper",
  "rand 0.10.5",
  "regex",

@@ -16,10 +16,12 @@ testing = ["store/testing", "dep:axum", "tokio/net"]
 [dependencies]
 async-trait.workspace = true
 axum = { workspace = true, optional = true }
+base64.workspace = true
 chrono.workspace = true
 contract.workspace = true
 futures-util.workspace = true
 http.workspace = true
+miniz_oxide.workspace = true
 paper.workspace = true
 rand.workspace = true
 regex.workspace = true
@@ -42,5 +44,4 @@ webpki-root-certs.workspace = true
 
 [dev-dependencies]
 server = { path = ".", features = ["testing"] }
-base64.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

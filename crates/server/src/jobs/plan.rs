@@ -1,0 +1,352 @@
+//! The service answers one particular search at a time. A person wants several titles in several places, of a level or
+//! two, so their wish becomes a list of searches, the most telling ones first.
+
+use std::collections::HashSet;
+use std::sync::LazyLock;
+
+use contract::{Currency, Employment, Field, Level, Search, Sort, Workplace};
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+
+use super::catalog::written;
+use super::places::{Where, find_place};
+use crate::service::{
+    CatalogEmploymentType, CatalogJob, CatalogJobsQuery, CatalogSort, JobType, RoleFamily, SalaryPeriod, Sponsorship,
+    WorkplaceType,
+};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(super) struct Wish {
+    #[serde(flatten)]
+    pub search: Search,
+    pub sort: Sort,
+}
+
+/// One search of the plan, and the words of its place when nobody here knows them.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Step {
+    pub query: CatalogJobsQuery,
+    pub unknown_place: Option<String>,
+}
+
+const ALL_LEVELS: [JobType; 4] = [
+    JobType::MidLevel,
+    JobType::Experienced,
+    JobType::EntryLevel,
+    JobType::Internship,
+];
+/// So many searches at most. What would make more of them is left to `fits`, which finds the same jobs, only slower.
+const MOST: usize = 300;
+
+fn way_of(way: Workplace) -> WorkplaceType {
+    match way {
+        Workplace::Remote => WorkplaceType::Remote,
+        Workplace::Hybrid => WorkplaceType::Hybrid,
+        Workplace::Onsite => WorkplaceType::Onsite,
+    }
+}
+
+fn level_of(level: &Level) -> JobType {
+    match level {
+        Level::Mid => JobType::MidLevel,
+        Level::Senior => JobType::Experienced,
+        Level::Entry => JobType::EntryLevel,
+        Level::Internship => JobType::Internship,
+    }
+}
+
+fn employment_of(employment: &Employment) -> CatalogEmploymentType {
+    match employment {
+        Employment::FullTime => CatalogEmploymentType::FullTime,
+        Employment::PartTime => CatalogEmploymentType::PartTime,
+        Employment::Contract => CatalogEmploymentType::Contract,
+    }
+}
+
+fn families_of(field: &Field) -> &'static [RoleFamily] {
+    use RoleFamily::*;
+    match field {
+        Field::Software => &[SoftwareEngineering],
+        Field::Data => &[DataScience, Data],
+        Field::Product => &[ProductManagement],
+        Field::Design => &[Design],
+        Field::It => &[ItOperations],
+        Field::Engineering => &[
+            MechanicalEngineering,
+            ElectricalEngineering,
+            CivilEngineering,
+            IndustrialEngineering,
+            ChemicalEngineering,
+        ],
+        Field::Research => &[Research],
+        Field::Marketing => &[Marketing],
+        Field::Sales => &[Sales],
+        Field::Operations => &[Operations, BusinessOperations],
+        Field::People => &[HumanResources, PeopleOperations],
+        Field::Finance => &[Finance],
+        Field::Consulting => &[Consulting],
+        Field::Legal => &[Legal],
+        Field::Healthcare => &[Healthcare],
+        Field::Education => &[Education],
+    }
+}
+
+/// All of them is the same as none: a job that does not say is wanted too.
+pub(super) fn some<'a, T>(chosen: &'a [T], all: &[T]) -> &'a [T] {
+    if chosen.len() < all.len() { chosen } else { &[] }
+}
+
+/// What they chose, in the words of the service.
+struct Chosen {
+    families: Vec<RoleFamily>,
+    levels: Vec<JobType>,
+    employments: Vec<CatalogEmploymentType>,
+}
+
+impl Chosen {
+    fn of(search: &Search) -> Self {
+        let levels = some(&search.level, Level::ALL).iter();
+        let employments = some(&search.employment, Employment::ALL).iter();
+        Self {
+            families: search.field.iter().flat_map(families_of).cloned().collect(),
+            levels: levels.map(level_of).collect(),
+            employments: employments.map(employment_of).collect(),
+        }
+    }
+}
+
+/// A step, and how far it is from their first title in their first place, and so on. The nearest come first.
+type Ranked = (usize, Step);
+
+/// Every step once for each of the choices.
+fn each<T>(steps: &mut Vec<Ranked>, choices: &[T], choose: impl Fn(&mut CatalogJobsQuery, &T)) {
+    if choices.is_empty() || (choices.len() > 1 && steps.len() * choices.len() > MOST) {
+        return;
+    }
+    let chosen = steps.iter().flat_map(|(order, step)| {
+        choices.iter().enumerate().map(|(at, choice)| {
+            let mut step = step.clone();
+            choose(&mut step.query, choice);
+            (*order + at, step)
+        })
+    });
+    *steps = chosen.collect();
+}
+
+pub(super) fn plan_of(Wish { search, sort }: &Wish) -> Vec<Step> {
+    let mut steps: Vec<Ranked> = spots_of(search)
+        .into_iter()
+        .map(|spot| spot.step(search))
+        .enumerate()
+        .collect();
+    let chosen = Chosen::of(search);
+    each(&mut steps, &search.titles, |query, title| {
+        query.q = Some(title.clone());
+        query.sort = Some(match sort {
+            Sort::Relevance => CatalogSort::Relevance,
+            Sort::Newest => CatalogSort::Newest,
+        });
+    });
+    each(&mut steps, &pay_of(search), |query, (least, period)| {
+        query.salary_min = Some(*least);
+        query.salary_currency = Some(search.pay_currency.as_str().into());
+        query.salary_period = Some(period.clone());
+    });
+    each(&mut steps, &search.company, |query, company| {
+        query.company_name = Some(company.to_string());
+    });
+    each(&mut steps, &chosen.families, |query, family| {
+        query.role_family = Some(family.clone());
+    });
+    each(&mut steps, &chosen.levels, |query, level| {
+        query.job_type = Some(level.clone());
+    });
+    each(&mut steps, &chosen.employments, |query, employment| {
+        query.employment_type = Some(employment.clone());
+    });
+    let mut plan = Vec::with_capacity(steps.len());
+    for step in steps {
+        if is_narrow(&step.1.query) {
+            plan.push(step);
+        } else {
+            let mut levels = vec![step];
+            each(&mut levels, &ALL_LEVELS, |query, level| {
+                query.job_type = Some(level.clone());
+            });
+            plan.append(&mut levels);
+        }
+    }
+    let mut known = HashSet::new();
+    plan.retain(|(_, step)| known.insert(written(&step.query).to_lowercase()));
+    plan.sort_by_key(|(order, _)| *order);
+    plan.into_iter().map(|(_, step)| step).collect()
+}
+
+/// The service needs one of these in every search. Without any, all levels are read one after the other.
+fn is_narrow(query: &CatalogJobsQuery) -> bool {
+    [&query.q, &query.city, &query.state, &query.company_name]
+        .iter()
+        .any(|text| text.is_some())
+        || query.role_family.is_some()
+        || query.job_type.is_some()
+}
+
+/// Whether a job that was found is one they want. It knows what the service has no words for, and what the plan left out.
+pub(super) fn fits(job: &CatalogJob, search: &Search) -> bool {
+    /// Whether nothing was chosen, or this.
+    fn among<T: PartialEq>(chosen: &[T], one: Option<&T>) -> bool {
+        chosen.is_empty() || one.is_some_and(|one| chosen.contains(one))
+    }
+    let chosen = Chosen::of(search);
+    let company = job.company_name.to_lowercase();
+    !names(&job.title, &search.exclude)
+        && !names(&job.company_name, &search.exclude_company)
+        && (search.company.is_empty() || search.company.iter().any(|one| company.contains(&one.to_lowercase())))
+        && among(&chosen.families, job.role_family.as_ref())
+        && among(&chosen.levels, Some(&job.job_type))
+        && among(&chosen.employments, job.employment_type.as_ref())
+        && !(search.visa && job.sponsorship == Some(Sponsorship::NoSponsorship))
+}
+
+/// Whole words, so that "intern" does not leave out "Internal Auditor".
+fn names(text: &str, unwanted: &[impl std::ops::Deref<Target = str>]) -> bool {
+    static BETWEEN: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"[^\p{L}\p{N}+#]+").expect("the pattern is a constant"));
+    let words = |text: &str| format!(" {} ", BETWEEN.replace_all(&text.to_lowercase(), " ").trim());
+    let text = words(text);
+    unwanted
+        .iter()
+        .map(|one| words(one))
+        .any(|one| !one.trim().is_empty() && text.contains(&one))
+}
+
+const HOURS_A_YEAR: f64 = 2080.0;
+
+/// The service compares pay of one currency and one period only, so what they want a year is asked for in two ways.
+fn pay_of(search: &Search) -> Vec<(f64, SalaryPeriod)> {
+    use Currency::{Aud, Cad, Gbp, Usd};
+    if search.pay_from <= 0 {
+        return Vec::new();
+    }
+    let a_year = search.pay_from as f64;
+    // Where pay is often said by the hour. Elsewhere it is by the month.
+    let otherwise = if matches!(search.pay_currency, Usd | Cad | Gbp | Aud) {
+        ((a_year / HOURS_A_YEAR * 100.0).round() / 100.0, SalaryPeriod::Hourly)
+    } else {
+        ((a_year / 12.0).round(), SalaryPeriod::Monthly)
+    };
+    vec![(a_year, SalaryPeriod::Yearly), otherwise]
+}
+
+/// Where to look, and in which way of working.
+#[derive(Clone)]
+struct Spot {
+    place: Where,
+    way: Option<Workplace>,
+    unknown: Option<String>,
+}
+
+impl Spot {
+    fn step(self, search: &Search) -> Step {
+        let Where {
+            country, state, city, ..
+        } = self.place;
+        let query = CatalogJobsQuery {
+            country: country.map(Into::into),
+            state: state.map(Into::into),
+            city: city.map(Into::into),
+            workplace_type: self.way.map(way_of),
+            can_apply: Some(true),
+            posted_within_days: Some(search.posted_within_days),
+            employer_h1b: search.visa.then_some(true),
+            exclude_clearance: search.no_clearance.then_some(true),
+            exclude_citizen_only: search.no_clearance.then_some(true),
+            ..CatalogJobsQuery::default()
+        };
+        Step {
+            query,
+            unknown_place: self.unknown,
+        }
+    }
+
+    /// Someone who named the whole country has its remote jobs already.
+    fn is_all_of(&self, country: Option<&str>) -> bool {
+        let Where { state, city, .. } = &self.place;
+        let named = [self.place.country, *state, city.as_deref()];
+        self.place.country == country && self.way.is_none() && named.iter().flatten().count() == 1
+    }
+}
+
+/// A remote job is wanted wherever in the country it is offered, so "remote" looks in the countries of the places, and
+/// the other ways in the places themselves.
+fn spots_of(search: &Search) -> Vec<Spot> {
+    let ways = some(&search.workplace, Workplace::ALL);
+    let near: Vec<Option<Workplace>> = if ways.is_empty() {
+        vec![None]
+    } else {
+        let near = ways.iter().filter(|way| **way != Workplace::Remote);
+        near.copied().map(Some).collect()
+    };
+    let mut named: Vec<Spot> = search
+        .places
+        .iter()
+        .map(|words| {
+            let found = find_place(words);
+            Spot {
+                // What they ticked says more than a "remote" among the words of a place.
+                way: (ways.is_empty() && found.place.remote).then_some(Workplace::Remote),
+                place: found.place,
+                unknown: (!found.known).then(|| words.clone()),
+            }
+        })
+        .collect();
+    if named.is_empty() {
+        named.push(Spot {
+            place: Where::default(),
+            way: None,
+            unknown: None,
+        });
+    }
+    let in_way = |spot: &Spot, way: Option<Workplace>| Spot {
+        way: way.or(spot.way),
+        ..spot.clone()
+    };
+    let mut spots: Vec<Spot> = named
+        .iter()
+        .flat_map(|spot| near.iter().map(|way| in_way(spot, *way)))
+        .collect();
+    // `remote` is what was asked before there were ways of working. It counts only without them.
+    let remote_too = if !ways.is_empty() {
+        ways.contains(&Workplace::Remote)
+    } else if !search.workplace.is_empty() {
+        !search.places.is_empty()
+    } else {
+        search.remote
+    };
+    if !remote_too {
+        return spots;
+    }
+    // Without a place, "remote jobs too" can only mean remote jobs.
+    if search.places.is_empty() && ways.is_empty() {
+        spots.clear();
+    }
+    let remote = Some(Workplace::Remote);
+    if near.is_empty() {
+        let unknown = named.iter().filter(|spot| spot.unknown.is_some());
+        spots.extend(unknown.map(|spot| in_way(spot, remote)));
+    }
+    let mut seen = HashSet::new();
+    for country in named.iter().map(|spot| spot.place.country) {
+        if seen.insert(country) && !spots.iter().any(|spot| spot.is_all_of(country)) {
+            spots.push(Spot {
+                place: Where {
+                    country,
+                    ..Where::default()
+                },
+                way: remote,
+                unknown: None,
+            });
+        }
+    }
+    spots
+}
