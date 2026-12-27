@@ -1,6 +1,7 @@
 //! The same job again, in the same way as before.
 use super::follow::Mine;
 use crate::data::jobs::apply;
+use crate::data::to_its_end;
 use crate::pages::jobs::new_request;
 use contract::{ApiError, Application, Applied, ApplyInput, JobUrl, RequestId, WhichJob};
 use dioxus::prelude::*;
@@ -39,13 +40,17 @@ pub fn Retry(app: Application) -> Element {
                 review: Some(review),
                 jobs: vec![job],
             };
-            let answer = act.run(async { apply(asked).await.map_err(ApiError::from) }).await;
+            let asking = to_its_end(async move {
+                let answer = apply(asked).await.map_err(ApiError::from);
+                mine.look_again();
+                answer
+            });
+            let answer = act.run(asking).await;
             let words = match answer.map(|answer| answer.results.into_iter().next()) {
                 Ok(Some(Applied::Started { application, .. })) => {
                     if !review {
                         tell_hawk(News::Done);
                     }
-                    mine.refresh.call(());
                     _ = navigator().push(format!("/applications/{}", application.application_id));
                     return;
                 }

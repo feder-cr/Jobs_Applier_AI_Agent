@@ -4,6 +4,7 @@ use super::open::mark;
 use super::words::state_words;
 use super::yes::{Outcome, Requests, blind_words, button, job_of, new_request, review_words, too_many};
 use crate::data::jobs::apply;
+use crate::data::to_its_end;
 use contract::{
     ApiError, ApplicationsLeft, Applied, ApplyInput, ApplyResult, Job, ListingId, MAX_JOBS_PER_APPLY, MissingPart,
     WhichJob,
@@ -83,7 +84,8 @@ pub fn Prepare(
                         .map(|listing_id| WhichJob::Listing { listing_id })
                         .collect(),
                 };
-                let answer = act.run(async { apply(asked).await.map_err(ApiError::from) }).await;
+                let answer = to_its_end(async { apply(asked).await.map_err(ApiError::from) });
+                let answer = act.run(answer).await;
                 let came = match answer {
                     Ok(came) => came,
                     Err(refusal) => {
@@ -319,17 +321,15 @@ fn Came(
     };
     let count = blind.len();
     let foot = if count > 0 {
-        let sent = blind.clone();
         rsx! {
-            Button { look: Look::Main, size: Size::Big, busy: busy.then_some("Sending"), onclick: move |_| onsend.call(sent.clone()),
+            Button { look: Look::Main, size: Size::Big, submit: true, busy: busy.then_some("Sending"),
                 if count == 1 { "Send it without review" } else { "Send these {count} without review" }
             }
             Button { look: Look::Bare, size: Size::Big, disabled: busy, onclick: move |_| onskip.call(()), "Skip" }
         }
     } else if !rest.is_empty() {
-        let rest = rest.clone();
         rsx! {
-            Button { look: Look::Main, size: Size::Big, busy: busy.then_some("Starting"), onclick: move |_| onagain.call(rest.clone()), "Try again" }
+            Button { look: Look::Main, size: Size::Big, submit: true, busy: busy.then_some("Starting"), "Try again" }
             Button { look: Look::Bare, size: Size::Big, onclick: move |_| onclose.call(()), "Keep looking" }
         }
     } else {
@@ -340,8 +340,15 @@ fn Came(
             Button { look: if started.is_empty() { Look::Plain } else { Look::Bare }, size: Size::Big, onclick: move |_| onclose.call(()), "Keep looking" }
         }
     };
+    // Both go through the dialog, which takes no yes in the moment it is new: it stands where the question before it was.
+    let unsaid = rest.clone();
+    let yes = move |()| match (blind.is_empty(), unsaid.is_empty()) {
+        (false, _) => onsend.call(blind.clone()),
+        (true, false) => onagain.call(unsaid.clone()),
+        (true, true) => {}
+    };
     rsx! {
-        Dialog { id: "prepare", open: true, title: outcome.title(), onclose, onsubmit: |()| {}, foot,
+        Dialog { id: "prepare", open: true, title: outcome.title(), onclose, onsubmit: yes, foot,
             if !started.is_empty() {
                 p { role: "status", {outcome.follow()} }
                 ul { class: "takes",

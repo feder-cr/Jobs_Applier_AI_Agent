@@ -50,16 +50,12 @@ pub fn Application(id: String) -> Element {
         About { detail: detail.clone(), now }
         Stands { detail: detail.clone(), is_out, now }
     };
-    let is_changed = move |()| {
-        look.call(());
-        mine.refresh.call(());
-    };
     rsx! {
         Head { title: name_of(&app) }
         section { class: "pane is-open", "aria-labelledby": "app-title",
             Back { to: Place::Applications.path(), "Applications" }
             if asks {
-                Questions { key: "{version(&detail.questions)}", detail: detail.clone(), onsent: is_changed, head,
+                Questions { key: "{version(&detail.questions)}", detail: detail.clone(), onsent: look, head,
                     Story { app, is_out, now }
                 }
             } else {

@@ -9,8 +9,10 @@ pub mod person;
 pub mod resume;
 
 use contract::{ApiError, Details, SignInId, SignInStarted};
+use dioxus::core::spawn_forever;
 use dioxus::fullstack::AsStatusCode;
 use dioxus::prelude::*;
+use futures_util::FutureExt;
 use serde::{Deserialize, Serialize};
 use std::fmt::{Display, Formatter};
 
@@ -68,6 +70,14 @@ impl From<ServerFnError> for Refusal {
             }
         })
     }
+}
+
+/// Does what a person said yes or no to, also when they go on to another page before the answer is there. Otherwise it would
+/// be broken off halfway with the page it was asked on, and nobody would hear what came of it.
+pub async fn to_its_end<T: Clone + 'static>(asked: impl Future<Output = T> + 'static) -> T {
+    let asked = asked.boxed_local().shared();
+    spawn_forever(asked.clone().map(|_| ()));
+    asked.await
 }
 
 /// What the frame around the app says of the person.

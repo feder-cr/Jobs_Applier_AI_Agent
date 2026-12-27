@@ -4,7 +4,7 @@ use super::decide::foot;
 use super::desk::{Desk, use_desk};
 use super::follow::{Told, name_of, use_moves};
 use super::foot::{FormFoot, use_guard};
-use super::kept::use_kept;
+use super::kept::{let_go_of, use_kept};
 use super::pen::WALK;
 use super::sheet::{Reading, Sheet};
 use crate::answer::{GoOn, Head};
@@ -21,7 +21,7 @@ use rules::words::{day, plural};
 use std::time::Duration;
 use ui::{
     Back, Button, ButtonLink, Dialog, Go, Hint, Look, PaneHead, Place, Saved, Sign, Size, Trouble, use_autosave,
-    use_keys,
+    use_device, use_keys,
 };
 
 const KEYS: &[Hint] = &[
@@ -82,15 +82,22 @@ fn OnDesk(first: Filled, resume_opens: bool, ai: Ai) -> Element {
     }));
 
     let saving = {
-        let id = id.clone();
+        let (id, device) = (id.clone(), use_device());
         use_autosave(desk.on_screen(), is_reading && !is_expired, move |draft| {
-            let id = id.clone();
-            async move { save_edits(id, draft).await.map_err(ApiError::from) }
+            let (id, device) = (id.clone(), device.clone());
+            async move {
+                save_edits(id.clone(), draft.clone()).await?;
+                let_go_of(&*device, &id, &draft);
+                Ok::<_, ApiError>(())
+            }
         })
     };
     let is_writing = move || !matches!(saving.saved(), Saved::Untouched | Saved::Saved);
     let version = move || review.read().review_id.to_string();
-    use_kept(pen, &id, version, move || is_writing() && phase() == Phase::Reading);
+    // Not even a yes has an answer to it while nobody knows whether it went.
+    use_kept(pen, &id, version, move || {
+        is_writing() && matches!(phase(), Phase::Reading | Phase::Checking)
+    });
 
     let waiting = pen.waiting();
     let is_ready = waiting == 0 && !is_expired && is_reading;

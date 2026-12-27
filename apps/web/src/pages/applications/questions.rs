@@ -7,6 +7,7 @@ use super::kept::use_kept;
 use super::pen::{WALK, use_pen};
 use super::sheet::{Reading, Sheet};
 use crate::data::applications::answer;
+use crate::data::to_its_end;
 use contract::{ApiError, ApplicationDetail, Question, QuestionId, ReviewField};
 use dioxus::prelude::*;
 use rules::questions::{answers_for, asked_as};
@@ -83,7 +84,11 @@ pub fn Questions(
             };
             pen.trouble.set(None);
             let id = own.application_id.clone();
-            let sending = async { answer(id, answers).await.map_err(ApiError::from) };
+            let sending = to_its_end(async move {
+                let answer = answer(id, answers).await.map_err(ApiError::from);
+                mine.look_again();
+                answer
+            });
             match act.run(sending).await {
                 Ok(_) => {
                     is_sent.set(true);

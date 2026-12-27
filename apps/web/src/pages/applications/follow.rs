@@ -39,7 +39,7 @@ pub enum Told {
     ToGo(usize),
     /// It was approved, and nobody knows yet whether that arrived.
     Checking,
-    /// It was approved. One that is on its way does not say whether its form is being filled in or is being sent.
+    /// The yes to it was given. One that is on its way does not say whether its form is being filled in or is being sent.
     Approved,
 }
 
@@ -65,9 +65,11 @@ fn stands(app: &Application, told: Option<&Since>) -> (Cow<'static, str>, Mark) 
     );
     let is_behind = |since: &Time| waits && *since == app.updated_at;
     match told {
-        Some((since, Told::Approved)) if is_behind(since) || app.status == ApplicationStatus::Sending => {
+        // What was told of it was told while it waited, so on its way it can only be after the yes.
+        Some((_, Told::Approved | Told::Checking)) if app.status == ApplicationStatus::Sending => {
             ("Sending".into(), Mark::Work)
         }
+        Some((since, Told::Approved)) if is_behind(since) => ("Sending".into(), Mark::Work),
         Some((since, Told::Checking)) if is_behind(since) => ("Checking whether it went".into(), Mark::Work),
         Some((since, Told::ToGo(count))) if is_behind(since) => match i64::try_from(*count) {
             Ok(0) => ("Ready to send".into(), Mark::Turn),
@@ -139,14 +141,20 @@ impl Mine {
 
     /// Whether this tab gave the yes that sends it now.
     pub fn is_approved(self, id: &str) -> bool {
-        matches!(self.told.read().get(id), Some((_, Told::Approved)))
+        matches!(self.told.read().get(id), Some((_, Told::Approved | Told::Checking)))
     }
 
-    /// None takes back what was told.
+    /// What was told of it last.
+    pub fn told(self, app: &Application) -> Option<Told> {
+        let told = self.told.try_peek().ok()?;
+        told.get(app.application_id.as_str()).map(|(_, told)| *told)
+    }
+
+    /// None takes back what was told. Nothing happens once the person has left the list as well.
     pub fn tell(mut self, app: &Application, told: Option<Told>) {
         let id = app.application_id.as_str();
         let now = told.map(|told| (app.updated_at.clone(), told));
-        if self.told.peek().get(id) == now.as_ref() {
+        if self.told.try_peek().map_or(true, |all| all.get(id) == now.as_ref()) {
             return;
         }
         let mut all = self.told.write();
@@ -154,6 +162,13 @@ impl Mine {
             Some(now) => all.insert(id.to_owned(), now),
             None => all.remove(id),
         };
+    }
+
+    /// Reads everything again, unless the person has left the list.
+    pub fn look_again(self) {
+        if self.told.try_peek().is_ok() {
+            self.refresh.call(());
+        }
     }
 
     /// The form that closes first, after this one.
@@ -318,6 +333,7 @@ mod tests {
         let sending = app("app_1", ApplicationStatus::Sending, "2026-12-23T08:01:00.000Z");
         assert_eq!(stands(&sending, None).0, "Filling in the form");
         assert_eq!(words(&sending, Told::Approved), "Sending");
+        assert_eq!(words(&sending, Told::Checking), "Sending", "so it did go");
         // It came back with another form, and what was told is of the one before.
         let again = Application {
             updated_at: Time::new("2026-12-23T08:02:00.000Z"),

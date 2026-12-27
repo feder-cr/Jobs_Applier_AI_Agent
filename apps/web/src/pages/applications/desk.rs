@@ -2,17 +2,19 @@
 //! person's yes to exactly what they see, one yes is taken once, and one that got no answer is never sent again from here.
 use super::after::Phase;
 use super::decide::{AfterYes, CHECKS, Found, after_yes, carried, found};
-use super::follow::{Mine, Told};
+use super::follow::{Mine, Told, name_of};
 use super::pen::{Pen, use_pen};
 use super::sheet::Reading;
 use crate::data::applications::{Form, application, approve, form, reject};
+use crate::data::to_its_end;
 use contract::{
-    ApiError, ApplicationId, ApplicationStatus, FieldId, Review as Filled, ReviewDraftInput, ReviewRejectInput,
+    ApiError, Application, ApplicationId, ApplicationStatus, FieldId, Review as Filled, ReviewDraftInput,
+    ReviewRejectInput,
 };
 use dioxus::prelude::*;
-use rules::review_form::{edit_list, edits_from, what_changed};
+use rules::review_form::{Edits, edit_list, edits_from, what_changed};
 use std::time::Duration;
-use ui::{Act, Flight, use_act, use_flight};
+use ui::{Act, Flight, say, use_act, use_flight};
 
 #[derive(Clone, Copy, PartialEq)]
 pub struct Desk {
@@ -66,11 +68,15 @@ impl Desk {
         }
     }
 
-    /// Lays a form that was read again on the desk. When it is another version, answers to the same questions go on, and
-    /// what is new is said on top.
-    fn lay(mut self, now: Filled) {
+    /// Lays a form that was read again on the desk, with the answers to the questions that are still the same. What is new
+    /// in another version is said on top.
+    fn lay(self, now: Filled) {
+        let answers = carried(&self.review.peek().fields, &self.pen.edits.peek(), &now);
+        self.lay_with(answers, now);
+    }
+
+    fn lay_with(mut self, answers: Edits, now: Filled) {
         let before = self.review.peek().clone();
-        let answers = carried(&before.fields, &self.pen.edits.peek(), &now);
         if before.review_id != now.review_id {
             let new = what_changed(&before.fields, &now.fields).added.into_iter();
             let new = new.map(|field| (field.field_id.clone(), field.label.clone())).collect();
@@ -119,14 +125,11 @@ impl Desk {
             return;
         }
         self.pen.trouble.set(None);
-        let (id, shown) = (self.id(), self.on_screen());
         let app = self.review.peek().application.clone();
-        let sending = async { approve(id, shown).await.map_err(ApiError::from) };
+        let sending = to_its_end(self.ask_to_send(app, self.on_screen()));
         match after_yes(self.yes.run(sending).await) {
             AfterYes::Sent => {
                 self.phase.set(Phase::Leaving);
-                self.mine.tell(&app, Some(Told::Approved));
-                self.mine.refresh.call(());
                 self.flight.carry_off(64).await;
                 self.phase.set(Phase::Sent);
             }
@@ -147,6 +150,34 @@ impl Desk {
             }
             AfterYes::Check => self.check().await,
             AfterYes::Say(words) => self.pen.trouble.set(Some(words)),
+        }
+    }
+
+    /// Whoever leaves before the answer finds what came of it in the list. A refusal, which the form would have said, is
+    /// said at the foot of the page they are on.
+    async fn ask_to_send(
+        self,
+        app: Application,
+        shown: ReviewDraftInput,
+    ) -> Result<Result<Application, ApiError>, ApiError> {
+        let before = self.mine.told(&app);
+        self.mine.tell(&app, Some(Told::Approved));
+        let answer = approve(app.application_id.clone(), shown).await.map_err(ApiError::from);
+        match (after_yes(answer.clone()), &answer) {
+            (AfterYes::Sent, _) => self.mine.look_again(),
+            (AfterYes::Check, _) => self.mine.tell(&app, Some(Told::Checking)),
+            (_, Ok(Err(refusal)) | Err(refusal)) => {
+                self.mine.tell(&app, before);
+                self.say_if_left(&app, refusal);
+            }
+            _ => {}
+        }
+        answer
+    }
+
+    fn say_if_left(self, app: &Application, refusal: &ApiError) {
+        if self.phase.try_peek().is_err() {
+            say(format!("{}: {}", name_of(app), refusal.message));
         }
     }
 
@@ -194,13 +225,17 @@ impl Desk {
         let input = ReviewRejectInput {
             review_id: self.review.peek().review_id.clone(),
         };
-        let id = self.id();
-        let rejecting = async { reject(id, input).await.map_err(ApiError::from) };
-        match self.no.run(rejecting).await {
-            Ok(_) => {
-                self.phase.set(Phase::Rejected);
-                self.mine.refresh.call(());
+        let app = self.review.peek().application.clone();
+        let rejecting = to_its_end(async move {
+            let answer = reject(app.application_id.clone(), input).await.map_err(ApiError::from);
+            match &answer {
+                Ok(_) => self.mine.look_again(),
+                Err(refusal) => self.say_if_left(&app, refusal),
             }
+            answer
+        });
+        match self.no.run(rejecting).await {
+            Ok(_) => self.phase.set(Phase::Rejected),
             Err(refusal) => {
                 let is_said = if refusal.code == "form_changed" {
                     self.read_again().await
@@ -214,12 +249,13 @@ impl Desk {
         }
     }
 
-    /// Somebody may have decided or answered on their phone or in another tab. What is being written here stays: it is
-    /// newer than what the server has.
+    /// Somebody may have decided or answered on their phone or in another tab. What was written here since the last save
+    /// stays, and so does what was saved while this was on its way: both are newer than what comes back.
     pub async fn catch_up(mut self, is_writing: impl Fn() -> bool) {
         if !self.is_at_rest() {
             return;
         }
+        let (was_writing, before) = (is_writing(), self.pen.edits.peek().clone());
         let Ok(Some(read)) = form(self.id()).await else { return };
         if !self.is_at_rest() {
             return;
@@ -228,11 +264,18 @@ impl Desk {
             self.is_decided().await;
             return;
         };
-        if now.review_id != self.review.peek().review_id {
-            return self.lay(now);
+        let is_newer_here = was_writing || is_writing() || *self.pen.edits.peek() != before;
+        let is_other = now.review_id != self.review.peek().review_id;
+        if is_newer_here {
+            if is_other {
+                self.lay(now);
+            }
+            return;
         }
-        let theirs = edits_from(now.edits);
-        if !is_writing() && *self.pen.edits.peek() != theirs {
+        let theirs = edits_from(now.edits.clone());
+        if is_other {
+            self.lay_with(theirs, now);
+        } else if before != theirs {
             self.pen.edits.set(theirs);
             self.laid += 1;
         }

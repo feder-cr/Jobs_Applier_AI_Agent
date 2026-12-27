@@ -1,11 +1,11 @@
 //! What was answered and is not on the server yet, kept in this tab: a reload, a way to sign in and back, or a bad
 //! connection loses nothing of it.
 use super::pen::Pen;
-use contract::{ApplicationId, Edit, ReviewField};
+use contract::{ApplicationId, Edit, ReviewDraftInput, ReviewField};
 use dioxus::prelude::*;
 use rules::review_form::Edits;
 use serde::{Deserialize, Serialize};
-use ui::device::Keeping;
+use ui::device::{Device, Keeping};
 use ui::use_device;
 
 #[derive(Serialize, Deserialize)]
@@ -47,6 +47,23 @@ pub fn use_kept(
         let written = write(&version, &fields, &pen.edits.read());
         device.keep(&place, is_unsaved.then_some(written.as_str()), Keeping::Visit);
     });
+}
+
+/// Lets go of what is kept once the server has it, also when the page is gone by then. Kept any longer, it would come back
+/// over what was answered in another tab or on a phone since.
+pub fn let_go_of(device: &dyn Device, id: &ApplicationId, saved: &ReviewDraftInput) {
+    let place = place(id);
+    if is_the_same(device.kept(&place, Keeping::Visit).as_deref(), saved) {
+        device.keep(&place, None, Keeping::Visit);
+    }
+}
+
+fn is_the_same(kept: Option<&str>, saved: &ReviewDraftInput) -> bool {
+    let kept = kept.and_then(|kept| serde_json::from_str::<Kept>(kept).ok());
+    kept.is_some_and(|kept| {
+        let given = kept.answers.iter().map(|answer| &answer.given);
+        kept.version == saved.review_id.as_str() && given.eq(&saved.edits)
+    })
 }
 
 /// The name it is kept under.
@@ -113,6 +130,22 @@ mod tests {
         for nothing in [None, Some(""), Some("{}")] {
             assert_eq!(read(nothing, "1", &fields, &saved), None);
         }
+    }
+
+    #[test]
+    fn only_what_the_server_has_is_let_go_of() {
+        let fields = [field("a", "Why us?"), field("b", "Your salary?")];
+        let kept = write("1", &fields, &edits(&[("a", "Bread")]));
+        let saved = |version: &str, all: &[(&str, &str)]| ReviewDraftInput {
+            review_id: version.into(),
+            edits: rules::review_form::edit_list(&fields, &edits(all)),
+        };
+        assert!(is_the_same(Some(&kept), &saved("1", &[("a", "Bread")])));
+        // Something was written since, or it was another form.
+        assert!(!is_the_same(Some(&kept), &saved("1", &[("a", "Bre")])));
+        assert!(!is_the_same(Some(&kept), &saved("1", &[])));
+        assert!(!is_the_same(Some(&kept), &saved("2", &[("a", "Bread")])));
+        assert!(!is_the_same(None, &saved("1", &[])));
     }
 
     #[test]
