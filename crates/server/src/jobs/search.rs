@@ -20,8 +20,10 @@ const AT_ONCE: usize = 3;
 
 pub async fn search_jobs(server: &Server, person: &Person, search: JobSearch) -> Result<JobPage> {
     let limit = search.limit.unwrap_or(50).clamp(1, 100) as usize;
-    let goes_on = search.cursor.is_some();
-    let mut progress = match &search.cursor {
+    // An address with nothing behind `cursor=` asks for the beginning.
+    let cursor = search.cursor.as_deref().filter(|cursor| !cursor.is_empty());
+    let goes_on = cursor.is_some();
+    let mut progress = match cursor {
         Some(cursor) => Progress::open(server, person.id, cursor)?,
         None => Progress::begin(wish_of(server, person, search).await?),
     };

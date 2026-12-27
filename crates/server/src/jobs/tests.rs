@@ -323,7 +323,10 @@ async fn a_cursor_opens_only_for_its_owner_and_a_page_size_of_one_still_moves_on
     let next = jane.finds(json!({ "cursor": cursor, "limit": 1 })).await.unwrap();
     assert_eq!(next.jobs.len(), 1);
     assert_ne!(ids(&next), [first.jobs[0].listing_id.as_str()]);
-    for (someone, wrong) in [(&john, cursor.as_str()), (&jane, "made-up"), (&jane, "")] {
+    // An address may say `cursor=` and nothing more.
+    let begun = jane.finds(json!({ "title": ["Nurse"], "cursor": "" })).await.unwrap();
+    assert_eq!(begun.jobs.len(), 3);
+    for (someone, wrong) in [(&john, cursor.as_str()), (&jane, "made-up")] {
         let refused = someone.finds(json!({ "cursor": wrong })).await.unwrap_err();
         assert_eq!(status_and_code(&refused), OUT_OF_DATE);
         assert_eq!(refused.message, "This list is out of date. Search again.");
