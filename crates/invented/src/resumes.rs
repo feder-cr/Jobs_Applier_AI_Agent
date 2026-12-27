@@ -1,6 +1,6 @@
 //! The resume builder of the invented people. It checks with the same code as the server does.
 
-use crate::people::adas_resume;
+use crate::people::{GUESSES, adas_resume};
 use crate::person::{Person, State};
 use crate::refuse;
 use async_trait::async_trait;
@@ -132,7 +132,7 @@ impl State {
     fn read_upload(&self) -> Reply<ResumeDraft> {
         let read = match &self.resumes.pdf {
             Some(pdf) => self.world.outside.read(pdf),
-            None => Some((adas_resume(), vec![])),
+            None => Some((adas_resume(), GUESSES.map(String::from).into())),
         };
         let words = "We cannot tell the parts of this PDF apart. Type it in to edit it here.";
         let (document, unsure) = read.ok_or_else(|| refuse(422, "resume_not_read", words))?;

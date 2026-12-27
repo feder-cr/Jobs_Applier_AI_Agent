@@ -88,6 +88,23 @@ pub(crate) fn suggestions() -> Suggestions {
     }
 }
 
+/// What the reader is not sure of in Ada's resume.
+pub(crate) const GUESSES: [&str; 13] = [
+    "basics.name",
+    "basics.label",
+    "basics.location.city",
+    "basics.location.countryCode",
+    "work.0.name",
+    "work.0.position",
+    "work.0.location",
+    "work.1.name",
+    "work.1.position",
+    "work.1.location",
+    "education.0.institution",
+    "education.0.studyType",
+    "education.0.area",
+];
+
 /// What Ada uploaded nine days ago.
 pub(crate) fn adas_resume() -> ResumeDocument {
     serde_json::from_str(include_str!("ada.json")).expect("Ada's resume is written as a resume is")
