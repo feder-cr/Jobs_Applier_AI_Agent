@@ -407,6 +407,41 @@ async fn every_job_can_be_read_and_some_are_unlike_the_others() {
 }
 
 #[tokio::test]
+async fn an_ai_app_prepares_and_proposes_and_never_sends() {
+    let (ada, clock) = person("ada@example.com").await;
+    let agent = AgentApi::new(ada.clone());
+    let search: SearchPatch = read(json!({ "titles": ["Data Engineer"] })).unwrap();
+    let before = agent.profile().await.unwrap();
+    let after = agent.update_search(search).await.unwrap();
+    assert_eq!(
+        (after.titles, after.places),
+        (vec!["Data Engineer".into()], before.search.places)
+    );
+
+    let request = RequestId::new("5b0c7c5e-7a35-4d5b-9b0b-0d9a4f9f1c55");
+    let made = agent.prepare(request, vec!["lst_003".into()]).await.unwrap();
+    let Applied::Started { application, .. } = &made.results[0] else {
+        panic!("{made:?}");
+    };
+    clock.wait(3600);
+    let id = &application.application_id;
+    let status = agent.application(id).await.unwrap().application.status;
+    assert_eq!(status, ApplicationStatus::NeedsReview);
+
+    let tailored = ListingId::new("lst_005");
+    let mut document = agent.resume().await.unwrap();
+    document.basics.summary = None;
+    let proposed = agent.propose_resume(&tailored, document).await.unwrap();
+    assert_eq!(proposed.state, TailoredState::Proposed);
+    assert_eq!(
+        agent.job(&tailored).await.unwrap().tailored_resume,
+        Some(TailoredState::Proposed)
+    );
+    let first = &agent.messages(PageInput::default()).await.unwrap().messages[0].message_id;
+    assert_eq!(&agent.message(first).await.unwrap().message.message_id, first);
+}
+
+#[tokio::test]
 async fn some_companies_do_not_play_along() {
     let (ada, _) = person("ada@example.com").await;
     let result = ada
