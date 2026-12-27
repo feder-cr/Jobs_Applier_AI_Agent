@@ -14,6 +14,7 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Json};
 use contract::{AiTask, ApiError, LinkHello, LinkPoll, LinkPolled, LinkStart, LinkStarted, TaskResult};
+use rules::ai_tasks::tasks_version;
 use store::limits::visitor_of;
 
 const LONGEST_FORM: usize = 1000;
@@ -79,9 +80,17 @@ pub async fn approve(Offered(server): Offered, State(site): State<Site>, request
     Ok((StatusCode::SEE_OTHER, [(LOCATION, to)]).into_response())
 }
 
-pub async fn hello(Computer(server, person): Computer, Sent(input): Sent<LinkHello>) -> Result<StatusCode, Refused> {
-    told("greet", ai::greet(&server, &person, input?).await)?;
-    Ok(StatusCode::NO_CONTENT)
+pub async fn hello(Computer(server, person): Computer, Sent(input): Sent<LinkHello>) -> Answered {
+    match told("greet", ai::greet(&server, &person, input?).await) {
+        Ok(()) => Ok(StatusCode::NO_CONTENT.into_response()),
+        // It also hears which version it would have to be.
+        Err(refusal) if refusal.code == "update_needed" => {
+            let mut body = refusal.body();
+            body["tasksVersion"] = tasks_version().into();
+            Ok((StatusCode::CONFLICT, Json(body)).into_response())
+        }
+        Err(refusal) => Err(refusal.into()),
+    }
 }
 
 /// Nothing, when there was nothing to do for a while. The computer then asks again.

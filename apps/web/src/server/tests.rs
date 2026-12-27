@@ -1,4 +1,6 @@
 //! The whole site as a visitor meets it, without a browser: what each address answers, and with which headers.
+mod person;
+
 use super::*;
 use ::server::testing::TestServer;
 use axum::body::Body;

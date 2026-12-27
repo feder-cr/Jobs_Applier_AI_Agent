@@ -2,6 +2,8 @@
 mod api;
 mod apps;
 mod downloads;
+#[cfg(any(feature = "invented", test))]
+mod drawn;
 mod headers;
 mod host;
 mod others;
@@ -106,7 +108,7 @@ impl Site {
             claude: true,
         };
         Self {
-            api: Arc::new(invented::Invented::new(invented::Pretend, offered)),
+            api: Arc::new(invented::Invented::new(drawn::Drawn, offered)),
             server: None,
             background,
         }
@@ -138,11 +140,15 @@ fn router(site: Site) -> Router {
     let pages = pages
         .fallback(get(headers::page_or_nothing))
         .with_state(FullstackState::new(ServeConfig::new(), App));
-    pages
+    let site = pages
         // A resume may have 4 MB, and the form around it takes a little more.
         .layer(DefaultBodyLimit::max(contract::MAX_RESUME_BYTES + 400_000))
         .layer(from_fn(headers::same_origin))
-        .layer(from_fn_with_state(site, headers::around))
+        .layer(from_fn_with_state(site, headers::around));
+    // Around all of it, because Axum says which methods an address takes only when every layer is done.
+    Router::new()
+        .fallback_service(site)
+        .layer(from_fn(headers::which_methods))
 }
 
 /// What AI apps call, and the files a person opens. Each looks for itself who is asking.
@@ -150,8 +156,7 @@ fn for_apps(site: Site) -> Router<FullstackState> {
     let all = Router::new()
         .route("/oauth/decision", post(apps::decided))
         .route("/profile/resume.pdf", get(downloads::resume))
-        .route("/resume/for/{listing}/resume.pdf", get(downloads::resume_for))
-        .layer(from_fn(api::which_methods));
+        .route("/resume/for/{listing}/resume.pdf", get(downloads::resume_for));
     let addresses = ::server::agents::ADDRESSES.into_iter();
     addresses
         .fold(all, |all, address| all.route(address, any(apps::asked)))

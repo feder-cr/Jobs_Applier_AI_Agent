@@ -177,6 +177,24 @@ pub async fn around(State(site): State<Site>, mut request: Request, next: Next) 
     answer
 }
 
+/// Whoever asks which methods an address takes hears it, as from any other server.
+pub async fn which_methods(request: Request, next: Next) -> Response {
+    let asks = request.method() == Method::OPTIONS;
+    let mut answer = next.run(request).await;
+    if asks && answer.status() == StatusCode::METHOD_NOT_ALLOWED {
+        let allowed = answer
+            .headers()
+            .get(header::ALLOW)
+            .and_then(|methods| methods.to_str().ok());
+        let mut methods: Vec<_> = allowed.unwrap_or_default().split(',').chain(["OPTIONS"]).collect();
+        methods.sort_unstable();
+        let methods = HeaderValue::from_str(&methods.join(", ")).expect("methods have plain letters");
+        answer.headers_mut().insert(header::ALLOW, methods);
+        *answer.status_mut() = StatusCode::NO_CONTENT;
+    }
+    answer
+}
+
 fn is_a(headers: &HeaderMap, kind: &str) -> bool {
     let sent = headers.get(header::CONTENT_TYPE);
     sent.is_some_and(|sent| sent.as_bytes().starts_with(kind.as_bytes()))

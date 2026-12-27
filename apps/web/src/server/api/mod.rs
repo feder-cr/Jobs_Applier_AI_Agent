@@ -15,8 +15,8 @@ use super::Site;
 use asked::{Asked, Guest, Me, Raw, Sent, read_bytes};
 use axum::Router;
 use axum::extract::{Path, Request, State};
-use axum::http::{HeaderValue, Method, StatusCode, header};
-use axum::middleware::{Next, from_fn, from_fn_with_state, map_response};
+use axum::http::{HeaderValue, StatusCode, header};
+use axum::middleware::{from_fn_with_state, map_response};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{delete, get, post, put};
 use contract::*;
@@ -86,27 +86,8 @@ pub fn router(site: Site) -> Router<dioxus::server::FullstackState> {
         .route("/payments", post(for_us::payments))
         .fallback(nothing_here)
         .layer(from_fn_with_state(site.clone(), unexpected))
-        .layer(from_fn(which_methods))
         .layer(map_response(not_kept))
         .with_state(site)
-}
-
-/// Whoever asks what an address takes hears that, as from any other server.
-pub async fn which_methods(request: Request, next: Next) -> Response {
-    let asks = request.method() == Method::OPTIONS;
-    let answer = next.run(request).await;
-    match answer
-        .headers()
-        .get(header::ALLOW)
-        .and_then(|methods| methods.to_str().ok())
-    {
-        Some(methods) if asks && answer.status() == StatusCode::METHOD_NOT_ALLOWED => {
-            let mut methods: Vec<_> = methods.split(',').chain(["OPTIONS"]).collect();
-            methods.sort_unstable();
-            (StatusCode::NO_CONTENT, [(header::ALLOW, methods.join(", "))]).into_response()
-        }
-        _ => answer,
-    }
 }
 
 async fn not_kept(mut answer: Response) -> Response {
@@ -288,12 +269,23 @@ async fn job(Me(me): Me, Path(listing): Path<String>) -> Answer<JobDetail> {
 
 #[derive(Deserialize, Validate)]
 struct Scores {
-    #[garde(length(min = 1, max = 100), dive, custom(each(|score: &JobScore| fits(score.listing_id.as_str(), 1, 128))))]
-    scores: Vec<JobScore>,
+    #[garde(length(min = 1, max = 100), dive)]
+    scores: Vec<Scored>,
+}
+
+#[derive(Deserialize, Validate)]
+#[serde(rename_all = "camelCase")]
+struct Scored {
+    #[garde(length(chars, min = 1, max = 128))]
+    listing_id: ListingId,
+    #[garde(dive)]
+    score: Score,
 }
 
 async fn save_scores(Me(me): Me, Sent(input): Sent<Scores>) -> Answer<Saved> {
-    Ok(Json(me.ai().save_scores(input?.scores).await?))
+    let score = |Scored { listing_id, score }| JobScore { listing_id, score };
+    let scores = input?.scores.into_iter().map(score).collect();
+    Ok(Json(me.ai().save_scores(scores).await?))
 }
 
 async fn applications(Me(me): Me, Asked(list): Asked<ApplicationList>) -> Answer<ApplicationPage> {
@@ -314,20 +306,33 @@ async fn answer(Me(me): Me, Path(id): Path<String>, Sent(input): Sent<AnswersInp
 
 #[derive(Deserialize, Validate)]
 struct Drafts {
-    #[garde(length(max = 200), custom(each(is_draft)))]
-    drafts: Vec<ProposedAnswer>,
+    #[garde(length(max = 200), dive)]
+    drafts: Vec<Drafted>,
 }
 
-fn is_draft(draft: &ProposedAnswer) -> bool {
-    let value = match &draft.value {
-        Words::One(text) => fits(text, 0, 10_000),
-        Words::Several(texts) => texts.len() <= 200 && texts.iter().all(|text| fits(text, 0, 1000)),
+#[derive(Deserialize, Validate)]
+#[serde(rename_all = "camelCase")]
+struct Drafted {
+    #[garde(length(chars, min = 1, max = 640))]
+    field_id: FieldId,
+    #[garde(custom(not_too_long))]
+    value: Words,
+    #[garde(length(chars, max = 1000))]
+    basis: String,
+}
+
+fn not_too_long(value: &Words, (): &()) -> garde::Result {
+    let fits = match value {
+        Words::One(text) => text.chars().count() <= 10_000,
+        Words::Several(texts) => texts.len() <= 200 && texts.iter().all(|text| text.chars().count() <= 1000),
     };
-    value && fits(draft.field_id.as_str(), 1, 640) && fits(&draft.basis, 0, 1000)
+    fits.then_some(()).ok_or_else(|| garde::Error::new("This is too long."))
 }
 
 async fn save_answer_drafts(Me(me): Me, Path(id): Path<String>, Sent(input): Sent<Drafts>) -> Answer<Saved> {
-    Ok(Json(me.ai().save_answer_drafts(&id.into(), input?.drafts).await?))
+    let proposed = |Drafted { field_id, value, basis }| ProposedAnswer { field_id, value, basis };
+    let drafts = input?.drafts.into_iter().map(proposed).collect();
+    Ok(Json(me.ai().save_answer_drafts(&id.into(), drafts).await?))
 }
 
 async fn review(Me(me): Me, Path(id): Path<String>) -> Answer<Review> {
@@ -390,20 +395,6 @@ async fn start_task(Me(me): Me, Sent(input): Sent<AiTaskInput>) -> Result<(Statu
 
 async fn task(Me(me): Me, Path(id): Path<String>) -> Answer<AiTask> {
     Ok(Json(me.ai().task(&id.into()).await?))
-}
-
-fn fits(text: &str, least: usize, most: usize) -> bool {
-    (least..=most).contains(&text.chars().count())
-}
-
-/// A limit that the type itself does not have, because only what comes from outside is held to it.
-fn each<T>(fits: impl Fn(&T) -> bool) -> impl FnOnce(&Vec<T>, &()) -> garde::Result {
-    move |all, ()| {
-        let wrong = all.iter().position(|one| !fits(one));
-        wrong.map_or(Ok(()), |at| {
-            Err(garde::Error::new(format!("Number {at} is too long, or empty.")))
-        })
-    }
 }
 
 impl IntoResponse for Refused {
