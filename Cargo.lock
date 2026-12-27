@@ -3430,9 +3430,9 @@ dependencies = [
 name = "resume"
 version = "0.1.0"
 dependencies = [
+ "contract",
  "serde",
  "serde_json",
- "thiserror 2.0.24",
  "unicode-normalization",
  "unicode-properties",
  "url",
