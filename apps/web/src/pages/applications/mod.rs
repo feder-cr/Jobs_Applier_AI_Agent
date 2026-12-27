@@ -20,6 +20,7 @@ mod story;
 
 pub use all::AllApplications;
 pub use first::Applications;
+pub use follow::Pace;
 pub use list::Beside;
 pub use one::Application;
 pub use review::Review;

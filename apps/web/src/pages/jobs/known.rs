@@ -1,5 +1,7 @@
 //! What the page knows of the jobs it shows: the pages of one search, and what was learned of each job since.
-use contract::{ApiError, Applied, Job, JobApplication, JobDetail, JobPage, ListingId};
+use contract::{
+    ApiError, ApplicationId, ApplicationStatus, Applied, Job, JobApplication, JobDetail, JobPage, ListingId,
+};
 use std::collections::{HashMap, HashSet};
 
 /// The pages after the first. They belong to one search, and count for no other.
@@ -80,6 +82,11 @@ impl Learned {
         }
     }
 
+    /// How the application to this job stands now.
+    pub fn moved(&mut self, id: ListingId, application_id: ApplicationId, status: ApplicationStatus) {
+        self.applied.insert(id, JobApplication { application_id, status });
+    }
+
     pub fn is_applied(&self, id: &ListingId) -> bool {
         self.applied.contains_key(id)
     }
@@ -106,7 +113,7 @@ impl Learned {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use contract::{ApplicationStatus, ApplyResult};
+    use contract::ApplyResult;
     use serde_json::json;
 
     fn job(id: &str) -> Job {
@@ -181,6 +188,8 @@ mod tests {
         assert_eq!(status("a"), Some(ApplicationStatus::Sending));
         assert_eq!(status("b"), Some(ApplicationStatus::Sent));
         assert_eq!(status("c"), None);
+        learned.moved(ListingId::new("a"), ApplicationId::new("app"), ApplicationStatus::NeedsReview);
+        assert_eq!(learned.now(job("a")).application.map(|now| now.status), Some(ApplicationStatus::NeedsReview));
 
         let mut scored = job("c");
         scored.score = Some(contract::Score {

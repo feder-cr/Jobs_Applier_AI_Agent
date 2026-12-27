@@ -1,6 +1,7 @@
 //! The jobs: what someone looks for, what was found, one of them open, and the way to an application.
 mod asked;
 mod filters;
+mod follow;
 mod known;
 mod list;
 mod more;
@@ -28,6 +29,7 @@ use dioxus::core::Task;
 use dioxus::prelude::*;
 use dioxus::router::router;
 use filters::{Change, JobFilters};
+use follow::use_follow;
 use known::Learned;
 use list::{List, Picks};
 use more::{LookFurther, use_more};
@@ -148,6 +150,8 @@ pub fn Jobs(query: Query) -> Element {
         let listed = in_order.iter().find(|job| job.listing_id == *id).cloned();
         listed.or_else(|| Some(known.now(detail.as_ref()?.as_ref().ok()?.job.clone())))
     });
+
+    use_follow(in_order.iter().chain(&open), learned);
 
     let hears = match (is_looking, has_found) {
         (true, _) => News::Looking,
