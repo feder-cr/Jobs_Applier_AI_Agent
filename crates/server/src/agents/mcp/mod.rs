@@ -99,6 +99,3 @@ fn not_answered(status: StatusCode, code: i32, message: &str) -> Response<Vec<u8
     let error = json!({ "code": code, "message": message });
     says(status, &json!({ "jsonrpc": "2.0", "id": null, "error": error }))
 }
-
-#[cfg(test)]
-mod tests;

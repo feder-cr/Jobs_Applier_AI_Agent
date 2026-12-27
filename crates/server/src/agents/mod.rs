@@ -19,3 +19,6 @@ fn first(text: &str, most: usize) -> &str {
     });
     end.map_or(text, |(at, _)| &text[..at])
 }
+
+#[cfg(test)]
+mod tests;

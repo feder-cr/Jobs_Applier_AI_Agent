@@ -4255,6 +4255,7 @@ dependencies = [
  "resume",
  "rules",
  "rustls",
+ "schemars",
  "serde",
  "serde_json",
  "server",

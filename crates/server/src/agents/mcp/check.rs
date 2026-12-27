@@ -17,6 +17,8 @@ pub struct Issue {
     message: String,
     /// What it should have been, when it is something else altogether.
     expected: Option<&'static str>,
+    /// Whether nothing more can be said of the same value.
+    ends: bool,
 }
 
 /// What was given, without what the schema does not name and with what goes without saying. `typed` says that a person
@@ -80,29 +82,47 @@ impl Check {
             (Some("object"), Some(Value::Object(given))) => self.read_fields(schema, given),
             (Some("object"), _) if schema.get("properties").is_none() => self.is_no("record", given),
             (Some("object"), _) => self.is_no("object", given),
-            (Some("array"), Some(Value::Array(given))) => {
+            (Some("array"), given) => {
+                let items = given.and_then(Value::as_array);
+                // What is in a list that is too long is not even read.
+                let is_too_long = items
+                    .zip(schema["maxItems"].as_u64())
+                    .is_some_and(|(items, most)| items.len() as u64 > most);
                 let mut read = Vec::new();
-                for (at, one) in given.iter().enumerate() {
-                    read.push(self.at(at.into(), |check| check.read(&schema["items"], Some(one))));
+                match items {
+                    None => _ = self.is_no("array", given),
+                    Some(_) if is_too_long => {}
+                    Some(items) => {
+                        for (at, one) in items.iter().enumerate() {
+                            read.push(self.at(at.into(), |check| check.read(&schema["items"], Some(one))));
+                        }
+                    }
                 }
-                self.has(schema, "Items", given.len(), ("array", "items"));
+                self.is_as_long(schema, given);
+                if is_too_long && let Some(issue) = self.issues.last_mut() {
+                    issue.ends = true;
+                }
                 read.into()
             }
-            (Some("array"), _) => self.is_no("array", given),
             (Some("string"), given) if schema.get("enum").is_some() => self.read_name(&schema["enum"], given),
             (Some("string"), Some(Value::String(text))) => {
                 let is_typed = self.typed && schema.get("minLength").is_some();
                 let text = if is_typed { trimmed(text) } else { text };
-                self.has(schema, "Length", text.chars().count(), ("string", "characters"));
+                let read = Value::from(text);
+                self.is_as_long(schema, Some(&read));
                 if let Some(pattern) = schema["pattern"].as_str() {
                     let written = RegexBuilder::new(pattern).unicode(false).build();
                     if !written.is_ok_and(|pattern| pattern.is_match(text)) {
                         self.finds(format!("Invalid string: must match pattern /{pattern}/"), None);
                     }
                 }
-                text.into()
+                read
             }
-            (Some("string"), _) => self.is_no("string", given),
+            (Some("string"), _) => {
+                self.is_no("string", given);
+                self.is_as_long(schema, given);
+                Value::Null
+            }
             (Some("integer"), Some(Value::Number(number))) => {
                 self.read_whole(schema, number);
                 number.clone().into()
@@ -158,7 +178,7 @@ impl Check {
             if issues.is_empty() {
                 return read;
             }
-            if issues.iter().all(|issue| issue.expected.is_none()) {
+            if issues.iter().all(|issue| !issue.ends) {
                 meant.push(issues);
             }
         }
@@ -199,8 +219,14 @@ impl Check {
         }
     }
 
-    /// Holds a length against `min` and `max` of its kind.
-    fn has(&mut self, schema: &Value, of: &str, length: usize, (kind, unit): (&str, &str)) {
+    /// Texts and lists are both held against a length, whichever of the two was asked for.
+    fn is_as_long(&mut self, schema: &Value, given: Option<&Value>) {
+        let of = if schema["type"] == "array" { "Items" } else { "Length" };
+        let (length, kind, unit) = match given {
+            Some(Value::String(text)) => (text.chars().count(), "string", "characters"),
+            Some(Value::Array(items)) => (items.len(), "array", "items"),
+            _ => return,
+        };
         let limit = |name: &str| schema[format!("{name}{of}")].as_u64();
         if let Some(least) = limit("min").filter(|least| (length as u64) < *least) {
             self.finds(format!("Too small: expected {kind} to have >={least} {unit}"), None);
@@ -231,6 +257,7 @@ impl Check {
             path,
             message,
             expected,
+            ends: expected.is_some(),
         });
     }
 
