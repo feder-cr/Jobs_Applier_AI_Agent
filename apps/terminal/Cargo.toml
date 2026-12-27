@@ -1,0 +1,16 @@
+[package]
+name = "aihawk"
+description = "aihawk: AIHawk in the terminal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+contract.workspace = true
+rules.workspace = true
+client.workspace = true
+clap.workspace = true

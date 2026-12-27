@@ -1,0 +1,145 @@
+# AIHawk, all of it: the website, its server, the terminal program, and later the apps for phones and computers.
+# Every version stands here and nowhere else, pinned to the newest release there is.
+
+[workspace]
+resolver = "3"
+members = ["crates/*", "apps/*", "xtask"]
+exclude = ["vendor"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+repository = "https://github.com/feder-cr/Jobs_Applier_AI_Agent"
+
+[workspace.dependencies]
+# Ours. The lower ones know nothing of Dioxus or of a server.
+contract = { path = "crates/contract" }
+rules = { path = "crates/rules" }
+resume = { path = "crates/resume" }
+paper = { path = "crates/paper" }
+store = { path = "crates/store" }
+server = { path = "crates/server" }
+invented = { path = "crates/invented" }
+client = { path = "crates/client" }
+ui = { path = "crates/ui" }
+screens = { path = "crates/screens" }
+
+# Data
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
+serde_path_to_error = "0.1"
+schemars = "=1.2.3"
+garde = { version = "=0.23.0", features = ["derive", "pattern"] }
+thiserror = "2"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+url = { version = "2", features = ["serde"] }
+regex = "1"
+unicode-normalization = "0.1.26"
+unicode-bidi = "0.3.18"
+
+# The pages
+dioxus = { version = "=0.8.0-alpha.4", default-features = false, features = ["launch", "macro", "html", "signals", "hooks", "mounted", "document", "asset", "cli-config", "router", "fullstack"] }
+dioxus-timers = "=0.8.0-alpha.4"
+futures-util = { version = "0.3.34", default-features = false, features = ["std", "async-await-macro"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = "0.3"
+gloo-events = "0.3"
+tracing = "0.1"
+
+# The server
+tokio = "1.55"
+tokio-util = { version = "0.7.20", features = ["rt"] }
+axum = "=0.8.9"
+tower = "0.5"
+tower-service = "0.3"
+tower-http = { version = "0.7.1", features = ["compression-br", "compression-gzip"] }
+http = "1"
+http-body = "1"
+http-body-util = "0.1.5"
+bytes = "1.12"
+vercel_runtime = "=2.4.1"
+sqlx = { version = "=0.9.1", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls-aws-lc-rs", "macros", "uuid", "chrono", "json"] }
+rmcp = { version = "=3.17.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
+standardwebhooks = "=1.4.2"
+tsenta = "0.3"
+
+# Out into the world. The certificates are in the program, so that it asks nothing of the computer it runs on.
+reqwest = { version = "=0.13.5", default-features = false, features = ["json", "http2", "rustls-no-provider"] }
+rustls = { version = "=0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+webpki-root-certs = "1.0.12"
+
+# Secrets
+aes-gcm = "=0.11.1"
+hkdf = "=0.13.0"
+hmac = "=0.13.0"
+sha2 = "=0.11.3"
+subtle = "2.6"
+rand = "0.10.5"
+base64 = "0.23.1"
+zeroize = "1"
+
+# Resumes: written, and read
+krilla = { version = "=0.8.2", default-features = false }
+harfrust = "=0.16.2"
+skrifa = "=0.50.0"
+kurbo = "0.13"
+hayro-interpret = "=0.10.0"
+hayro-syntax = "=0.10.0"
+hayro-cmap = "0.1.2"
+rustix = { version = "1", features = ["process"] }
+
+# The terminal
+clap = { version = "4.6.10", features = ["derive"] }
+crossterm = "0.29.0"
+webbrowser = "1.2.9"
+which = "8.0.7"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+jsonwebtoken = "12.0.0"
+serde-saphyr = "3.2.0"
+jiff = "1.1.1"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+unused = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# Quick to build and small on the disk: what others wrote is made fast once.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 1
+debug = false
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+
+# The browser's part. `dx` picks this profile by its name. The musl build of dx looks for rust-objcopy where it is not,
+# and wasm-opt strips anyway.
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false
+strip = "none"
+
+# A panic ends one request and not the server.
+[profile.server-release]
+inherits = "release"
+strip = "none"
+
+# Two fixes that wait in Dioxus' open pull requests: #6072 (an element keeps its own id when the browser takes over the
+# server's page) and #6312 (the title is set without `eval`, which the content policy forbids).
+[patch.crates-io]
+dioxus-web = { path = "vendor/dioxus-web" }

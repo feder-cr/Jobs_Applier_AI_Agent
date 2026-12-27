@@ -1,0 +1,19 @@
+[package]
+name = "resume"
+description = "A resume as data: read from a PDF, checked against the first one, and changed for a job"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+contract.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+hayro-interpret.workspace = true
+hayro-syntax.workspace = true
+hayro-cmap.workspace = true
+unicode-normalization.workspace = true

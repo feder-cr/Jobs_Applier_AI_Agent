@@ -1,0 +1,17 @@
+[package]
+name = "contract"
+description = "What every client and the server say to each other: types, their limits, errors, and the traits the pages are written against"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+garde.workspace = true
+schemars.workspace = true
+thiserror.workspace = true

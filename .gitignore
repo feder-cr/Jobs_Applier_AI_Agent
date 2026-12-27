@@ -12,3 +12,6 @@ build/
 aihawk.yaml
 cv.md
 answers.yaml
+
+# Rust
+/target*/

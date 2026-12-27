@@ -1,0 +1,17 @@
+[package]
+name = "paper"
+description = "A resume as pages: laid out once, drawn as a PDF and as a picture"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+resume.workspace = true
+krilla.workspace = true
+harfrust.workspace = true
+skrifa.workspace = true
+kurbo.workspace = true
