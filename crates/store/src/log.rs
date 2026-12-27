@@ -130,10 +130,11 @@ mod tests {
         let quoting = serde_json::from_str::<u8>(r#""jane.doe@example.com""#).unwrap_err();
         assert!(quoting.to_string().contains("jane.doe"));
         let id = log_failure("request_failed", &quoting, json!({ "path": "/api/v1/keys" }));
+        let here = format!("{}:{}", file!(), line!() - 1);
         let line = &heard()[0];
         assert_eq!((&line["id"], &line["path"]), (&json!(id), &json!("/api/v1/keys")));
         assert_eq!((&line["error"], &line["cause"]), (&json!("json"), &json!("Data")));
-        assert!(line["where"].as_str().unwrap().contains("log.rs"));
+        assert_eq!(line["where"], json!(here));
         assert!(!line.to_string().contains("jane.doe"));
     }
 }

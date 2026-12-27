@@ -1,11 +1,10 @@
 //! How many applications a person can still send. The free ones go first, then what they bought.
 
 use contract::ApplicationsLeft;
+use rules::offer::FREE_APPLICATIONS;
 use sqlx::PgExecutor;
 use store::{PersonId, Tx, hold_person};
 use uuid::Uuid;
-
-use crate::people::FREE_APPLICATIONS;
 
 pub async fn read_left(on: impl PgExecutor<'_>, person: PersonId) -> Result<ApplicationsLeft, sqlx::Error> {
     let known: Option<(i64, i64)> = sqlx::query_as(

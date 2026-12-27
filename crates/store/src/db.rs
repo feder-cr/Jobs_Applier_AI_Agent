@@ -197,6 +197,12 @@ mod tests {
         }
     }
 
+    #[test]
+    fn nothing_is_asked_of_a_database_that_a_pooler_would_refuse() {
+        let options = format!("{:?}", options(&Hidden::new("postgres://u@db.example.com/x")).unwrap());
+        assert!(options.contains("extra_float_digits: None"), "{options}");
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_query_that_takes_too_long_is_given_up() {
         let timed_out =

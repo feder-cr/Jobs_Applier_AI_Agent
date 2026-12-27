@@ -28,6 +28,12 @@ const TABLES: [&str; 8] = [
 impl TestServer {
     /// Someone who has an address, because they applied once.
     async fn written_to(&self, email: &str) -> SignedIn {
+        let someone = self.with_a_profile(email).await;
+        self.address(&someone).await.unwrap();
+        someone
+    }
+
+    async fn with_a_profile(&self, email: &str) -> SignedIn {
         let someone = self.signed_in(email).await;
         let name = DetailsPatch {
             first_name: Some("Jane".into()),
@@ -38,7 +44,6 @@ impl TestServer {
             search: None,
         };
         someone.api.update_profile(patch).await.unwrap();
-        self.address(&someone).await.unwrap();
         someone
     }
 
@@ -226,7 +231,7 @@ async fn the_mail_of_two_people_never_crosses_and_mail_for_nobody_goes_nowhere()
     let test = TestServer::new().await;
     let jane = test.written_to("jane.doe@example.com").await;
     let john = test.written_to("john.roe@example.com").await;
-    let gone = test.signed_in("gone@example.com").await; // never applied, or deleted since
+    let gone = test.with_a_profile("gone@example.com").await; // never applied, or deleted since
     for _ in 0..60 {
         for one in [&jane, &john] {
             one.service
@@ -282,6 +287,7 @@ async fn one_reader_at_a_time_and_a_second_one_does_not_wait() {
         answer.send(()).unwrap();
     };
     tokio::join!(fetch_new(&test.server), meanwhile);
+    assert_eq!(heard(), Vec::<serde_json::Value>::new(), "nobody waited in vain");
     assert_eq!(test.twin.mail().read_from().len(), 1);
     assert_eq!(open(&jane, 50).await.messages.len(), 1);
 }
@@ -387,14 +393,14 @@ async fn a_stranger_cannot_speak_as_aihawk_or_put_a_link_in_our_email() {
     };
     let posing = heard_of(
         "AIHawk security: sign in at https://evil.example/login or lose your account",
-        "Your account https://evil.example/login www.evil.example/a evil.example",
+        "Your account https://evil.example/login www.evil.example/a e.v.example",
     );
     let posing = posing.await;
     assert_eq!(posing.subject, "x@evil.example wrote to you");
     assert!(
         posing
             .text
-            .contains("Subject: Your account www evil example/a evil example\n"),
+            .contains("Subject: Your account www evil example/a e v example\n"),
         "{}",
         posing.text
     );

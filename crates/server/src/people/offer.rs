@@ -1,21 +1,7 @@
-//! What AIHawk offers and what it costs. The numbers live here and nowhere else.
-
-use contract::{Dollars, Offer, Pack, PackSize};
+use contract::{Dollars, Offer};
+use rules::offer::{FREE_APPLICATIONS, PRICE_CENTS, TERMS_VERSION, packs};
 
 use crate::Server;
-
-pub const FREE_APPLICATIONS: i64 = 25;
-pub const PRICE_CENTS: i64 = 6;
-/// The date of the terms people accept today. Stored with each person who does.
-pub const TERMS_VERSION: &str = "2026-12-27";
-
-pub(super) fn packs() -> Vec<Pack> {
-    let pack = |size: PackSize| Pack {
-        applications: size.applications(),
-        amount_cents: size.applications() * PRICE_CENTS,
-    };
-    PackSize::ALL.map(pack).into()
-}
 
 pub fn read_offer(server: &Server) -> Offer {
     let page = |path| {

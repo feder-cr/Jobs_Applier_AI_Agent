@@ -233,6 +233,116 @@ mod tests {
         ));
     }
 
+    /// Each was sealed by the other version of the site under a secret of 32 times `s`, and holds its purpose's name.
+    #[test]
+    fn what_the_other_version_sealed_opens_whatever_it_is() {
+        let secret = Secret::new("s".repeat(32));
+        for (purpose, owner, name, sealed) in [
+            (
+                Purpose::Details,
+                jane().into(),
+                "details",
+                "ASe-YrDZQ1SmKVotPGlA8pwNbmMw8hPBUnznfTHqpRJMomB4",
+            ),
+            (
+                Purpose::Resume,
+                jane().into(),
+                "resume",
+                "Af0wxLlQRPWzQZ8YscQFoRnoO_GIYyOCG0YqU7UA9V_3Ixw",
+            ),
+            (
+                Purpose::Event,
+                jane().into(),
+                "event",
+                "AQxLJxOiheXa-6H1p1K4KFF22MrLSlVjmBqhRA-vA843wA",
+            ),
+            (
+                Purpose::Request,
+                jane().into(),
+                "request",
+                "ATRGrSC8Zqdnx7QwY1nTg339298rx4D7cWEHcfC-0ALhWqah",
+            ),
+            (
+                Purpose::Answers,
+                jane().into(),
+                "answers",
+                "Aaf4-3Z7RaHN-Q9NHMV8iA-0tP1_rkDB1F5gjG10C1PwqlPj",
+            ),
+            (
+                Purpose::Review,
+                jane().into(),
+                "review",
+                "AYrhlvHHeVP4D4B7iJ5QRDlViiUwb8SY2zI8V2jMhJIlXXE",
+            ),
+            (
+                Purpose::Inbox,
+                jane().into(),
+                "inbox",
+                "AaBauMi_l-0QRqpvgRcW9uZpbUxv2C77uj0sy9y5WAmX2w",
+            ),
+            (
+                Purpose::ResumeDraft,
+                jane().into(),
+                "resume-draft",
+                "AQhl21sL3sK72c_ABVmONhouDLaf19JZYkYxHh-mRPndefHHxVdCNuY",
+            ),
+            (
+                Purpose::BuiltResume,
+                jane().into(),
+                "built-resume",
+                "AbTcT4a5DrXhAuiFL2Rj5ya_Iz8-YcQRSfZBrRzQYy_6h8Geb39bkoE",
+            ),
+            (
+                Purpose::TailoredResume,
+                jane().into(),
+                "tailored-resume",
+                "AV8zvBuBFO7Nndi7p97KvzWrOkQTWZi1UuRAo6_C5ye41qdQTge02k8ROkg",
+            ),
+            (
+                Purpose::TailoredPdf,
+                jane().into(),
+                "tailored-pdf",
+                "AeSyjVu92YM9z9z4CtYaXW0aLigeuDdTPnCBQ7OS4SFGMyOqOmefUVg",
+            ),
+            (
+                Purpose::Score,
+                jane().into(),
+                "score",
+                "AawbmYpLjh0ofiECGt8MTGR47EURIhwtLpA9BxuNikiAzg",
+            ),
+            (
+                Purpose::AnswerDraft,
+                jane().into(),
+                "answer-draft",
+                "AaOoEjHTpwqWpXHbWTyyH3XYF0LvJUVK2pk39X_ChkuHcS7Z4ZkFUog",
+            ),
+            (
+                Purpose::JobsCursor,
+                jane().into(),
+                "jobs-cursor",
+                "AQZc3xS4O2796j_foHSuxsj2ffibFgenUWTt9ZB8dvDRy7zuYMOXOQ",
+            ),
+            (
+                Purpose::OauthClient,
+                Owner::Nobody,
+                "oauth-client",
+                "AVurv_4vSpMtPx_7Lhyop2NaZk6Yka5L-joIQ_R6m-Wgz_wbuphcsPo",
+            ),
+        ] {
+            let sealed = URL_SAFE_NO_PAD.decode(sealed).unwrap();
+            assert_eq!(secret.open(purpose, owner, &sealed).unwrap(), name.as_bytes());
+        }
+        let known = |hash: [u8; 32]| URL_SAFE_NO_PAD.encode(hash);
+        assert_eq!(
+            known(secret.sign_in_hash("12345678")),
+            "pvXF_RukSifyBQiofO8LNePe11j9gHYGKQki6Lj0Qdo"
+        );
+        assert_eq!(
+            known(hash_secret("ah_test")),
+            "-dXuIs3cOlMRCQmNDAZcT9O5V0SUJ4BABJ3SvFxEaF4"
+        );
+    }
+
     #[test]
     fn it_opens_for_its_owner_and_its_purpose_only() {
         let secret = secret();

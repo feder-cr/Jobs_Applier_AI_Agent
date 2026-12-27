@@ -1,8 +1,10 @@
 //! What the database itself promises, on a real one.
+use serde_json::json;
 use sqlx::Error;
+use store::log::log_failure;
 use store::migrations::migrate;
 use store::seal::hash_secret;
-use store::testing::TestDatabase;
+use store::testing::{TestDatabase, heard};
 use store::{Db, PersonId, hold_person};
 use uuid::Uuid;
 
@@ -168,4 +170,22 @@ async fn a_deleted_person_leaves_nothing_behind() {
     .await
     .unwrap();
     assert_eq!(left, 0);
+}
+
+#[tokio::test]
+async fn a_row_the_database_refused_is_logged_with_its_codes_and_without_what_was_in_it() {
+    let home = TestDatabase::new().await;
+    person(&home.db, "jane.doe@example.com").await;
+    let twice =
+        sqlx::query("INSERT INTO people (email, mailbox, terms_version) SELECT email, mailbox, '1' FROM people")
+            .execute(&home.db)
+            .await
+            .unwrap_err();
+    log_failure("request_failed", &twice, json!({}));
+    let line = &heard()[0];
+    assert_eq!(
+        [&line["error"], &line["code"], &line["table"], &line["constraint"]],
+        ["database", "23505", "people", "people_mailbox_key"]
+    );
+    assert!(!line.to_string().contains("jane.doe"));
 }

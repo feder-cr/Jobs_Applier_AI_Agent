@@ -891,3 +891,22 @@ async fn one_person_opens_so_many_checkouts_in_an_hour_and_no_more() {
     assert_eq!(refused.extra.retry_after_seconds, Some(3600));
     shop.started(&shop.buyer().await, PackSize::Hundred).await;
 }
+
+#[tokio::test]
+async fn whoever_takes_the_last_application_leaves_none_to_the_next_who_asks_at_the_same_time() {
+    let shop = Shop::new().await;
+    let person = shop.buyer().await;
+    let db = &shop.test.server.db;
+    let mut first = db.begin().await.unwrap();
+    assert_eq!(hold_left(&mut first, person.id).await.unwrap(), left(25, 0));
+    let next = async {
+        let mut second = db.begin().await.unwrap();
+        hold_left(&mut second, person.id).await.unwrap()
+    };
+    let last = async {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        take(&mut first, person.id, 25).await.unwrap();
+        first.commit().await.unwrap();
+    };
+    assert_eq!(tokio::join!(next, last).0, left(0, 0));
+}

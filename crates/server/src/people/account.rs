@@ -1,6 +1,6 @@
 use contract::Account;
+use rules::offer::{PRICE_CENTS, packs};
 
-use super::offer::{PRICE_CENTS, packs};
 use super::{Person, read_profile};
 use crate::{Result, Server, money};
 

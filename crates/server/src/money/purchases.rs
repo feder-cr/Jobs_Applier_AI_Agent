@@ -5,6 +5,7 @@ use chrono::{DateTime, Utc};
 use contract::{ApiError, Purchase, PurchaseId, PurchaseInput, PurchaseStatus, StartedPurchase};
 use futures_util::{StreamExt, stream};
 use http::HeaderMap;
+use rules::offer::PRICE_CENTS;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use store::PersonId;
@@ -15,7 +16,7 @@ use uuid::Uuid;
 
 use super::hold_left;
 use super::payments::{Metadata, Payment, Payments};
-use crate::people::{PRICE_CENTS, Person};
+use crate::people::Person;
 use crate::{Result, Server};
 
 #[derive(sqlx::FromRow)]

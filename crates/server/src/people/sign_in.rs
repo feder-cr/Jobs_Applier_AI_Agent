@@ -5,6 +5,7 @@ use std::sync::LazyLock;
 
 use contract::{ApiError, Extra, SignInStarted, SignInVerifyInput, SignedIn, Visitor, trimmed};
 use regex::Regex;
+use rules::offer::TERMS_VERSION;
 use serde_json::json;
 use store::PersonId;
 use store::limits::{Limit, count_against, nearby, uncount};
@@ -13,7 +14,6 @@ use uuid::Uuid;
 
 use super::keys::{Scope, create_key};
 use super::mailbox::{mailbox_of, own_domain_of};
-use super::offer::TERMS_VERSION;
 use crate::mail::{Email, send_email};
 use crate::{Error, Result, Server};
 
