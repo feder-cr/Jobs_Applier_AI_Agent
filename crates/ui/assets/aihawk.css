@@ -510,6 +510,8 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 /* one column */
 .one { overflow: auto; height: 100dvh; }
 .one-in { max-width: calc(var(--read-w) + 2 * var(--s14)); margin-inline: auto; padding: var(--s8) var(--s14) var(--s16); }
+/* An address or the name of a file can be one long word. */
+.one-in, .empty { min-width: 0; overflow-wrap: break-word; }
 .one-in > section, .one-in > form > section { margin-top: var(--s10); }
 .one-in > section > h2 + *, .one-in > form > section > h2 + * { margin-top: var(--s3); }
 .one-in > section > h2 + p, .one-in > form > section > h2 + p { margin-top: 2px; }
