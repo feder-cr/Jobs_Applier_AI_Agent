@@ -4,7 +4,7 @@
 use crate::Drawing;
 use crate::font::Face;
 use crate::page::Block;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{Error, Write};
 
 impl Drawing {
@@ -33,21 +33,19 @@ impl Drawing {
                 r##"<path fill="#{r:02x}{g:02x}{b:02x}" d="M{x} {y:.2}h{width}v{height}h-{width}z"/>"##
             )?;
         }
-        // The shape of each letter is written once and has a name that no other page has. A space has no shape.
-        let mut shapes: BTreeMap<(Face, u32), Option<usize>> = BTreeMap::new();
-        let mut written = 0;
+        // Each letter's shape once, under a name that is the same in every drawing: many may stand in one document, and
+        // there the first of a name is taken for all. A space has no shape.
+        let runs = page.texts.iter().flat_map(|text| &text.runs).map(|placed| &placed.run);
+        let letters = runs.flat_map(|run| run.glyphs.iter().map(|glyph| (run.style.face, glyph.id)));
+        let shapes: BTreeMap<_, _> = letters
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .map(|(face, id)| ((face, id), face.font().outline(id)))
+            .filter(|(_, shape)| !shape.is_empty())
+            .collect();
         svg.push_str("<defs>");
-        for run in page.texts.iter().flat_map(|text| &text.runs).map(|placed| &placed.run) {
-            for glyph in &run.glyphs {
-                shapes.entry((run.style.face, glyph.id)).or_insert_with(|| {
-                    let shape = run.style.face.font().outline(glyph.id);
-                    (!shape.is_empty()).then(|| {
-                        written += 1;
-                        svg.push_str(&format!(r#"<path id="p{number}-{written}" d="{shape}"/>"#));
-                        written
-                    })
-                });
-            }
+        for (letter, shape) in &shapes {
+            write!(svg, r#"<path id="{}" d="{shape}"/>"#, name(*letter))?;
         }
         svg.push_str("</defs>");
         for placed in page.texts.iter().flat_map(|text| &text.runs) {
@@ -60,9 +58,10 @@ impl Drawing {
             )?;
             let mut at = 0.0;
             for glyph in &placed.run.glyphs {
-                if let Some(Some(shape)) = shapes.get(&(style.face, glyph.id)) {
+                let letter = (style.face, glyph.id);
+                if shapes.contains_key(&letter) {
                     let [x, y] = [at + glyph.shift.0, glyph.shift.1].map(|points| (points / scale).round());
-                    write!(svg, r##"<use href="#p{number}-{shape}" x="{x}""##)?;
+                    write!(svg, r##"<use href="#{}" x="{x}""##, name(letter))?;
                     if y != 0.0 {
                         write!(svg, r#" y="{y}""#)?;
                     }
@@ -75,4 +74,8 @@ impl Drawing {
         svg.push_str("</svg>");
         Ok(())
     }
+}
+
+fn name((face, id): (Face, u32)) -> String {
+    format!("{face:?}{id}")
 }
