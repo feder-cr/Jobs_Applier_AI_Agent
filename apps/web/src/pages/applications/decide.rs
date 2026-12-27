@@ -148,6 +148,23 @@ pub fn carried(before: &[ReviewField], edits: &Edits, now: &Review) -> Edits {
     all
 }
 
+/// The answers when they changed here and elsewhere, on a phone or in another tab, since both had `known`. What was
+/// changed here stays, and of the rest the server has the newer one.
+pub fn joined(known: &Edits, here: &Edits, there: &Edits) -> Edits {
+    let mut all = there.clone();
+    for id in known.keys().chain(here.keys()) {
+        let mine = here.get(id);
+        if mine == known.get(id) {
+            continue;
+        }
+        match mine {
+            Some(value) => all.insert(id.clone(), value.clone()),
+            None => all.remove(id),
+        };
+    }
+    all
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -175,6 +192,25 @@ pub(crate) mod tests {
 
     pub(crate) fn text(words: &str) -> Option<FieldValue> {
         Some(FieldValue::Text(words.into()))
+    }
+
+    #[test]
+    fn answers_given_in_two_places_are_joined() {
+        let edits =
+            |all: &[(&str, &str)]| -> Edits { all.iter().map(|(id, words)| ((*id).into(), text(words))).collect() };
+        let known = edits(&[("a", "Bread"), ("b", "1000"), ("c", "May")]);
+        // Here the first was written on and the second taken back. There the third was changed, and a fourth is new.
+        let here = edits(&[("a", "Bread, since ever"), ("c", "May")]);
+        let there = edits(&[("a", "Bread"), ("b", "1000"), ("c", "June"), ("d", "Yes")]);
+        let all = edits(&[("a", "Bread, since ever"), ("c", "June"), ("d", "Yes")]);
+        assert_eq!(joined(&known, &here, &there), all);
+        assert_eq!(joined(&known, &known, &there), there);
+        assert_eq!(joined(&known, &here, &known), here);
+        // Both changed the same one: what the person has before them stays.
+        assert_eq!(
+            joined(&known, &here, &edits(&[("a", "Rye")]))["a"],
+            text("Bread, since ever")
+        );
     }
 
     fn review(fields: Vec<ReviewField>, edits: Vec<Edit>) -> Review {
