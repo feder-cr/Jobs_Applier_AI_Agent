@@ -23,6 +23,24 @@ pub fn use_act() -> Act {
     Act(use_signal(|| 0))
 }
 
+/// One more thing is done, until this is dropped: also when the part of the page that began it is gone before the answer.
+struct Doing(Signal<u32>);
+
+impl Doing {
+    fn begin(mut count: Signal<u32>) -> Self {
+        count += 1;
+        Self(count)
+    }
+}
+
+impl Drop for Doing {
+    fn drop(&mut self) {
+        if let Ok(mut count) = self.0.try_write() {
+            *count -= 1;
+        }
+    }
+}
+
 impl Act {
     pub fn is_busy(self) -> bool {
         (self.0)() > 0
@@ -30,10 +48,10 @@ impl Act {
 
     /// The answer, or a refusal in words to be shown where the press was. Someone who was signed out goes to sign in, and
     /// comes back.
-    pub async fn run<T>(mut self, work: impl Future<Output = Result<T, ApiError>>) -> Result<T, ApiError> {
-        self.0 += 1;
+    pub async fn run<T>(self, work: impl Future<Output = Result<T, ApiError>>) -> Result<T, ApiError> {
+        let doing = Doing::begin(self.0);
         let answer = work.await;
-        self.0 -= 1;
+        drop(doing);
         if answer.as_ref().is_err_and(|refusal| refusal.code == "signed_out")
             && let Some(SignedOut(go)) = try_consume_context()
         {
@@ -85,5 +103,32 @@ mod tests {
             assert!(!page.has(".busy"));
             assert_eq!(page.has(".sign-in"), goes, "{code}");
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn what_is_left_in_the_middle_is_no_longer_done() {
+        #[component]
+        fn Stops(act: Act) -> Element {
+            let press = move |_| async move {
+                _ = act.run(std::future::pending::<Result<(), ApiError>>()).await;
+            };
+            rsx! {
+                button { onclick: press, "Stop it" }
+            }
+        }
+        fn app() -> Element {
+            let act = use_act();
+            let mut there = use_signal(|| true);
+            rsx! {
+                if there() { Stops { act } }
+                button { onclick: move |_| there.set(false), "Close" }
+                if act.is_busy() { p { class: "busy" } }
+            }
+        }
+        let mut page = Page::open(app).await;
+        page.press("Stop it").await;
+        assert!(page.has(".busy"));
+        page.press("Close").await;
+        assert!(!page.has(".busy"));
     }
 }

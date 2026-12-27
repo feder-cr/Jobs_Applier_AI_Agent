@@ -3,6 +3,7 @@
 //! Each movement is one class on the drawing, and aihawk.css moves the parts. One bird moves at a time. With less motion
 //! asked for it keeps still in the pose of its class, and does not fly.
 use crate::device::device;
+use dioxus::core::spawn_forever;
 use dioxus::prelude::*;
 use std::rc::Rc;
 use std::time::Duration;
@@ -145,7 +146,7 @@ impl Flight {
     }
 
     /// Flies off, and comes back to the caller when it is gone. Then the page changes.
-    pub async fn carry_off(mut self, size: u32) {
+    pub async fn carry_off(self, size: u32) {
         let perch = self.perch.peek().clone();
         let Some(perch) = perch.filter(|_| !device().is_calm()) else {
             return;
@@ -153,10 +154,18 @@ impl Flight {
         let Ok(from) = perch.get_client_rect().await else {
             return;
         };
+        self.fly(from.origin.x, from.origin.y - 30.0, size).await;
+    }
+
+    async fn fly(mut self, left: f64, top: f64, size: u32) {
         self.away.set(true);
-        *FLIES.write() = Some((from.origin.x, from.origin.y - 30.0, size));
+        *FLIES.write() = Some((left, top, size));
+        // Also for who leaves the page meanwhile.
+        spawn_forever(async {
+            dioxus_timers::sleep(GONE_AFTER).await;
+            *FLIES.write() = None;
+        });
         dioxus_timers::sleep(GONE_AFTER).await;
-        *FLIES.write() = None;
         self.away.set(false);
     }
 }
@@ -242,5 +251,30 @@ mod tests {
             page.animated(".hawk").await;
             assert!(page.has(".hawk-alive") && !page.has(".does-hop"));
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn who_leaves_while_it_flies_leaves_no_bird_behind() {
+        #[component]
+        fn Sends() -> Element {
+            let flight = use_flight();
+            rsx! {
+                button { onclick: move |_| flight.fly(0.0, 0.0, 36), "Send" }
+            }
+        }
+        fn app() -> Element {
+            let mut there = use_signal(|| true);
+            rsx! {
+                button { onclick: move |_| there.set(false), "Go" }
+                if there() { Sends {} }
+                InFlight {}
+            }
+        }
+        let mut page = Page::open(app).await;
+        page.press("Send").await;
+        assert!(page.has(".flight"));
+        page.press("Go").await;
+        page.wait(2_000).await;
+        assert!(!page.has(".flight"));
     }
 }

@@ -127,8 +127,13 @@ async fn run<T: Clone + PartialEq + 'static>(saver: Rc<RefCell<Saver<T>>>) -> bo
             now.kept = written;
             continue;
         };
+        let is_final = refusal.status != 0 && !PASSING.contains(&refusal.code.as_str());
+        // What was refused was changed meanwhile, and may be right now.
+        if is_final && now.is_wanted && now.latest != written {
+            continue;
+        }
         now.round = None;
-        if refusal.status != 0 && !PASSING.contains(&refusal.code.as_str()) {
+        if is_final {
             now.say(Saved::NotSaved(refusal.message));
             return false;
         }
@@ -354,6 +359,21 @@ mod tests {
         assert_eq!(page.says_at(".why"), "Shorten it.");
         page.wait(60_000).await;
         assert_eq!(desk.sent().len(), 2);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn what_was_shortened_while_the_long_one_was_refused_is_saved() {
+        let (mut page, desk) = open().await;
+        page.write("Text", "too long").await;
+        page.wait(600).await;
+        page.write("Text", "short").await;
+        page.wait(600).await;
+        desk.answer(&mut page, Err(ApiError::new(400, "resume_too_long", "Shorten it.")))
+            .await;
+        assert_eq!(desk.sent(), ["too long", "short"]);
+        assert_eq!(page.says_at(".why"), "");
+        desk.answer(&mut page, Ok(())).await;
+        assert_eq!(page.says_at(".saved"), "Saved");
     }
 
     #[tokio::test(start_paused = true)]

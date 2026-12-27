@@ -3,7 +3,7 @@
 //!
 //! The server draws the page in the right look at once: it reads [`is_dark`] from the cookies and writes [`DARK_ROOT`]
 //! into `<html>`. The switch paints the page itself, and then the server keeps the choice.
-use crate::act::{Act, use_act};
+use crate::act::use_act;
 use crate::device::{Later, device};
 use contract::ApiError;
 use dioxus::prelude::*;
@@ -31,19 +31,34 @@ pub type KeepDark = Callback<bool, Later<Result<(), ApiError>>>;
 pub struct Dark {
     on: Signal<bool>,
     trouble: Signal<Option<String>>,
-    act: Act,
-    keep: KeepDark,
+    flip: Callback<()>,
 }
 
 /// `on` has to be the same on the server and in the browser that takes the page over.
 pub(crate) fn use_dark_provider(on: bool, keep: KeepDark) {
     let act = use_act();
-    use_context_provider(|| Dark {
-        on: Signal::new(on),
-        trouble: Signal::new(None),
-        act,
-        keep,
+    let mut on = use_signal(|| on);
+    let mut trouble = use_signal(|| None);
+    let mut set = move |dark| {
+        on.set(dark);
+        device().paint(dark);
+    };
+    let flip = use_callback(move |()| {
+        if act.is_busy() {
+            return;
+        }
+        let dark = !*on.peek();
+        set(dark);
+        trouble.set(None);
+        // It belongs to the app: the page with the switch may be left before the answer is there.
+        spawn(async move {
+            if let Err(refusal) = act.run(keep.call(dark)).await {
+                set(!dark);
+                trouble.set(Some(refusal.message));
+            }
+        });
     });
+    use_context_provider(|| Dark { on, trouble, flip });
 }
 
 pub fn use_dark() -> Dark {
@@ -60,26 +75,9 @@ impl Dark {
         (self.trouble)()
     }
 
-    fn set(mut self, on: bool) {
-        self.on.set(on);
-        device().paint(on);
-    }
-
     /// The page changes at once, and changes back when the choice could not be kept.
-    pub fn flip(mut self) {
-        if self.act.is_busy() {
-            return;
-        }
-        let on = !*self.on.peek();
-        self.set(on);
-        self.trouble.set(None);
-        let kept = self.keep.call(on);
-        spawn(async move {
-            if let Err(refusal) = self.act.run(kept).await {
-                self.set(!on);
-                self.trouble.set(Some(refusal.message));
-            }
-        });
+    pub fn flip(self) {
+        self.flip.call(());
     }
 }
 
@@ -133,5 +131,33 @@ mod tests {
         assert_eq!(page.attribute("Dark mode", "aria-checked"), Some("true"));
         assert!(page.hands.dark.get(), "it is as it was kept");
         assert_eq!(page.says_at(".wrong"), "AIHawk did not answer.");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn who_leaves_the_page_of_the_switch_at_once_still_has_a_switch_and_the_choice_is_kept() {
+        static KEPT: GlobalSignal<u32> = Signal::global(|| 0);
+        fn app() -> Element {
+            let mut there = use_signal(|| true);
+            let keep = use_callback(|_: bool| {
+                Box::pin(async {
+                    dioxus_timers::sleep(std::time::Duration::from_secs(1)).await;
+                    *KEPT.write() += 1;
+                    Ok(())
+                }) as Later<_>
+            });
+            use_dark_provider(false, keep);
+            rsx! {
+                button { onclick: move |_| there.toggle(), "Go" }
+                if there() { Switch {} }
+            }
+        }
+        let mut page = Page::open(app).await;
+        page.press("Dark mode").await;
+        page.press("Go").await;
+        page.wait(2_000).await;
+        assert_eq!(page.inside(|| KEPT()), 1);
+        page.press("Go").await;
+        page.press("Dark mode").await;
+        assert_eq!(page.attribute("Dark mode", "aria-checked"), Some("false"));
     }
 }
