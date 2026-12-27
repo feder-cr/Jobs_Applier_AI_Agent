@@ -16,6 +16,8 @@ const PROGRAM: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/.vercel/output/functions/site.func/executable"
 );
+/// What the CDN has.
+const FILES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/.vercel/output/static");
 
 struct Site {
     child: Child,
@@ -175,6 +177,10 @@ impl Drop for Site {
     }
 }
 
+fn cron(secret: &str) -> String {
+    format!("authorization: Bearer {secret}\r\n")
+}
+
 async fn everything(on_vercel: bool) {
     let database = TestDatabase::empty().await;
     let address = database.address();
@@ -201,12 +207,30 @@ async fn everything(on_vercel: bool) {
 
     let (page, _) = site.ask("GET", "/", "", b"");
     assert_eq!(page.status, 200);
-    assert!(page.text.contains("You press send.") && !page.text.contains("<script"));
+    assert!(page.text.contains("You press send."));
+    assert!(!page.text.contains("<script") && !page.text.contains(".wasm"));
     assert!(page.head.contains("content-security-policy:") && page.head.contains("x-frame-options: deny"));
     let (page, _) = site.ask("GET", "/sign-in", "", b"");
     // The files beside the program are found, or the page would never start.
-    assert!(page.text.contains("/assets/site-dxh") && page.text.contains("nonce="));
+    assert!(
+        page.text.contains("/assets/site-dxh")
+            && page.text.contains("/assets/site_bg-dxh")
+            && page.text.contains("nonce=")
+    );
     assert_eq!(site.ask("GET", "/nowhere", "", b"").0.status, 404);
+    for path in ["/", "/terms", "/sign-in", "/nowhere"] {
+        let page = site.ask("GET", path, "", b"").0.text;
+        let files: Vec<_> = page
+            .split("/assets/")
+            .skip(1)
+            .filter_map(|rest| rest.split(['"', ')', '\'']).next())
+            .collect();
+        assert!(files.len() > 3, "{path} names only {files:?}");
+        for file in files {
+            let there = std::path::Path::new(FILES).join("assets").join(file);
+            assert!(there.is_file(), "{path} asks for {file}, which is nowhere");
+        }
+    }
     // Nobody is invented where people are real.
     assert!(
         !std::fs::read(PROGRAM)
@@ -226,7 +250,6 @@ async fn everything(on_vercel: bool) {
         assert_eq!(post.sent.load(Ordering::SeqCst), 1);
     }
 
-    let cron = |secret: &str| format!("authorization: Bearer {secret}\r\n");
     assert_eq!(site.ask("GET", "/api/cron/refresh", "", b"").0.status, 401);
     assert_eq!(
         site.ask("GET", "/api/cron/refresh", &cron("another-secret-for-it"), b"")
@@ -234,8 +257,6 @@ async fn everything(on_vercel: bool) {
             .status,
         401
     );
-    let (ran, _) = site.ask("GET", "/api/cron/refresh", &cron("a-secret-for-the-tests"), b"");
-    assert_eq!(ran.status, 200, "{}", ran.text);
 
     let (refused, _) = site.ask("POST", "/api/v1/sign-in/start", json, &vec![b' '; 5_000_000]);
     assert_eq!(refused.status, 413);
@@ -263,4 +284,14 @@ async fn on_vercel() {
 #[ignore = "it needs the program: cargo xtask vercel"]
 async fn as_an_ordinary_server() {
     everything(false).await;
+}
+
+/// Every minute, on both.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs the program: cargo xtask vercel"]
+async fn the_schedule_does_its_work() {
+    let database = TestDatabase::new().await;
+    let mut site = Site::start(true, &database.address(), &Post::open());
+    let (ran, _) = site.ask("GET", "/api/cron/refresh", &cron("a-secret-for-the-tests"), b"");
+    assert_eq!(ran.status, 200, "{}", ran.text);
 }

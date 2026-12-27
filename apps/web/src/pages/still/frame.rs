@@ -1,11 +1,10 @@
 //! What stands around a page of words. Its links are ordinary ones: there is no program that could follow them.
 use crate::data::{Refusal, signed_in};
+use crate::pages::files::PICTURE;
 use dioxus::prelude::*;
 use rules::links::{REPOSITORY_URL, SITE_URL, SUPPORT_EMAIL};
 use ui::{Hawk, StartStyle};
 
-/// The picture that other sites show beside a link to this one.
-const PICTURE: Asset = asset!("/assets/opengraph.png");
 const PICTURE_SHOWS: &str = include_str!("../../../assets/opengraph.alt.txt");
 
 /// The head of a page anyone can find: what a search engine and a shared link show of it.

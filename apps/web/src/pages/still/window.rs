@@ -1,6 +1,8 @@
 //! The app as it stands in the start page: its own parts with an invented search in them. It is `inert`, so nothing in it
 //! can be pressed, and a search for "main" or a screen reader does not find it.
+use crate::pages::files::TRY;
 use dioxus::prelude::*;
+use rules::links::encoded;
 use ui::{
     Back, Button, Choice, Filter, Filters, Fit, FitMark, Go, Group, Icon, Look, Mark, Menu, PaneHead, Place, Row,
     Shell, Sign, Size, State, Tags, Tick,
@@ -16,6 +18,21 @@ struct Job(
     &'static str,
     Option<(Mark, &'static str)>,
 );
+
+/// The invented companies that have a logo.
+const LOGOS: [(&str, &str); 5] = [
+    ("Northwind", include_str!("../../../assets/logos/northwind.svg")),
+    ("Halcyon Labs", include_str!("../../../assets/logos/halcyon.svg")),
+    ("Meridian", include_str!("../../../assets/logos/meridian.svg")),
+    ("Tessera", include_str!("../../../assets/logos/tessera.svg")),
+    ("Kestrel", include_str!("../../../assets/logos/kestrel.svg")),
+];
+
+/// The logo in the page itself: they are too small to be worth asking for one by one.
+pub fn logo(company: &str) -> Option<String> {
+    let (_, picture) = LOGOS.iter().find(|(one, _)| *one == company)?;
+    Some(format!("data:image/svg+xml,{}", encoded(picture.trim())))
+}
 
 const HYBRID: Sign = Sign::Hybrid;
 const REMOTE: Sign = Sign::Remote;
@@ -90,6 +107,7 @@ fn row(job: &Job, open: bool) -> Element {
             to: "/jobs",
             title,
             company,
+            logo: logo(company),
             when,
             end: state.map(|(mark, words)| rsx! { State { mark, {words} } }),
             facts: vec![(Sign::Place, place.to_owned()), (sign, way(sign).to_owned())],
@@ -151,6 +169,7 @@ fn Open() -> Element {
                     id: "job-title",
                     title: "Backend Engineer",
                     company: "Northwind",
+                    logo: logo("Northwind"),
                     go: rsx! { Go { to: "/jobs", out: true, "Company’s page" } },
                     facts: vec![
                         (Sign::Place, "Berlin".to_owned()),
@@ -205,7 +224,7 @@ fn Open() -> Element {
 #[component]
 pub fn Try() -> Element {
     rsx! {
-        document::Link { rel: "stylesheet", href: asset!("/assets/try.css") }
+        document::Link { rel: "stylesheet", href: TRY }
         div { class: "try",
             div { class: "try-hawk",
                 ui::Hawk { size: 80, does: ui::Does::LookDown }
@@ -214,7 +233,7 @@ pub fn Try() -> Element {
             form { class: "try-in", method: "dialog", "aria-label": "An application to try",
                 input { class: "sr", id: "try-sent", r#type: "checkbox", "aria-label": "Send application" }
                 div { class: "try-open",
-                    PaneHead { id: "try-title", title: "Backend Engineer", company: "Northwind, Berlin" }
+                    PaneHead { id: "try-title", title: "Backend Engineer", company: "Northwind, Berlin", logo: logo("Northwind") }
                     dl { class: "facts",
                         for (asks , says) in [
                             ("Name", "Ada Rossi"),

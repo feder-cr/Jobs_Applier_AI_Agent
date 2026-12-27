@@ -53,12 +53,33 @@ fn build(what: impl FnOnce(&mut Command)) -> Result<Built> {
     what(&mut dx);
     run(&mut dx)?;
     match found()?.as_slice() {
-        [one] => Ok(Built {
-            public: one.join("public"),
-            server: one.join("server"),
-        }),
+        [one] => {
+            let public = one.join("public");
+            name_program(&public)?;
+            Ok(Built {
+                public,
+                server: one.join("server"),
+            })
+        }
         others => Err(format!("dx left {} builds", others.len()).into()),
     }
+}
+
+/// Names the program in the page. Otherwise a browser hears of it from the script, when that is there, and asks for the
+/// larger of the two last.
+fn name_program(public: &Path) -> Result<()> {
+    let files = fs::read_dir(public.join("assets"))?
+        .flatten()
+        .map(|file| file.file_name());
+    let program = files
+        .filter_map(|name| name.into_string().ok())
+        .find(|name| name.starts_with("site_bg-") && name.ends_with(".wasm"))
+        .ok_or("dx left no program for the browser")?;
+    let page = public.join("index.html");
+    let link =
+        format!("<link rel=\"preload\" as=\"fetch\" type=\"application/wasm\" href=\"/assets/{program}\" crossorigin>");
+    let html = fs::read_to_string(&page)?.replacen("</head>", &format!("{link}</head>"), 1);
+    Ok(fs::write(page, html)?)
 }
 
 /// `dx` puts a folder for the workspace in between when the target folder is not in it.

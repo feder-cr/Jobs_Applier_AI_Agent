@@ -88,7 +88,8 @@ fn copy(from: &Path, to: &Path) -> io::Result<()> {
         let copy_to = to.join(entry.file_name());
         if entry.file_type()?.is_dir() {
             copy(&entry.path(), &copy_to)?;
-        } else {
+        // The compressed ones are for a server of your own. The CDN compresses by itself, and never sends these.
+        } else if copy_to.extension() != Some("br".as_ref()) {
             fs::copy(entry.path(), copy_to)?;
         }
     }

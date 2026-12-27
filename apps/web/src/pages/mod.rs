@@ -1,4 +1,5 @@
 //! The pages, one file for each or for a few that belong together.
+mod files;
 mod lost;
 mod sign_in;
 #[cfg(feature = "server")]

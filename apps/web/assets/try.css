@@ -1,4 +1,4 @@
-/* The application on the start page. The page has no program: its fields remember what was pressed, and this shows what follows. */
+/* The start page has no program. In the application on it the fields remember what was pressed, and this shows what follows. */
 .try-in:not(:has([name="notice"]:checked)) .is-answered,
 .try-in:has([name="notice"]:checked) :is(.is-asked, .dot),
 .try-in:has(#try-sent:checked) .try-open,
@@ -8,6 +8,11 @@
 .try-in:not(:has([name="notice"]:checked)) #try-sent, .try-in:has(#try-sent:checked) #try-sent { visibility: hidden; }
 .edit-says { display: none; }
 .edit:has(.box:not(:checked)) .edit-says { display: inline; }
+/* Elsewhere the program looks at a logo before it shows it. These are ours, each with the room around it that it needs. */
+.co-letters img { width: 100%; height: 100%; background: var(--on-co); opacity: 1; }
+.co-letters:has(img)::after { box-shadow: inset 0 0 0 1px rgb(20 28 36 / 0.1); }
+/* The two faces of the resume weigh more than all else here, so they are fetched when someone comes near it. */
+.paper { content-visibility: auto; }
 /* The title in the window is no heading of this page, but looks like the one it stands for. */
 .window .list-title { margin: 0 auto 0 0; font-size: var(--t-h1); line-height: 1.75rem; }
 

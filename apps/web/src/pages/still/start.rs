@@ -1,6 +1,6 @@
 //! The start page.
 use super::frame::{Around, PublicHead, use_signed_in};
-use super::window::{Try, Window};
+use super::window::{Try, Window, logo};
 use dioxus::prelude::*;
 use rules::offer::{FREE_APPLICATIONS, PRICE_CENTS, packs};
 use rules::words::{dollars, number};
@@ -232,6 +232,8 @@ fn FittedPage() -> Element {
                     b { "Systems:" }
                     " PostgreSQL, RabbitMQ, Docker, Terraform"
                 }
+                h4 { "Languages" }
+                p { "Italian (Native), English (Fluent), German (B2)" }
             }
         }
     }
@@ -335,7 +337,7 @@ fn Talk() -> Element {
                             ("Halcyon Labs", "Senior Backend Engineer", "2 questions for you"),
                         ] {
                             li {
-                                CompanyLogo { name: company }
+                                CompanyLogo { name: company, logo: logo(company) }
                                 span {
                                     b { {title} }
                                     span { class: "soft", "{company}, Berlin. {more}" }

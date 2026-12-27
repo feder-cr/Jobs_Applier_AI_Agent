@@ -78,13 +78,15 @@ fn is_page(path: &str) -> bool {
 
 /// The scripts that Dioxus writes itself, as they begin. It has no way to give them a nonce, so they get it here. What a
 /// person wrote cannot be mistaken for one: Dioxus writes their `<` as `&lt;`.
-const SCRIPTS: [&str; 5] = [
+const SCRIPTS: [&str; 6] = [
     "<script>window.hydrate_queue=",
     "<script>window.initial_dioxus_hydration_data=\"",
     "<script>window.dx_hydrate([",
     "<script type=\"module\" async src=\"/",
     // With `strict-dynamic` a script that is only fetched early needs one as well.
     "<link rel=\"preload\" as=\"script\" href=\"/",
+    // The program itself, which `cargo xtask` names in the page.
+    "<link rel=\"preload\" as=\"fetch\" type=\"application/wasm\" href=\"/",
 ];
 
 /// index.html is one file for everyone, and its first tag says how the page looks.
