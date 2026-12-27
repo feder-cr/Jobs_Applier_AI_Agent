@@ -2,8 +2,13 @@
 use std::time::Duration;
 
 use futures_util::{FutureExt, StreamExt, future::BoxFuture, stream, stream::BoxStream};
-use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgQueryResult, PgRow, PgSslMode, PgStatement, PgTypeInfo};
-use sqlx::{Describe, Either, Error, Execute, Executor, PgPool, PgTransaction, Postgres, SqlStr};
+use serde::Deserialize;
+use serde::de::{IntoDeserializer, value};
+use sqlx::error::BoxDynError;
+use sqlx::postgres::{
+    PgConnectOptions, PgPoolOptions, PgQueryResult, PgRow, PgSslMode, PgStatement, PgTypeInfo, PgValueRef,
+};
+use sqlx::{Decode, Describe, Either, Error, Execute, Executor, PgPool, PgTransaction, Postgres, SqlStr, Type};
 use tokio::time::{Instant, timeout_at};
 use uuid::Uuid;
 
@@ -22,6 +27,27 @@ pub struct PersonId(pub Uuid);
 impl std::fmt::Display for PersonId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.0.fmt(f)
+    }
+}
+
+/// A text column that holds one of a few names, read as the enum that has them in its JSON.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Named<T>(pub T);
+
+impl<T> Type<Postgres> for Named<T> {
+    fn type_info() -> PgTypeInfo {
+        <str as Type<Postgres>>::type_info()
+    }
+
+    fn compatible(kind: &PgTypeInfo) -> bool {
+        <str as Type<Postgres>>::compatible(kind)
+    }
+}
+
+impl<'r, T: Deserialize<'r>> Decode<'r, Postgres> for Named<T> {
+    fn decode(value: PgValueRef<'r>) -> Result<Self, BoxDynError> {
+        let name: value::StrDeserializer<'r, value::Error> = value.as_str()?.into_deserializer();
+        Ok(Self(T::deserialize(name)?))
     }
 }
 

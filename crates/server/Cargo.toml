@@ -9,12 +9,38 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# For the tests of the crates above: a server of their own, with the service behind it invented.
+testing = ["store/testing", "dep:axum", "tokio/net"]
+
 [dependencies]
+async-trait.workspace = true
+axum = { workspace = true, optional = true }
+chrono.workspace = true
 contract.workspace = true
-rules.workspace = true
-resume.workspace = true
+futures-util.workspace = true
+http.workspace = true
 paper.workspace = true
-store.workspace = true
+rand.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+resume.workspace = true
+rules.workspace = true
+rustls.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tokio.workspace = true
+sqlx.workspace = true
+standardwebhooks.workspace = true
+store.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "sync", "time"] }
+tsenta.workspace = true
+unicode-normalization.workspace = true
+url.workspace = true
+uuid.workspace = true
+webpki-root-certs.workspace = true
+
+[dev-dependencies]
+server = { path = ".", features = ["testing"] }
+base64.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
