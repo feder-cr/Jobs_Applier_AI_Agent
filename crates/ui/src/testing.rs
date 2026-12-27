@@ -27,6 +27,8 @@ pub struct Hands {
     /// What [`Device::focus`] was asked to find last.
     pub focused: RefCell<String>,
     pub dark: Cell<bool>,
+    /// Whether the page was told what was typed before it was there.
+    pub caught_up: Cell<bool>,
     /// What every picture turns out to be.
     pub picture: Cell<Option<Picture>>,
     dialog: Cell<bool>,
@@ -108,6 +110,9 @@ impl Device for Hands {
     }
     fn place_menu(&self, _: &str) {}
     fn close_menu(&self, _: &str) {}
+    fn catch_up(&self) {
+        self.caught_up.set(true);
+    }
     fn focus(&self, css: &str) {
         self.focused.replace(css.into());
     }

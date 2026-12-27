@@ -1,5 +1,6 @@
 //! Said once at the foot of the page, and gone after five seconds. For what went well, away from where the person looks:
 //! "Saved", "Copied". What went wrong stands where it happened, and stays there: [`Trouble`].
+use crate::device::device;
 use dioxus::prelude::*;
 use std::time::Duration;
 
@@ -23,7 +24,10 @@ pub fn say(words: impl Into<String>) {
 #[component]
 pub(crate) fn Said() -> Element {
     rsx! {
-        div { role: "status",
+        div {
+            role: "status",
+            // Before anything is drawn again, which would write over what was typed.
+            onmounted: move |_| device().catch_up(),
             if let Some(words) = &SAID.read().1 {
                 p { class: "toast", "{words}" }
             }
@@ -54,6 +58,7 @@ mod tests {
             rsx! { Said {} }
         }
         let mut page = Page::open(app).await;
+        assert!(page.hands.caught_up.get());
         page.inside(|| say("Saved"));
         page.wait(3_000).await;
         assert_eq!(page.says_at(".toast"), "Saved");

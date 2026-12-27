@@ -6,6 +6,8 @@ use contract::{ApiError, SignInStarted};
 use dioxus::prelude::*;
 use rules::next::{HOME, after_sign_in, safe_next, why_sign_in};
 use serde::{Deserialize, Serialize};
+use std::cell::Cell;
+use std::rc::Rc;
 use std::time::Duration;
 use ui::device::Keeping;
 use ui::{Alone, Button, Does, Field, Look, Size, use_act, use_device};
@@ -119,10 +121,19 @@ fn Steps(next: String) -> Element {
             }
         });
     });
+    let tab = device.clone();
     let back = use_callback(move |()| {
         device.keep(KEPT, None, Keeping::Visit);
         sent.set(None);
         trouble.set(None);
+    });
+
+    let was_sent = use_hook(|| Rc::new(Cell::new(false)));
+    use_effect(move || {
+        let is_sent = sent.read().is_some();
+        if was_sent.replace(is_sent) && !is_sent {
+            tab.focus("#email");
+        }
     });
 
     if let Some(now) = sent() {
@@ -141,6 +152,8 @@ fn Steps(next: String) -> Element {
             }
             p { class: "lead", "New here or coming back, it is the same: we send you a code." }
             form {
+                // Whoever is faster than the program gets this page again, with the address in it and none in the address bar.
+                method: "post",
                 novalidate: true,
                 onsubmit: move |event| {
                     event.prevent_default();

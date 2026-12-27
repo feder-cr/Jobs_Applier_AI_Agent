@@ -498,7 +498,10 @@ async fn the_address_typed_on_the_start_page_is_filled_in_and_is_in_no_address()
         .await;
     assert_eq!(page.status, 200);
     assert!(page.text.contains("value=\"jane+jobs@example.com\""));
-    assert!(!browser.open("/sign-in").await.text.contains("jane"));
+    let page = browser.open("/sign-in").await.text;
+    assert!(!page.contains("jane"));
+    // The page's own form as well, before the program is there.
+    assert!(page.contains("<form method=\"post\""));
     // Someone who is in goes on with a GET, so that nothing is sent again.
     browser.sign_in("ada@example.com").await;
     let form = "email=ada%40example.com".to_owned();

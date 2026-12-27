@@ -114,6 +114,8 @@ pub trait Device {
     fn place_menu(&self, id: &str);
     fn close_menu(&self, id: &str);
 
+    /// Tells the page what was typed and ticked in it before its program was there.
+    fn catch_up(&self);
     /// Puts the focus on the first thing that `css` finds, also on a title, which nobody can reach with Tab.
     fn focus(&self, css: &str);
     /// When what has the focus goes away, gives the focus to the title of the part it was in, or else to the title of the
@@ -159,6 +161,7 @@ impl Device for Nowhere {
     }
     fn place_menu(&self, _: &str) {}
     fn close_menu(&self, _: &str) {}
+    fn catch_up(&self) {}
     fn focus(&self, _: &str) {}
     fn keep_focus(&self) -> Listening {
         Listening::new(())

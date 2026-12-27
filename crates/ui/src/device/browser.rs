@@ -9,8 +9,8 @@ use std::time::Duration;
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
-    Document, Element, FocusOptions, HtmlAnchorElement, HtmlCanvasElement, HtmlDialogElement, HtmlElement,
-    HtmlImageElement, HtmlInputElement, KeyboardEvent, MutationObserver, Storage, Window,
+    Document, Element, Event, FocusOptions, HtmlAnchorElement, HtmlCanvasElement, HtmlDialogElement, HtmlElement,
+    HtmlImageElement, HtmlInputElement, HtmlTextAreaElement, KeyboardEvent, MutationObserver, Storage, Window,
 };
 
 pub struct Browser;
@@ -25,6 +25,12 @@ fn page() -> Document {
 
 fn find<T: JsCast>(css: &str) -> Option<T> {
     page().query_selector(css).ok()??.dyn_into().ok()
+}
+
+fn all(css: &str) -> impl Iterator<Item = Element> {
+    let found = page().query_selector_all(css).ok();
+    let node = move |at| found.as_ref()?.get(at);
+    (0..).map_while(node).filter_map(|node| node.dyn_into().ok())
 }
 
 fn by_id<T: JsCast>(id: &str) -> Option<T> {
@@ -64,6 +70,10 @@ fn give_focus(to: &HtmlElement, follow: bool) {
 
 const WRITES: &str = "textarea, select, input:not([type=checkbox], [type=radio]), [contenteditable]";
 const ASKS: &str = "dialog[open], [popover]:popover-open";
+const TYPED: &str = "textarea, input:not([type=checkbox], [type=radio], [type=file])";
+/// Ticked, unticked or chosen by hand, on a page as the server drew it.
+const TICKED: &str = "input:checked:not([checked]), input[type=checkbox][checked]:not(:checked), \
+                      select:has(option:checked:not([selected]))";
 
 /// The name of a key that means something now.
 fn named(event: &KeyboardEvent) -> Option<String> {
@@ -258,6 +268,20 @@ impl Device for Browser {
 
     fn close_menu(&self, id: &str) {
         _ = by_id::<HtmlElement>(id).map(|menu| menu.hide_popover());
+    }
+
+    fn catch_up(&self) {
+        let typed = all(TYPED).filter(|at| match (at.dyn_ref(), at.dyn_ref()) {
+            (Some(line), _) => HtmlInputElement::value(line) != line.default_value(),
+            (_, Some(lines)) => Ok(HtmlTextAreaElement::value(lines)) != lines.default_value(),
+            _ => false,
+        });
+        let changed: Vec<_> = typed.chain(all(TICKED)).collect();
+        let up = web_sys::EventInit::new();
+        up.set_bubbles(true);
+        for (at, name) in changed.iter().flat_map(|at| [(at, "input"), (at, "change")]) {
+            _ = Event::new_with_event_init_dict(name, &up).and_then(|event| at.dispatch_event(&event));
+        }
     }
 
     fn focus(&self, css: &str) {
