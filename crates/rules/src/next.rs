@@ -9,7 +9,7 @@ const LONGEST: usize = 4000;
 
 /// The path of this site that an address asks for. None for any other site, whatever the link says.
 pub fn safe_next(next: &str) -> Option<String> {
-    if !next.starts_with('/') || next.len() > LONGEST {
+    if !next.starts_with('/') || next.encode_utf16().count() > LONGEST {
         return None;
     }
     // The parser decides, because it reads as the browser will: "/\evil.example" is "//evil.example" to both.
@@ -84,6 +84,7 @@ mod tests {
             assert_eq!(safe_next(other), None, "{other}");
         }
         assert!(safe_next(&long[..4000]).is_some());
+        assert!(safe_next(&format!("/jobs?title={}", "日本".repeat(1900))).is_some());
     }
 
     #[test]

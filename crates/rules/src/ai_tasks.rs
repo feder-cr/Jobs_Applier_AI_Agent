@@ -1,9 +1,9 @@
 //! What a person's own AI is asked to do, and what it may answer. The site and the program on the person's computer read
 //! the same file, `tasks.json`: the computer takes only a task's kind and data from the server, and never its words.
 
-use contract::{AiTaskKind, FieldId, ListingId};
+use contract::{AiTaskKind, FieldId, ListingId, whole_numbers};
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -41,41 +41,49 @@ pub fn schema_for(kind: AiTaskKind) -> &'static Value {
     &task(kind).output
 }
 
-/// An answer to one kind of task. Each type says the same as the schema in `tasks.json`, and takes nothing beside it.
+/// An answer to one kind of task, with the fields its schema has.
 pub trait Output: DeserializeOwned {
     const KIND: AiTaskKind;
 
-    /// The answer when it has the shape its task asks for.
-    fn read(output: Value) -> Option<Self> {
-        serde_json::from_value(output).ok()
+    /// The answer when it has exactly the shape its task asks for.
+    fn read(mut output: Value) -> Option<Self> {
+        whole_numbers(&mut output);
+        fits(&output, schema_for(Self::KIND)).then(|| serde_json::from_value(output).ok())?
     }
 }
 
+/// Knows the few keywords the schemas have, and a test sees to it that there are no others.
+fn fits(value: &Value, schema: &Value) -> bool {
+    let is_its_kind = match (schema["type"].as_str(), value) {
+        (Some("object"), Value::Object(fields)) => {
+            let parts = schema["properties"].as_object();
+            let has = |(name, part): (&String, &Value)| fields.get(name).is_some_and(|value| fits(value, part));
+            parts.is_some_and(|parts| parts.len() == fields.len() && parts.iter().all(has))
+        }
+        (Some("array"), Value::Array(items)) => items.iter().all(|item| fits(item, &schema["items"])),
+        (Some("integer"), Value::Number(number)) => number.is_i64(),
+        (Some("string"), Value::String(_)) => true,
+        _ => false,
+    };
+    is_its_kind && schema["enum"].as_array().is_none_or(|names| names.contains(value))
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Scores {
     pub scores: Vec<ScoredJob>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub struct ScoredJob {
     pub listing_id: ListingId,
     pub reason: String,
-    #[serde(deserialize_with = "one_to_five")]
+    /// From 1 to 5.
     pub value: u8,
-}
-
-fn one_to_five<'de, D: Deserializer<'de>>(from: D) -> Result<u8, D::Error> {
-    let value = u8::deserialize(from)?;
-    let fits = (1..=5).contains(&value);
-    fits.then_some(value)
-        .ok_or_else(|| serde::de::Error::custom("a score is from 1 to 5"))
 }
 
 /// A resume fitted to a job, by the numbers its parts had.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Fitted {
     pub headline: String,
     pub summary: String,
@@ -85,34 +93,30 @@ pub struct Fitted {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct FittedJob {
     pub job: i64,
     pub lines: Vec<FittedLine>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct FittedLine {
     pub line: i64,
     pub text: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct FittedSkills {
     pub group: i64,
     pub keywords: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Drafts {
     pub answers: Vec<DraftedAnswer>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub struct DraftedAnswer {
     pub field_id: FieldId,
     pub from: Source,
@@ -187,8 +191,9 @@ mod tests {
                 .iter()
                 .map(|(name, (good, _))| ((*name).clone(), good.clone()))
                 .collect();
-            let mut bad = vec![json!([]), json!(null), json!("x"), good.clone()];
-            bad[3]["tool"] = json!("shell");
+            let in_a_list: Value = parts.iter().map(|(_, (good, _))| good.clone()).collect();
+            let mut bad = vec![json!([]), json!(null), json!("x"), in_a_list, good.clone()];
+            bad[4]["tool"] = json!("shell");
             for (name, (_, wrong)) in parts {
                 let mut less = good.clone();
                 less.as_object_mut().unwrap().remove(name);
@@ -226,6 +231,9 @@ mod tests {
         look::<Scores>();
         look::<Fitted>();
         look::<Drafts>();
+        let score =
+            |value: Value| Scores::read(json!({ "scores": [{ "listingId": "a", "reason": "", "value": value }] }));
+        assert_eq!(score(json!(4.0)), score(json!(4)));
     }
 
     #[test]

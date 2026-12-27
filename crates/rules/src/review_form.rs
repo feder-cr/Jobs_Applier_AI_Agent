@@ -140,6 +140,21 @@ pub fn sections_of(fields: &[ReviewField]) -> impl Iterator<Item = &[ReviewField
     fields.chunk_by(|one, next| one.section == next.section)
 }
 
+/// The order a form is read in: what was left to the person or came back from the company first, then what is filled in.
+/// A question keeps its place once it is answered, so that nothing moves under their hands.
+pub fn in_order<'a>(
+    fields: &'a [ReviewField],
+    came_back: impl Fn(&FieldId) -> bool,
+) -> (Vec<&'a ReviewField>, Vec<&'a ReviewField>) {
+    let is_theirs = |field: &&ReviewField| field.needs_answer || came_back(&field.field_id);
+    fields.iter().partition(is_theirs)
+}
+
+/// Whether an answer is a text, which stands under its question at full width and not beside it in one line.
+pub fn is_long(words: &str) -> bool {
+    words.contains('\n') || words.chars().count() > 120
+}
+
 /// Only addresses that a link may lead to. The company wrote them.
 pub fn safe_links(links: &[WebLink]) -> impl Iterator<Item = &WebLink> {
     links
@@ -500,5 +515,24 @@ mod tests {
             (labels(added), labels(gone)),
             (vec!["Notice".into(), "On call?".into()], vec!["Notice".into()])
         );
+    }
+    #[test]
+    fn what_is_left_to_the_person_or_came_back_is_read_first_and_every_line_once() {
+        let form = ["a", "b", "c", "d"].map(|id| ReviewField {
+            needs_answer: matches!(id, "b" | "d"),
+            ..field(id, "text")
+        });
+        let read = |came_back: &[&str]| {
+            let (asks, rest) = in_order(&form, |id| came_back.contains(&id.as_str()));
+            [asks, rest].map(|fields| fields.iter().map(|field| field.field_id.as_str()).collect::<String>())
+        };
+        assert_eq!(read(&[]), ["bd", "ac"]);
+        assert_eq!(read(&["a", "b", "gone"]), ["abd", "c"]);
+    }
+
+    #[test]
+    fn only_a_text_stands_under_its_question() {
+        assert!(!is_long("Ada") && !is_long(&"é".repeat(120)));
+        assert!(is_long("Example Street 1\n10999 Berlin") && is_long(&"x".repeat(121)));
     }
 }

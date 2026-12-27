@@ -11,6 +11,7 @@ pub mod details;
 pub mod kept_work;
 pub mod links;
 pub mod look;
+pub mod mail;
 pub mod next;
 pub mod offer;
 pub mod origin;
