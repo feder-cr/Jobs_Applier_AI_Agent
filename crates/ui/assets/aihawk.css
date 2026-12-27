@@ -646,6 +646,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .work-in { margin-top: var(--s6); }
 .work-in .label { margin-bottom: 2px; }
 .work-in .where { margin: var(--s3) 0 var(--s2); }
+.work-in > .soft + .btn { margin-top: var(--s3); }
 .save { display: flex; align-items: center; gap: var(--s4); margin-top: var(--s8); }
 .packs + .save { margin-top: var(--s4); }
 .under-pay { margin-top: var(--s6); max-width: 42em; }
