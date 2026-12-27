@@ -168,6 +168,7 @@ b, dt { font-weight: 500; }
 .btn-small { height: 30px; padding: 0 var(--s2); gap: 2px; border-radius: 6px; }
 .btn-small .icon { margin-right: -4px; }
 .btn:is([disabled], [aria-disabled="true"]) { background: var(--fill); color: var(--soft); box-shadow: none; cursor: default; }
+.btn-bare:is([disabled], [aria-disabled="true"]) { background: none; opacity: 0.5; }
 /* Both words stand in one place, so that the button keeps its width while it works. */
 .btn-says { display: grid; justify-items: center; }
 .btn-says > * { grid-area: 1 / 1; }
@@ -584,6 +585,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .editor .list-head h1 { margin: 0; }
 .editor-in { padding: 0 var(--s8) var(--s16); }
 .editor-in > p.soft { line-height: 1.3125rem; }
+.editor-in > p.soft + p.soft { margin-top: var(--s2); }
 .editor-in > h2 { margin: var(--s8) 0 var(--s4); }
 .editor-in > h2 + p { margin-top: calc(var(--s3) * -1); }
 .ask-line { display: flex; align-items: center; gap: 10px; margin-top: var(--s4); min-height: 32px; }
@@ -594,6 +596,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .guesses { display: flex; gap: var(--s3); }
 .job-block + .job-block { margin-top: var(--s8); }
 .job-block > .btns { margin-top: var(--s1); }
+.job-block + .btn { margin-top: var(--s5); }
 .points-label { margin-top: var(--s5); }
 .points { display: grid; gap: var(--s2); margin-bottom: var(--s1); }
 .points li { position: relative; }
@@ -644,7 +647,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .edit-says { margin-left: auto; }
 /* Where "Stays as it was" would be, for a mouse or a keyboard that is there, and always for a finger. */
 .edit { position: relative; }
-.edit-more { position: absolute; top: 9px; right: var(--s3); font-size: var(--t-sm); color: var(--soft); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+.edit-more { position: absolute; top: 11px; right: var(--s3); font-size: var(--t-sm); color: var(--soft); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
 .edit-more:hover { color: var(--ink); }
 @media (hover: hover) { .edit:not(:hover, :focus-within) .edit-more { opacity: 0; } }
 .was, .now { margin: 6px 0 0 28px; font-size: var(--t-lg); line-height: 1.5rem; }
@@ -1021,6 +1024,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
   .edits { margin-inline: calc(var(--s2) * -1); }
   .edit { padding: var(--s1) var(--s2) var(--s3); }
   .edit-top { min-height: 44px; }
+  .edit-more { top: var(--s1); right: var(--s2); min-height: 44px; }
   .was:first-of-type, .edit-top + .now { margin-top: 0; }
 
   .alone { padding: var(--s4) var(--gutter); }
