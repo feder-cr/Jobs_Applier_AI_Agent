@@ -245,8 +245,11 @@ test("an agent finds jobs, scores them, prepares one and proposes an answer", as
     search: { titles: ["Backend Engineer"] },
   });
 
-  const { listingId } = (await call(client, "find_jobs")).data.jobs[0];
-  expect((await call(client, "get_job", { listingId })).data.description).toBeTruthy();
+  const [{ listingId, ...found }] = (await call(client, "find_jobs")).data.jobs;
+  const job = (await call(client, "get_job", { listingId })).data;
+  expect(job.description).toBeTruthy();
+  // The logo is for the pages of the site.
+  expect([found, job].filter((one) => "logo" in one)).toEqual([]);
   const resume = (await call(client, "get_resume_text")).data;
   expect(resume.text).toContain("Harborlight");
   expect(resume.document.work.length).toBeGreaterThan(0);

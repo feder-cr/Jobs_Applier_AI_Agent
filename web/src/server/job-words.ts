@@ -1,6 +1,8 @@
 // A job of the API's jobs database as the person reads it.
 import type { Job } from "../contract/schema";
-import { countryName } from "./places";
+import { LOGOS } from "../site/headers";
+import { env } from "./env";
+import { countryName, countryOfCode, isStateCode } from "./places";
 import { cleanLine, webLink } from "./text";
 import type { CatalogEmploymentType, CatalogJob, CatalogJobDetail } from "./tsenta/client";
 
@@ -22,6 +24,7 @@ export function jobOf(job: CatalogJob | CatalogJobDetail): Omit<Job, "applicatio
     listingId: job.listingId,
     title: cleanLine(job.title),
     company: cleanLine(job.companyName),
+    logo: logoOf(job.companyDomain),
     locations: [...new Set(job.locations.map((place) => placeOf(place, job.countries)))].filter(Boolean),
     workplace: WORKPLACES[job.workplaceType] ?? null,
     employment: (job.employmentType && EMPLOYMENT[job.employmentType]) || null,
@@ -31,16 +34,27 @@ export function jobOf(job: CatalogJob | CatalogJobDetail): Omit<Job, "applicatio
   };
 }
 
-/** "Muscat, Muscat, Oman" and "Weston, , Kent" as someone would write them, and "SAU" as the country it stands for. */
+/** Where the company's logo is, by its web address. A letter is drawn there for a company the service does not know. */
+function logoOf(domain: string | null): string | null {
+  const { LOGOS_CLIENT_ID: publicClientId } = env();
+  if (!publicClientId || !domain) return null;
+  return `${LOGOS}/?${new URLSearchParams({ publicClientId, domain, type: "icon", theme: "light" })}`;
+}
+
+/** "Muscat, Muscat, Oman" and "Weston, , Kent" as someone would write them, and "Worthing, GB-WSX, GBR" without codes. */
 export function placeOf(place: string, countries: string[]): string {
   const parts = cleanLine(place)
     .split(",")
     .map((part) => part.trim())
-    .filter((part, at, all) => part && part.toLowerCase() !== all[at - 1]?.toLowerCase());
-  const [only = "", ...others] = parts;
-  const code = others.length === 0 && /^[A-Z]{2,3}$/.test(only);
-  const country = code ? countries.find((one) => only.startsWith(one)) : undefined;
-  return (country && countryName(country)) || parts.join(", ");
+    .filter(Boolean);
+  const last = parts.at(-1) ?? "";
+  // "CA" after a city is a state, and in a job of both countries nobody can tell California from Canada.
+  const isState = isStateCode(last) && (parts.length === 2 || countries.includes("US"));
+  const country = isState ? null : countryOfCode(last);
+  const name = country && countries.includes(country) ? countryName(country) : null;
+  const region = new RegExp(`^${country}-[A-Z\\d]{1,3}$`);
+  const said = name ? [...parts.slice(0, -1).filter((part) => !region.test(part)), name] : parts;
+  return said.filter((part, at) => part.toLowerCase() !== said[at - 1]?.toLowerCase()).join(", ");
 }
 
 type Pay = Pick<CatalogJob, "salaryMin" | "salaryMax" | "salaryCurrency" | "salaryPeriod">;

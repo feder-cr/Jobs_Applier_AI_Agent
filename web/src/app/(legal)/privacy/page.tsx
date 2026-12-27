@@ -55,6 +55,10 @@ export default function PrivacyPage() {
               "such as those that host the site, send its email and take the payments, get what their part needs. AIHawk never sees your card.",
             ],
             [
+              "Context.dev,",
+              "which draws the logos of companies, gets the web address of each company in a list and the network address you ask from, but not who you are.",
+            ],
+            [
               "Your own AI,",
               "if you give AIHawk a key, gets your resume, the job or the questions you ask it about, and your details when it answers questions.",
             ],

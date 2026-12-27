@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { applicationStatus } from "@/contract/schema";
-import { dollars, fileSize, placeWords, plural, roughly, statusWords, whyNot } from "./words";
+import { dollars, fileSize, initials, placeWords, plural, roughly, statusWords, whereWords, whyNot } from "./words";
 
 test("every status has words of its own, and only what waits for the person says so", () => {
   const said = applicationStatus.options.map((status) => statusWords({ status, review: false, confirmed: null }));
@@ -50,4 +50,41 @@ test("a place says how the work is done only when that adds something", () => {
   expect(placeWords({ locations: ["Remote, US"], workplace: "remote" })).toBe("Remote, US");
   expect(placeWords({ locations: ["Berlin", "Lyon", "Oslo"], workplace: null })).toBe("Berlin and 2 more");
   expect(placeWords({ locations: [], workplace: "remote" })).toBe("Remote");
+});
+
+test("a place and a way of working, each with a sign of its own, are not said twice", () => {
+  const where = (location: string, workplace: "remote" | "hybrid" | "onsite" | null = "remote") => {
+    const { place, way } = whereWords({ locations: location ? [location] : [], workplace });
+    return [place, way];
+  };
+  expect(where("Berlin, Germany", "hybrid")).toEqual(["Berlin, Germany", "Hybrid"]);
+  expect(where("Remote, Europe")).toEqual(["Europe", "Remote"]);
+  expect(where("Remote - US")).toEqual(["US", "Remote"]);
+  expect(where("Remote (Any State)")).toEqual(["Any State", "Remote"]);
+  expect(where("Austin, TX (Remote)")).toEqual(["Austin, TX", "Remote"]);
+  expect(where("Remote")).toEqual(["", "Remote"]);
+  expect(where("")).toEqual(["", "Remote"]);
+  expect(where("Remote, Europe", null)).toEqual(["Remote, Europe", ""]);
+  expect(where("Remoteville, ON")).toEqual(["Remoteville, ON", "Remote"]);
+  expect(where("London / Remote")).toEqual(["London", "Remote"]);
+  expect(where("Remote; US")).toEqual(["US", "Remote"]);
+  expect(where("Remote (US)")).toEqual(["US", "Remote"]);
+  for (const whole of ["Fully Remote", "Hybrid Remote", "Remote or On-site"])
+    expect(where(whole)).toEqual(["", "Remote"]);
+  // What cannot be taken apart is left as the company wrote it.
+  for (const whole of ["Remote or New York", "Remote (US) or London (UK)", "US Remote", "Remote-first, Berlin"])
+    expect(where(whole)).toEqual([whole, "Remote"]);
+  expect(whereWords({ locations: ["Remote", "Oslo", "Lyon"], workplace: "remote" }).place).toBe("Oslo and 1 more");
+});
+
+test("a company without a logo has its first letters", () => {
+  expect(["Pell & Marlow", "Northwind", "3M", "élan vital group", "日本 会社", "🦊", " "].map(initials)).toEqual([
+    "PM",
+    "N",
+    "3",
+    "ÉV",
+    "日会",
+    "🦊",
+    "",
+  ]);
 });

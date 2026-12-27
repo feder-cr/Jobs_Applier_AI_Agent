@@ -7,6 +7,7 @@ import { applyToJobs } from "@/site/actions/applications";
 import type { Refusal } from "@/site/answer";
 import { placeWords, plural } from "@/site/words";
 import { Button, ButtonLink } from "@/ui/button";
+import { CompanyLogo } from "@/ui/company-logo";
 import { cx } from "@/ui/cx";
 import { Dialog } from "@/ui/dialog";
 import { Trouble } from "@/ui/empty";
@@ -220,7 +221,8 @@ export function ApplyDialog({
               <span className="grid w-5 shrink-0 place-items-center sm:w-7">
                 <span data-bead className="z-3 size-2.5 rounded-full bg-thread sm:size-3" />
               </span>
-              <span className="-ml-3 min-w-0 flex-1 py-2 leading-snug">
+              <CompanyLogo company={job.company} logo={job.logo} className="-ml-3 size-9 text-sm" />
+              <span className="min-w-0 flex-1 py-2 leading-snug">
                 <b className="block truncate text-[1.0625rem]">{job.title}</b>
                 <span className="block truncate text-muted">
                   <span className="text-ink">{job.company}</span>

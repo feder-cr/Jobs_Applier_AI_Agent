@@ -41,13 +41,33 @@ export function Notice({ children }: { children: ReactNode }) {
 const RULE = "border-rule border-b";
 
 /** Holds the place of a list while it loads, or of `words`, which have no rules between them. */
-export function Waiting({ rows = 6, words, label }: { rows?: number; words?: boolean; label: string }) {
+export function Waiting({
+  rows = 6,
+  words,
+  logos,
+  label,
+}: {
+  rows?: number;
+  words?: boolean;
+  /** Rows of jobs, which are higher and start with a logo. */
+  logos?: boolean;
+  label: string;
+}) {
   return (
     <div role="status">
       <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, row) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: identical, still rows
-        <div key={row} className={cx("working grid h-16 content-center gap-2.5", !words && RULE)} aria-hidden="true">
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: identical, still rows
+          key={row}
+          className={cx(
+            "working grid content-center gap-x-3.5 gap-y-2.5",
+            logos ? "h-23 grid-cols-[2.5rem_1fr] pl-10" : "h-16",
+            !words && RULE,
+          )}
+          aria-hidden="true"
+        >
+          {logos && <span className="row-span-2 size-10 self-center rounded-lg bg-open" />}
           <span className="h-3.5 w-2/5 rounded-sm bg-open" />
           <span className="h-3 w-3/5 rounded-sm bg-open" />
         </div>

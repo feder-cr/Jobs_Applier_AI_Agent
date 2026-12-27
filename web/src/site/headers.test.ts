@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { NextRequest } from "next/server";
 import nextConfig from "../../next.config";
 import { config, proxy } from "../proxy";
-import { contentPolicy, SECURITY_HEADERS } from "./headers";
+import { contentPolicy, LOGOS, SECURITY_HEADERS } from "./headers";
 
 const policy = (path = "/jobs", dev = false) =>
   new Map(
@@ -14,8 +14,10 @@ const policy = (path = "/jobs", dev = false) =>
       }),
   );
 
-test("a page takes nothing from another site and cannot be framed", () => {
+test("a page takes nothing from another site but logos and cannot be framed", () => {
   const rules = policy();
+  expect(rules.get("img-src")).toBe(`'self' data: blob: ${LOGOS}`);
+  rules.delete("img-src");
   expect([...rules.values()].join(" ")).not.toMatch(/https?:|\*|unsafe-(inline|eval)/);
   expect(rules.get("default-src")).toBe("'self'");
   expect(rules.get("script-src")).toBe("'self' 'nonce-abc123' 'strict-dynamic'");

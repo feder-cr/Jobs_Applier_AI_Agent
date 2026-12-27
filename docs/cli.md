@@ -140,6 +140,7 @@ At your plan's limit it waits a quarter of an hour before it tries again. When y
   "listingId": "lst_0",
   "title": "Backend Engineer",
   "company": "Northwind Robotics",
+  "logo": "https://logos.context.dev/?domain=northwind.example.com",
   "locations": ["Berlin, Germany"],
   "workplace": "hybrid",
   "employment": "Full-time",
@@ -151,7 +152,7 @@ At your plan's limit it waits a quarter of an hour before it tries again. When y
 }
 ```
 
-`application` is `null` when you have not applied.
+`application` is `null` when you have not applied, and `logo` when the web address of the company is not known.
 
 ### Results
 

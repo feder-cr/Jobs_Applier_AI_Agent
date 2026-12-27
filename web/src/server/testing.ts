@@ -36,7 +36,7 @@ export function testServer(): void {
     const url = new URL(POSTGRES);
     url.pathname = `/${name}`;
     // All of them, so that nothing in a developer's .env.local reaches a test.
-    for (const name of Object.keys(process.env)) if (/^(EMAIL|PAYMENTS)_/.test(name)) delete process.env[name];
+    for (const name of Object.keys(process.env)) if (/^(EMAIL|LOGOS|PAYMENTS)_/.test(name)) delete process.env[name];
     Object.assign(process.env, {
       DATABASE_URL: url.href,
       AIHAWK_SECRET: randomSecret(),
@@ -44,6 +44,7 @@ export function testServer(): void {
       TSENTA_API_URL: "https://service.example.com/v1",
       SITE_URL: "https://aihawk.example.com",
       CRON_SECRET: "a-secret-for-the-tests",
+      LOGOS_CLIENT_ID: "logos_test",
     });
     await migrate(url.href);
     replaceService({

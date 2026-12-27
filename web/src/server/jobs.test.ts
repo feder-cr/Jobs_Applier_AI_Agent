@@ -202,12 +202,14 @@ test("a search that began before there were filters goes on", async () => {
 
 test("a job in the words a person reads", async () => {
   const { api, service } = await signedInPerson();
+  const before = service.jobs;
   const { jobs, nextCursor, unknownPlaces } = await api.searchJobs({ title: ["backend engineer"], place: ["Austin"] });
   expect(jobs).toEqual([
     {
       listingId: "job_austin",
       title: "Backend Engineer",
       company: "Harborlight",
+      logo: "https://logos.context.dev/?publicClientId=logos_test&domain=harborlight.example.com&type=icon&theme=light",
       locations: ["Austin, TX"],
       workplace: "onsite",
       employment: "Full-time",
@@ -219,6 +221,9 @@ test("a job in the words a person reads", async () => {
     },
   ]);
   expect([nextCursor, unknownPlaces]).toEqual([null, []]);
+  service.jobs = many(1, "Nurse").map((one) => ({ ...one, companyDomain: null }));
+  expect((await api.searchJobs({ title: ["nurse"] })).jobs.map(({ logo }) => logo)).toEqual([null]);
+  service.jobs = before;
   const job = await api.job("job_austin");
   expect(job.description).toBe("You will build the services our customers use every day.\n\n- Go or Python");
   expect(job.tailoredResume).toBeNull();
@@ -420,9 +425,12 @@ test("too many searches by everyone together, and trouble with our own account, 
   await expect(api.job("job_austin")).rejects.toMatchObject(ours);
 });
 
-test("one person has 12 searches a minute, and what was kept from someone else costs none", async () => {
+test("one person has 30 searches a minute, and what was kept from someone else costs none", async () => {
   const jane = await signedInPerson();
   const john = await signedInPerson("john.roe@example.com");
+  await db().query("INSERT INTO rate_limits VALUES ($1, 18, now() + interval '20 seconds')", [
+    `search:${jane.person.id}`,
+  ]);
   const wishes = Array.from({ length: 5 }, (_, at) => ({ title: ["a", "b", "c", "d"].map((one) => `${one}${at}`) }));
   for (const wish of wishes.slice(0, 3)) await jane.api.searchJobs(wish);
   await expect(jane.api.searchJobs(wishes[3] ?? {})).rejects.toMatchObject({
@@ -440,7 +448,7 @@ test("one person has 12 searches a minute, and what was kept from someone else c
 test("a page whose last searches are over the limit shows what the first ones found", async () => {
   const { api, service, person } = await signedInPerson();
   service.jobs = [...many(2, "Nurse"), ...many(2, "Teacher")];
-  await db().query("INSERT INTO rate_limits VALUES ($1, 11, now() + interval '20 seconds')", [`search:${person.id}`]);
+  await db().query("INSERT INTO rate_limits VALUES ($1, 29, now() + interval '20 seconds')", [`search:${person.id}`]);
   const page = await api.searchJobs({ title: ["Nurse", "Teacher"] });
   expect(page.jobs).toHaveLength(2);
   await db().query("DELETE FROM rate_limits");

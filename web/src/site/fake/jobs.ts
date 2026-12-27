@@ -87,6 +87,25 @@ const WORK: Record<string, { about: string; does: string[]; asks: string[] }> = 
   },
 };
 
+/** Drawings of nothing real. The companies without one show with their letters, as many do. */
+const LOGOS: Record<string, string> = {
+  Northwind: `<path fill="#1f4e8c" d="M8 8h32v32H8z"/><path fill="none" stroke="#fff" stroke-width="4" d="M15 33V15l18 18V15"/>`,
+  "Halcyon Labs": `<path fill="#0f8f8c" d="M24 24C24 12 32 6 40 6c0 10-6 18-16 18Zm0 0C12 24 6 32 6 40c10 0 18-6 18-16Z"/>`,
+  Meridian: `<circle cx="24" cy="24" r="17" fill="none" stroke="#221f5b" stroke-width="4"/><path fill="none" stroke="#221f5b" stroke-width="4" d="M24 7c-9 10-9 24 0 34 9-10 9-24 0-34Z"/>`,
+  Tessera: `<path fill="#e4572e" d="M6 6h16v16H6z"/><path fill="#f3a712" d="M26 6h16v16H26z"/><path fill="#669bbc" d="M6 26h16v16H6z"/><path fill="#29335c" d="M26 26h16v16H26z"/>`,
+  Oakline: `<path fill="#2f6b3c" d="M24 5a13 13 0 0 1 12 18 10 10 0 0 1-9 14v6h-6v-6a10 10 0 0 1-9-14A13 13 0 0 1 24 5Z"/>`,
+  Brightwater: `<path fill="#1b7fd6" d="M24 4c8 11 13 17 13 25a13 13 0 0 1-26 0C11 21 16 15 24 4Z"/>`,
+  Fennel: `<path fill="none" stroke="#5a8f29" stroke-width="4" stroke-linecap="round" d="M24 43V20M24 26 11 13M24 26l13-13M24 20V5"/>`,
+  Kestrel: `<path fill="#c2410c" d="M4 14c12 0 17 3 20 9 3-6 8-9 20-9-4 10-10 15-17 15l-3 9-3-9c-7 0-13-5-17-15Z"/>`,
+  Copperline: `<path fill="none" stroke="#b45f2a" stroke-width="5" d="M37 13a16 16 0 1 0 0 22"/>`,
+  Vireo: `<path fill="#111" d="M6 10h10l8 20 8-20h10L28 41h-8z"/>`,
+};
+const logoOf = (company: string) => {
+  const drawn = LOGOS[company];
+  const whole = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">${drawn}</svg>`;
+  return drawn ? `data:image/svg+xml,${encodeURIComponent(whole)}` : null;
+};
+
 type Row = [
   title: string,
   company: string,
@@ -284,6 +303,7 @@ export function inventedJobs(now: number): JobDetail[] {
       listingId: `lst_${String(index + 1).padStart(3, "0")}`,
       title,
       company,
+      logo: logoOf(company),
       locations: index === 3 ? [place, "Berlin, Germany", "Amsterdam, Netherlands"] : [place],
       workplace,
       employment: index % 17 === 13 ? "Contract" : "Full-time",
