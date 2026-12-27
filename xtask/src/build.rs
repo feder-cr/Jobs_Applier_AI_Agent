@@ -17,7 +17,12 @@ pub struct Built {
 /// Builds the site and shows it, and again each time a file changes.
 pub fn dev() -> Result<()> {
     let mut serve = Command::new(dx()?);
-    serve.current_dir(site()).args(["serve", "--web", "--port", "3012"]);
+    serve
+        .current_dir(site())
+        .args(["serve", "--web", "--port", "3012"])
+        // Changing the program while it runs is an experiment, and fails for the server here. A change of what is drawn
+        // shows at once all the same, and any other builds again.
+        .args(["--hot-patch", "false"]);
     serve.args(["@client", "--web", "--no-default-features", "--features", "web dev"]);
     serve.args(["@server", "--server", "--features", "invented dev"]);
     for_this_computer(&mut serve);
