@@ -430,6 +430,13 @@ mod tests {
             ("Fully Remote", ""),
             ("Hybrid Remote", ""),
             ("Remote or On-site", ""),
+            ("Remote -US", "US"),
+            ("Remote- US", "US"),
+            ("Berlin -Remote", "Berlin"),
+            ("Berlin -- Remote", "Berlin"),
+            ("Remote and Hybrid (On site)", ""),
+            ("Berlin-Remote", "Berlin-Remote"),
+            ("RemoteHybrid", "RemoteHybrid"),
             // What cannot be taken apart is left as the company wrote it.
             ("Remote or New York", "Remote or New York"),
             ("Remote (US) or London (UK)", "Remote (US) or London (UK)"),
