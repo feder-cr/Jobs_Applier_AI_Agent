@@ -13,7 +13,7 @@ use contract::{
     ApplicationStatus, ApplicationsLeft, ApplyInput, ApplyResult, Deleted, DeviceKey, Extra, File, JobDetail, JobPage,
     JobSearch, KeyId, ListingId, MessageDetail, MessageId, MessagePage, MissingPart, PageInput, PersonApi, Profile,
     ProfilePatch, Purchase, PurchaseId, PurchaseInput, PurchaseStatus, Ready, Reply, RequestId, ResumeApi, ResumeFile,
-    ResumeUploaded, Review, ReviewDraftInput, ReviewId, StartedPurchase,
+    ResumeUploaded, Review, ReviewDraftInput, ReviewId, StartedPurchase, WayOut,
 };
 use rules::details::is_complete;
 use rules::offer::{FREE_APPLICATIONS, PRICE_CENTS, packs};
@@ -345,6 +345,10 @@ impl PersonApi for Person {
 
     async fn search_jobs(&self, search: JobSearch) -> Reply<JobPage> {
         Ok(self.state().search_jobs(search))
+    }
+
+    async fn ways_out(&self, search: JobSearch) -> Reply<Vec<WayOut>> {
+        Ok(self.state().ways_out(&search))
     }
 
     async fn job(&self, listing: &ListingId) -> Reply<JobDetail> {

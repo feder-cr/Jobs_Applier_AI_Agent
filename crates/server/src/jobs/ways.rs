@@ -1,7 +1,6 @@
 //! When a search finds nothing: which of its filters to let go of, so that jobs come back.
 
-use contract::{Employment, JobSearch, Level, Search, Workplace};
-use serde::{Deserialize, Serialize};
+use contract::{Employment, Filter, JobSearch, Level, Search, WayOut, Workplace};
 use serde_json::json;
 use store::log::log_failure;
 
@@ -13,86 +12,56 @@ use crate::people::Person;
 use crate::service::CatalogJobsQuery;
 use crate::{Error, Result, Server};
 
-/// One filter less, and what comes back.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WayOut {
-    pub without: Filter,
-    /// How many jobs one search finds then. There is always one.
-    pub jobs: usize,
-    /// Whether there can be more of them.
-    pub more: bool,
-}
-
-/// What can be let go of, named as the field of a search that holds it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Filter {
-    PayFrom,
-    Company,
-    Visa,
-    Workplace,
-    Level,
-    Field,
-    Employment,
-    /// Lets go of the days: as far back as there are jobs.
-    PostedWithinDays,
-    NoClearance,
-    ExcludeCompany,
-    Exclude,
-}
-
 /// Each way costs one of the searches that everyone shares.
 const MOST_WAYS: usize = 3;
 /// As many as a page of jobs has.
 const A_PAGE: i64 = 50;
 const ALL_DAYS: i64 = 30;
 
-impl Filter {
-    /// Those that leave out the most come first: few jobs say what they pay.
-    const ALL: [Self; 11] = [
-        Self::PayFrom,
-        Self::Company,
-        Self::Visa,
-        Self::Workplace,
-        Self::Level,
-        Self::Field,
-        Self::Employment,
-        Self::PostedWithinDays,
-        Self::NoClearance,
-        Self::ExcludeCompany,
-        Self::Exclude,
-    ];
+/// Those that leave out the most come first: few jobs say what they pay.
+const TRIED_IN_TURN: [Filter; 11] = [
+    Filter::PayFrom,
+    Filter::Company,
+    Filter::Visa,
+    Filter::Workplace,
+    Filter::Level,
+    Filter::Field,
+    Filter::Employment,
+    Filter::PostedWithinDays,
+    Filter::NoClearance,
+    Filter::ExcludeCompany,
+    Filter::Exclude,
+];
 
-    /// The search without it, or None when it asks for nothing.
-    fn let_go(self, search: &Search) -> Option<Search> {
-        let mut less = search.clone();
-        let in_use = match self {
-            Self::PayFrom => std::mem::take(&mut less.pay_from) > 0,
-            Self::Company => !std::mem::take(&mut less.company).is_empty(),
-            Self::Visa => std::mem::take(&mut less.visa),
-            Self::Workplace => {
-                // Without a place, "remote jobs too" can only mean remote jobs.
-                let only_remote = std::mem::take(&mut less.remote) && search.places.is_empty();
-                let ways = std::mem::take(&mut less.workplace);
-                !some(&ways, Workplace::ALL).is_empty() || (ways.is_empty() && only_remote)
-            }
-            Self::Level => !some(&std::mem::take(&mut less.level), Level::ALL).is_empty(),
-            Self::Field => !std::mem::take(&mut less.field).is_empty(),
-            Self::Employment => !some(&std::mem::take(&mut less.employment), Employment::ALL).is_empty(),
-            Self::PostedWithinDays => std::mem::replace(&mut less.posted_within_days, ALL_DAYS) < ALL_DAYS,
-            Self::NoClearance => std::mem::take(&mut less.no_clearance),
-            Self::ExcludeCompany => !std::mem::take(&mut less.exclude_company).is_empty(),
-            Self::Exclude => !std::mem::take(&mut less.exclude).is_empty(),
-        };
-        in_use.then_some(less)
-    }
+/// The search without it, or None when it asks for nothing.
+fn let_go(filter: Filter, search: &Search) -> Option<Search> {
+    let mut less = search.clone();
+    let in_use = match filter {
+        Filter::PayFrom => std::mem::take(&mut less.pay_from) > 0,
+        Filter::Company => !std::mem::take(&mut less.company).is_empty(),
+        Filter::Visa => std::mem::take(&mut less.visa),
+        Filter::Workplace => {
+            // Without a place, "remote jobs too" can only mean remote jobs.
+            let only_remote = std::mem::take(&mut less.remote) && search.places.is_empty();
+            let ways = std::mem::take(&mut less.workplace);
+            !some(&ways, Workplace::ALL).is_empty() || (ways.is_empty() && only_remote)
+        }
+        Filter::Level => !some(&std::mem::take(&mut less.level), Level::ALL).is_empty(),
+        Filter::Field => !std::mem::take(&mut less.field).is_empty(),
+        Filter::Employment => !some(&std::mem::take(&mut less.employment), Employment::ALL).is_empty(),
+        Filter::PostedWithinDays => std::mem::replace(&mut less.posted_within_days, ALL_DAYS) < ALL_DAYS,
+        Filter::NoClearance => std::mem::take(&mut less.no_clearance),
+        Filter::ExcludeCompany => !std::mem::take(&mut less.exclude_company).is_empty(),
+        Filter::Exclude => !std::mem::take(&mut less.exclude).is_empty(),
+    };
+    in_use.then_some(less)
 }
 
 /// For a search that found nothing. The way that brings back the most comes first.
 pub async fn ways_out(server: &Server, person: &Person, search: JobSearch) -> Result<Vec<WayOut>> {
     let Wish { search, sort } = wish_of(server, person, search).await?;
-    let ways = Filter::ALL.into_iter().filter_map(|without| {
-        let search = without.let_go(&search)?;
+    let ways = TRIED_IN_TURN.into_iter().filter_map(|without| {
+        let search = let_go(without, &search)?;
         Some((without, Wish { search, sort }))
     });
     let tries = ways

@@ -14,6 +14,11 @@ pub trait Outside: Send + Sync {
     /// A resume as a PDF.
     fn draw(&self, document: &ResumeDocument, look: &ResumeLook) -> Reply<Vec<u8>>;
 
+    /// Its pages as pictures. None where nothing draws them.
+    fn pictures(&self, _: &ResumeDocument, _: &ResumeLook) -> Reply<Vec<String>> {
+        Ok(Vec::new())
+    }
+
     /// The resume in a PDF, with the paths of what was guessed. None when its parts cannot be told apart.
     fn read(&self, pdf: &[u8]) -> Option<(ResumeDocument, Vec<String>)>;
 }

@@ -104,6 +104,9 @@ impl PersonApi for Me {
     async fn job(&self, listing: &ListingId) -> Reply<JobDetail> {
         told("job", jobs::read_job(&self.server, &self.person, listing).await)
     }
+    async fn ways_out(&self, search: JobSearch) -> Reply<Vec<WayOut>> {
+        told("ways_out", jobs::ways_out(&self.server, &self.person, search).await)
+    }
 
     async fn apply(&self, input: ApplyInput) -> Reply<ApplyResult> {
         told("apply", applications::apply(&self.server, &self.person, input).await)
@@ -195,6 +198,16 @@ impl ResumeApi for Me {
     }
     async fn render(&self, input: ResumeDraftInput) -> Reply<Vec<u8>> {
         told("render", resumes::render(&self.server, &self.person, input).await)
+    }
+    async fn pictures(&self, input: ResumeDraftInput) -> Reply<Vec<String>> {
+        told(
+            "pictures",
+            resumes::draft_pictures(&self.server, &self.person, input).await,
+        )
+    }
+    async fn tailored_pictures(&self, listing: &ListingId) -> Reply<Vec<String>> {
+        let pictures = resumes::tailored_pictures(&self.server, &self.person, listing).await;
+        told("tailored_pictures", pictures)
     }
     async fn use_draft(&self) -> Reply<ResumeUploaded> {
         told("use_draft", resumes::use_draft(&self.server, &self.person).await)

@@ -253,6 +253,16 @@ impl ResumeApi for Person {
         self.state().world.outside.draw(&input.document, &input.look)
     }
 
+    async fn pictures(&self, input: ResumeDraftInput) -> Reply<Vec<String>> {
+        self.state().world.outside.pictures(&input.document, &input.look)
+    }
+
+    async fn tailored_pictures(&self, listing: &ListingId) -> Reply<Vec<String>> {
+        let state = self.state();
+        let made = state.find_tailored(listing)?;
+        state.world.outside.pictures(&made.document, &made.look)
+    }
+
     async fn use_draft(&self) -> Reply<ResumeUploaded> {
         self.state().use_draft()
     }

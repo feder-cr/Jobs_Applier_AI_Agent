@@ -2,7 +2,7 @@
 
 use crate::person::State;
 use chrono::TimeDelta;
-use contract::{Employment, Job, JobDetail, JobPage, JobSearch, Level, Sort, Time, Typed, Workplace};
+use contract::{Employment, Filter, Job, JobDetail, JobPage, JobSearch, Level, Sort, Time, Typed, WayOut, Workplace};
 use rules::search::Wanted;
 use std::cmp::Reverse;
 
@@ -92,7 +92,50 @@ fn fits(detail: &JobDetail, search: &JobSearch) -> bool {
         && search.pay_from.unwrap_or(0) <= most_paid(job.salary.as_deref().unwrap_or_default())
 }
 
+/// The search without one of its filters, or None when it does not have it.
+fn let_go(filter: Filter, search: &JobSearch) -> Option<JobSearch> {
+    let mut less = search.clone();
+    let had = match filter {
+        Filter::PayFrom => less.pay_from.take().is_some(),
+        Filter::Company => less.company.take().is_some(),
+        Filter::Visa => less.visa.take().is_some(),
+        Filter::Workplace => less.workplace.take().is_some(),
+        Filter::Level => less.level.take().is_some(),
+        Filter::Field => less.field.take().is_some(),
+        Filter::Employment => less.employment.take().is_some(),
+        Filter::PostedWithinDays => less.posted_within_days.take().is_some(),
+        Filter::NoClearance => less.no_clearance.take().is_some(),
+        Filter::ExcludeCompany => less.exclude_company.take().is_some(),
+        Filter::Exclude => less.exclude.take().is_some(),
+    };
+    had.then_some(less)
+}
+
 impl State {
+    pub(crate) fn ways_out(&self, search: &JobSearch) -> Vec<WayOut> {
+        let all = [
+            Filter::PayFrom,
+            Filter::Company,
+            Filter::Visa,
+            Filter::Workplace,
+            Filter::Level,
+            Filter::Field,
+            Filter::Employment,
+            Filter::PostedWithinDays,
+            Filter::NoClearance,
+            Filter::ExcludeCompany,
+            Filter::Exclude,
+        ];
+        let tried = all.into_iter().filter_map(|without| {
+            let found = self.search_jobs(let_go(without, search)?);
+            let (jobs, more) = (found.jobs.len(), found.next_cursor.is_some());
+            Some(WayOut { without, jobs, more })
+        });
+        let mut found: Vec<_> = tried.take(3).filter(|way| way.jobs > 0).collect();
+        found.sort_by_key(|way| Reverse((way.jobs, way.more)));
+        found
+    }
+
     pub(crate) fn search_jobs(&self, asked: JobSearch) -> JobPage {
         let only_how = JobSearch {
             sort: asked.sort,

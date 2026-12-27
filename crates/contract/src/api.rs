@@ -62,6 +62,10 @@ pub trait PersonApi: Send + Sync {
 
     async fn search_jobs(&self, search: JobSearch) -> Reply<JobPage>;
     async fn job(&self, listing: &ListingId) -> Reply<JobDetail>;
+    /// For a search that found nothing. Empty where nobody can say.
+    async fn ways_out(&self, _: JobSearch) -> Reply<Vec<WayOut>> {
+        Ok(Vec::new())
+    }
 
     async fn apply(&self, input: ApplyInput) -> Reply<ApplyResult>;
     async fn applications(&self, list: ApplicationList) -> Reply<ApplicationPage>;
@@ -96,6 +100,10 @@ pub trait ResumeApi: Send + Sync {
     async fn save_draft(&self, input: ResumeDraftInput) -> Reply<ResumeDraft>;
     /// The PDF of a draft.
     async fn render(&self, input: ResumeDraftInput) -> Reply<Vec<u8>>;
+    /// The pages of a draft as pictures, one SVG each, to look at beside the editor. Empty where nothing draws them.
+    async fn pictures(&self, _: ResumeDraftInput) -> Reply<Vec<String>> {
+        Ok(Vec::new())
+    }
     /// Makes the saved draft the resume that goes with applications.
     async fn use_draft(&self) -> Reply<ResumeUploaded>;
     async fn tailored(&self) -> Reply<Vec<TailoredResume>>;
@@ -104,6 +112,9 @@ pub trait ResumeApi: Send + Sync {
     async fn approve_tailored(&self, listing: &ListingId, document: ResumeDocument) -> Reply<TailoredResume>;
     async fn delete_tailored(&self, listing: &ListingId) -> Reply<()>;
     async fn render_tailored(&self, listing: &ListingId) -> Reply<Vec<u8>>;
+    async fn tailored_pictures(&self, _: &ListingId) -> Reply<Vec<String>> {
+        Ok(Vec::new())
+    }
 }
 
 /// The person's own AI: what is connected, and the work it does for them.

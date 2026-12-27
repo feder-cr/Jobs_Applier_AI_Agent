@@ -16,7 +16,7 @@ use store::text::plain_text;
 pub use catalog::job_now;
 pub use places::{Found, Where, ZIP_COUNTRIES, countries_in, country_name, country_of_code, find_place, is_state_code};
 pub use search::search_jobs;
-pub use ways::{Filter, WayOut, ways_out};
+pub use ways::ways_out;
 pub use words::LOGOS;
 
 use crate::people::Person;

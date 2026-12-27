@@ -36,6 +36,7 @@ mod shape;
 mod text;
 mod time;
 mod values;
+mod ways;
 
 pub use account::*;
 pub use ai::*;
@@ -52,6 +53,7 @@ pub use resume::*;
 pub use text::{Typed, is_blank, trimmed};
 pub use time::Time;
 pub use values::{FieldValue, Is, JobUrl, No, Words, Yes};
+pub use ways::{Filter, WayOut};
 
 pub const MAX_JOBS_PER_APPLY: usize = 25;
 pub const MAX_RESUME_BYTES: usize = 4 * 1024 * 1024;

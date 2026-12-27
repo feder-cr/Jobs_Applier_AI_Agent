@@ -11,13 +11,14 @@ use store::limits::{Limit, count_times};
 use store::seal::Purpose;
 use store::testing::heard;
 
-use super::{Filter, WayOut, ways_out};
+use super::ways_out;
 use crate::service::twin::{Asked, Call, Mishap, invented_job, refusal};
 use crate::service::{
     CatalogJobDetail, CatalogJobsQuery, EmployerH1b, JobType, Refusal, RoleFamily, ServiceError, Sponsorship,
     WorkplaceType,
 };
 use crate::testing::{SignedIn, TestServer};
+use contract::{Filter, WayOut};
 
 fn search(asked: Value) -> JobSearch {
     contract::read(asked).unwrap()
