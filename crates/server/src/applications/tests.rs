@@ -132,10 +132,12 @@ fn became(result: &ApplyResult) -> Vec<&str> {
 
 /// The application that came with each job, whether it began or stands in its way.
 fn applications(result: &ApplyResult) -> Vec<Option<&Application>> {
-    let of = |one| match one {
-        &Applied::Started { ref application, .. } => Some(&**application),
-        Applied::NotStarted { application, .. } => application.as_deref(),
-    };
+    fn of(one: &Applied) -> Option<&Application> {
+        match one {
+            Applied::Started { application, .. } => Some(application),
+            Applied::NotStarted { application, .. } => application.as_deref(),
+        }
+    }
     result.results.iter().map(of).collect()
 }
 

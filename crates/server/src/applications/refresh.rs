@@ -129,7 +129,7 @@ fn until_they_answer(event: &ApplicationEvent) -> f64 {
     let left = expires_at.map_or(f64::INFINITY, |at: DateTime<Utc>| {
         (at - Utc::now()).as_seconds_f64() + 5.0
     });
-    left.min(WAITING_FOR_THE_PERSON).max(60.0)
+    left.clamp(60.0, WAITING_FOR_THE_PERSON)
 }
 
 /// None when the service does not know it any more, as after their data was erased there. Then it is closed here too.

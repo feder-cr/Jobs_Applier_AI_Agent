@@ -865,7 +865,6 @@ async fn what_the_person_says_of_themselves_goes_before_what_their_resume_says()
         github: Some("https://github.com/jane-doe-example".into()),
         website: link("website"),
         portfolio: link("portfolio"),
-        ..Default::default()
     };
     assert_eq!(filled.links, Some(links));
 }

@@ -6,24 +6,20 @@
 //! ```
 
 use std::process::Stdio;
-use std::sync::Arc;
 
-use axum::response::{IntoResponse, Json, Response};
 use contract::ReviewId;
-use http::{Method, StatusCode};
 use serde_json::json;
+use store::seal::Secret;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 
 use super::super::words;
 use super::*;
-use crate::service::twin::{Twin, TwinService, invented_form};
+use crate::service::twin::invented_form;
 use crate::service::{
-    ApplicationIds, FailureReason, FieldLink, FieldOption, FieldValue, Question, ReviewField, Service, SubmissionProof,
+    FailureReason, FieldLink, FieldOption, FieldValue, Question, ReviewField, Service, SubmissionProof,
 };
-use crate::testing::{Company, Request};
-use store::PersonId;
-use store::seal::Secret;
+use crate::testing::{Company, over_http};
 
 const SECRET: &str = "a secret that both versions know";
 
@@ -56,8 +52,7 @@ struct Both {
 impl Both {
     async fn new() -> Self {
         let test = Site(TestServer::with(|settings| settings.secret = Secret::new(SECRET)).await);
-        let twin = test.twin.clone();
-        let service = Company::new(move |request| over_http(twin.clone(), request)).await;
+        let service = over_http(test.twin.clone()).await;
         let web = std::env::var("WEB").expect("WEB is the folder of the other version");
         let settings = &test.server.settings;
         let mut there = Command::new("bun")
@@ -163,59 +158,6 @@ impl Both {
     async fn due(&self, version: Version, jane: &SignedIn) {
         self.test.all_due(jane).await;
         self.ask(version, jane, "refresh", json!([])).await.unwrap();
-    }
-}
-
-/// The service behind both, for the one that asks over HTTP.
-async fn over_http(twin: Arc<Twin>, request: Request) -> Response {
-    fn said<T: Serialize>(answer: Result<T, ServiceError>) -> Response {
-        match answer {
-            Ok(value) => Json(value).into_response(),
-            Err(ServiceError::Refused(refusal)) => {
-                let body = json!({ "code": refusal.code, "missingFields": refusal.missing_fields, "message": "No." });
-                (StatusCode::from_u16(refusal.status).unwrap(), Json(body)).into_response()
-            }
-            // No answer: as when something on the way gave up on it.
-            Err(_) => StatusCode::BAD_GATEWAY.into_response(),
-        }
-    }
-    let Request {
-        method,
-        uri,
-        headers,
-        mut body,
-    } = request;
-    let person = headers.iter().find_map(|(name, value)| {
-        let value = value.to_str().ok()?;
-        let member = value.strip_suffix(".me");
-        member.or_else(|| name.as_str().ends_with("-customer").then_some(value))
-    });
-    let service: Arc<TwinService> = twin.member(PersonId(person.unwrap().parse().unwrap()));
-    let path: Vec<_> = uri.path().split('/').skip(2).collect();
-    match (method, &path[..]) {
-        (Method::GET, ["catalog", "jobs", listing]) => said(service.job(&(*listing).into()).await),
-        (Method::POST, ["applications"]) => {
-            for only_there in ["externalUserId", "mailSource"] {
-                body.as_object_mut().unwrap().remove(only_there).unwrap();
-            }
-            let id = |name: &str| headers[name].to_str().unwrap().parse().unwrap();
-            let ids = ApplicationIds {
-                idempotency_key: id("idempotency-key"),
-                request_id: id("x-request-id"),
-            };
-            said(service.apply(&given(body), ids).await)
-        }
-        (Method::GET, ["applications", id]) => said(service.application(id).await),
-        (Method::POST, ["applications", id, "answers"]) => {
-            said(service.answer(id, given(body["answers"].take())).await)
-        }
-        (Method::POST, ["applications", id, "review"]) => said(service.review(id, &given(body)).await),
-        (Method::POST, ["users", _, "inbox"]) => {
-            let name = |of: &str| body[of].as_str().unwrap().to_owned();
-            let address = service.create_inbox(&name("firstName"), &name("lastName")).await;
-            said(address.map(|address| json!({ "address": address })))
-        }
-        other => panic!("nobody answers {other:?}"),
     }
 }
 
