@@ -54,6 +54,20 @@ fn config() -> Result<Value> {
         "version": 3,
         "routes": [
             { "src": "/.*", "headers": security, "continue": true },
+            // The CDN compresses in a hurry. What `dx` took its time for is a quarter less to download, so it goes to every
+            // browser that reads it (`br`). Any other gets the file itself, which the CDN then compresses as it can.
+            {
+                "src": r"/assets/(.+\.wasm)",
+                "has": [{ "type": "header", "key": "accept-encoding", "value": { "re": r".*\bbr\b.*" } }],
+                "headers": {
+                    "content-type": "application/wasm",
+                    "content-encoding": "br",
+                    "vary": "accept-encoding",
+                    // Compressed once and never again: Safari cannot read what was compressed twice.
+                    "cache-control": "public, max-age=31536000, immutable, no-transform",
+                },
+                "dest": "/assets/$1.br",
+            },
             { "handle": "filesystem" },
             // Every other address is the program's, as it was asked for.
             { "src": "/(.*)", "dest": "/site", "transforms": [{ "type": "request.path", "op": "set", "args": "/$1" }] },
@@ -88,8 +102,10 @@ fn copy(from: &Path, to: &Path) -> io::Result<()> {
         let copy_to = to.join(entry.file_name());
         if entry.file_type()?.is_dir() {
             copy(&entry.path(), &copy_to)?;
-        // The compressed ones are for a server of your own. The CDN compresses by itself, and never sends these.
-        } else if copy_to.extension() != Some("br".as_ref()) {
+        // The other compressed ones are for a server of your own. The CDN compresses small files well enough by itself.
+        } else if copy_to.extension() != Some("br".as_ref())
+            || entry.file_name().to_string_lossy().ends_with(".wasm.br")
+        {
             fs::copy(entry.path(), copy_to)?;
         }
     }
