@@ -51,10 +51,15 @@ impl Computer {
         }
     }
 
-    /// Works until so many tasks are done.
+    /// Works until so many tasks are done and it heard that there is no other. It then waits a second, so no call of it is
+    /// under way that could still take the work of a next time.
     async fn works(&self, link: &mut Link<'_>, results: usize) {
+        let is_done = || {
+            let site = self.site.state();
+            site.results.len() == results && site.calls.last().is_some_and(|call| call.path == "/link/next")
+        };
         let are_done = async {
-            while self.site.state().results.len() < results {
+            while !is_done() {
                 sleep(Duration::from_millis(20)).await;
             }
         };
