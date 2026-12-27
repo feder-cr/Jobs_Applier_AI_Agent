@@ -116,6 +116,8 @@ fn Mail(message: Option<Said>, cursor: Option<Said>) -> Element {
             for id in open {
                 ErrorBoundary { key: "{id}", handle_error: |error: ErrorContext| rsx! { Unread { error } },
                     SuspenseBoundary { fallback: |_| rsx! { Coming {} },
+                        // By this it finds its place again after it has waited, as in `lost.rs`.
+                        i { hidden: true }
                         Letter { is_picked: picked.is_some(), back: "{back}", now, id }
                     }
                 }

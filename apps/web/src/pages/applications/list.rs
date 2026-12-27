@@ -68,7 +68,11 @@ pub fn Beside() -> Element {
             // Another one is another form, with nothing left of the last one.
             for path in [path] {
                 ErrorBoundary { key: "{path}", handle_error: |error: ErrorContext| rsx! { Broken { error } },
-                    SuspenseBoundary { fallback: |_| rsx! { Coming {} }, Outlet::<Route> {} }
+                    SuspenseBoundary { fallback: |_| rsx! { Coming {} },
+                        // By this it finds its place again after it has waited, as in `lost.rs`.
+                        i { hidden: true }
+                        Outlet::<Route> {}
+                    }
                 }
             }
         }

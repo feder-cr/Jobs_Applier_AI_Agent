@@ -49,14 +49,18 @@ pub fn Review(id: String) -> Element {
     }
 }
 
+/// Whether the last day of a form is over.
+fn is_over(form: &Filled, now: &Now) -> bool {
+    form.expires_at.utc().is_some_and(|end| end <= now.here())
+}
+
 #[component]
 fn OnDesk(first: Filled, resume_opens: bool, ai: Ai) -> Element {
     let now = use_now();
     let id = use_hook(|| first.application.application_id.clone());
-    let is_over = |form: &Filled| form.expires_at.utc().is_some_and(|end| end <= now.here());
     let reading = Reading {
         resume: resume_opens.then_some("/profile/resume.pdf"),
-        is_closed: is_over(&first),
+        is_closed: is_over(&first, &now),
         ..Reading::default()
     };
     let desk = use_desk(first, reading);
@@ -70,7 +74,7 @@ fn OnDesk(first: Filled, resume_opens: bool, ai: Ai) -> Element {
     let mut reading = pen.reading;
 
     let is_reading = phase() == Phase::Reading;
-    let is_expired = is_over(&review.read());
+    let is_expired = is_over(&review.read(), &now);
     use_effect(use_reactive!(|is_expired| {
         if reading.peek().is_closed != is_expired {
             reading.write().is_closed = is_expired;
@@ -191,6 +195,12 @@ fn About(desk: Desk, now: Now) -> Element {
     let form = desk.review.read();
     let (app, along) = (&form.application, &form.sent_with_it);
     let made_for_it = if along.tailored { ", made for this job" } else { "" };
+    let until = day(&form.expires_at, &now.here().timezone());
+    let waits = if is_over(&form, &now) {
+        "Waited for you until"
+    } else {
+        "Waits for you until"
+    };
     rsx! {
         PaneHead {
             id: "form-title",
@@ -199,7 +209,7 @@ fn About(desk: Desk, now: Now) -> Element {
             go: read_the_job(app.url.as_deref()),
             facts: vec![
                 (Sign::File, format!("Goes with {}{made_for_it}", along.resume_file_name)),
-                (Sign::When, format!("Waits for you until {}", day(&form.expires_at, &now.here().timezone()))),
+                (Sign::When, format!("{waits} {until}")),
             ],
         }
     }
