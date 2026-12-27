@@ -3,6 +3,10 @@
 use crate::cx;
 use crate::device::use_device;
 use dioxus::prelude::*;
+use std::time::Duration;
+
+/// A press that lands so soon in a question was meant for what opened it.
+const SETTLES: Duration = Duration::from_millis(400);
 
 /// The sheet of a menu. The button that opens it has `popovertarget: id`, and works before this program is there.
 #[component]
@@ -51,7 +55,8 @@ pub fn Menu(id: String, name: String, says: String, #[props(default)] class: Str
 }
 
 /// A question over the page. The title says what will happen, with the number in it, and the main button says the same.
-/// The focus starts at what has `data-start`, or else at the title.
+/// The focus starts at what has `data-start`, or else at the title. The second press of a double click neither closes it nor
+/// says yes to it, because nobody has read it by then.
 #[component]
 pub fn Dialog(
     id: String,
@@ -69,7 +74,17 @@ pub fn Dialog(
     let own = id.clone();
     // Words that are marked in a field, up to outside of the dialog, end in a click beside it. That is no press beside it.
     let mut is_beside = use_signal(|| false);
-    use_effect(use_reactive!(|open| device.show_dialog(&own, open)));
+    let mut is_new = use_signal(|| true);
+    use_effect(use_reactive!(|open| {
+        device.show_dialog(&own, open);
+        is_new.set(true);
+        if open {
+            spawn(async move {
+                dioxus_timers::sleep(SETTLES).await;
+                is_new.set(false);
+            });
+        }
+    }));
     rsx! {
         dialog {
             class: "dialog",
@@ -80,7 +95,7 @@ pub fn Dialog(
                 onclose.call(());
             },
             // What is in the dialog keeps its presses to itself, so these are beside it.
-            onmousedown: move |_| is_beside.set(true),
+            onmousedown: move |_| is_beside.set(!is_new()),
             onclick: move |_| {
                 if is_beside.take() {
                     onclose.call(());
@@ -94,7 +109,9 @@ pub fn Dialog(
                     onclick: move |event| event.stop_propagation(),
                     onsubmit: move |event| {
                         event.prevent_default();
-                        onsubmit.call(());
+                        if !is_new() {
+                            onsubmit.call(());
+                        }
                     },
                     h2 { id: "{id}-title", tabindex: "-1", "{title}" }
                     {children}
@@ -143,14 +160,34 @@ mod tests {
         page.cancel(".dialog").await;
         assert!(!page.has("Keep it"), "Escape");
         page.press("Delete my data").await;
+        page.wait(500).await;
         page.press(".dialog").await;
         assert!(!page.has("Keep it"), "a press beside it");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_second_press_of_a_double_click_does_nothing_to_it() {
+        let mut page = Page::open(app).await;
+        page.press("Delete my data").await;
+        page.press(".dialog").await;
+        assert!(page.has("Keep it"), "beside it");
+        page.press("Delete it").await;
+        assert_eq!(page.says_at(".done"), "0");
+        page.wait(500).await;
+        page.press("Delete it").await;
+        assert_eq!(page.says_at(".done"), "1");
+        // And so each time it is opened.
+        page.press("Keep it").await;
+        page.press("Delete my data").await;
+        page.press("Delete it").await;
+        assert_eq!(page.says_at(".done"), "1");
     }
 
     #[tokio::test(start_paused = true)]
     async fn the_main_button_answers_it_once() {
         let mut page = Page::open(app).await;
         page.press("Delete my data").await;
+        page.wait(500).await;
         page.press("Delete it").await;
         assert_eq!(page.says_at(".done"), "1");
         assert!(page.has("Keep it"), "whoever asked closes it");
