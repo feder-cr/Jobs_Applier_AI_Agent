@@ -9,14 +9,24 @@ use ui::{Button, Cross, Field, Select};
 /// The contract's.
 const MOST_COUNTRIES: usize = 20;
 
-/// The fields, without a button. Setting up is short: it asks for what has to be there, and the profile has the rest.
+/// The fields, without a button.
 #[component]
-pub fn DetailsFields(details: Signal<Details>, wrong: Mistakes, #[props(default)] short: bool) -> Element {
+pub fn DetailsFields(
+    details: Signal<Details>,
+    wrong: Mistakes,
+    /// Setting up is short: it asks for what has to be there, and shows of the rest what is known already, because all of it
+    /// goes into applications. The profile has every field.
+    known: Option<Details>,
+) -> Element {
     let is = details.read();
     let wrong = |field: &str| wrong.get(field).cloned();
     let some = |text: &Option<String>| text.clone().unwrap_or_default();
     let everywhere = countries().map(|one| (one.code.to_owned(), one.name.to_owned()));
     let own = "Forms get your AIHawk address instead, so that you read the answers here.";
+    let shows = |rest: fn(&Details) -> &Option<String>| {
+        let is_there = |known| rest(known).as_ref().is_some_and(|text| !text.is_empty());
+        known.as_ref().is_none_or(is_there)
+    };
     let no_codes = (!has_postal_codes(&is.country)).then_some("optional");
     // A link is text here: a field for addresses refuses "linkedin.com/in/ada", which is how people write it.
     rsx! {
@@ -27,13 +37,17 @@ pub fn DetailsFields(details: Signal<Details>, wrong: Mistakes, #[props(default)
             Field { id: "phone", label: "Phone, with country code", value: "{is.phone}", wrong: wrong("phone"), oninput: move |to| details.write().phone = to, kind: "tel", autocomplete: "tel", placeholder: "+1 555 0100", maxlength: "200" }
             Select { id: "country", label: "Country you live in", options: everywhere.collect::<Vec<_>>(), value: "{is.country}", wrong: wrong("country"), onchange: move |to| details.write().country = to, autocomplete: "country" }
             Field { id: "city", label: "City", soft: "optional", value: some(&is.city), wrong: wrong("city"), oninput: move |to| details.write().city = Some(to), autocomplete: "address-level2", maxlength: "200" }
-            if !short {
+            if shows(|one| &one.state) {
                 Field { id: "state", label: "State or region", soft: "optional", value: some(&is.state), wrong: wrong("state"), oninput: move |to| details.write().state = Some(to), autocomplete: "address-level1", maxlength: "200" }
             }
             Field { id: "zip", label: "ZIP or postal code", soft: no_codes, value: "{is.postal_code}", wrong: wrong("postalCode"), oninput: move |to| details.write().postal_code = to, autocomplete: "postal-code", maxlength: "200" }
-            if !short {
+            if shows(|one| &one.linkedin) {
                 Field { id: "linkedin", label: "LinkedIn", soft: "optional", value: some(&is.linkedin), wrong: wrong("linkedin"), oninput: move |to| details.write().linkedin = Some(to), inputmode: "url", autocapitalize: "none", autocomplete: "off", placeholder: "linkedin.com/in/your-name", maxlength: "200" }
+            }
+            if shows(|one| &one.github) {
                 Field { id: "github", label: "GitHub", soft: "optional", value: some(&is.github), wrong: wrong("github"), oninput: move |to| details.write().github = Some(to), inputmode: "url", autocapitalize: "none", autocomplete: "off", placeholder: "github.com/your-name", maxlength: "200" }
+            }
+            if shows(|one| &one.website) {
                 Field { id: "website", label: "Website", soft: "optional", value: some(&is.website), wrong: wrong("website"), oninput: move |to| details.write().website = Some(to), inputmode: "url", autocapitalize: "none", autocomplete: "off", maxlength: "200" }
             }
         }

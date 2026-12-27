@@ -11,9 +11,25 @@ use crate::server::{call, fit, invalid};
 #[cfg(feature = "server")]
 use contract::{ApiError, File, KeyId, PackSize, PurchaseInput, PurchaseStatus, Typed};
 
+/// What the pages with the forms open with.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Own {
+    /// The address they sign in with, for what is kept in this browser of what was typed. It is the same when they had to
+    /// sign in again meanwhile.
+    pub who: String,
+    pub profile: Profile,
+}
+
 #[get("/data/profile")]
-pub async fn profile() -> Result<Profile, Refusal> {
-    call(|session| async move { session.person().await?.profile().await }).await
+pub async fn profile() -> Result<Own, Refusal> {
+    call(|session| async move {
+        let me = session.person().await?;
+        Ok(Own {
+            who: me.email().to_owned(),
+            profile: me.profile().await?,
+        })
+    })
+    .await
 }
 
 /// Only what is in the patch changes.

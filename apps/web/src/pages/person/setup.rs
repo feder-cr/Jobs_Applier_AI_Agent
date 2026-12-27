@@ -7,7 +7,7 @@ use super::search::SearchFields;
 use super::writing::use_writing;
 use crate::address::Said;
 use crate::answer::{GoOn, Head};
-use crate::data::person::profile;
+use crate::data::person::{Own, profile};
 use crate::route::Route;
 use dioxus::prelude::*;
 use rules::next::HOME;
@@ -39,7 +39,7 @@ fn address(step: Which) -> Route {
 }
 
 #[component]
-fn Steps(first: contract::Profile, asked: Option<String>) -> Element {
+fn Steps(first: Own, asked: Option<String>) -> Element {
     let device = use_device();
     let writing = use_writing(first);
     let saved = writing.saved.read();
@@ -123,7 +123,7 @@ fn Steps(first: contract::Profile, asked: Option<String>) -> Element {
                                     } else {
                                         p { class: "soft", "What every company’s form asks for." }
                                     }
-                                    DetailsFields { details: writing.details, wrong: writing.wrong.cloned(), short: true }
+                                    DetailsFields { details: writing.details, wrong: writing.wrong.cloned(), known: saved.details.clone() }
                                     Trouble { words: writing.trouble.cloned() }
                                     div { class: "btns",
                                         Button { look: Look::Main, size: Size::Big, submit: true, busy: writing.is_busy().then_some("Saving"), "Save and go on" }

@@ -44,13 +44,13 @@ async fn a_resume_fills_in_what_is_empty_and_nothing_that_the_person_wrote() {
     assert_eq!(profile["resume"]["fileName"], name);
     assert_eq!(profile["details"]["firstName"], "Adelaide");
     assert_ne!(profile["details"]["lastName"], "");
-    assert_eq!(new.open("/data/profile").await.json(), profile, "it is kept");
+    assert_eq!(new.open("/data/profile").await.json()["profile"], profile, "it is kept");
 }
 
 #[tokio::test]
 async fn a_file_that_is_no_resume_is_refused_in_words_and_the_old_one_stays() {
     let mut ada = signed_in("ada-files@example.com").await;
-    let had = ada.open("/data/profile").await.json()["resume"].clone();
+    let had = ada.open("/data/profile").await.json()["profile"]["resume"].clone();
     assert!(had.is_object());
     let too_large = ada.upload("ada.pdf", vec![b'%'; MAX_RESUME_BYTES + 1]).await;
     assert_eq!(too_large.refusal(), (413, json!("resume_too_large")));
@@ -59,7 +59,7 @@ async fn a_file_that_is_no_resume_is_refused_in_words_and_the_old_one_stays() {
     assert_eq!(far_too_large.status, 413);
     let no_pdf = ada.upload("ada.pdf", b"<html>".to_vec()).await;
     assert_eq!(no_pdf.status, 422, "{}", no_pdf.text);
-    assert_eq!(ada.open("/data/profile").await.json()["resume"], had);
+    assert_eq!(ada.open("/data/profile").await.json()["profile"]["resume"], had);
 }
 
 #[tokio::test]
@@ -89,12 +89,12 @@ async fn everything_is_deleted_only_with_the_typed_words() {
         let refused = ada.call("/data/account/delete", json!({ "typed": typed })).await;
         assert_eq!(refused.status, 400, "{typed}");
     }
-    assert!(ada.open("/data/profile").await.json()["resume"].is_object());
+    assert!(ada.open("/data/profile").await.json()["profile"]["resume"].is_object());
     let deleted = ada
         .call("/data/account/delete", json!({ "typed": " Delete my data" }))
         .await;
     assert_eq!(deleted.status, 200, "{}", deleted.text);
-    assert!(ada.open("/data/profile").await.json()["resume"].is_null());
+    assert!(ada.open("/data/profile").await.json()["profile"]["resume"].is_null());
 }
 
 #[tokio::test]

@@ -45,8 +45,11 @@ pub fn use_leaving() -> Leaving {
             match act.run(async { sign_out().await.map_err(Into::into) }).await {
                 // Nobody was reached, so this browser still has its key, and must not look as if it had none.
                 Err(refusal) if refusal.status == 0 => trouble.set(Some(refusal.message)),
-                // A whole new page, so that nothing of theirs stays in the memory of this one.
-                _ => device.open("/"),
+                // A whole new page, so that nothing of theirs stays in the memory of this one, or in the tab.
+                _ => {
+                    device.forget_visit();
+                    device.open("/");
+                }
             }
         });
     });
@@ -211,6 +214,8 @@ fn DeleteData() -> Element {
             trouble.set(None);
             match act.run(async { delete_data(typed()).await.map_err(Into::into) }).await {
                 Ok(deleted) => {
+                    // What was typed on other pages and not saved is theirs, too, and would be saved again.
+                    device.forget_visit();
                     close.call(());
                     goes_on.set(!deleted.done);
                     if deleted.done {
