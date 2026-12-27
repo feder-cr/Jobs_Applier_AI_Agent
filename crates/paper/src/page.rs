@@ -201,7 +201,7 @@ pub fn pages(mut blocks: Vec<Block>, room: f32) -> Vec<Block> {
         let (mut used, mut whole, mut end) = (0.0, 0, 0);
         for block in &blocks {
             let after = blocks[whole + 1..].iter().map(|block| block.height);
-            let ahead = if end > 0 && block.ahead > 0.0 {
+            let ahead = if block.ahead > 0.0 {
                 block.ahead.min(after.sum())
             } else {
                 0.0
