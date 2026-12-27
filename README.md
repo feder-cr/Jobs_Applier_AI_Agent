@@ -68,7 +68,7 @@ Nothing else needs installing first (on Linux, `curl`). It is one program: about
 
 That starts AIHawk without leaving an `aihawk` command behind. To have one, for the lines below and for coding agents, put the folder it is in, `~/.aihawk/bin`, on your PATH: [how, on each system](docs/cli.md#install). You used an AIHawk that opened Firefox? [What changes for you](docs/configuration.md#coming-from-a-version-that-opened-a-browser).
 
-<img alt="AIHawk in a terminal. The command aihawk jobs lists seven jobs for Backend Engineer in Berlin from the last seven days, and three of them have an application that is ready to review. The command aihawk review shows one company's form as it is filled in, with one line marked: needs an answer. The person and the companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/terminal.png" width="100%">
+<img alt="AIHawk in a terminal. The command aihawk jobs lists seven jobs for Backend Engineer in Berlin from the last seven days, and three of them have an application that is ready to review. The command aihawk apply starts the application to the first one, says that it is on its way, and names the command that shows the filled form and sends it. The companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/terminal.png" width="100%">
 
 ## From a script
 

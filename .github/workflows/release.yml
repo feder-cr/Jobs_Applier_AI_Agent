@@ -114,5 +114,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           tag="v$(date -u +%Y.%m.%d)-${GITHUB_SHA::8}"
-          gh release create "$tag" out/* --draft --target "$GITHUB_SHA" --title "$tag" --generate-notes
+          at="https://github.com/$GITHUB_REPOSITORY"
+          notes="AIHawk for the terminal. [Install it]($at#install) with one line, which fetches the right file and checks it. What is new is in the [changelog]($at/blob/main/CHANGELOG.md)."
+          gh release create "$tag" out/* --draft --target "$GITHUB_SHA" --title "AIHawk $tag" --notes "$notes"
           gh release edit "$tag" --draft=false --latest
