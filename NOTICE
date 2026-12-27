@@ -1,12 +1,50 @@
-AIHawk includes or adapts work from these projects.
+AIHawk is released under the MIT license (LICENSE). It includes or adapts work from these projects, and uses the packages below.
 
-src/aihawk/profile.py, src/aihawk/database.py
-  The search plan's rules and the rarity weight follow the planner of the author's earlier job-search engine; the credit is to that work.
+In this repository
 
-The published job database
-  Is merged from the public sources named in pipeline/build.py, each with its home and licence as far as
-  it states one; each release's manifest.json lists them, with the rows each gave or the error that left
-  it out that day, and every row names the sources that carried it. Each posting belongs to its employer and links back to the original.
-  docs/data-sources.md lists each source with its licence and how to ask for its removal. AIHawk's MIT licence
-  covers its code, not this data. Job data from Headcount Labs (https://headcountlabs.com), ODbL 1.0, with location
-  data from OpenStreetMap contributors (ODbL) and Overture Maps. Forward Deployed Engineer jobs from FDE Times, CC BY 4.0.
+  web/
+    The website, its server and the resume tools: Copyright (c) 2026 Tsenta, Inc., under the MIT license in web/LICENSE, except where
+    the lines below say otherwise.
+
+  web/src/resume/read/
+    The rules that read a resume's PDF are adapted from JSON Resume's resume-import (https://github.com/jsonresume/jsonresume.org),
+    MIT; its license is beside them.
+
+  web/src/resume/fonts/
+    Smaller copies of Source Serif 4, Inter, Carlito and IBM Plex Sans, SIL Open Font License 1.1; each license is beside them.
+
+  web/src/ui/fonts/
+    Hedvig Letters Sans, Hedvig Letters Serif, Atkinson Hyperlegible Mono and Commissioner, SIL Open Font License 1.1; each license is
+    beside them.
+
+  assets/sponsor-tsenta-*.png
+    The sponsor's picture. Tsenta's name and mark belong to Tsenta. The MIT license does not cover them.
+
+  The published job database
+    Is merged from the public sources named in pipeline/build.py, each with its home and licence as far as
+    it states one; each release's manifest.json lists them, with the rows each gave or the error that left
+    it out that day, and every row names the sources that carried it. Each posting belongs to its employer and links back to the original.
+    docs/data-sources.md lists each source with its licence and how to ask for its removal. AIHawk's MIT licence
+    covers its code, not this data. Job data from Headcount Labs (https://headcountlabs.com), ODbL 1.0, with location
+    data from OpenStreetMap contributors (ODbL) and Overture Maps. Forward Deployed Engineer jobs from FDE Times, CC BY 4.0.
+
+Installed with the terminal app, not in this repository
+
+  click, httpx, pypdf                BSD 3-Clause
+  openai                             Apache 2.0
+  PyJWT, PyYAML, rich, textual       MIT
+  cryptography                       Apache 2.0 or BSD 3-Clause
+
+Installed with the website, not in this repository
+
+  @tsenta/sdk
+    Tsenta's client for its public API. It is published on npm without an open source license (UNLICENSED), so the MIT license of
+    AIHawk does not cover it: its use is under Tsenta's own terms (https://tsenta.com/developer-terms).
+  @modelcontextprotocol/sdk, @react-pdf/renderer, next, pg, react, react-dom, unpdf, zod
+    MIT
+  To build and check it: tailwindcss and @tailwindcss/postcss (MIT), Biome (MIT or Apache 2.0), TypeScript (Apache 2.0),
+  and the type packages of DefinitelyTyped (MIT)
+
+Each of these brings packages of its own, with their licenses beside them once they are installed. Most of those are MIT, ISC, BSD or
+Apache. Among the others, certifi and lightningcss are MPL 2.0, typing_extensions is PSF 2.0, sharp's libvips is LGPL 3.0 or
+later, and caniuse-lite's data is CC BY 4.0.
