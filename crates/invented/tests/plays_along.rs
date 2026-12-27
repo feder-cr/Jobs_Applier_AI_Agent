@@ -347,7 +347,8 @@ async fn each_filter_finds_the_jobs_that_have_it_and_no_others() {
             word.ends_with('k') && digits.parse::<i64>().unwrap() >= 100
         })
     };
-    let filters: [(_, &dyn Fn(&Job) -> bool); 8] = [
+    type HasIt<'a> = &'a dyn Fn(&Job) -> bool;
+    let filters: [(_, HasIt); 8] = [
         (json!({ "workplace": ["remote"] }), &is_remote),
         (json!({ "place": ["berlin"] }), &in_berlin),
         (json!({ "place": ["Berlin"], "remote": true }), &|job| {
