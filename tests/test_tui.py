@@ -45,6 +45,9 @@ class Scorer:
     def resting(self) -> bool:
         return False
 
+    def sure(self) -> bool:
+        return True
+
     def forget(self) -> None:
         return None
 

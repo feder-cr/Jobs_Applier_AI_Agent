@@ -39,6 +39,10 @@ class Worker(Protocol):
         """Whether the plan was at its limit a short time ago."""
         ...
 
+    def sure(self) -> bool:
+        """Whether several tasks can be asked at once: nothing is billed beside the plan, as far as the last answer told."""
+        ...
+
     def forget(self) -> None:
         """What it remembers of the plan is over: another account, or a new sign-in."""
         ...

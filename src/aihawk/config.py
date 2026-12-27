@@ -87,6 +87,12 @@ class Config:
 
     def forget_plan(self) -> None:
         self.plan_file.unlink(missing_ok=True)
+        self.claude_rest.unlink(missing_ok=True)
+
+    @property
+    def claude_rest(self) -> Path:
+        """Until when a Claude plan past its limit is left alone, in seconds since 1970."""
+        return self.data_dir / "claude_rest"
 
     def link_key(self) -> str:
         """The key of this computer to the website's work, made when the person linked it. It opens nothing else."""

@@ -20,7 +20,7 @@ class Terminal:
         import pty
 
         self._screen, theirs = pty.openpty()
-        self.said = ""
+        self.said, self._closed = "", False
         self._program = subprocess.Popen(
             [sys.executable, "-c", AT_IT, *command], stdin=theirs, stdout=theirs, stderr=theirs, cwd=folder, start_new_session=True,
             env={"PATH": os.environ["PATH"], "HOME": str(folder), "TERM": "xterm", **env},
@@ -33,7 +33,8 @@ class Terminal:
     def __exit__(self, *_: object) -> None:
         self._program.kill()
         self._program.wait()
-        os.close(self._screen)
+        if not self._closed:
+            os.close(self._screen)
 
     def _read(self) -> None:
         if select.select([self._screen], [], [], 0.05)[0]:
@@ -53,6 +54,12 @@ class Terminal:
         # No person is quicker: a Ctrl+C in the instant before Python listens to the keyboard is lost in any program.
         time.sleep(0.5)
         os.write(self._screen, text.encode())
+
+    def closes_the_window(self) -> int:
+        """The window is closed while the program runs: the system tells it so, and it ends with this code."""
+        os.close(self._screen)
+        self._closed = True
+        return self._program.wait(10)
 
     def ends(self) -> int:
         """The code it ended with. A program that goes on for ten more seconds did not end."""

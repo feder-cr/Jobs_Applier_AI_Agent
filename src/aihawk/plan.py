@@ -60,6 +60,9 @@ class Plan:
         """Whether the plan was at its limit a short time ago."""
         return time.monotonic() < self._rests_until
 
+    def sure(self) -> bool:
+        return True  # ChatGPT's plan has no paid extra usage that goes on by itself.
+
     def forget(self) -> None:
         """Another account, or a new sign-in: its models and its limit are other ones."""
         self._models, self._rests_until = [], 0.0

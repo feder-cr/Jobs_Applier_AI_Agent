@@ -8,6 +8,8 @@ from functools import cache
 from importlib.resources import files
 from typing import Any
 
+from aihawk.api import clean
+
 MOST_JOBS = 10
 LONGEST_RESUME = 60_000
 LONGEST_DESCRIPTION = 6_000
@@ -71,7 +73,7 @@ def read_output(kind: str, data: dict[str, Any], output: Any) -> dict[str, Any]:
     if kind == "score_jobs":
         asked = {job["listingId"] for job in data["jobs"]}
         scores = {score["listingId"]: score for score in output["scores"] if score["listingId"] in asked}
-        return {"scores": [{**score, "reason": " ".join(score["reason"].split())[:LONGEST_REASON]} for score in scores.values()]}
+        return {"scores": [{**score, "reason": " ".join(clean(score["reason"]).split())[:LONGEST_REASON]} for score in scores.values()]}
     if kind == "draft_answers":
         options = {question["fieldId"]: _values(question) for question in data["questions"]}
         return {"answers": [answer for answer in output["answers"] if answer["fieldId"] in options and _allowed(answer["value"], options[answer["fieldId"]])]}

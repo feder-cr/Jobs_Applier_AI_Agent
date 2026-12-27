@@ -427,7 +427,6 @@ class Steps(App[None]):
         choices = [("usage", "Manage usage"), ("chatgpt", "Use ChatGPT instead"), ("stop", "Stop using Claude")]
         choice = await self.push_screen_wait(Choice("Using Claude plan", CLAUDE_BODY, choices, "↑ ↓ choose · Enter picks · Esc goes back"))
         if choice == "usage":
-            session.claude.forget()
             if not open_link(claude.USAGE_URL):
                 self.say(claude.USAGE_URL)
         elif choice == "stop":

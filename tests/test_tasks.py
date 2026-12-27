@@ -85,6 +85,9 @@ def test_scores_are_of_the_jobs_asked_about_and_their_words_are_one_short_line()
     score = {"listingId": "lst_1", "reason": "You know\nPython.  ", "value": 4}
     given = read_output("score_jobs", ALL["score_jobs"], {"scores": [score, {**score, "listingId": "lst_other"}]})
     assert given == {"scores": [{**score, "reason": "You know Python."}]}
+    # A posting can make a model write anything: nothing of it moves the cursor or colours the terminal.
+    (told,) = read_output("score_jobs", ALL["score_jobs"], {"scores": [{**score, "reason": "\x1b[2JYou \x9b31mknow\x07 Python."}]})["scores"]
+    assert told["reason"].isprintable() and "Python." in told["reason"]
     assert len(read_output("score_jobs", ALL["score_jobs"], {"scores": [{**score, "reason": "x" * 900}]})["scores"][0]["reason"]) == 400
 
 

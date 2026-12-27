@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import sys
@@ -60,6 +61,17 @@ OVERAGE = {
 }
 
 
+def running(pid: int) -> bool:
+    try:
+        # A helper that was stopped stays listed until the system collects it.
+        return Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").rsplit(")", 1)[1].split()[0] != "Z"
+    except FileNotFoundError:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, 0)
+            return not Path("/proc").is_dir()
+        return False
+
+
 def ask(kind: str = "score_jobs", data: dict[str, Any] | None = None, worker: Claude | None = None) -> dict[str, Any]:
     return asyncio.run((worker or Claude()).ask(kind, data or ALL[kind]))
 
@@ -102,6 +114,7 @@ def test_on_windows_claude_code_from_npm_is_run_as_its_program_and_not_through_c
     script = tmp_path / "npm" / "claude.cmd"
     monkeypatch.setattr(claude.shutil, "which", lambda name: str(script))
     monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setenv("NoDefaultCurrentDirectoryInExePath", "")
     assert EXECUTABLE() is None and claude.why_missing() == NATIVE and "https://code.claude.com/docs/en/setup" in NATIVE
     program = tmp_path / "npm" / "node_modules" / "@anthropic-ai" / "claude-code" / "bin" / "claude.exe"
     program.parent.mkdir(parents=True)
@@ -110,6 +123,7 @@ def test_on_windows_claude_code_from_npm_is_run_as_its_program_and_not_through_c
     script = tmp_path / "npm" / "node_modules" / ".bin" / "claude.CMD"
     assert EXECUTABLE() == str(program)
     # The native one, and any on another system, is run as it was found.
+    monkeypatch.setattr(claude.os.path, "abspath", lambda path: path)  # This computer's knows no C:.
     monkeypatch.setattr(claude.shutil, "which", lambda name: "C:\\Users\\jane\\.local\\bin\\claude.exe")
     assert EXECUTABLE() == "C:\\Users\\jane\\.local\\bin\\claude.exe" and claude.why_missing() == MISSING
     monkeypatch.setattr(sys, "platform", "darwin")
@@ -117,11 +131,29 @@ def test_on_windows_claude_code_from_npm_is_run_as_its_program_and_not_through_c
     assert EXECUTABLE() == str(script)
 
 
+def test_no_claude_code_out_of_the_folder_the_person_happens_to_be_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Windows looks into that folder first, and a downloads folder can hold anything. This asks it not to.
+    seen: list[str] = []
+    with monkeypatch.context() as windows:
+        windows.setenv("NoDefaultCurrentDirectoryInExePath", "")
+        windows.setattr(claude.shutil, "which", lambda name: seen.append(os.environ["NoDefaultCurrentDirectoryInExePath"]))
+        windows.setattr(sys, "platform", "win32")
+        assert EXECUTABLE() is None and seen == ["1"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake Claude Code is a script that Windows does not run by its name")
+def test_a_claude_code_named_from_here_is_found_by_a_task_which_runs_elsewhere(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    FakeClaude(tmp_path / "bin")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", "bin")
+    assert EXECUTABLE() == str(tmp_path / "bin" / "claude")
+
+
 def test_a_task_runs_claude_code_locked_down_with_the_data_on_its_input_alone(claude_code: FakeClaude, monkeypatch: pytest.MonkeyPatch) -> None:
     # Named here, not taken from claude.NOT_PASSED: each would bill a key, a company's cloud account or another address.
     for name in (
-        "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
-        "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_MANTLE", "CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
+        "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_CUSTOM_HEADERS", "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_MANTLE", "CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
     ):  # fmt: skip
         monkeypatch.setenv(name, "sk-ant-api-of-someone")
     monkeypatch.setenv("ANTHROPIC_MODEL", "the-persons-own-choice")
@@ -248,7 +280,86 @@ def test_past_the_plans_limit_no_paid_extra_usage_is_used_after_the_answer_that_
         ask(worker=worker)
     assert error.value.kind == "limit" and len(claude_code.tasks()) == 1
     # Not a quarter of an hour, after which extra usage would be paid again, but until the plan resets, up to a week.
-    assert worker._rests_until - time.monotonic() > claude.LONGEST_REST - 60
+    assert worker._rests_until - time.time() > claude.LONGEST_REST - 60
+
+
+def test_the_rest_after_paid_extra_usage_holds_over_a_new_start(claude_code: FakeClaude, tmp_path: Path) -> None:
+    rest = tmp_path / "data" / "claude_rest"
+    answer = {**RESULT, "structured_output": {"scores": [{"listingId": "lst_1", "value": 3, "reason": "Maybe."}]}}
+    claude_code.set(lines=[OVERAGE, answer])
+    assert not Claude(rest).resting()
+    ask(worker=Claude(rest))
+    again = Claude(rest)
+    assert again.resting()
+    with pytest.raises(ClaudeError) as error:
+        ask(worker=again)
+    assert error.value.kind == "limit" and len(claude_code.tasks()) == 1
+    # Until the person signs in again, perhaps with another account.
+    again.forget()
+    assert not rest.exists() and not Claude(rest).resting()
+    # A plain limit costs nothing, so a new start may ask again. And what cannot be read, or lies too far ahead, holds nothing back.
+    for kept in ("", "soon", str(time.time() + 2 * claude.LONGEST_REST)):
+        rest.write_text(kept, encoding="utf-8")
+        assert not Claude(rest).resting()
+
+
+def test_it_is_sure_only_once_the_plan_paid_for_an_answer(claude_code: FakeClaude) -> None:
+    worker = Claude()
+    assert not worker.sure()
+    ask(worker=worker)
+    assert worker.sure()
+    claude_code.set(lines=[OVERAGE, {**RESULT, "structured_output": {"scores": [{"listingId": "lst_1", "value": 3, "reason": "Maybe."}]}}])
+    ask(worker=worker)
+    assert not worker.sure()
+
+
+def test_a_key_the_person_signed_in_with_since_is_not_used(claude_code: FakeClaude) -> None:
+    # Claude was chosen here with a plan, and Claude Code signed in with an Anthropic Console key afterwards.
+    claude_code.set(authMethod="console")
+    worker = Claude()
+    assert worker.ready()
+    with pytest.raises(ClaudeError) as error:
+        ask(worker=worker)
+    assert error.value.kind == "signed_out" and not worker.ready() and not claude_code.tasks()
+    # And when it changes while this runs, Claude Code says so before it asks for anything.
+    claude_code.set(authMethod="claude.ai")
+    worker = Claude()
+    ask(worker=worker)
+    claude_code.set(keySource="/login managed key")
+    with pytest.raises(ClaudeError) as error:
+        ask(worker=worker)
+    assert error.value.kind == "signed_out" and not worker.ready()
+
+
+def test_it_is_looked_at_once_and_not_before_every_task(claude_code: FakeClaude) -> None:
+    async def run() -> None:
+        worker = Claude()
+        await asyncio.gather(*(worker.ask("score_jobs", SCORE["score_jobs"]) for _ in range(3)))
+
+    asyncio.run(run())
+    assert [run["args"] for run in claude_code.runs()].count(STATUS) == 1 and len(claude_code.tasks()) == 3
+
+
+def test_ended_by_something_else_it_is_no_answer_and_not_too_old(claude_code: FakeClaude) -> None:
+    claude_code.set(killed=True)
+    worker = Claude()
+    with pytest.raises(ClaudeError) as error:
+        ask(worker=worker)
+    assert (error.value.kind, error.value.message) == ("failed", NO_ANSWER) and worker.ready()
+
+
+@pytest.mark.parametrize("how", [{"stays": 60}, {"leaves": True}])
+def test_one_that_stays_after_its_answer_or_leaves_a_helper_holds_nothing_up(
+    claude_code: FakeClaude, monkeypatch: pytest.MonkeyPatch, how: dict[str, Any]
+) -> None:
+    monkeypatch.setattr(claude, "PARTING", 0.3)
+    claude_code.set(**how)
+    started = time.monotonic()
+    assert ask()["scores"] and time.monotonic() - started < 10
+    left = [claude_code.tasks()[0]["pid"], *(int(file.read_text()) for file in claude_code.folder.glob("helper"))]
+    assert len(left) == (2 if "leaves" in how else 1)
+    time.sleep(0.2)
+    assert not any(running(pid) for pid in left)
 
 
 def test_a_plan_that_ended_or_is_not_paid_is_not_a_sign_in_to_do_again(claude_code: FakeClaude) -> None:

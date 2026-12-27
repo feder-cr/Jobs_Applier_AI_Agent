@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import signal
+import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import ClassVar
@@ -138,6 +140,9 @@ class AIHawk(Steps):
         self.run_worker(asyncio.to_thread(before.tidy, self.session.config), group="tidy")
         if dry_run():
             self.say(f"This is a trial, because {DRY_RUN_ENV} is set: nothing is sent and nothing is bought.")
+        if sys.platform != "win32":
+            # Its window was closed. It ends as with Ctrl+C, and so does what it started.
+            asyncio.get_running_loop().add_signal_handler(signal.SIGHUP, self.exit)
         self.talk(self.start)
 
     async def on_unmount(self) -> None:

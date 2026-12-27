@@ -40,6 +40,8 @@ if args[:2] == ["auth", "login"]:
     (here / "plan.json").write_text(json.dumps(plan))
     sys.exit(0 if plan["signsIn"] else 1)
 time.sleep(plan["sleep"])
+if plan["killed"]:
+    os.kill(os.getpid(), 9)
 if plan["lines"] is not None:
     lines = plan["lines"]
 elif not plan["signedIn"]:
@@ -55,10 +57,16 @@ else:
         answer = {"scores": [{"listingId": job["listingId"], "reason": f"You know what {job['company']} asks for.", "value": 5 - at % 5} for at, job in enumerate(data["jobs"])]}
     else:
         answer = plan["answer"]
-    lines = [{"type": "system", "subtype": "init"}, {"type": "result", "subtype": "success", "is_error": False, "result": "", "structured_output": answer}]
+    lines = [{"type": "system", "subtype": "init", "apiKeySource": plan["keySource"]}, {"type": "result", "subtype": "success", "is_error": False, "result": "", "structured_output": answer}]
 for line in lines:
     # {cwd} stands for the folder it runs in, which a test cannot know before.
     print((line if isinstance(line, str) else json.dumps(line)).replace("{cwd}", os.getcwd()), flush=True)
+if plan["leaves"]:
+    # A helper that outlives it and holds its output open.
+    import subprocess
+    helper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    (here / "helper").write_text(str(helper.pid))
+time.sleep(plan["stays"])
 sys.exit(plan["exit"])
 '''
 
@@ -74,6 +82,7 @@ class FakeClaude:
         program.chmod(program.stat().st_mode | stat.S_IXUSR)
         self.plan: dict[str, Any] = {
             "signedIn": True, "signsIn": True, "authMethod": "claude.ai", "version": "2.1.357", "expired": False, "sleep": 0, "lines": None, "exit": 0, "answer": {},
+            "keySource": "none", "killed": False, "leaves": False, "stays": 0,
         }  # fmt: skip
         self.save()
 

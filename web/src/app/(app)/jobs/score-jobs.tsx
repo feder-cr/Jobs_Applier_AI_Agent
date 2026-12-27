@@ -81,9 +81,9 @@ export function ScoreJobs({
       )}
       <Dialog open={asking} onClose={() => setAsking(false)} title="Score with Claude">
         <p className="mb-4">
-          Your Claude plan works in Claude’s own apps. Claude reads your resume and the jobs through AIHawk there, and
-          its scores show up here. For that, AIHawk has to be{" "}
-          <Link href="/ai#claude" className="link">
+          Claude can also do this in its own apps. It reads your resume and the jobs through AIHawk there, and its
+          scores show up here. For that, AIHawk has to be{" "}
+          <Link href="/connect#claude" className="link">
             connected to Claude
           </Link>{" "}
           once.

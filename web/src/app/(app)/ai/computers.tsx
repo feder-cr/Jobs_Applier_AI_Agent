@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { AiStatus } from "@/contract/schema";
 import { forgetComputer } from "@/site/actions/ai";
 import { PLAN_NAMES } from "@/site/ai-work";
@@ -23,15 +23,17 @@ const states = (plan: string) => ({
 
 const away = (plan: string) => `Not connected. To connect it again, press Connect ${plan} below on that computer.`;
 
-/** A line of the list for each computer. */
+/** What is connected: a line for each computer, and then the apps. */
 export function Computers({
   computers,
   offered,
   works,
+  children,
 }: {
   computers: Computer[];
   offered: AiStatus["offered"];
   works?: string;
+  children: ReactNode;
 }) {
   const router = useRouter();
   const say = useSay();
@@ -48,36 +50,39 @@ export function Computers({
   };
   return (
     <>
-      {computers.map((computer) => {
-        const { computerId, name, online, lastSeenAt, plan, state } = computer;
-        const takes = offered[plan];
-        const tone = online && takes ? (state === "ready" ? "done" : "waiting") : "unsure";
-        return (
-          <Row
-            key={computerId}
-            tone={tone}
-            name={name}
-            works={computerId === works}
-            actions={
-              <Button size="sm" onClick={() => setAsking(computer)} aria-label={`Forget ${name}`}>
-                Forget
-              </Button>
-            }
-          >
-            {!takes
-              ? `Gets no work: this website does not take work from a ${PLAN_NAMES[plan]} plan now.`
-              : online
-                ? states(PLAN_NAMES[plan])[state]
-                : away(PLAN_NAMES[plan])}
-            {takes && !online && lastSeenAt && (
-              <>
-                {" "}
-                Last seen <When at={lastSeenAt} ago />.
-              </>
-            )}
-          </Row>
-        );
-      })}
+      <ul className="-my-3 divide-y divide-rule">
+        {computers.map((computer) => {
+          const { computerId, name, online, lastSeenAt, plan, state } = computer;
+          const takes = offered[plan];
+          const tone = online && takes ? (state === "ready" ? "done" : "waiting") : "unsure";
+          return (
+            <Row
+              key={computerId}
+              tone={tone}
+              name={name}
+              works={computerId === works}
+              actions={
+                <Button size="sm" onClick={() => setAsking(computer)} aria-label={`Forget ${name}`}>
+                  Forget
+                </Button>
+              }
+            >
+              {!takes
+                ? `Gets no work: this website does not take work from a ${PLAN_NAMES[plan]} plan now.`
+                : online
+                  ? states(PLAN_NAMES[plan])[state]
+                  : away(PLAN_NAMES[plan])}
+              {takes && !online && lastSeenAt && (
+                <>
+                  {" "}
+                  Last seen <When at={lastSeenAt} ago />.
+                </>
+              )}
+            </Row>
+          );
+        })}
+        {children}
+      </ul>
       <Dialog
         open={asking !== null}
         onClose={() => setAsking(null)}

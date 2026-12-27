@@ -10,6 +10,7 @@ import signal
 import stat
 import subprocess
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -286,8 +287,8 @@ def test_the_sign_in_to_chatgpt_is_in_one_file_and_goes_to_openai_alone(tmp_path
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="a signal of Unix")
-@pytest.mark.parametrize("name", ["SIGINT", "SIGTERM"])
-def test_ctrl_c_and_the_system_end_it_with_no_error(tmp_path: Path, name: str) -> None:
+@pytest.mark.parametrize("name", ["SIGINT", "SIGTERM", "SIGHUP"])
+def test_ctrl_c_the_system_and_a_closed_window_end_it_with_no_error(tmp_path: Path, name: str) -> None:
     script = """
 import sys
 from pathlib import Path
@@ -398,6 +399,46 @@ def test_past_the_plans_limit_claude_is_left_alone_and_not_paid_for(with_claude:
     with_claude(lambda: len(fake.results) == 2)
     assert fake.results == {"t1": {"output": answer}, "t2": {"problem": "limit"}} and fake.greeted == ["ready", "limit"]
     assert len(claude_code.tasks()) == 1
+
+
+def test_a_claude_code_that_something_ended_fails_one_task_and_the_link_goes_on(with_claude: Computer, fake: FakeApi, claude_code: FakeClaude) -> None:
+    claude_code.set(killed=True)
+    fake.tasks = [task(1)]
+    with_claude(lambda: fake.results)
+    assert fake.results == {"t1": {"problem": "failed"}} and fake.greeted[-1] == "ready"
+
+
+def test_closing_the_window_in_the_middle_of_a_task_stops_claude_code_too(tmp_path: Path, claude_code: FakeClaude) -> None:
+    claude_code.set(sleep=60)
+    script = f"""
+import shutil, sys
+from pathlib import Path
+from aihawk import api, claude, cli, config
+from fake_api import FakeApi
+from test_linked import task
+fake, home = FakeApi(), config.Config(Path.home() / ".aihawk")
+api.transport = fake.transport
+claude.executable = lambda: shutil.which("claude", path={str(claude_code.folder)!r})
+home.save_link_key(fake.link_key)
+home.choose_plan("claude")
+fake.linked, fake.tasks = True, [task(1)]
+sys.argv = ["aihawk", "link"]
+cli.run()
+"""
+    env = {**os.environ, "HOME": str(tmp_path), "PYTHONPATH": os.pathsep.join(sys.path), "PYTHONUNBUFFERED": "1"}
+    link = subprocess.Popen([sys.executable, "-c", script], env=env, stderr=subprocess.PIPE, text=True)
+    try:
+        until = time.monotonic() + 20
+        while not claude_code.tasks():
+            assert time.monotonic() < until and link.poll() is None
+            time.sleep(0.05)
+        link.send_signal(signal.SIGHUP)
+        _, said = link.communicate(timeout=15)
+        assert link.returncode == 0 and "Traceback" not in said and "Exception ignored" not in said
+        with pytest.raises(ProcessLookupError):
+            os.kill(claude_code.tasks()[0]["pid"], 0)
+    finally:
+        link.kill()
 
 
 def test_a_claude_code_too_old_is_told_before_anything_else(with_claude: Computer, fake: FakeApi, claude_code: FakeClaude) -> None:

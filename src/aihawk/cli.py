@@ -676,8 +676,9 @@ async def link(session: Any, plan: str | None, over: bool) -> None:
     running = asyncio.current_task()
     assert running is not None
     with contextlib.suppress(NotImplementedError):
-        # Told to end by the system, it ends as with Ctrl+C. Windows has no such signal.
-        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, running.cancel)
+        # Told to end by the system, or when its window is closed, it ends as with Ctrl+C. Windows has no such signals.
+        for told in (signal.SIGTERM, signal.SIGHUP) if sys.platform != "win32" else ():
+            asyncio.get_running_loop().add_signal_handler(told, running.cancel)
     try:
         await run(session.config, note, show_link, lambda question: not attended() or ask(click.confirm, question, default=True), plan or "")
     except Stopped as error:

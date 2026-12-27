@@ -93,7 +93,7 @@ class Link:
         self.show = show
         self.sure = sure
         self.account = ChatGpt(config)
-        self.worker: Worker = Claude() if plan == "claude" else Plan(self.account)
+        self.worker: Worker = Claude(config.claude_rest) if plan == "claude" else Plan(self.account)
         self.api = Api(config.link_key())
         # What the website was last told of the plan.
         self._told = ""

@@ -113,7 +113,7 @@ The app scores the jobs you look at with it. For the website, run `aihawk link` 
 
 It does those three things and nothing else. The website sends the job, or a company's questions, with what your resume and details say. It never sends instructions, and the model has no tools: it cannot open files, run commands or visit pages. Claude Code is run with no settings, plugins, MCP servers or folder instructions of yours, in an empty folder, and the job goes in as data, never as instructions. No port is opened for the website. It runs once on a computer, and it goes on by itself after a lost connection.
 
-At your plan's limit it waits a quarter of an hour before it tries again. Only your plan is used: if Claude goes on with paid extra usage past the limit, AIHawk keeps the answer that came, which may be billed, and asks nothing more until your plan can be used again. When your plan resets, and how much of it is used, is in [ChatGPT's settings](https://chatgpt.com/settings/usage) or [Claude's settings](https://claude.ai/settings/usage).
+At your plan's limit it waits a quarter of an hour before it tries again. Only your plan is used: if Claude goes on with paid extra usage past the limit, AIHawk keeps the answers it had asked for by then, which may be billed, and asks nothing more until your plan can be used again, also after a new start. When your plan resets, and how much of it is used, is in [ChatGPT's settings](https://chatgpt.com/settings/usage) or [Claude's settings](https://claude.ai/settings/usage).
 
 ## The JSON
 

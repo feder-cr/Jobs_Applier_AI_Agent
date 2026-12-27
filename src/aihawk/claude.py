@@ -33,7 +33,7 @@ BILLING_URL = "https://claude.ai/settings/billing"
 # With these, Claude Code would bill a key, a company's cloud account or another address in place of the person's plan, so they are
 # not passed on.
 NOT_PASSED = (
-    "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
+    "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_CUSTOM_HEADERS",
     "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_MANTLE",
     "CLAUDE_CODE_USE_ANTHROPIC_AWS", "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
 )  # fmt: skip
@@ -45,6 +45,8 @@ OLDEST = (2, 1, 259)
 # How long one task may take, in seconds: the website gives a task to someone else after 240. And how long the sign-in may be looked at.
 PATIENCE = 200.0
 STATUS_PATIENCE = 30.0
+# How long it is waited for to end after its answer, or after it was stopped.
+PARTING = 5.0
 # After a limit nothing is asked for this long, in seconds. After paid extra usage, until the plan can be used again, up to a week.
 REST = 900.0
 LONGEST_REST = 7 * 24 * 3600.0
@@ -95,16 +97,25 @@ class ClaudeError(PlanError):
 
 def executable() -> str | None:
     """Where the person's Claude Code is, or None. On Windows, the program of one from npm, or None if there is none."""
-    found = shutil.which("claude")
+    found = _which()
     if found and sys.platform == "win32" and found.lower().endswith((".cmd", ".bat")):
         # Windows runs a .cmd through cmd.exe, which cuts the instructions at their first line break.
         return next((str(program) for program in _npm_programs(found) if program.is_file()), None)
     return found
 
 
+def _which() -> str | None:
+    if sys.platform == "win32":
+        # Or Windows takes one that lies in the folder the person happens to be in, such as their downloads.
+        os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+    found = shutil.which("claude")
+    # A task runs in another folder, where a place told from this one would be nowhere.
+    return os.path.abspath(found) if found else None
+
+
 def why_missing() -> str:
     """What to tell a person whose Claude Code was not found."""
-    found = shutil.which("claude")
+    found = _which()
     return NATIVE if found and sys.platform == "win32" and found.lower().endswith((".cmd", ".bat")) else MISSING
 
 
@@ -199,11 +210,17 @@ class Claude:
     again = "To sign in to Claude again, run: claude auth login, then: aihawk link claude"
     another = f"Install Claude Code from {INSTALL_URL} and sign in to it, then run: aihawk link claude"
 
-    def __init__(self) -> None:
+    def __init__(self, rest: Path | None = None) -> None:
+        """`rest` is where it is kept until when nothing is asked after paid extra usage, so that a new start asks nothing either."""
         self._found = executable()
         # Known to be signed out, until it is looked at again.
         self._signed_out = False
-        self._rests_until = 0.0
+        # It was seen signed in with a plan, and an answer came that the plan paid for.
+        self._looked, self._plan_paid = False, False
+        self._looking = asyncio.Lock()
+        self._rest = rest
+        # In seconds since 1970.
+        self._rests_until = _kept_rest(rest)
 
     def installed(self) -> bool:
         return self._found is not None
@@ -219,14 +236,20 @@ class Claude:
         if self._found and await too_old():
             return "old"
         state = await status()
-        self._signed_out = state == "signed_out"
+        self._signed_out, self._looked = state == "signed_out", state == "ready"
         return state
 
     def resting(self) -> bool:
-        return time.monotonic() < self._rests_until
+        return time.time() < self._rests_until
+
+    def sure(self) -> bool:
+        return self._plan_paid
 
     def forget(self) -> None:
         self._found, self._signed_out, self._rests_until = executable(), False, 0.0
+        self._looked, self._plan_paid = False, False
+        if self._rest:
+            self._rest.unlink(missing_ok=True)
 
     async def ask(self, kind: str, data: dict[str, Any]) -> dict[str, Any]:
         """The answer to one task, checked. Raises ClaudeError when there is none."""
@@ -235,6 +258,11 @@ class Claude:
         found = self._found = executable()
         if not found:
             raise ClaudeError("not_allowed", why_missing())
+        async with self._looking:
+            # The person may have signed in to Claude Code with something else since they chose it here.
+            state = "ready" if self._looked else await self.check()
+        if state != "ready":
+            raise ClaudeError("signed_out", SIGNED_OUT) if state == "signed_out" else ClaudeError("not_allowed", TOO_OLD if state == "old" else why_missing())
         try:
             async with asyncio.timeout(PATIENCE):
                 output, folder = await self._run(found, kind, data)
@@ -242,7 +270,7 @@ class Claude:
             raise ClaudeError("busy", TOO_SLOW) from None
         except ClaudeError as error:
             if error.kind == "limit":
-                self._rests_until = time.monotonic() + REST
+                self._rests_until = time.time() + REST
             elif error.kind == "signed_out":
                 self._signed_out = True
             raise
@@ -271,19 +299,26 @@ class Claude:
                     await process.stdin.drain()
                     process.stdin.close()
                 result, said, resets = await _read(process.stdout)
-                await process.wait()
+                await _ended(process)
             finally:
                 await _stopped(process)
         if result is None:
             if "limit" in said:
                 raise ClaudeError("limit", LIMIT)
+            if process.returncode is not None and process.returncode < 0:
+                # Something on this computer ended it, which says nothing of the plan.
+                raise ClaudeError("failed", NO_ANSWER)
             # It ended without a word: often because nobody is signed in, or because it is too old for one of LOCKED.
             raise ClaudeError("signed_out", SIGNED_OUT) if await status() == "signed_out" else ClaudeError("not_allowed", TOO_OLD)
         if "overage" in said:
             # Past the plan's limit Claude Code goes on with paid extra usage. Only the plan is used: the answer that came is kept,
             # and nothing more is asked until the plan can be used again.
             waits = resets - time.time() if resets else REST
-            self._rests_until = time.monotonic() + min(max(waits, REST), LONGEST_REST)
+            self._rests_until = time.time() + min(max(waits, REST), LONGEST_REST)
+            if self._rest:
+                self._rest.parent.mkdir(parents=True, exist_ok=True)
+                self._rest.write_text(str(int(self._rests_until)), encoding="utf-8")
+        self._plan_paid = "overage" not in said
         return _answer(result, said), empty
 
 
@@ -310,6 +345,9 @@ async def _read(stream: asyncio.StreamReader) -> tuple[dict[str, Any] | None, se
             continue
         if not isinstance(event, dict):
             continue
+        if event.get("type") == "system" and event.get("apiKeySource") not in (None, "none"):
+            # It says so before it asks Anthropic anything: this would bill a key.
+            raise ClaudeError("signed_out", SIGNED_OUT)
         info = event.get("rate_limit_info")
         if event.get("type") == "rate_limit_event" and isinstance(info, dict):
             # A short limit of Anthropic's is "rejected" too, but names no limit of the plan and no time it ends.
@@ -374,15 +412,32 @@ def _apart() -> dict[str, Any]:
 
 
 async def _stopped(process: asyncio.subprocess.Process) -> None:
-    """Stops what is still running of it, also when the task was given up, and waits for its end, which comes at once."""
-    if process.returncode is not None:
-        return
+    """Stops what is still running of it, also when the task was given up, and a helper it left behind."""
     with contextlib.suppress(ProcessLookupError, PermissionError, OSError):
-        if sys.platform == "win32":
-            process.kill()
-        else:
+        if sys.platform != "win32":
             os.killpg(process.pid, signal.SIGKILL)
-    await process.wait()
+        elif process.returncode is None:
+            process.kill()
+    await _ended(process)
+    if transport := getattr(process, "_transport", None):
+        # Its pipes, which Python otherwise leaves for later and complains about when AIHawk ends in the meantime.
+        transport.close()
+
+
+async def _ended(process: asyncio.subprocess.Process) -> None:
+    """Waits for its end, but not for long: one that has answered may stay, or something else may hold its output open."""
+    with contextlib.suppress(TimeoutError):
+        async with asyncio.timeout(PARTING):
+            await process.wait()
+
+
+def _kept_rest(path: Path | None) -> float:
+    try:
+        until = float(path.read_text(encoding="utf-8")) if path else 0.0
+    except (OSError, ValueError):
+        return 0.0
+    # A clock that was wrong when it was written does not hold the plan back longer than a rest can be.
+    return until if until - time.time() <= LONGEST_REST else 0.0
 
 
 def _texts(value: Any) -> list[str]:

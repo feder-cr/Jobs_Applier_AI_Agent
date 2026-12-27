@@ -53,8 +53,7 @@ export default async function AiPage() {
       </Top>
       {connected && (
         <Part id="connected" title="Connected now">
-          <ul className="-my-3 divide-y divide-rule">
-            <Computers computers={computers} offered={offered} works={working?.computerId} />
+          <Computers computers={computers} offered={offered} works={working?.computerId}>
             {apps.map(({ keyId, name, lastUsedAt }) => (
               <Row key={keyId} tone={lastUsedAt ? "done" : "unsure"} name={name}>
                 Works in its own app,{" "}
@@ -67,14 +66,27 @@ export default async function AiPage() {
                 )}
               </Row>
             ))}
-          </ul>
-          {working && (
-            <p className="mt-5 text-muted text-sm">
-              Using {PLAN_NAMES[working.plan]} plan.{" "}
-              {bothPlansWork(status) && "With both plans connected, the computer you linked last does the work. "}
-              <a href={USAGE[working.plan]} target="_blank" rel="noopener noreferrer" className="link text-ink">
-                Manage usage
-              </a>
+          </Computers>
+          {(working || apps.length > 0) && (
+            <p className="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-muted text-sm">
+              {working && (
+                <span>
+                  Using {PLAN_NAMES[working.plan]} plan.{" "}
+                  {bothPlansWork(status) && "With both plans connected, the computer you linked last does the work. "}
+                  <a href={USAGE[working.plan]} target="_blank" rel="noopener noreferrer" className="link text-ink">
+                    Manage usage
+                  </a>
+                </span>
+              )}
+              {apps.length > 0 && (
+                <span>
+                  Sign an app out under{" "}
+                  <Link href="/account" className="link text-ink">
+                    Account
+                  </Link>
+                  .
+                </span>
+              )}
             </p>
           )}
         </Part>
@@ -116,7 +128,7 @@ function Plan({ plan, offered, has }: { plan: AiPlan; offered: AiStatus["offered
       {offered[plan] ? (
         <>
           <p className="mt-3 mb-7 max-w-[44ch] flex-1 text-lg text-muted leading-snug">{SAYS[plan]}</p>
-          <ConnectPlan name={name} lines={linkCommands(plan)} again={has} />
+          <ConnectPlan plan={plan} lines={linkCommands(plan)} again={has} />
         </>
       ) : plan === "claude" ? (
         <>

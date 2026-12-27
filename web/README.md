@@ -35,7 +35,7 @@ With the real server behind the pages, copy `.env.example` to `.env.local`, fill
 | Open `/resume/for/lst_005`                                      | Ada's AI has proposed a resume for that job                |
 | Write a name in Chinese on the resume                           | No template can print it, and the page names the letters   |
 | Ask an AI for something without a resume                        | It says that there is none, with the way to add one        |
-| Sign in with any address that does not start with `new`         | Ada's laptop works with ChatGPT, the desktop with Claude   |
+| Sign in with any address that does not start with `new`         | Ada's laptop (ChatGPT) works, her desktop (Claude) is away |
 | Start it with `CHATGPT_PLAN_LINK=off` or `CLAUDE_PLAN_LINK=off` | That plan is switched off on the site                      |
 
 Everything is forgotten when the server restarts. `/oauth/authorize` and `/link` answer programs, so they need the real server.

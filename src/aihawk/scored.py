@@ -39,7 +39,7 @@ class ScoredSession(Session):
         self.scores = self.store.scores()
         self.chatgpt = ChatGpt(self.config)
         self.plan = Plan(self.chatgpt)
-        self.claude = Claude()
+        self.claude = Claude(self.config.claude_rest)
         if self.scores and self.store.state(SCORED_WITH) not in OF_A_PLAN:
             self.forget_scores()
         self.store.set_state(SCORED_WITH, ON_PLAN)
@@ -140,7 +140,9 @@ class ScoredSession(Session):
 
         progress(f"Using {worker.name} plan: reading {len(jobs)} jobs against your resume…")
         parts = [asked[start : start + MOST_JOBS] for start in range(0, len(asked), MOST_JOBS)]
-        scores = [item for part in await asyncio.gather(*(some(part) for part in parts)) for item in part]
+        # Past a plan's limit Claude may go on with paid extra usage, and says so only with its answer: so one part is asked first.
+        first = [] if worker.sure() else await some(parts.pop(0))
+        scores = [*first, *(item for part in await asyncio.gather(*(some(part) for part in parts)) for item in part)]
         for item in scores:
             by_id[item["listingId"]]["score"] = item["score"]
         if scores:

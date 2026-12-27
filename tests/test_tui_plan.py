@@ -6,6 +6,9 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import os
+import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +26,9 @@ from fake_api import FakeApi, job
 from fake_claude import FakeClaude, installed
 from fake_openai import LIMIT, FakeOpenAi, refusal
 from person import Person, at_the_app
+from terminal import Terminal
 
+ROOT = Path(__file__).resolve().parent.parent
 RESPONSES = "/v1/responses"
 
 
@@ -363,3 +368,29 @@ def test_on_chatgpt_the_person_can_go_to_claude(home: Path, fake: FakeApi, opena
 
     asyncio.run(run())
     assert Config(home).chosen_plan() == "claude" and on_plan.signed_in()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a terminal of Unix")
+def test_closing_the_window_while_jobs_are_read_ends_the_app_and_claude_code_with_it(home: Path, claude_code: FakeClaude) -> None:
+    Config(home).choose_plan("claude")
+    claude_code.set(sleep=60)
+    script = f"""
+import shutil
+from pathlib import Path
+from aihawk import api, claude, scored, telemetry, tui
+from fake_api import FakeApi
+api.transport = FakeApi().transport
+claude.executable = lambda: shutil.which("claude", path={str(claude_code.folder)!r})
+scored.pdf_text = lambda data: "Jane Doe, Python for ten years"
+tui.AIHawk(Path({str(home)!r})).run()
+"""
+    paths = os.pathsep.join(str(ROOT / name) for name in ("src", "tests"))
+    with Terminal(sys.executable, "-c", script, folder=home, PYTHONPATH=paths, AIHAWK_DRY_RUN="1") as person:
+        until = time.monotonic() + 20
+        while not claude_code.tasks():
+            assert time.monotonic() < until, person.said
+            person.sees("")
+            time.sleep(0.05)
+        person.closes_the_window()
+        with pytest.raises(ProcessLookupError):
+            os.kill(claude_code.tasks()[0]["pid"], 0)

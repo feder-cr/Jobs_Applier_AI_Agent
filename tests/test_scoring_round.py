@@ -148,3 +148,20 @@ def test_a_plan_error_of_any_kind_never_stops_the_page(home: Path, fake: FakeApi
     monkeypatch.setattr(scored_module.Claude, "ask", refuses)
     said: list[str] = []
     assert page(home, said.append) == {} and said == ["8 of 8 jobs have no score. No."]
+
+
+def test_one_part_is_asked_before_the_others_so_that_paid_extra_usage_is_not_used_for_all(
+    home: Path, fake: FakeApi, on_claude: FakeClaude, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(scored_module, "MOST_JOBS", 2)
+    overage = {"type": "rate_limit_event", "rate_limit_info": {"status": "rejected", "resetsAt": 4102444800, "isUsingOverage": True}}
+    answer = {"scores": [{"listingId": "lst_0", "value": 3, "reason": "Maybe."}]}
+    on_claude.set(lines=[overage, {"type": "result", "subtype": "success", "is_error": False, "result": "", "structured_output": answer}])
+    said: list[str] = []
+    assert page(home, said.append) == {"lst_0": 3.0} and len(on_claude.tasks()) == 1
+    # Nor by a new start.
+    assert page(home, said.append) == {"lst_0": 3.0} and len(on_claude.tasks()) == 1
+    # A plan that pays is asked for the others at once.
+    Config(home).claude_rest.unlink()
+    on_claude.set(lines=None)
+    assert len(page(home)) == 8 and len(on_claude.tasks()) == 5
