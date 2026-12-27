@@ -9,10 +9,9 @@
 
 <a href="https://aihawk.app"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-banner-dark.png"><img alt="AIHawk. The hawk does the forms. You press send. Every job is free to browse. So are your first 25 applications." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-banner-light.png" width="760"></picture></a>
 
-<a href="https://tsenta.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/sponsor-tsenta-dark.png"><img alt="Tsenta, the API behind AIHawk's jobs and applications (sponsored)" src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/sponsor-tsenta-light.png" width="560"></picture></a><br>
-<sub>Sponsored</sub>
+<a href="https://tsenta.com"><img alt="Tsenta, the API behind AIHawk's jobs and applications (sponsored)" src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/sponsor-tsenta.webp" width="560"></a>
 
-Tsenta sponsors AIHawk. Its API finds the jobs and sends the applications.
+Sponsored by <a href="https://tsenta.com">Tsenta, the AI agent that applies to jobs for you</a>. Its <a href="https://tsenta.com/developers">job application API</a> finds the jobs and sends the applications.
 
 <a href="https://decodo.com/deals/residential-offer?utm_medium=affiliate&utm_source=Federico+Elia&promoter_id=15854270&fpr=7859773"><img alt="Decodo residential proxies, free trial (sponsored)" src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/decodo-residential-proxies-trial.png" width="560"></a><br>
 <sub>Sponsored</sub>
