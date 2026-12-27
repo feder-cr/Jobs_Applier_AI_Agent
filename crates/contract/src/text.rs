@@ -6,8 +6,8 @@ use serde::{Deserialize, Deserializer, Serialize};
 use std::borrow::Cow;
 use std::ops::Deref;
 
-/// Without the blanks at its ends, as the site has always cut them. Rust and JavaScript differ about two characters: a byte order mark is a blank only
-/// there, and U+0085 only here.
+/// Without the blanks at its ends, as the site has always cut them. Rust and JavaScript differ about two characters: a
+/// byte order mark is a blank only there, and U+0085 only here.
 pub fn trimmed(text: &str) -> &str {
     text.trim_matches(|one: char| one == '\u{feff}' || (one.is_whitespace() && one != '\u{85}'))
 }
