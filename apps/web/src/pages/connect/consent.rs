@@ -45,6 +45,8 @@ pub fn Consent(query: Query) -> Element {
     }
 }
 
+const ANSWER: &str = "answer";
+
 /// An ordinary form, so that it works before the program is there. The answer goes to the server, which reads the whole
 /// request again and sends the browser on to the address the app gave before.
 #[component]
@@ -88,12 +90,13 @@ fn Asks(name: String, site: Option<String>, answers: String, is_here: bool, emai
         }
         p { class: "fine", b { "{care}" } }
         p { class: "fine", "You are signed in as {email}." }
-        form { method: "post", action: "/oauth/decision",
+        form { id: ANSWER, method: "post", action: "/oauth/decision",
             input { r#type: "hidden", name: "request", value: request }
-            div { class: "btns",
-                Button { look: Look::Main, size: Size::Big, submit: true, name: "answer", value: "allow", "Allow" }
-                Button { size: Size::Big, submit: true, name: "answer", value: "deny", "Don’t allow" }
-            }
+        }
+        // Beside the form, because a button that is in one takes the whole width, and a yes is no larger than a no.
+        div { class: "btns",
+            Button { look: Look::Main, size: Size::Big, submit: true, form: ANSWER, name: "answer", value: "allow", "Allow" }
+            Button { size: Size::Big, submit: true, form: ANSWER, name: "answer", value: "deny", "Don’t allow" }
         }
     }
 }

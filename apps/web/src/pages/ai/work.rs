@@ -396,6 +396,10 @@ impl Ai {
 
 /// The person's AI, for a page that asks something of it. It is read with the page, and one that cannot be read does not
 /// keep the page from opening.
+#[expect(
+    clippy::result_large_err,
+    reason = "what a loader answers is as large as Dioxus made it"
+)]
 pub fn use_ai_work() -> Result<Ai, Loading> {
     let device = use_device();
     let read = use_loader(|| async { Ok::<_, Refusal>(ai_now().await.ok()) });
