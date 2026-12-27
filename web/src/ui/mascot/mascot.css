@@ -1,0 +1,48 @@
+/* The hawk of the sidebar. What it does is in live.ts; here it only breathes, which costs no work of the page. */
+.mascot {
+  transform-origin: 50% 100%;
+}
+/* The wing and the leg behind the body. */
+.hawk-far {
+  fill: color-mix(in oklab, var(--plume), var(--pupil) 30%);
+}
+.hawk-wing {
+  fill: var(--plume);
+}
+.hawk-tail {
+  fill: var(--tail);
+}
+/* A sheet of paper is light at night too. */
+.hawk-paper {
+  fill: var(--field);
+}
+.hawk-words {
+  stroke: var(--pupil);
+}
+@media (prefers-color-scheme: dark) {
+  .hawk-paper {
+    fill: var(--ink);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mascot {
+    animation: breathe 4.6s ease-in-out infinite;
+  }
+  .mascot[data-asleep] {
+    animation: sleep 5.6s ease-in-out infinite;
+  }
+  /* Scrolled out of the window. */
+  .mascot[data-unseen] {
+    animation-play-state: paused;
+  }
+}
+@keyframes breathe {
+  50% {
+    transform: scaleY(1.014);
+  }
+}
+@keyframes sleep {
+  45% {
+    transform: scaleY(1.05);
+  }
+}

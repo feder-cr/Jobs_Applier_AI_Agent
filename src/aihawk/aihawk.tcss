@@ -1,0 +1,50 @@
+#top { height: 1; background: $primary; color: $text; }
+#heading { width: 1fr; padding: 0 1; text-style: bold; }
+#count { width: auto; padding: 0 1; }
+#jobs { height: 1fr; }
+#needed { height: 1fr; content-align: center middle; text-align: center; padding: 0 2; }
+#log { height: 4; border-top: solid $panel; padding: 0 1; scrollbar-size-vertical: 0; }
+.hint { color: $text-muted; }
+.problem, #problem { color: $error; }
+
+ModalScreen { align: center middle; background: $background 60%; }
+#dialog { width: 80%; max-width: 100; height: auto; max-height: 100%; padding: 1 2; background: $surface; border: solid $secondary; }
+/* What a dialog never hides: in a small window the rest of it scrolls above. */
+.always { dock: bottom; height: auto; background: $surface; }
+#wide { width: 95%; max-width: 120; height: auto; max-height: 100%; padding: 1 2; background: $surface; border: solid $secondary; }
+#sent, #settings, #choices { height: auto; max-height: 24; }
+#choices { margin: 1 0; }
+#question { text-style: bold; margin-bottom: 1; }
+#summary { height: auto; max-height: 12; margin: 1 0; }
+#how, #address { margin-bottom: 1; }
+#batch, #how { margin-top: 1; }
+#reader { width: 90%; max-width: 110; height: 90%; padding: 1 2; background: $surface; border: solid $secondary; }
+#reader #question { margin-bottom: 0; }
+#text { height: 1fr; margin: 1 0; }
+
+/* A form of a few lines: each line's name, and beside it what it holds. */
+#lines { height: auto; max-height: 55vh; margin: 1 0; }
+.line { height: 1; }
+.line .label { width: 24; color: $text-muted; }
+.line Input, .line YesNo { width: 1fr; }
+YesNo:focus { background: $primary; color: $text; }
+#lines .problem { padding-left: 24; }
+
+/* The review: a company's whole form. */
+ReviewScreen { align: left top; background: $background; }
+ReviewScreen #about { background: $primary; color: $text; padding: 0 1; height: auto; }
+ReviewScreen #said { padding: 0 1; height: auto; border-bottom: solid $primary; }
+#form { height: 1fr; padding: 0 1; }
+#form .section { text-style: bold; margin-top: 1; color: $text-primary; }
+Field { height: auto; }
+Field:focus-within { background: $boost; }
+Field:focus { background: $primary 30%; }
+Field .field { height: auto; }
+Field .label { width: 40%; max-width: 48; padding-right: 2; height: auto; }
+Field .value { width: 1fr; height: auto; }
+Field .problem { color: $warning; }
+Field .under { color: $text-muted; }
+Field .editor { margin: 0 0 1 0; padding: 0 1; background: $surface; }
+Lines { height: 8; }
+Pick { height: auto; }
+Pick OptionList, PickSeveral { height: auto; max-height: 10; }

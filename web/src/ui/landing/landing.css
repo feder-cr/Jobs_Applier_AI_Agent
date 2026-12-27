@@ -1,0 +1,128 @@
+@layer components {
+  /* The left and right edge of everything on a page. How far in it is, the page around it says. */
+  .frame {
+    padding-inline: var(--side);
+  }
+
+  /* The start page. On a wide one everything stands on the same few lines: the titles on the first, what they are about
+     on the second, and that in three columns. The words beside the hawk start where the second of those three does. */
+  .land {
+    --page: 100vw;
+    --wide: min(var(--page), 88rem);
+    --hawk: var(--page);
+    --beak: calc(var(--hawk) * 0.895);
+    --words: var(--beak);
+    --gap: clamp(2.5rem, 4.5vw, 4.5rem);
+  }
+
+  .land-part {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem var(--gap);
+  }
+
+  /* Its first look. One line runs in from the side, up the back of the hawk, round its head and on under the words. On a
+     phone: the words, the email, and then the hawk on its line with the form under it. */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 1.75rem 4rem;
+  }
+  .hero-title {
+    font-size: min(12vw, 4.25rem);
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+    text-wrap: wrap;
+  }
+  .hero-words {
+    margin-top: 1.5rem;
+  }
+  .hero-hawk {
+    position: relative;
+    width: var(--hawk);
+    margin: 1.75rem 0 2.25rem calc(var(--side) * -1);
+  }
+  /* The line of the drawing, on to the end of the window however wide that is. The hawk breathes and this does not, so it
+     takes over under the throat, where the drawing comes down onto it, and not with a step beside the hawk. */
+  .hero-ground {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    transform-origin: left;
+  }
+  @media (min-width: 48rem) {
+    .land {
+      /* As large as leaves room for the words, and for the form under it in the same window. */
+      --hawk: min(62 * var(--page) / 100, 84svh, 54.5rem);
+    }
+    .hero {
+      grid-template-columns: calc(var(--words) - var(--side)) minmax(0, 1fr);
+      padding-block: 0.5rem 4.5rem;
+    }
+    .hero-title {
+      position: relative;
+      z-index: 1;
+      grid-area: 1 / 2;
+      align-self: end;
+      max-width: 7em;
+      padding-bottom: calc(0.65em + 2.25rem);
+      /* Three lines in the room there is. */
+      font-size: min((var(--wide) - var(--side) - var(--words)) / 7.2, 8.6svh);
+    }
+    .hero-hawk {
+      grid-area: 1 / 1;
+      align-self: end;
+      margin-top: 0;
+    }
+    .hero-words {
+      grid-area: 2 / 2;
+      margin-top: 0;
+    }
+    .hero-form {
+      grid-area: 2 / 1;
+      margin-right: var(--gap);
+    }
+  }
+  @media (min-width: 64rem) {
+    .land {
+      --page: calc(100vw - 14.5rem);
+      /* From the beak on, and no nearer than the second of the three columns. */
+      --words: max(var(--beak), calc(var(--wide) * 0.564 - var(--side) / 3 + 0.5rem));
+    }
+    .hero {
+      padding-bottom: 6rem;
+    }
+    .land-part {
+      grid-template-columns: max(15.5rem, calc(var(--wide) * 0.346 - var(--side) - var(--gap))) minmax(0, 1fr);
+    }
+  }
+}
+
+/* Someone who only looks around has fewer things on the page, and more air around them, than someone who works on it. */
+.shell .land,
+.shell .land .frame {
+  --side: clamp(1rem, 4vw, 3.5rem);
+}
+
+/* It breathes from the line it stands on, which stays where it is. Nothing of it shows under that line, and the line
+   itself goes over into the one that runs on. */
+.hero-hawk .mascot {
+  transform-origin: 50% 98.09%;
+  mask:
+    linear-gradient(#000 95%, transparent 95%),
+    linear-gradient(90deg, #000 71.5%, transparent 77%) 0 0 / 100% 98.6% no-repeat;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .hero-ground {
+    animation: ground 0.7s cubic-bezier(0.45, 0.05, 0.2, 1);
+  }
+}
+@keyframes ground {
+  from {
+    transform: scaleX(0);
+  }
+}

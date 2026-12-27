@@ -14,12 +14,11 @@ import pytest
 from openai import AsyncOpenAI
 
 from aihawk.config import DEFAULT_BASE_URL, load_config
-from aihawk.database import Job
-from aihawk.scoring import DESCRIPTION_CHARS, MAX_CHARS, MAX_POSTINGS, NOT_JUDGED, fits, question, score
+from aihawk.scoring import DESCRIPTION_CHARS, MAX_CHARS, MAX_POSTINGS, NOT_JUDGED, Posting, fits, question, score
 
 KEY = "sk-test-key"
-JOB = Job("g:a:1", "Acme", "Python Engineer", "Rome", "u", "a", "Build Python services.")
-ASKED = question("Senior Python work.", "Rome, Italy")
+JOB = Posting("Python Engineer", "Acme", "Rome", "Build Python services.")
+ASKED = question(["Senior Python Engineer", "Backend Engineer"], ["Rome", "Milan"])
 
 
 def client_with(handler: Any) -> AsyncOpenAI:
@@ -36,13 +35,13 @@ def answering(certainty: float, seen: list[httpx.Request]) -> Any:
     return handler
 
 
-def run(client: AsyncOpenAI, jobs: list[Job], cv: str = "cv", why: Callable[[str], None] = lambda reason: None) -> list[float | None]:
+def run(client: AsyncOpenAI, jobs: list[Posting], cv: str = "cv", why: Callable[[str], None] = lambda reason: None) -> list[float | None]:
     return asyncio.run(fits(client, "typesafe/jev-1.14", cv, jobs, ASKED, why))
 
 
-def postings(count: int, description: str = "") -> list[Job]:
+def postings(count: int, description: str = "") -> list[Posting]:
     """`count` postings, the n-th titled Engineer n."""
-    return [Job(f"j{number:03d}", "Firm", f"Engineer {number}", "Rome", "u", "a", description) for number in range(count)]
+    return [Posting(f"Engineer {number}", "Firm", "Rome", description) for number in range(count)]
 
 
 def test_the_request_goes_to_the_decision_endpoint_with_the_key_and_one_question() -> None:
@@ -57,7 +56,9 @@ def test_the_request_goes_to_the_decision_endpoint_with_the_key_and_one_question
     assert body["state"]["candidate_cv"] == "cv"
     assert body["state"]["job_postings"] == {"p00": "Python Engineer at Acme. Location: Rome\n\nBuild Python services."}
     assert body["questions"] == {"p00_fit": {"type": "noul", "instructions": f"Posting p00 (Python Engineer at Acme): {ASKED}"}}
-    assert "Senior Python work." in ASKED and "Rome, Italy" in ASKED
+    assert "Senior Python Engineer, Backend Engineer" in ASKED and "in or near Rome or Milan" in ASKED
+    # A search with no place says nothing of one.
+    assert "near" not in question(["Backend Engineer"], [])
 
 
 def test_the_score_is_how_sure_the_yes_is_from_1_to_5() -> None:
