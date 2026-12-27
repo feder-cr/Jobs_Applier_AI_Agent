@@ -13,19 +13,6 @@ const NOWHERE: &str = "http://127.0.0.1:9";
 
 const PAGE: &str = include_str!("../../../../docs/cli.md");
 
-/// What the page does not name yet. A new field is to be named there, not here.
-#[rustfmt::skip]
-const NOT_IN_THE_PAGE: [&str; 19] = [
-    // Of a search and its places.
-    "excludeCompany", "field", "level", "noClearance", "payCurrency", "payFrom", "visa",
-    // Of where the person may work.
-    "authorized", "basis", "needsSponsorship",
-    // Of a message.
-    "from", "fromName", "isCode", "messageId", "preview", "receivedAt", "subject",
-    // Of a job, and of the counts of applications.
-    "tailoredResume", "waiting",
-];
-
 fn fields_of(answer: &Value) -> Vec<&str> {
     match answer {
         Value::Array(items) => items.iter().flat_map(fields_of).collect(),
@@ -69,8 +56,7 @@ impl Ended {
     pub fn json(&self) -> Value {
         assert_eq!(self.exit, 0, "{self:?}");
         let answer = serde_json::from_str(&self.out).unwrap();
-        let to_be_named = |name: &&str| !NOT_IN_THE_PAGE.contains(name);
-        for name in fields_of(&answer).into_iter().filter(to_be_named) {
+        for name in fields_of(&answer) {
             let is_named = [format!("{name}`"), format!("\"{name}\"")]
                 .iter()
                 .any(|name| PAGE.contains(name));
