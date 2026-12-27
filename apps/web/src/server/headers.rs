@@ -17,6 +17,7 @@ use dioxus::fullstack::AsStatusCode;
 use dioxus::server::FullstackState;
 use http_body::Frame;
 use http_body_util::BodyExt;
+use percent_encoding::{CONTROLS, utf8_percent_encode};
 use std::sync::LazyLock;
 
 /// What the content policy asks of each script and each style in one answer.
@@ -136,7 +137,7 @@ fn one_address(asked: &Uri) -> Option<String> {
     let parts = asked.path().split(['/', '\\']).filter(|part| !part.is_empty());
     let right = format!("/{}", parts.collect::<Vec<_>>().join("/"));
     let query = asked.query().map(|query| format!("?{query}")).unwrap_or_default();
-    (right != asked.path()).then(|| right + &query)
+    (right != asked.path()).then(|| utf8_percent_encode(&(right + &query), CONTROLS).to_string())
 }
 
 pub async fn around(State(site): State<Site>, mut request: Request, next: Next) -> Response {

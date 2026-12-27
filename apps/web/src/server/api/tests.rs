@@ -201,11 +201,11 @@ async fn a_nul_in_a_text_is_left_out() {
 /// A program that cuts a text after so many letters can cut one in half.
 #[tokio::test]
 async fn half_a_letter_is_read_as_one_that_is_unknown() {
-    let whole = r#"["🦊 \ud83e\uDD8A \\ud83e \"\u00e9\\"]"#;
+    let whole = "[\"\u{1f98a} \\ud83e\\uDD8A \\\\ud83e \\\"\\u00e9\\\\\"]";
     for (sent, read) in [
-        (whole.as_bytes(), "🦊 🦊 \\ud83e \"é\\"),
+        (whole.as_bytes(), "\u{1f98a} \u{1f98a} \\ud83e \"é\\"),
         (br#"["Nurse \ud83e"]"#, "Nurse \u{fffd}"),
-        (br#"["\ud83e\ud83e\udd8a\udd8a"]"#, "\u{fffd}🦊\u{fffd}"),
+        (br#"["\ud83e\ud83e\udd8a\udd8a"]"#, "\u{fffd}\u{1f98a}\u{fffd}"),
         (br#"["\udd8a\n\u0041"]"#, "\u{fffd}\nA"),
         (b"[\"Nurse \xf0\x9f\"]", "Nurse \u{fffd}"),
     ] {

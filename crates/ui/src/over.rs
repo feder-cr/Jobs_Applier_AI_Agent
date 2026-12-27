@@ -57,7 +57,7 @@ pub fn Dialog(
     id: String,
     open: bool,
     title: String,
-    /// "Not now", Escape and a press beside it.
+    /// "Not now", Escape and a press beside it. Close it then, whatever is under way: at a second Escape the browser does.
     onclose: EventHandler<()>,
     /// The main button, which has `submit`, or Enter in a field.
     onsubmit: EventHandler<()>,

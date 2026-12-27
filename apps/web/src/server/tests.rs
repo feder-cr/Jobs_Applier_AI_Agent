@@ -438,6 +438,8 @@ async fn each_page_has_one_address_and_what_is_written_differently_leads_there()
         ("//evil.example/", "/evil.example"),
         ("/\\evil.example/", "/evil.example"),
         ("/%2F%2Fevil.example/", "/%2F%2Fevil.example"),
+        // A program sends the letters themselves, where a browser writes a code for each.
+        ("/caf\u{e9}/", "/caf%C3%A9"),
     ] {
         let page = browser.open(written).await;
         let to = page.header(header::LOCATION);
