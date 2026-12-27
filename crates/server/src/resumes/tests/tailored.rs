@@ -1,12 +1,15 @@
-use contract::{ListingId, PersonApi, Place, ResumeDraftInput, TailoredState};
+use base64::prelude::{BASE64_STANDARD, Engine};
+use contract::{ListingId, PersonApi, Place, PublicApi, ResumeDraftInput, TailoredState, WhichJob};
 use resume::read::read_resume;
 use resume::samples::{engineer, nurse};
 use resume::{change_key, without_changes};
 use serde_json::json;
+use uuid::Uuid;
 
 use super::{LOOK, TRIAGE, as_told, better, drawn, input, json, refused, reworded, with_draft, with_upload};
 use crate::resumes::{approved_resume_for, erase_resumes, tailored_pictures, tailored_state_for};
-use crate::service::twin::{Call, Mishap, refusal};
+use crate::service::ApplicationBody;
+use crate::service::twin::{Asked, Call, Mishap, refusal};
 use crate::testing::{SignedIn, TestServer};
 
 fn austin() -> ListingId {
@@ -77,6 +80,41 @@ async fn a_version_for_one_job_is_proposed_read_changed_approved_and_then_goes_w
     assert!(me.render_tailored(&austin()).await.unwrap() == sent.bytes);
     assert_eq!(read_resume(sent.bytes).unwrap().document.work, edited.work);
     assert_eq!(approved(&test, &dana, &berlin()).await, None);
+}
+
+#[tokio::test]
+async fn the_application_to_that_job_goes_with_it_and_with_what_the_resume_says_in_fields_the_others_as_usual() {
+    let test = TestServer::new().await;
+    let jane = test.ready("jane.doe@example.com").await;
+    let me = jane.api.resumes();
+    me.save_draft(input(nurse())).await.unwrap();
+    me.use_draft().await.unwrap();
+    for listing in [austin(), berlin()] {
+        me.propose(&listing, better()).await.unwrap();
+    }
+    me.approve_tailored(&austin(), better()).await.unwrap();
+    for (listing, state) in [(austin(), TailoredState::Approved), (berlin(), TailoredState::Proposed)] {
+        assert_eq!(jane.api.job(&listing).await.unwrap().tailored_resume, Some(state));
+    }
+    let jobs = [austin(), berlin()].map(|listing_id| WhichJob::Listing { listing_id });
+    let input = json!({ "requestId": Uuid::new_v4(), "jobs": jobs });
+    jane.api.apply(serde_json::from_value(input).unwrap()).await.unwrap();
+
+    let mut sent = jane.service.made(Call::Apply).into_iter().map(|asked| {
+        let Asked::Apply(body, _) = asked else {
+            panic!("{asked:?}")
+        };
+        let ApplicationBody { job, candidate, .. } = *body;
+        assert!(candidate.skills.unwrap().contains(&"Epic".into()));
+        assert_eq!(candidate.work_history.unwrap().len(), 2);
+        let pdf = BASE64_STANDARD.decode(candidate.resume_base64.unwrap()).unwrap();
+        let read = read_resume(pdf).unwrap().document;
+        (json(job)["listingId"].take(), read.work[0].highlights[0].clone())
+    });
+    let mut sent = [sent.next().unwrap(), sent.next().unwrap()];
+    sent.sort_by_key(|(listing, _)| listing.to_string());
+    let usual = nurse().work[0].highlights[0].clone();
+    assert_eq!(sent, [(json("job_austin"), TRIAGE.into()), (json("job_berlin"), usual)]);
 }
 
 #[tokio::test]
