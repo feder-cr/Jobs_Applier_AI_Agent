@@ -4,6 +4,8 @@ use chrono::{DateTime, TimeDelta, Utc};
 use contract::*;
 use invented::{Invented, Outside, Pretend};
 use serde_json::json;
+use std::cmp::Reverse;
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 /// A clock that moves only when a test says so.
@@ -144,10 +146,11 @@ async fn a_browser_stays_signed_in_when_the_program_starts_again() {
 
 #[tokio::test]
 async fn everyone_has_what_their_address_says() {
-    let (site, _) = site(BOTH);
+    let (site, clock) = site(BOTH);
     let left = async |email: &str| {
         let account = sign_in(&site, email).await.account().await.unwrap();
         let left = account.applications_left;
+        assert_eq!(left.total, left.free + left.paid);
         (left.free, left.paid, account.has_bought, account.packs_on_sale)
     };
     assert_eq!(left("ada@example.com").await, (15, 0, false, true));
@@ -159,6 +162,12 @@ async fn everyone_has_what_their_address_says() {
     let all = ada.applications(ApplicationList::default()).await.unwrap();
     for status in ApplicationStatus::ALL {
         assert!(all.applications.iter().any(|app| app.status == *status), "{status:?}");
+    }
+    for app in &all.applications {
+        let moments = [&app.created_at, &app.updated_at].map(|at| at.utc().unwrap());
+        assert!(moments[0] <= moments[1] && moments[1] <= clock.now(), "{app:?}");
+        let closes = app.review_expires_at.as_ref().map(|at| at.utc().unwrap() - clock.now());
+        assert!(closes.is_none_or(|left| left > TimeDelta::zero() && left <= TimeDelta::days(7)));
     }
     let new = sign_in(&site, "new@example.com").await;
     assert_eq!(
@@ -243,7 +252,157 @@ async fn an_application_is_prepared_read_and_sent_only_after_a_yes() {
         .iter()
         .find(|answer| answer.label == "What is your notice period?");
     assert_eq!(notice.unwrap().value, "Two months");
+    assert!(sent.answers.iter().any(|answer| answer.value == "Ada-Rossi.pdf"));
     assert_eq!(code(ada.approve(id, edits(&review, &[])).await), "not_waiting");
+}
+
+/// The texts of what is chosen, by the options.
+fn chosen(field: &ReviewField) -> String {
+    let options = field.options.iter().flatten();
+    let is_chosen = |option: &&Choice| match &field.value {
+        Some(FieldValue::Text(value)) => option.value == *value,
+        Some(FieldValue::List(values)) => values.contains(&option.value),
+        _ => false,
+    };
+    let labels = options.filter(is_chosen).map(|option| option.label.as_str());
+    labels.collect::<Vec<_>>().join(", ")
+}
+
+#[tokio::test]
+async fn every_form_can_be_filled_in_and_together_they_show_every_kind_of_field() {
+    let (ada, _) = person("ada@example.com").await;
+    let mut kinds = BTreeSet::new();
+    for (id, questions, drafts) in [("app_002_1", 2, 1), ("app_005_1", 3, 0), ("app_007_1", 0, 0)] {
+        let review = ada.review(&id.into()).await.unwrap();
+        let drafted = review.fields.iter().filter(|field| field.draft.is_some());
+        assert_eq!(drafted.count(), drafts, "{id}");
+        assert_eq!(review.application.question_count, questions, "{id}");
+        let open = review.fields.iter().filter(|field| field.needs_answer).count();
+        assert_eq!(open as i64, questions, "{id}");
+        for field in &review.fields {
+            let (kind, name) = (field.kind.as_str(), &field.field_id);
+            let has_choices = matches!(kind, "radio" | "single_select" | "multi_select");
+            let is_fixed = matches!(kind, "email" | "display" | "file" | "cover_letter");
+            assert_eq!(field.options.is_some(), has_choices, "{name}");
+            assert_eq!(field.editable, !is_fixed, "{name}");
+            assert_eq!(
+                field.file_name.is_some(),
+                matches!(kind, "file" | "cover_letter"),
+                "{name}"
+            );
+            assert_eq!(field.removable, kind == "cover_letter", "{name}");
+            assert_eq!(field.shown.clone().unwrap_or_default(), chosen(field), "{name}");
+            let is_empty = field.value.is_none() && field.file_name.is_none();
+            assert_eq!(field.needs_answer, field.required && is_empty, "{name}");
+            kinds.insert(kind.to_owned());
+        }
+    }
+    let all = "checkbox cover_letter date display email file multi_select phone radio single_select text textarea \
+               typeahead url";
+    assert_eq!(kinds.into_iter().collect::<Vec<_>>().join(" "), all);
+}
+
+#[tokio::test]
+async fn the_list_of_one_state_has_all_of_it_and_the_counts_stay() {
+    let (ada, _) = person("ada@example.com").await;
+    let all = ada.applications(ApplicationList::default()).await.unwrap();
+    for status in ApplicationStatus::ALL {
+        let list = ApplicationList {
+            status: Some(*status),
+            ..ApplicationList::default()
+        };
+        let some = ada.applications(list).await.unwrap();
+        assert!(some.applications.iter().all(|app| app.status == *status), "{status:?}");
+        let there = all.applications.iter().filter(|app| app.status == *status);
+        assert_eq!(some.applications.len(), there.count(), "{status:?}");
+        assert_eq!(some.counts, all.counts);
+    }
+}
+
+#[tokio::test]
+async fn each_filter_finds_the_jobs_that_have_it_and_no_others() {
+    let (ada, _) = person("ada@example.com").await;
+    let find = async |filter: serde_json::Value| {
+        let mut asked = json!({ "limit": 50, "title": [] });
+        asked
+            .as_object_mut()
+            .unwrap()
+            .extend(filter.as_object().unwrap().clone());
+        let mut search: JobSearch = read(asked).unwrap();
+        let first = ada.search_jobs(search.clone()).await.unwrap();
+        search.cursor = first.next_cursor;
+        let rest = match search.cursor {
+            Some(_) => ada.search_jobs(search).await.unwrap().jobs,
+            None => vec![],
+        };
+        [first.jobs, rest].concat()
+    };
+    let all = find(json!({})).await;
+    let is_remote = |job: &Job| job.workplace == Some(Workplace::Remote);
+    let in_berlin = |job: &Job| job.locations.iter().any(|place| place.contains("Berlin"));
+    let pays_a_hundred = |job: &Job| {
+        let salary = job.salary.as_deref().unwrap_or_default();
+        salary.split(' ').any(|word| {
+            let digits: String = word.chars().filter(char::is_ascii_digit).collect();
+            word.ends_with('k') && digits.parse::<i64>().unwrap() >= 100
+        })
+    };
+    let filters: [(_, &dyn Fn(&Job) -> bool); 8] = [
+        (json!({ "workplace": ["remote"] }), &is_remote),
+        (json!({ "place": ["berlin"] }), &in_berlin),
+        (json!({ "place": ["Berlin"], "remote": true }), &|job| {
+            in_berlin(job) || is_remote(job)
+        }),
+        (json!({ "remote": true }), &is_remote),
+        (json!({ "company": ["meridian"] }), &|job| job.company == "Meridian"),
+        (json!({ "excludeCompany": ["Meridian"] }), &|job| {
+            job.company != "Meridian"
+        }),
+        (json!({ "employment": ["contract"] }), &|job| {
+            job.employment.as_deref() == Some("Contract")
+        }),
+        (json!({ "payFrom": 100_000 }), &pays_a_hundred),
+    ];
+    for (filter, has_it) in filters {
+        let found = find(filter.clone()).await;
+        let expected: Vec<_> = all.iter().filter(|job| has_it(job)).cloned().collect();
+        assert!(
+            !expected.is_empty() && expected.len() < all.len(),
+            "{filter} says nothing"
+        );
+        assert_eq!(found, expected, "{filter}");
+    }
+    let posted = |job: &Job| job.posted_at.as_ref().unwrap().utc();
+    assert!(!all.is_sorted_by_key(|job| Reverse(posted(job))));
+    let newest = find(json!({ "sort": "newest" })).await;
+    assert!(newest.is_sorted_by_key(|job| Reverse(posted(job))) && newest.len() == all.len());
+}
+
+#[tokio::test]
+async fn every_job_can_be_read_and_some_are_unlike_the_others() {
+    let (ada, clock) = person("ada@example.com").await;
+    let everything = JobSearch {
+        title: Some(vec![]),
+        limit: Some(50),
+        ..JobSearch::default()
+    };
+    let page = ada.search_jobs(everything).await.unwrap();
+    let mut without_words = 0;
+    for job in &page.jobs {
+        let read = ada.job(&job.listing_id).await.unwrap();
+        without_words += usize::from(read.description.is_none());
+        assert!(read.description.is_none_or(|words| words.contains("What we look for")));
+        let name = job.company.split(' ').next().unwrap().to_lowercase();
+        assert!(job.url.contains(&format!("careers.{name}")), "{}", job.url);
+        assert!(job.posted_at.as_ref().unwrap().utc().unwrap() < clock.now());
+    }
+    let contracts = page
+        .jobs
+        .iter()
+        .filter(|job| job.employment.as_deref() == Some("Contract"));
+    let in_many_places = page.jobs.iter().filter(|job| job.locations.len() == 3);
+    assert_eq!((without_words, in_many_places.count()), (1, 1));
+    assert!((1..4).contains(&contracts.count()));
 }
 
 #[tokio::test]
@@ -265,6 +424,10 @@ async fn some_companies_do_not_play_along() {
         ApplyRefusal::NotSupported,
     ]));
     assert_eq!(result.applications_left.total, 15);
+
+    let (buyer, _) = person("buyer@example.com").await;
+    let left = buyer.apply(apply_to(&["lst_003"])).await.unwrap().applications_left;
+    assert_eq!((left.free, left.paid), (0, 211));
 
     let (last, _) = person("nopacks@example.com").await;
     let result = last.apply(apply_to(&["lst_001", "lst_003"])).await.unwrap();
@@ -372,6 +535,11 @@ async fn a_pack_is_paid_after_a_few_seconds() {
     let started = ada.start_purchase(input()).await.unwrap();
     let id = started.purchase.purchase_id;
     assert_eq!(started.checkout_url, format!("/packs/done?purchase={id}"));
+    assert_eq!(
+        started.purchase.amount_cents,
+        100 * ada.account().await.unwrap().price_cents
+    );
+    assert!(!ada.account().await.unwrap().has_bought, "not before it is paid");
     clock.wait(6);
     assert_eq!(ada.purchase(&id).await.unwrap().status, PurchaseStatus::Pending);
     clock.wait(1);
@@ -382,6 +550,7 @@ async fn a_pack_is_paid_after_a_few_seconds() {
         100,
         "and only once"
     );
+    assert!(ada.account().await.unwrap().has_bought);
     let (other, _) = person("nopacks@example.com").await;
     assert_eq!(code(other.start_purchase(input()).await), "packs_not_on_sale");
 }
@@ -482,8 +651,14 @@ async fn the_job_says_what_became_of_the_resume_made_for_it() {
     assert_eq!(state().await, Some(TailoredState::Proposed));
     let made = ada.resumes().tailored().await.unwrap();
     let made = made.into_iter().find(|made| made.listing_id == listing).unwrap();
+    let count = ada.resumes().tailored().await.unwrap().len();
     ada.resumes().approve_tailored(&listing, made.document).await.unwrap();
     assert_eq!(state().await, Some(TailoredState::Approved));
+    assert_eq!(
+        ada.resumes().tailored().await.unwrap().len(),
+        count,
+        "in the place of the proposed one"
+    );
     ada.resumes().delete_tailored(&listing).await.unwrap();
     assert_eq!(state().await, None);
     ada.delete_data().await.unwrap();
