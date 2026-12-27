@@ -16,6 +16,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
+use std::thread::sleep;
+use std::time::Duration;
 use tempfile::TempDir;
 use url::Url;
 
@@ -94,6 +96,8 @@ pub struct State {
     pub models: Value,
     /// What to answer in place of the truth, by path.
     pub instead: HashMap<&'static str, VecDeque<Said>>,
+    /// How long it takes to answer.
+    pub takes: Duration,
     /// What the token that says who signed in says otherwise.
     pub claims: Value,
     issuer: String,
@@ -124,11 +128,18 @@ impl FakeOpenAi {
                 model("gpt-small", "list")
             ]),
             instead: HashMap::new(),
+            takes: Duration::ZERO,
             claims: json!({}),
             issuer: String::new(),
         }));
         let kept = Arc::clone(&state);
-        let issuer = serve(move |asked| kept.lock().unwrap().hear(asked));
+        let issuer = serve(move |asked| {
+            let mut state = kept.lock().unwrap();
+            let (said, takes) = (state.hear(asked), state.takes);
+            drop(state);
+            sleep(takes);
+            said
+        });
         state.lock().unwrap().issuer.clone_from(&issuer);
         Self { issuer, state }
     }

@@ -63,7 +63,7 @@ pub async fn run(home: &Home, plan: Option<AiPlan>) -> Result<(), End> {
         NotLocked::Io(error) => error.into(),
     })?;
     let account = ChatGpt::new(home, Arc::new(OpenAi::new()?));
-    let mut link = Link {
+    let link = Link {
         worker: match plan.or_else(|| home.plan()).unwrap_or(AiPlan::Chatgpt) {
             AiPlan::Chatgpt => Worker::ChatGpt(Plan::new(account.clone())),
             AiPlan::Claude => Worker::Claude(Claude::new(home.claude_rest())),
@@ -73,16 +73,21 @@ pub async fn run(home: &Home, plan: Option<AiPlan>) -> Result<(), End> {
         told: None,
         in_hand: None,
     };
+    works_until(told_to_end(), link, &account).await
+}
+
+async fn works_until(told: impl Future<Output = ()>, mut link: Link<'_>, account: &ChatGpt) -> Result<(), End> {
     let ended = tokio::select! {
         // A question on the screen hears Ctrl+C first.
         biased;
         ended = link.run() => ended,
-        () = told_to_end() => {
+        () = told => {
             link.give_back().await;
             note("Stopped. This computer takes no more work.");
             Ok(())
         }
     };
+    // OpenAI takes a token for a new one only once: a new one that is on its way is still kept.
     account.is_settled().await;
     ended
 }

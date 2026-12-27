@@ -5,10 +5,11 @@ use super::*;
 use crate::plans::chatgpt::fake::{FakeOpenAi, LIMIT, RESPONSES, refusal};
 use crate::site::{KEY, LINK_KEY, Site};
 use serde_json::json;
+use std::fs;
 use tempfile::{TempDir, tempdir};
 
 struct Computer {
-    _folder: TempDir,
+    folder: TempDir,
     home: Home,
     site: Site,
     openai: FakeOpenAi,
@@ -33,7 +34,7 @@ impl Computer {
         site.state().is_linked = true;
         site.state().tasks = (1..=tasks).map(task).collect();
         Self {
-            _folder: folder,
+            folder: folder,
             home,
             site,
             openai,
@@ -41,10 +42,14 @@ impl Computer {
     }
 
     fn link(&self) -> Link<'_> {
+        self.link_of(&self.openai.account(&self.folder))
+    }
+
+    fn link_of(&self, account: &ChatGpt) -> Link<'_> {
         let door = Door::new(client::outside().unwrap().build().unwrap(), &self.site.base).unwrap();
         Link {
             home: &self.home,
-            worker: Worker::ChatGpt(Plan::new(self.openai.account(&self._folder))),
+            worker: Worker::ChatGpt(Plan::new(account.clone())),
             door: door.with_key(contract::ApiKey::new(LINK_KEY)),
             told: None,
             in_hand: None,
@@ -155,4 +160,25 @@ async fn a_sign_in_that_ended_or_a_plan_that_cannot_be_used_ends_the_link_in_wor
         assert_eq!(computer.greeted(), ["chatgpt ready", "chatgpt signed_out"]);
         assert_eq!(computer.site.state().tasks.len(), 1);
     }
+}
+
+#[tokio::test]
+async fn told_to_end_while_the_sign_in_is_renewed_it_keeps_the_new_one_first() {
+    let computer = Computer::with(1).await;
+    let account = computer.openai.account(&computer.folder);
+    let kept = || serde_json::from_slice::<Value>(&fs::read(computer.home.chatgpt_file()).unwrap()).unwrap();
+    let mut old = kept();
+    old["expires_at"] = json!(0);
+    fs::write(computer.home.chatgpt_file(), old.to_string()).unwrap();
+    computer.openai.state().takes = Duration::from_millis(500);
+    let is_renewing = async {
+        while computer.openai.grants().last().unwrap() != "refresh_token" {
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    let link = computer.link_of(&account);
+    assert!(works_until(is_renewing, link, &account).await.is_ok());
+    let token = kept()["refresh_token"].as_str().unwrap().to_owned();
+    assert!(computer.openai.state().good.contains_key(&token));
+    assert_eq!(computer.came_of("t1"), json!({ "problem": "failed" }));
 }
