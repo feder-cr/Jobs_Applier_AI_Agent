@@ -36,6 +36,13 @@ def ask(plan: Plan) -> dict[str, Any]:
     return asyncio.run(plan.ask("score_jobs", DATA))
 
 
+def test_half_an_emoji_in_a_job_does_not_cost_the_others_their_scores(plan: Plan, openai: FakeOpenAi) -> None:
+    # The website cuts a long text after so many UTF-16 units, which can cut an emoji in half.
+    jobs = [{**DATA["jobs"][0], "description": "We build robots \ud83e"}, *DATA["jobs"][1:]]
+    assert len(asyncio.run(plan.ask("score_jobs", {**DATA, "jobs": jobs}))["scores"]) == 3
+    assert "We build robots ?" in openai.requests()[-1]["input"][0]["content"]
+
+
 def refused(plan: Plan) -> ChatGptError:
     with pytest.raises(ChatGptError) as error:
         ask(plan)
