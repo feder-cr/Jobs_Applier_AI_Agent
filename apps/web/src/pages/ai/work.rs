@@ -19,6 +19,7 @@
 //!     }
 //! }
 //! ```
+use super::pace::Pace;
 use crate::address::once;
 use crate::answer::sign_in_here;
 use crate::data::Refusal;
@@ -203,41 +204,19 @@ fn news(work: &[Work], id: &TaskId, here: &str) -> Option<String> {
 
 static NOW: GlobalSignal<Option<AiNow>> = Signal::global(|| None);
 static WORK: GlobalSignal<Vec<Work>> = Signal::global(Vec::new);
-static FOLLOWER: GlobalSignal<Follower> = Signal::global(Follower::default);
+/// The one that asks how the work goes.
+static FOLLOWER: GlobalSignal<Follower> = Signal::global(|| Follower {
+    is_there: false,
+    pace: Pace::new(1.0, 1.3, 10.0),
+});
 
-/// The one that asks how the work goes: a second after it began, and then less and less often. It rests while nobody can
-/// see the page.
-#[derive(Default)]
 struct Follower {
     is_there: bool,
-    is_hidden: bool,
-    /// How long until the next look, and how long after that one, in seconds.
-    rest: f32,
-    pause: f32,
-}
-
-const LONGEST_PAUSE: f32 = 10.0;
-
-impl Follower {
-    fn wake(&mut self) {
-        self.rest = 0.0;
-        self.pause = 1.0;
-    }
-
-    /// A second went by. True when it is time to look.
-    fn is_time(&mut self) -> bool {
-        self.rest -= 1.0;
-        if self.is_hidden || self.rest > 0.0 {
-            return false;
-        }
-        self.pause = (self.pause * 1.3).min(LONGEST_PAUSE);
-        self.rest = self.pause;
-        true
-    }
+    pace: Pace,
 }
 
 fn follow(device: &Rc<dyn Device>) {
-    FOLLOWER.write().wake();
+    FOLLOWER.write().pace.wake();
     if FOLLOWER.peek().is_there || !WORK.peek().iter().any(Work::is_moving) {
         return;
     }
@@ -250,7 +229,7 @@ fn follow(device: &Rc<dyn Device>) {
                 FOLLOWER.write().is_there = false;
                 return;
             }
-            if FOLLOWER.write().is_time() {
+            if FOLLOWER.write().pace.is_time() {
                 look(&*device).await;
             }
         }
@@ -309,12 +288,17 @@ fn join(device: &Rc<dyn Device>) {
     follow(device);
 }
 
-/// Reads again how the person's AI stands.
-pub async fn look_again() {
-    if let Ok(now) = ai_now().await
-        && NOW.peek().as_ref() != Some(&now)
-    {
-        *NOW.write() = Some(now);
+/// How the person's AI stands, as someone has just heard.
+pub fn know(now: &AiNow) {
+    if NOW.peek().as_ref() != Some(now) {
+        *NOW.write() = Some(now.clone());
+    }
+}
+
+/// Reads again how it stands.
+async fn look_again() {
+    if let Ok(now) = ai_now().await {
+        know(&now);
     }
 }
 
@@ -423,18 +407,16 @@ pub fn use_ai_work() -> Result<Ai, Loading> {
     let first = loaded.clone();
     use_effect(use_reactive!(|loaded| {
         if let Some(now) = loaded {
-            if NOW.peek().as_ref() != Some(&now) {
-                *NOW.write() = Some(now);
-            }
+            know(&now);
             join(&joins);
         }
     }));
     let sees = device.clone();
     let moment = use_callback(move |moment| {
         match moment {
-            Moment::Hidden => FOLLOWER.write().is_hidden = true,
+            Moment::Hidden => FOLLOWER.write().pace.is_hidden = true,
             Moment::Seen | Moment::Online => {
-                FOLLOWER.write().is_hidden = false;
+                FOLLOWER.write().pace.is_hidden = false;
                 join(&sees);
                 // They may come from the terminal, where they just mended it.
                 spawn(look_again());
@@ -672,19 +654,5 @@ mod tests {
         );
         assert_eq!(news(&work, &second, "/inbox").as_deref(), Some("At its limit."));
         assert_eq!(news(&work, &second, "/jobs"), None);
-    }
-
-    #[test]
-    fn it_looks_less_and_less_often_and_not_while_nobody_sees_the_page() {
-        let mut follower = Follower::default();
-        follower.wake();
-        let looks = |follower: &mut Follower, seconds: usize| (0..seconds).filter(|_| follower.is_time()).count();
-        assert_eq!(looks(&mut follower, 1), 1, "a second after it began");
-        assert!((8..20).contains(&looks(&mut follower, 60)));
-        assert_eq!(looks(&mut follower, 100), 10);
-        follower.is_hidden = true;
-        assert_eq!(looks(&mut follower, 100), 0);
-        follower.is_hidden = false;
-        assert_eq!(looks(&mut follower, 1), 1, "at once when they are back");
     }
 }

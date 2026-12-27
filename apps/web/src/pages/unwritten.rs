@@ -16,8 +16,6 @@ macro_rules! unwritten {
 }
 
 unwritten! {
-    Consent { query: Query }
-    LinkComputer { query: Query }
     Jobs { query: Query }
     Applications {}
     AllApplications { status: Option<Said>, cursor: Option<Said> }
@@ -26,8 +24,6 @@ unwritten! {
     Inbox { message: Option<Said>, cursor: Option<Said> }
     Resume {}
     ResumeForJob { listing: String }
-    YourAi {}
-    Connect {}
 }
 
 #[component]
