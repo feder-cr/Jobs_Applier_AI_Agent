@@ -12,7 +12,7 @@ workspace = true
 [features]
 default = ["server"]
 # What runs in the browser. `dx` turns on one of the two for each half.
-web = ["dioxus/web", "dep:js-sys", "dep:web-sys"]
+web = ["dioxus/web", "dep:chrono", "dep:js-sys", "dep:web-sys"]
 server = [
     "dioxus/server", "dep:axum", "dep:base64", "dep:bytes", "dep:chrono", "dep:futures-util", "dep:garde", "dep:http-body", "dep:http-body-util",
     "dep:rand", "dep:resume", "dep:schemars", "dep:server", "dep:store", "dep:tokio", "dep:tokio-util", "dep:tower-http",
@@ -40,7 +40,7 @@ thiserror.workspace = true
 js-sys = { workspace = true, optional = true }
 wasm-bindgen-futures = { workspace = true, optional = true }
 wasm-splitter = { workspace = true, optional = true }
-web-sys = { workspace = true, features = ["History", "Location", "Window"], optional = true }
+web-sys = { workspace = true, features = ["Crypto", "History", "Location", "Window"], optional = true }
 
 # The server
 axum = { workspace = true, optional = true }
