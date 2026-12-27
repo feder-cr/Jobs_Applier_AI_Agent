@@ -134,12 +134,12 @@ fn the_readme_shows_both_sponsors() {
     let pictures = "https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets";
     let first = readme.find(&format!(
         "<a href=\"https://tsenta.com\"><img alt=\"Tsenta, the API behind AIHawk's jobs and applications (sponsored)\" \
-         src=\"{pictures}/sponsor-tsenta.webp\" width=\"560\"></a>"
+         src=\"{pictures}/sponsor-tsenta.webp\" width=\"300\"></a>"
     ));
     let second = readme.find(&format!(
         "<a href=\"https://decodo.com/deals/residential-offer?utm_medium=affiliate&utm_source=Federico+Elia\
          &promoter_id=15854270&fpr=7859773\"><img alt=\"Decodo residential proxies, free trial (sponsored)\" \
-         src=\"{pictures}/decodo-residential-proxies-trial.png\" width=\"560\"></a>"
+         src=\"{pictures}/decodo-residential-proxies-trial.png\" width=\"300\"></a>"
     ));
     assert!(first.is_some() && second.is_some(), "a sponsor is not as it was");
     assert!(first < second);
