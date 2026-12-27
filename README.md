@@ -1,7 +1,7 @@
 <div align="center">
 <picture>
-  <source media="(max-width: 1239px)" srcset="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-phone-light.gif">
-  <img alt="A short film of AIHawk's website. In a list of jobs for Backend Engineer in Berlin and Amsterdam, one is picked, and AIHawk prepares the application. The company's form comes back filled in, with one question left for the person, who answers it and presses send. The hawk beside the button flies off with the application, and then it is sent. The person and the companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-light.gif" width="100%">
+  <source media="(max-width: 767px)" srcset="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-phone-light.gif">
+  <img alt="A short film of AIHawk's website. In a list of jobs for Backend Engineer in Berlin and Amsterdam, one is opened, and its application is prepared with one button. The company's form comes back filled in, with one question left, about the notice period. The person picks an answer and presses Send application. The hawk flies off with the form, and the page says that it is sent and confirmed. The person and the companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-light.gif" width="100%">
 </picture>
 <h3 align="center">An AI job application bot: automated job search, then it fills in the applications to the jobs that match your resume. You read each one and press send.</h3>
 
@@ -28,7 +28,7 @@ One account, and three ways to use it. What you start in one shows up in the oth
 - **The terminal**: one small program with [a command for each step](docs/cli.md), for you, for scripts and for coding agents.
 - **The app you already use**: Claude, ChatGPT, Codex or Cursor, through [AIHawk's MCP server](docs/connect.md).
 
-<img alt="The website, on one screen. At the side are the hawk and every place: jobs, applications, inbox, resume, profile and your AI. Beside it a list of jobs for Backend Engineer in Berlin and Amsterdam, with filters above it and the ones that fit best on top, and at the right the open one, with a button to prepare the application. People and companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/website-jobs-light.png" width="100%">
+<img alt="The website, on one screen. At the side are the hawk, every place (jobs, applications, inbox, resume, profile and your AI) and how many applications are left. Beside it 11 jobs for Backend Engineer in Berlin and Amsterdam, with filters above them, grouped by how well they fit. At the right the open one: a button to prepare the application, why it fits, and its description. People and companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/website-jobs-light.png" width="100%">
 
 ## How it works
 
@@ -68,7 +68,7 @@ Nothing else needs installing first (on Linux, `curl`). It is one program: about
 
 That starts AIHawk without leaving an `aihawk` command behind. To have one, for the lines below and for coding agents, put the folder it is in, `~/.aihawk/bin`, on your PATH: [how, on each system](docs/cli.md#install). You used an AIHawk that opened Firefox? [What changes for you](docs/configuration.md#coming-from-a-version-that-opened-a-browser).
 
-<img alt="AIHawk in a terminal. The command aihawk jobs lists jobs for Backend Engineer in Berlin, and three of them have an application that is ready to review. The command aihawk review shows one company's form as it is filled in, with one question that needs an answer. The person and the companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/terminal.png" width="100%">
+<img alt="AIHawk in a terminal. The command aihawk jobs lists seven jobs for Backend Engineer in Berlin from the last seven days, and three of them have an application that is ready to review. The command aihawk review shows one company's form as it is filled in, with one line marked: needs an answer. The person and the companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/terminal.png" width="100%">
 
 ## From a script
 
