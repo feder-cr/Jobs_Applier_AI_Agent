@@ -234,7 +234,7 @@ async fn a_body_stops_at_its_limit_also_when_it_does_not_say_how_long_it_is() {
 
 /// Every route there is, so that a new one cannot forget to ask who is there.
 #[tokio::test]
-async fn without_a_key_only_the_offer_and_signing_in_are_open() {
+async fn without_a_key_only_the_offer_signing_in_and_linking_a_computer_are_open() {
     let source = include_str!("mod.rs");
     let v1 = source
         .split("let v1 = Router::new()")
@@ -242,15 +242,23 @@ async fn without_a_key_only_the_offer_and_signing_in_are_open() {
         .expect("they stand there")
         .split(';')
         .next();
-    let routes = regex::Regex::new(r#"\.route\("([^"]+)", (.+)\)"#).expect("a pattern");
+    let routes = regex::Regex::new(r#"\.route\(\s*"([^"]+)","#).expect("a pattern");
     let method = regex::Regex::new(r"\b(get|post|put|patch|delete)\(").expect("a pattern");
-    let (site, mut open, mut all) = (invented(), Vec::new(), 0);
-    for route in routes.captures_iter(v1.expect("they end")) {
+    let v1 = v1.expect("they end");
+    let test = TestServer::new().await;
+    let (site, mut open, mut all) = (on(&test), Vec::new(), 0);
+    let starts: Vec<_> = routes.captures_iter(v1).collect();
+    for (at, route) in starts.iter().enumerate() {
+        let whole = route.get(0).expect("all of it");
+        let end = starts
+            .get(at + 1)
+            .and_then(|next| next.get(0))
+            .map_or(v1.len(), |next| next.start());
         let path = route[1]
             .replace("{key}", "x")
             .replace("{id}", "x")
             .replace("{listing}", "x");
-        for method in method.captures_iter(&route[2]) {
+        for method in method.captures_iter(&v1[whole.end()..end]) {
             all += 1;
             let method = method[1].to_uppercase();
             let body = if method == "GET" { "" } else { "{}" };
@@ -261,12 +269,65 @@ async fn without_a_key_only_the_offer_and_signing_in_are_open() {
             }
         }
     }
-    assert!(all >= 6, "it found only {all} routes");
-    assert_eq!(open, ["GET /", "POST /sign-in/start", "POST /sign-in/verify"]);
+    assert!(all > 45, "it found only {all} routes");
+    assert_eq!(
+        open,
+        [
+            "GET /",
+            "POST /sign-in/start",
+            "POST /sign-in/verify",
+            "POST /link/start",
+            "POST /link/poll",
+            // A form of our own page, with the browser's cookie.
+            "POST /link/approve",
+        ]
+    );
     assert_eq!(
         send(&site, asks("GET", "/nothing", None, "")).await.refusal(),
         (404, "not_found")
     );
+}
+
+#[tokio::test]
+async fn a_person_goes_from_a_job_to_a_deletion() {
+    let test = TestServer::new().await;
+    let jane = test.ready("jane.doe@example.com").await;
+    let (site, key) = (on(&test), Some(jane.api_key.secret()));
+    let ask = |method: &str, path: &str, body: Value| {
+        let body = if body.is_null() {
+            String::new()
+        } else {
+            body.to_string()
+        };
+        send(&site, asks(method, path, key, body))
+    };
+    let jobs = ask(
+        "GET",
+        "/jobs?title=backend%20engineer&place=Austin&place=Berlin&limit=5",
+        Value::Null,
+    );
+    assert_eq!(jobs.await.body["jobs"].as_array().map(Vec::len), Some(2));
+    let wants = json!({ "requestId": "0b0e3b57-5f3a-4d0e-9a53-0d6f5d1f6a11", "jobs": [{ "listingId": "job_austin" }] });
+    let applied = ask("POST", "/applications", wants).await;
+    assert_eq!((applied.status, &applied.body["results"][0]["ok"]), (200, &json!(true)));
+    let id = applied.body["results"][0]["application"]["applicationId"]
+        .as_str()
+        .expect("an id");
+    let listed = ask("GET", "/applications?status=sending&limit=1", Value::Null).await;
+    assert_eq!(listed.body["applications"][0]["applicationId"], id);
+    let review = ask("GET", &format!("/applications/{id}/review"), Value::Null).await;
+    assert_eq!(review.refusal(), (409, "not_waiting"));
+    let inbox = ask("GET", "/inbox", Value::Null).await;
+    assert_eq!((inbox.status, &inbox.body["messages"]), (200, &json!([])));
+    let account = ask("GET", "/account", Value::Null).await.body;
+    assert_eq!(account["applicationsLeft"]["total"], 24);
+    assert_eq!(account["packsOnSale"], false);
+    let pack = ask("POST", "/purchases", json!({ "applications": 100 })).await;
+    assert_eq!(pack.refusal(), (503, "packs_not_on_sale"));
+    let odd = ask("POST", "/purchases", json!({ "applications": 7 })).await;
+    assert_eq!(odd.status, 400);
+    assert_eq!(ask("DELETE", "/data", Value::Null).await.status, 204);
+    assert_eq!(test.one::<i64>("SELECT count(*) FROM applications").await, 0);
 }
 
 #[tokio::test]

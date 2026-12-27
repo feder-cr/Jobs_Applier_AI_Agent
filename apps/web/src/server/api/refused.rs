@@ -2,7 +2,7 @@
 use super::WAITS;
 use crate::server::Site;
 use crate::server::headers::background_of;
-use axum::extract::{Request, State};
+use axum::extract::{OriginalUri, Request, State};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use contract::{ApiError, Extra, Misfit};
@@ -39,8 +39,14 @@ impl Failure for Panicked {
 /// most. The query can hold what someone searched for, so it stays out.
 ///
 /// Whatever was asked for is done to its end, also when whoever asked has left: half a change is worse than none.
-pub async fn unexpected(State(site): State<Site>, request: Request, next: Next) -> Response {
-    let (method, path) = (request.method().to_string(), request.uri().path().to_owned());
+pub async fn unexpected(
+    State(site): State<Site>,
+    // The request itself has lost its `/api` on the way here.
+    OriginalUri(address): OriginalUri,
+    request: Request,
+    next: Next,
+) -> Response {
+    let (method, path) = (request.method().to_string(), address.path().to_owned());
     let background = background_of(&site, &request);
     let answer = next.run(request);
     let answer = if path == WAITS {
