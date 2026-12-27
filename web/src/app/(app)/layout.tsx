@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { type ReactNode, Suspense } from "react";
+import { isDark } from "@/site/look";
 import { myAccount, person } from "@/site/session";
 import { AiTasks } from "@/ui/ai-tasks";
 import { PublicFoot, PublicFrame } from "@/ui/public-frame";
@@ -23,6 +24,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <Toasts>
       <AiTasks who={me.keyId}>
         <Shell
+          startsDark={await isDark()}
           packs={
             <Suspense fallback="Packs">
               <Left />

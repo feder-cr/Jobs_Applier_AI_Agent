@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <Paper title="Privacy" date="2026-12-24">
+    <Paper title="Privacy" date="2026-12-27">
       <Says title="Who runs this">
         <p>
           AIHawk’s website is run by Tsenta, Inc., which also runs the service that finds the jobs and sends the
@@ -39,7 +39,8 @@ export default function PrivacyPage() {
           ]}
         />
         <p>
-          One cookie keeps you signed in. Another lasts ten minutes, while you connect OpenRouter. There are no others.
+          One cookie keeps you signed in. Another lasts ten minutes, while you connect OpenRouter. A third remembers
+          dark mode, if you switch it on. There are no others.
         </p>
       </Says>
       <Says title="Who gets what">

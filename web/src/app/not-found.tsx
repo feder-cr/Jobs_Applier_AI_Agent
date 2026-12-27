@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isDark } from "@/site/look";
 import { person } from "@/site/session";
 import { Alone } from "@/ui/alone";
 import { ButtonLink } from "@/ui/button";
@@ -25,7 +26,7 @@ export default async function NotFound() {
   }
   return (
     // Next draws this along with every page of the site, so it asks for no numbers: the side goes without them.
-    <Shell packs="Packs" waiting={0}>
+    <Shell packs="Packs" waiting={0} startsDark={await isDark()}>
       <Message
         title={TITLE}
         action={

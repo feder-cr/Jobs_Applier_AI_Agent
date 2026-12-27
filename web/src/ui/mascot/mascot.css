@@ -12,17 +12,15 @@
 .hawk-tail {
   fill: var(--tail);
 }
-/* A sheet of paper is light at night too. */
+/* A sheet of paper is light in dark mode too. */
 .hawk-paper {
   fill: var(--field);
 }
 .hawk-words {
   stroke: var(--pupil);
 }
-@media (prefers-color-scheme: dark) {
-  .hawk-paper {
-    fill: var(--ink);
-  }
+:where([data-look="dark"]) .hawk-paper {
+  fill: var(--ink);
 }
 @media (prefers-reduced-motion: no-preference) {
   .mascot {

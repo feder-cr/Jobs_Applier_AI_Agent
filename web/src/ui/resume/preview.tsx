@@ -154,7 +154,7 @@ export function PreviewPane({
       >
         <div className={cx("relative mx-auto max-w-[52rem]", trouble && "opacity-40")}>
           <Pages pdf={pdf} onPages={setPages} />
-          {/* The paper is white at night too, so what lies on it is dark. */}
+          {/* The paper is white in dark mode too, so what lies on it is dark. */}
           {isEmpty && !trouble && (
             <p className="display pointer-events-none absolute inset-x-[10%] top-[12%] max-w-[16ch] text-d4 text-pupil">
               What you write shows up here as the page a company reads.

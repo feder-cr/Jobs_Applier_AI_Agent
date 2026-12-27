@@ -12,6 +12,7 @@ const SIGNS = {
   next: "M13.5 5.5L20 12L13.5 18.5M19.5 12H4",
   up: "M5.5 14.5L12 8L18.5 14.5",
   down: "M5.5 9.5L12 16L18.5 9.5",
+  dark: "M20 14.2A8.2 8.2 0 1 1 9.8 4A6.6 6.6 0 0 0 20 14.2Z",
   out: "M9 5H19V15M18.5 5.5L5.5 18.5",
 } as const;
 export type Sign = keyof typeof SIGNS;

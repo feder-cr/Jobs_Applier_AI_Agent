@@ -3,8 +3,9 @@
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { purchaseInput } from "@/contract/schema";
-import { actAsPerson } from "../act";
+import { act, actAsPerson } from "../act";
 import { DELETE_WORDS } from "../config";
+import { DARK_COOKIE, DARK_OPTIONS } from "../look";
 import { SESSION_COOKIE } from "../session";
 
 export async function signOut() {
@@ -15,6 +16,15 @@ export async function signOut() {
       // Whatever the server says, this browser forgets the key.
       (await cookies()).delete({ name: SESSION_COOKIE, path: "/", secure: true });
     }
+  });
+}
+
+/** Dark mode on or off, for this browser alone. */
+export async function setDark(input: { on: boolean }) {
+  return act(z.object({ on: z.boolean() }), input, async ({ on }) => {
+    const jar = await cookies();
+    if (on) jar.set(DARK_COOKIE, "1", DARK_OPTIONS);
+    else jar.delete({ name: DARK_COOKIE, path: "/", secure: true });
   });
 }
 

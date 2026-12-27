@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { SITE_URL } from "@/site/config";
+import { isDark } from "@/site/look";
 import { mono, sans, serif } from "@/ui/fonts";
 import "./globals.css";
 
@@ -14,22 +15,25 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#14110e" },
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-  ],
-};
+export async function generateViewport(): Promise<Viewport> {
+  return {
+    width: "device-width",
+    initialScale: 1,
+    viewportFit: "cover",
+    themeColor: (await isDark()) ? "#14110e" : "#ffffff",
+  };
+}
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Every page is drawn when it is asked for. One drawn at build time would lack the nonce the content policy asks of
   // its scripts, and the browser would run none of them.
   await connection();
   return (
-    <html lang="en" className={`${sans.variable} ${serif.variable} ${mono.variable}`}>
+    <html
+      lang="en"
+      data-look={(await isDark()) ? "dark" : undefined}
+      className={`${sans.variable} ${serif.variable} ${mono.variable}`}
+    >
       <body>{children}</body>
     </html>
   );

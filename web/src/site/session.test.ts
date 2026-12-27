@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, expect, mock, test } from "bun:test";
+import { Glob } from "bun";
 import { z } from "zod";
 import { ApiError } from "@/contract/errors";
 import { publicApi } from "@/server/api";
@@ -29,7 +30,8 @@ const { backend } = await import("./backend");
 const { act, actAsPerson } = await import("./act");
 const { person, requirePerson, SESSION_COOKIE, SESSION_OPTIONS } = await import("./session");
 const { startSignIn, verifySignIn } = await import("./actions/sign-in");
-const { deleteData, signOut } = await import("./actions/account");
+const { deleteData, setDark, signOut } = await import("./actions/account");
+const { DARK_COOKIE, isDark } = await import("./look");
 const { saveAiKey } = await import("./actions/ai");
 const { dataFor } = await import("./data");
 const { saveResume, sendWithApplications } = await import("./actions/resume");
@@ -99,6 +101,38 @@ test("signing out forgets the cookie, also when the server cannot be told", asyn
   expect(await signOut()).toMatchObject({ ok: false, code: "unavailable" });
   me.revokeKey = revoke;
   expect(jar.has(SESSION_COOKIE)).toBe(false);
+});
+
+test("AIHawk is light until someone who is signed in switches dark mode on, and again when they sign out", async () => {
+  await signIn();
+  expect(await isDark()).toBe(false);
+  written = [];
+  expect(await setDark({ on: true })).toMatchObject({ ok: true });
+  expect(written).toEqual([
+    { name: DARK_COOKIE, value: "1", options: { ...SESSION_OPTIONS, maxAge: 365 * 24 * 60 * 60 } },
+  ]);
+  expect(await isDark()).toBe(true);
+  // The switch is in the app, so the pages anyone can open stay light.
+  await signOut();
+  expect(await isDark()).toBe(false);
+  // This browser still knows it when they come back.
+  await signIn();
+  expect(await isDark()).toBe(true);
+  expect(await setDark({ on: false })).toMatchObject({ ok: true });
+  expect(await isDark()).toBe(false);
+  expect(jar.has(DARK_COOKIE)).toBe(false);
+});
+
+test("nothing in the site follows what the computer is set to", async () => {
+  const root = `${import.meta.dir}/..`;
+  const files = [...new Glob("**/*.{ts,tsx,css,svg}").scanSync(root)].filter((file) => !/\.test\.tsx?$/.test(file));
+  expect(files).toContain("app/globals.css");
+  const follows = await Promise.all(
+    files.map(async (file) =>
+      (await Bun.file(`${root}/${file}`).text()).includes("prefers-color-scheme") ? [file] : [],
+    ),
+  );
+  expect(follows.flat()).toEqual([]);
 });
 
 test("nothing changes for a page of another site, for input that does not fit, or for someone signed out", async () => {
