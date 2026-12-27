@@ -10,8 +10,14 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
+# In a browser, only its own clock knows the time.
+chrono = { workspace = true, features = ["wasmbind"] }
 contract.workspace = true
-rules.workspace = true
 resume.workspace = true
+rules.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }

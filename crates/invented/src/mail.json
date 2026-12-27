@@ -1,0 +1,47 @@
+[
+  {
+    "minutesAgo": 84,
+    "from": "talent@careers.kestrel.example",
+    "fromName": "Kestrel",
+    "subject": "A first call about Go Engineer",
+    "preview": "Hello Ada, thank you for applying. We would like to talk for 30 minutes about",
+    "isCode": false,
+    "text": "Hello Ada,\n\nThank you for applying. We would like to talk for 30 minutes about what you built at Marlin Freight, and about what the job is like day to day.\n\nPick a time that suits you: https://careers.kestrel.example/book/ada-rossi\n\nIf none of them works, answer with two that do.\n\nInes Okafor\nEngineering, Kestrel"
+  },
+  {
+    "minutesAgo": 300,
+    "from": "no-reply@careers.oakline.example",
+    "fromName": "Oakline Careers",
+    "subject": "Your code is 402 118",
+    "preview": "Use this code to confirm your email address. It works for 10 minutes.",
+    "isCode": true,
+    "text": "Use this code to confirm your email address:\n\n402 118\n\nIt works for 10 minutes. If you did not ask for it, you can ignore this email."
+  },
+  {
+    "minutesAgo": 1620,
+    "from": "jobs@careers.juniper9.example",
+    "fromName": "Juniper9",
+    "subject": "We have your application",
+    "preview": "Dear Ada Rossi, this confirms that your application for Python Engineer has arrived.",
+    "isCode": false,
+    "text": "Dear Ada Rossi,\n\nThis confirms that your application for Python Engineer has arrived. A person reads every application here. You hear from us within ten working days.\n\nJuniper9"
+  },
+  {
+    "minutesAgo": 4440,
+    "from": "people@careers.vireo.example",
+    "fromName": "Vireo",
+    "subject": "Backend Engineer, Data Products",
+    "preview": "Hello Ada, we have read your application with interest and have decided to go on with",
+    "isCode": false,
+    "text": "Hello Ada,\n\nWe have read your application with interest and have decided to go on with other people for this job. It was close. A second position on the same team opens in spring, and we would be glad to see you apply again.\n\nTomas Lind\nVireo"
+  },
+  {
+    "minutesAgo": 7200,
+    "from": "jobs@careers.kestrel.example",
+    "fromName": null,
+    "subject": null,
+    "preview": "Your application has been received.",
+    "isCode": false,
+    "text": "Your application has been received."
+  }
+]

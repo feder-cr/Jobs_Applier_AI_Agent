@@ -72,7 +72,7 @@ pub fn hand_off(words: &str) -> HandOff {
 }
 
 /// A text as one part of an address, as `encodeURIComponent` writes it.
-pub(crate) fn encoded(text: &str) -> String {
+pub fn encoded(text: &str) -> String {
     let mut written = String::with_capacity(text.len());
     for byte in text.bytes() {
         if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
