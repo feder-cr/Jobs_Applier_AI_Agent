@@ -111,6 +111,8 @@ svg { display: block; flex: none; }
 b, dt { font-weight: 500; }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* It only takes the focus so that reading goes on there: nothing can be done with it. */
+:is(h1, h2, h3):focus-visible { outline: none; }
 [hidden] { display: none !important; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip { position: fixed; left: var(--s3); top: -120px; z-index: 20; padding: var(--s2) var(--s4); background: var(--page); border-radius: var(--r-md); box-shadow: var(--shadow); }
