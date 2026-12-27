@@ -801,6 +801,11 @@ mod tests {
         ] {
             assert_eq!(place_words(&nurse(), path), words);
         }
+        let mut begun = nurse();
+        begun.work[0].position.clear();
+        assert_eq!(place_words(&begun, "work.0"), "Experience");
+        begun.work[1].name.clear();
+        assert_eq!(place_words(&begun, "work.1"), "Experience, Staff Nurse");
         for list in SECTIONS.iter().map(|section| section.list) {
             for at in 0..list.len(&engineer()) {
                 let words = list.says(&engineer(), at).unwrap();

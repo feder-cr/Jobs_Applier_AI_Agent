@@ -32,7 +32,9 @@ mod outside;
 mod people;
 mod person;
 mod resumes;
+mod reviews;
 mod search;
+mod seeds;
 
 pub use outside::{Outside, Pretend};
 
