@@ -292,7 +292,8 @@ select.field, .pick-one, .tags select { appearance: none; padding-right: 34px; b
 .facts > div:has(.change:hover) { background: var(--hover); }
 .change { display: flex; align-items: center; gap: var(--s2); width: 100%; }
 .change::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-md); }
-/* What else can be pressed in such a line lies above it. */
+/* What else can be pressed in such a line lies above it, and all of it under the foot. */
+.facts > div { isolation: isolate; }
 .facts .link { position: relative; z-index: 1; }
 .change .icon { width: 16px; height: 16px; color: var(--soft); opacity: 0; transition: opacity var(--quick); }
 .change:is(:hover, :focus-visible) .icon { opacity: 1; }
