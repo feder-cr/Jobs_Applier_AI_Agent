@@ -32,14 +32,16 @@ pub enum Route {
             Setup { step: Option<Said> },
             #[route("/jobs?:..query")]
             Jobs { query: Query },
-            #[route("/applications")]
-            Applications {},
-            #[route("/applications/all?:status&:cursor")]
-            AllApplications { status: Option<Said>, cursor: Option<Said> },
-            #[route("/applications/:id")]
-            Application { id: String },
-            #[route("/applications/:id/review")]
-            Review { id: String },
+            #[layout(Beside)]
+                #[route("/applications")]
+                Applications {},
+                #[route("/applications/all?:status&:cursor")]
+                AllApplications { status: Option<Said>, cursor: Option<Said> },
+                #[route("/applications/:id")]
+                Application { id: String },
+                #[route("/applications/:id/review")]
+                Review { id: String },
+            #[end_layout]
             #[route("/inbox?:message&:cursor")]
             Inbox { message: Option<Said>, cursor: Option<Said> },
             #[route("/profile")]

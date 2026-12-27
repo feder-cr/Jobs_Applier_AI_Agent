@@ -1,7 +1,9 @@
 //! The pages, one file for each or for a few that belong together.
 pub mod ai;
+mod applications;
 pub mod connect;
 mod files;
+mod inbox;
 mod lost;
 mod person;
 mod sign_in;
@@ -12,6 +14,7 @@ mod still;
 mod still;
 mod unwritten;
 
+pub use applications::Beside;
 pub use lost::{NotFound, Whole};
 pub use still::{Privacy, Start, Terms};
 pub use unwritten::*;
@@ -22,6 +25,11 @@ use dioxus::prelude::*;
 
 split! {
     SignIn = "sign_in" sign_in::SignIn, sign_in_page(next: Option<Said>), SIGN_IN;
+    Applications = "applications" applications::Applications, applications_page(), APPLICATIONS;
+    AllApplications = "all_applications" applications::AllApplications, all_applications_page(status: Option<Said>, cursor: Option<Said>), ALL_APPLICATIONS;
+    Application = "application" applications::Application, application_page(id: String), APPLICATION;
+    Review = "review" applications::Review, review_page(id: String), REVIEW;
+    Inbox = "inbox" inbox::Inbox, inbox_page(message: Option<Said>, cursor: Option<Said>), INBOX;
     Consent = "consent" connect::Consent, consent_page(query: Query), CONSENT;
     LinkComputer = "link" connect::LinkComputer, link_page(query: Query), LINK_COMPUTER;
     YourAi = "ai" ai::YourAi, ai_page(), YOUR_AI;

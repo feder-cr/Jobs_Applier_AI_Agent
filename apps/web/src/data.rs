@@ -1,7 +1,9 @@
 //! What a page asks of the server, by name. The browser calls these over HTTP, and the server as it draws a page calls
 //! them in place. Their addresses stay and their types only ever grow, because an app on a phone is older than the site.
 pub mod ai;
+pub mod applications;
 pub mod connect;
+pub mod inbox;
 pub mod person;
 
 use contract::{ApiError, Details, SignInId, SignInStarted};

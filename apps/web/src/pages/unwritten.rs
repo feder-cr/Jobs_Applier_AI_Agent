@@ -17,11 +17,6 @@ macro_rules! unwritten {
 
 unwritten! {
     Jobs { query: Query }
-    Applications {}
-    AllApplications { status: Option<Said>, cursor: Option<Said> }
-    Application { id: String }
-    Review { id: String }
-    Inbox { message: Option<Said>, cursor: Option<Said> }
     Resume {}
     ResumeForJob { listing: String }
 }
