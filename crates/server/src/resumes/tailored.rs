@@ -9,6 +9,7 @@ use resume::{changes_between, check_tailored, clean_document, file_name_for, ref
 use serde::{Deserialize, Serialize};
 use sqlx::types::Json;
 use store::db::Named;
+use store::hold_person;
 use store::seal::Purpose;
 use store::text::clean_line;
 
@@ -108,8 +109,7 @@ pub(crate) async fn propose(
 ) -> Result<TailoredResume> {
     let own = read_draft(server, person).await?;
     if own.document.work.is_empty() && own.document.education.is_empty() {
-        let words = "There is no resume to start from yet. Add yours first.";
-        return Err(ApiError::new(409, "no_resume", words).into());
+        return Err(no_resume().into());
     }
     let document = clean_document(&document);
     refuse_too_long(&document)?;
@@ -126,6 +126,19 @@ pub(crate) async fn propose(
     draw(server, person, document.clone(), own.look).await?;
     let (title, company) = job_of(server, person, listing).await?.unzip();
     let content = Content::new(own.document, document);
+    // Their whole resume is in it. Should they have deleted that by now, it does not come back with this.
+    let mut tx = server.db.begin().await?;
+    hold_person(&mut tx, person.id).await?;
+    let still_there: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM resume_drafts WHERE person_id = $1)
+           OR EXISTS (SELECT 1 FROM profiles WHERE person_id = $1 AND resume_version_id IS NOT NULL)",
+    )
+    .bind(person.id)
+    .fetch_one(&mut tx)
+    .await?;
+    if !still_there {
+        return Err(no_resume().into());
+    }
     let row: Option<Row> = sqlx::query_as(concat!(
         "INSERT INTO tailored_resumes AS kept (person_id, listing_id, job_title, company, state, content, look)
          SELECT $1, $2, $3, $4, 'proposed', $5, $6
@@ -144,8 +157,9 @@ pub(crate) async fn propose(
     .bind(content.seal(server, person))
     .bind(Json(own.look))
     .bind(MOST)
-    .fetch_optional(&server.db)
+    .fetch_optional(&mut tx)
     .await?;
+    tx.commit().await?;
     if let Some(row) = row {
         return Ok(row.with(content));
     }
@@ -158,6 +172,11 @@ pub(crate) async fn propose(
         ApiError::new(409, "too_many_resumes", words)
     }
     .into())
+}
+
+fn no_resume() -> ApiError {
+    let words = "There is no resume to start from yet. Add yours first.";
+    ApiError::new(409, "no_resume", words)
 }
 
 /// The person's own word: they may change anything, and what they approve is kept as the file that will be sent.

@@ -6,6 +6,7 @@ use resume::samples::{engineer, nurse};
 use resume::{change_key, without_changes};
 use serde_json::json;
 use store::seal::Purpose;
+use tokio::sync::oneshot;
 use uuid::Uuid;
 
 use super::{LOOK, TRIAGE, as_told, better, drawn, input, json, refused, reworded, with_draft, with_upload};
@@ -350,6 +351,27 @@ async fn deleting_the_resume_deletes_everything_made_from_it() {
     erase_resumes(&mut undone, other.person.id).await.unwrap();
     drop(undone);
     assert!(theirs().await.is_some());
+}
+
+/// The whole resume is in a version, so one that comes in the middle of a deletion would bring it back.
+#[tokio::test]
+async fn a_version_that_was_being_made_when_everything_was_deleted_is_not_kept() {
+    let test = TestServer::new().await;
+    let dana = with_draft(&test, nurse()).await;
+    let (answer, until) = oneshot::channel();
+    dana.service.next(Call::Job, [Mishap::Slow(until)]);
+    let delete = async {
+        while dana.service.made(Call::Job).is_empty() {
+            tokio::task::yield_now().await;
+        }
+        assert!(dana.api.delete_data().await.unwrap().done);
+        answer.send(()).unwrap();
+    };
+    let resumes = dana.api.resumes();
+    let listing = austin();
+    let (proposed, ()) = tokio::join!(resumes.propose(&listing, better()), delete);
+    assert_eq!(refused(proposed), as_told(409, "no_resume"));
+    assert_eq!(test.one::<i64>("SELECT count(*) FROM tailored_resumes").await, 0);
 }
 
 #[tokio::test]
