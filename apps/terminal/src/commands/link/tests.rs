@@ -34,7 +34,7 @@ impl Computer {
         site.state().is_linked = true;
         site.state().tasks = (1..=tasks).map(task).collect();
         Self {
-            folder: folder,
+            folder,
             home,
             site,
             openai,
