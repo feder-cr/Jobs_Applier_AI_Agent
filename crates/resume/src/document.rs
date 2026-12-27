@@ -1,7 +1,7 @@
 //! The document itself, and how its parts are written for people.
 
 use crate::countries::country_name;
-use contract::{ApiError, length};
+use contract::ApiError;
 use serde::Serialize;
 use serde_json::Value;
 use std::borrow::Cow;
@@ -13,6 +13,11 @@ pub use contract::{
     Basics, Certificate, Language, Location, Paper, Project, ResumeDocument, ResumeLook, School, Skill, Spoken,
     Template, WebProfile, Work,
 };
+
+/// How long JavaScript says a text is, in UTF-16, so that every limit stays where it was.
+pub(crate) fn length(text: &str) -> usize {
+    text.encode_utf16().count()
+}
 
 /// One line of plain text: what a PDF or a paste leaves behind (joined letters, icons, invisible marks) is gone.
 pub fn clean_text(text: &str) -> String {
