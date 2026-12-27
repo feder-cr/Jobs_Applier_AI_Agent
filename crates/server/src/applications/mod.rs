@@ -13,7 +13,8 @@ mod start;
 mod tests;
 mod words;
 
-use store::log::facts;
+use serde_json::Value;
+use store::log::{facts, log_failure};
 use tokio::sync::oneshot;
 
 pub use answer::answer;
@@ -31,7 +32,13 @@ async fn to_its_end<T: Send + 'static>(
     work: impl Future<Output = Result<T>> + Send + 'static,
 ) -> Result<T> {
     let (tell, told) = oneshot::channel();
-    let run = async move { _ = tell.send(work.await) };
+    let run = async move {
+        // Nobody else would hear that something broke. A refusal was only for them.
+        match tell.send(work.await) {
+            Ok(()) | Err(Ok(_) | Err(Error::Refused(_))) => {}
+            Err(Err(error)) => _ = log_failure("answer_not_heard", &error, Value::Null),
+        }
+    };
     server.later.run(Box::pin(run));
     let stopped = |_| Error::Broken(facts([("error", Some("stopped".into()))]));
     told.await.map_err(stopped)?

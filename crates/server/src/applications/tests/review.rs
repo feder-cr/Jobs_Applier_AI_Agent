@@ -477,6 +477,8 @@ async fn when_the_employer_asks_again_answers_to_the_same_questions_are_kept() {
     let next = jane.ask_again(form);
     save(&json!([])).await.unwrap(); // we do not know yet
     save(&edits).await.unwrap();
+    test.read_now(&jane.one).await;
+    assert_eq!(code(save(&json!([])).await), (409, "form_changed".into()));
     let kept = json!([{ "fieldId": "weekends_2", "value": "1" }]);
     is_like(
         &jane.review().await,

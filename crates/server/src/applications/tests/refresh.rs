@@ -207,6 +207,19 @@ async fn a_late_word_from_before_never_replaces_a_newer_one() {
 }
 
 #[tokio::test]
+async fn a_word_about_an_application_is_only_taken_for_its_own_person() {
+    let test = Site::new().await;
+    let jane = test.ready(JANE).await;
+    let john = test.ready("john.roe@example.com").await;
+    let one = test.applied(&jane, "job_austin").await;
+    jane.service.fail(&one.sent_id, FailureReason::SiteUnavailable, true);
+    let event = now_at(&jane.service, &one).await;
+    assert!(!test.hear(&john, &one, event.clone()).await);
+    assert_eq!((test.left(&jane).await, test.left(&john).await), (24, 25));
+    assert!(test.hear(&jane, &one, event).await);
+}
+
+#[tokio::test]
 async fn two_readers_at_the_same_time_never_read_the_same_application_twice() {
     let test = Site::new().await;
     let jane = test.ready(JANE).await;

@@ -290,25 +290,45 @@ async fn a_call_that_broke_off_is_finished_by_the_schedule() {
     assert_eq!(states().await, (vec![json!("accepted")], vec![json!(0)]));
 }
 
+impl Site {
+    /// They press the button, and close the page as soon as the application is with the service. Its answer comes when
+    /// what is returned here is dropped.
+    async fn apply_and_leave(&self, jane: &SignedIn) -> tokio::sync::oneshot::Sender<()> {
+        let (answer, mishap) = slow();
+        jane.service.next(Call::Apply, [mishap]);
+        let asked = jane.api.apply(yes_to(listings(&["job_austin"])));
+        let arrived = async {
+            while sent_by(jane).is_empty() {
+                tokio::task::yield_now().await;
+            }
+        };
+        tokio::select! {
+            _ = asked => panic!("there is no answer yet"),
+            () = arrived => answer,
+        }
+    }
+}
+
 #[tokio::test]
 async fn what_was_begun_goes_on_when_whoever_asked_has_gone() {
     let test = Site::new().await;
     let jane = test.ready(JANE).await;
-    let (answer, mishap) = slow();
-    jane.service.next(Call::Apply, [mishap]);
-    let asked = jane.api.apply(yes_to(listings(&["job_austin"])));
-    let arrived = async {
-        while sent_by(&jane).is_empty() {
-            tokio::task::yield_now().await;
-        }
-    };
-    tokio::select! {
-        _ = asked => panic!("there is no answer yet"),
-        () = arrived => {} // and the page is closed
-    }
-    answer.send(()).unwrap();
+    drop(test.apply_and_leave(&jane).await);
     test.later.idle().await;
     assert_eq!(test.column(&jane, "state").await, ["accepted"]);
+}
+
+#[tokio::test]
+async fn what_breaks_when_nobody_waits_for_it_any_more_is_in_the_log() {
+    let test = Site::new().await;
+    let jane = test.ready(JANE).await;
+    let answer = test.apply_and_leave(&jane).await;
+    test.run("ALTER TABLE applications RENAME TO elsewhere").await;
+    heard();
+    drop(answer);
+    test.later.idle().await;
+    let [line] = &heard()[..] else { panic!("one line") };
+    is_like(line, json!({ "event": "answer_not_heard", "code": "42P01" }));
 }
 
 /// Their yes was given and may have arrived, so it stays counted. Nothing of it comes back once the answer is there.
@@ -674,14 +694,12 @@ async fn what_somebody_else_is_sending_is_not_cleared_away_with_the_rest_of_the_
     let result = jane.api.apply(yes_to(listings(&ids))).await.unwrap();
     let ours = "try_later";
     assert_eq!(became(&result), [ours, ours, ours, ours, "ok"]);
-    assert_eq!(
-        (
-            sent_by(&jane).len(),
-            test.rows(&jane).await.len(),
-            test.left(&jane).await
-        ),
-        (4, 1, 24)
+    assert!(
+        sent_by(&jane)
+            .iter()
+            .all(|(body, _)| body.job != listings(&["job_old"])[0])
     );
+    assert_eq!((test.rows(&jane).await.len(), test.left(&jane).await), (1, 24));
 }
 
 #[tokio::test]
@@ -712,8 +730,9 @@ async fn a_refusal_about_the_person_stops_the_batch_and_gives_back_what_was_neve
     let ids = ["job_austin", "job_berlin", "job_remote", "job_data", "job_old"];
     let result = jane.api.apply(yes_to(listings(&ids))).await.unwrap();
     assert_eq!(became(&result), ["refused"; 5]);
-    assert_eq!((sent_by(&jane).len(), test.left(&jane).await), (4, 25));
-    assert_eq!(test.rows(&jane).await.len(), 0);
+    // Four go out at once, or fewer when the first is refused before the others are on their way.
+    assert!((1..=4).contains(&sent_by(&jane).len()));
+    assert_eq!((test.rows(&jane).await.len(), test.left(&jane).await), (0, 25));
 }
 
 #[tokio::test]
