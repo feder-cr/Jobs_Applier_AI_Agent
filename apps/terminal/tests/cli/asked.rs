@@ -1,7 +1,8 @@
 //! What a person at a terminal is asked, and what their answers and their Ctrl+C do.
 
+use crate::computer::Computer;
 use crate::computer::terminal::{CTRL_C, Terminal};
-use crate::computer::{Computer, wait_until};
+use crate::running::wait_until;
 use crate::site::{ADDRESS, CODE, KEY};
 use serde_json::json;
 

@@ -182,6 +182,7 @@ fn a_broken_download_and_a_lost_connection_leave_the_program_that_is_there() {
 }
 
 /// Fetched and run in one go, as the website says to.
+#[cfg(target_os = "linux")]
 const IN_ONE_GO: [&str; 2] = ["-c", "cat run.sh | sh -s -- link chatgpt"];
 
 #[test]

@@ -9,6 +9,8 @@ mod computer;
 mod link;
 #[cfg(unix)]
 mod release;
+#[cfg(unix)]
+mod running;
 mod site;
 #[allow(dead_code)]
 #[path = "../../../../crates/client/tests/wire/mod.rs"]

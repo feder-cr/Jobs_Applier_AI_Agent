@@ -1,7 +1,8 @@
 //! `aihawk link` with a Claude Code that a script plays: like the real one it says whether it is signed in, and answers a
 //! task in lines of JSON. No real one is ever run here: a program in these tests finds only what is in its own folder.
 
-use crate::computer::{Computer, Ended, Started, wait_until};
+use crate::computer::{Computer, Ended};
+use crate::running::{Started, wait_until};
 use crate::site::{Instead, LINK_KEY, refusal};
 use crate::wire::Said;
 use contract::AiTaskKind;
@@ -73,6 +74,7 @@ impl<'a> ClaudeCode<'a> {
         claude
     }
 
+    #[cfg(target_os = "linux")]
     fn signs_out(self) -> Self {
         fs::remove_file(self.computer.path("claude/signed_in")).unwrap();
         self

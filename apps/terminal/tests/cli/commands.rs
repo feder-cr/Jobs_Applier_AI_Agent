@@ -1103,6 +1103,11 @@ fn connect_shows_the_command_and_runs_it_and_no_key_is_in_it() {
     );
     computer.install("claude", "exit 1");
     assert_eq!(run(&["connect", "claude"]).exit, 1);
+    fs::write(computer.bin().join("claude"), "#!/nowhere\n").unwrap();
+    let words = "AIHawk could not start Claude Code. Run the command above yourself.\n";
+    let nothing_ran = run(&["connect", "claude"]);
+    nothing_ran.says(1, words);
+    assert_eq!(nothing_ran.out, format!("{line}\n"));
 }
 
 #[test]

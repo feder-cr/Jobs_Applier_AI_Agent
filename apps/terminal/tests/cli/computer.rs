@@ -4,14 +4,38 @@
 use crate::site::{KEY, Site};
 use serde_json::Value;
 use std::fs;
-use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Output, Stdio};
-use std::time::{Duration, Instant};
+use std::process::{Command, Output, Stdio};
 use tempfile::TempDir;
 
 /// Nobody answers there: a test that reaches for the network finds nothing.
 const NOWHERE: &str = "http://127.0.0.1:9";
+
+const PAGE: &str = include_str!("../../../../docs/cli.md");
+
+/// What the page does not name yet. A new field is to be named there, not here.
+#[rustfmt::skip]
+const NOT_IN_THE_PAGE: [&str; 19] = [
+    // Of a search and its places.
+    "excludeCompany", "field", "level", "noClearance", "payCurrency", "payFrom", "visa",
+    // Of where the person may work.
+    "authorized", "basis", "needsSponsorship",
+    // Of a message.
+    "from", "fromName", "isCode", "messageId", "preview", "receivedAt", "subject",
+    // Of a job, and of the counts of applications.
+    "tailoredResume", "waiting",
+];
+
+fn fields_of(answer: &Value) -> Vec<&str> {
+    match answer {
+        Value::Array(items) => items.iter().flat_map(fields_of).collect(),
+        Value::Object(fields) => fields
+            .iter()
+            .flat_map(|(name, value)| [vec![name.as_str()], fields_of(value)].concat())
+            .collect(),
+        _ => Vec::new(),
+    }
+}
 
 pub struct Computer {
     folder: TempDir,
@@ -26,7 +50,7 @@ pub struct Ended {
 }
 
 impl Ended {
-    fn of(output: Output) -> Self {
+    pub fn of(output: Output) -> Self {
         let text = |bytes| String::from_utf8(bytes).unwrap().replace("\r\n", "\n");
         let ended = Self {
             exit: output.status.code().unwrap_or(-1),
@@ -40,11 +64,19 @@ impl Ended {
         ended
     }
 
-    /// The JSON on stdout, which must be all there is on it.
+    /// The JSON on stdout, which must be all there is on it. docs/cli.md names every field in it.
     #[track_caller]
     pub fn json(&self) -> Value {
         assert_eq!(self.exit, 0, "{self:?}");
-        serde_json::from_str(&self.out).unwrap()
+        let answer = serde_json::from_str(&self.out).unwrap();
+        let to_be_named = |name: &&str| !NOT_IN_THE_PAGE.contains(name);
+        for name in fields_of(&answer).into_iter().filter(to_be_named) {
+            let is_named = [format!("{name}`"), format!("\"{name}\"")]
+                .iter()
+                .any(|name| PAGE.contains(name));
+            assert!(is_named, "docs/cli.md does not name {name}");
+        }
+        answer
     }
 
     /// What a program reads of an error.
@@ -91,7 +123,7 @@ impl Computer {
         self.folder.path().join(name)
     }
 
-    fn bin(&self) -> PathBuf {
+    pub fn bin(&self) -> PathBuf {
         self.path("bin")
     }
 
@@ -153,65 +185,17 @@ impl Computer {
         command.envs(environment.iter().copied()).stdin(Stdio::null());
         Ended::of(command.output().unwrap())
     }
-
-    /// A program that goes on until it is told to end.
-    pub fn start(&self, words: &[&str]) -> Started {
-        self.start_with(words, &[])
-    }
-
-    pub fn start_with(&self, words: &[&str], environment: &[(&str, &str)]) -> Started {
-        let mut command = self.program(words);
-        command.envs(environment.iter().copied());
-        command
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        Started(Some(command.spawn().unwrap()))
-    }
-}
-
-/// Killed when a test ends before it does.
-pub struct Started(Option<Child>);
-
-impl Started {
-    pub fn id(&self) -> u32 {
-        self.0.as_ref().unwrap().id()
-    }
-
-    pub fn ends(mut self) -> Ended {
-        let mut program = self.0.take().unwrap();
-        wait_until("the program ends", || program.try_wait().unwrap().is_some());
-        Ended::of(program.wait_with_output().unwrap())
-    }
-}
-
-impl Drop for Started {
-    fn drop(&mut self) {
-        if let Some(program) = &mut self.0 {
-            let _ = program.kill();
-            let _ = program.wait();
-        }
-    }
-}
-
-#[track_caller]
-pub fn wait_until(what: &str, mut is_so: impl FnMut() -> bool) {
-    let until = Instant::now() + Duration::from_secs(30);
-    while !is_so() {
-        assert!(Instant::now() < until, "waited in vain until {what}");
-        std::thread::sleep(Duration::from_millis(20));
-    }
 }
 
 /// A real terminal, with a person at it.
 #[cfg(target_os = "linux")]
 pub mod terminal {
-    use super::{Computer, Ended, Read};
+    use super::{Computer, Ended};
     use rustix::io::ioctl_fionbio;
     use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
     use rustix::termios::{Winsize, tcsetwinsize};
     use std::fs::File;
-    use std::io::Write;
+    use std::io::{Read, Write};
     use std::process::{Child, Command, Stdio};
     use std::thread::sleep;
     use std::time::{Duration, Instant};
