@@ -5226,6 +5226,8 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 [[package]]
 name = "tsenta"
 version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a8221ee613bd8d5bb265e595d2404b6b3ca95cc640adbc6bf28efeaf2931ab5c"
 dependencies = [
  "bytes",
  "futures-core",
