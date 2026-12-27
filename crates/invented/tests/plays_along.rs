@@ -460,6 +460,13 @@ async fn some_companies_do_not_play_along() {
         ApplyRefusal::NotSupported,
     ]));
     assert_eq!(result.applications_left.total, 15);
+    // The one whose form cannot be shown takes an application that goes unread.
+    let unread = ApplyInput {
+        review: Some(false),
+        ..apply_to(&["lst_009"])
+    };
+    let result = ada.apply(unread).await.unwrap();
+    assert!(matches!(result.results[..], [Applied::Started { .. }]), "{result:?}");
 
     let (buyer, _) = person("buyer@example.com").await;
     let left = buyer.apply(apply_to(&["lst_003"])).await.unwrap().applications_left;
@@ -780,6 +787,15 @@ async fn mail_devices_and_deleting_everything() {
         (first.messages.len(), rest.messages.len(), rest.next_cursor),
         (3, 2, None)
     );
+    let whole = PageInput {
+        limit: Some(5),
+        cursor: None,
+    };
+    assert_eq!(
+        ada.inbox(whole).await.unwrap().next_cursor,
+        None,
+        "nothing comes after the last"
+    );
     let message = ada.message(&first.messages[1].message_id).await.unwrap();
     assert!(message.message.is_code && message.text.contains("402 118"));
 
@@ -788,6 +804,9 @@ async fn mail_devices_and_deleting_everything() {
     let keys = ada.keys().await.unwrap();
     assert_eq!(keys.iter().map(|key| key.current).collect::<Vec<_>>(), [true, false]);
 
+    let (later, hours) = person("ada@example.com").await;
+    hours.wait(3600);
+    assert!(later.delete_data().await.unwrap().done);
     // Two applications are on their way.
     assert!(!ada.delete_data().await.unwrap().done);
     clock.wait(60);
