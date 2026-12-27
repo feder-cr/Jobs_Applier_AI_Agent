@@ -126,6 +126,7 @@ b, dt { font-weight: 500; }
 .fold:hover { background: var(--fill-hover); color: var(--ink); }
 .nav { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 var(--s2) 0 10px; margin-bottom: 1px; border-radius: var(--r-md); color: var(--soft); white-space: nowrap; transition: background var(--quick), color var(--quick); }
 .nav:hover { background: var(--picked); color: var(--ink); }
+.nav-word { overflow: hidden; text-overflow: ellipsis; }
 .nav[aria-current="page"] { background: var(--fill-hover); color: var(--ink); font-weight: 500; }
 .side-foot { margin-top: auto; padding-top: var(--s4); }
 .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -496,6 +497,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .one-in > section, .one-in > form > section { margin-top: var(--s10); }
 .one-in > section > h2 + *, .one-in > form > section > h2 + * { margin-top: var(--s3); }
 .one-in > section > h2 + p, .one-in > form > section > h2 + p { margin-top: 2px; }
+.one-in section > h2 + p + :is(.form, .drop) { margin-top: var(--s3); }
 .one-in h1 + .lead { margin-top: var(--s1); }
 .one-empty { display: grid; align-content: start; height: 100dvh; }
 .none { grid-template-columns: minmax(0, 1fr); }

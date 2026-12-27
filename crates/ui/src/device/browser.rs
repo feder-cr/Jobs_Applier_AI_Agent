@@ -276,7 +276,9 @@ impl Device for Browser {
             (_, Some(lines)) => Ok(HtmlTextAreaElement::value(lines)) != lines.default_value(),
             _ => false,
         });
-        let changed: Vec<_> = typed.chain(all(TICKED)).collect();
+        let is_chosen = |at: &Element| at.dyn_ref().is_some_and(|file| !HtmlInputElement::value(file).is_empty());
+        let files = all("input[type=file]").filter(is_chosen);
+        let changed: Vec<_> = typed.chain(all(TICKED)).chain(files).collect();
         let up = web_sys::EventInit::new();
         up.set_bubbles(true);
         for (at, name) in changed.iter().flat_map(|at| [(at, "input"), (at, "change")]) {
