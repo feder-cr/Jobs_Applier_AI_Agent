@@ -63,3 +63,17 @@ fn each_text(value: Value, change: &impl Fn(&str) -> String) -> Value {
         other => other,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_run_without_spaces_is_looked_through_at_once() {
+        let since = std::time::Instant::now();
+        let long = format!("{} x@y.example", "a".repeat(60_000));
+        let found: Vec<_> = EMAIL.find_iter(&long).map(|found| found.as_str()).collect();
+        assert_eq!(found, ["x@y.example"]);
+        assert!(since.elapsed().as_secs() < 5, "{:?}", since.elapsed());
+    }
+}

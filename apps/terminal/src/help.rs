@@ -37,7 +37,7 @@ fn value_name(argument: &Arg) -> &str {
 
 /// `program` is what the person types to run AIHawk.
 pub fn help(program: &str, command: &Command) -> String {
-    let width = width().min(WIDEST).max(52) - 2;
+    let width = width().clamp(52, WIDEST) - 2;
     let mut lines = vec![format!("Usage: {program} {}", usage(command)), String::new()];
     let about = command
         .get_long_about()

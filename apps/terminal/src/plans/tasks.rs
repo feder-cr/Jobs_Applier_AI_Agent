@@ -76,3 +76,6 @@ fn answers<'a>(questions: &[AskedQuestion], read: &Drafts, output: &'a Value) ->
     });
     ours.map(|(_, written)| written).collect()
 }
+
+#[cfg(test)]
+mod tests;

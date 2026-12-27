@@ -435,3 +435,6 @@ fn what_was_done(task: &TaskData, output: &Output) -> String {
         TaskData::DraftAnswers(_) => format!("Suggested {}.", plural(count("answers"), "answer")),
     }
 }
+
+#[cfg(test)]
+mod tests;

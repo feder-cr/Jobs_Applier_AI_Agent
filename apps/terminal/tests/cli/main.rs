@@ -5,6 +5,9 @@
 mod asked;
 mod commands;
 mod computer;
+#[cfg(unix)]
+mod link;
 mod site;
+#[allow(dead_code)]
 #[path = "../../../../crates/client/tests/wire/mod.rs"]
 mod wire;

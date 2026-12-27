@@ -154,7 +154,12 @@ impl Computer {
 
     /// A program that goes on until it is told to end.
     pub fn start(&self, words: &[&str]) -> Started {
+        self.start_with(words, &[])
+    }
+
+    pub fn start_with(&self, words: &[&str], environment: &[(&str, &str)]) -> Started {
         let mut command = self.program(words);
+        command.envs(environment.iter().copied());
         command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -329,9 +334,8 @@ pub mod terminal {
         }
 
         /// The window is closed while the program runs. The system tells it so, and it ends with this.
-        pub fn is_closed(mut self) -> i32 {
-            let Self { screen, .. } = &mut self;
-            *screen = File::open("/dev/null").unwrap();
+        pub fn closes(mut self) -> i32 {
+            self.screen = File::open("/dev/null").unwrap();
             self.looks_until("it ends", |terminal| terminal.program.try_wait().unwrap().is_some());
             self.program.wait().unwrap().code().unwrap_or(-1)
         }

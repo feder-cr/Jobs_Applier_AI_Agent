@@ -239,3 +239,6 @@ fn refusal(status: u16, body: &Value) -> Not {
     };
     PlanError::new(trouble, words).into()
 }
+
+#[cfg(test)]
+mod tests;

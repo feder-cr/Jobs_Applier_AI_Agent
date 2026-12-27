@@ -102,14 +102,19 @@ impl Claude {
                 State::Missing => return Err(missing()),
             }
         }
-        let answer = timeout(PATIENCE, self.run(&program, task)).await;
-        let answer = answer.unwrap_or(Err(PlanError::new(Trouble::Busy, TOO_SLOW)));
+        let answer = self.in_time(&program, task).await;
         match &answer {
             Err(error) if error.trouble == Trouble::Limit => self.rests_until = now() + REST,
             Err(error) if error.trouble == Trouble::SignedOut => self.state = Some(State::SignedOut),
             _ => {}
         }
         answer
+    }
+
+    /// One that takes too long is stopped.
+    async fn in_time(&mut self, program: &Path, task: &TaskData) -> Result<Output, PlanError> {
+        let answer = timeout(PATIENCE, self.run(program, task)).await;
+        answer.unwrap_or(Err(PlanError::new(Trouble::Busy, TOO_SLOW)))
     }
 
     async fn run(&mut self, program: &Path, task: &TaskData) -> Result<Output, PlanError> {
@@ -187,4 +192,55 @@ fn kept_rest(path: &Path) -> i64 {
         .map_or(0, |until| until as i64);
     // A clock that was wrong when it was written does not hold the plan back longer than a rest can be.
     if until - now() <= LONGEST_REST { until } else { 0 }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[tokio::test]
+    async fn one_that_takes_too_long_is_stopped_whole() {
+        let folder = tempfile::tempdir().unwrap();
+        let (program, ids) = (folder.path().join("claude"), folder.path().join("ids"));
+        let script = format!("#!/bin/sh\nsleep 60 & echo $$ $! > '{}'\nsleep 60\n", ids.display());
+        fs::write(&program, script).unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+        let job = json!({
+            "listingId": "lst_1", "title": "Engineer", "company": "Northwind Robotics", "locations": [], "workplace": null, "employment": null,
+            "salary": null, "description": "Python",
+        });
+        let input = json!({ "resume": "I know Python.", "jobs": [job] });
+        let task = json!({ "taskId": "t1", "kind": "score_jobs", "input": input, "answerWithinSeconds": 240 });
+        let task = super::super::read(task).unwrap().data;
+        let mut claude = Claude::new(folder.path().join("rest"));
+        let asked = claude.in_time(&program, &task);
+        tokio::pin!(asked);
+        while !ids.exists() {
+            assert!(timeout(Duration::from_millis(20), &mut asked).await.is_err());
+        }
+        // From here the clock runs on whenever everyone waits.
+        tokio::time::pause();
+        let error = asked.await.unwrap_err();
+        assert_eq!(error, PlanError::new(Trouble::Busy, TOO_SLOW));
+        let ids = fs::read_to_string(ids).unwrap();
+        for id in ids.split_whitespace() {
+            let is_there = || {
+                let looked = std::process::Command::new("ps")
+                    .args(["-o", "stat=", "-p", id])
+                    .output()
+                    .unwrap();
+                String::from_utf8_lossy(&looked.stdout)
+                    .trim_start()
+                    .starts_with(['S', 'R', 'D'])
+            };
+            for _ in 0..200 {
+                if is_there() {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+            }
+            assert!(!is_there(), "{id}");
+        }
+    }
 }

@@ -397,3 +397,6 @@ fn row(cells: [std::borrow::Cow<'_, str>; 10]) -> String {
     });
     cells.join(",") + "\r\n"
 }
+
+#[cfg(test)]
+mod tests;

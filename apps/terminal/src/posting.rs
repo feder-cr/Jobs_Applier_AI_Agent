@@ -54,3 +54,77 @@ pub fn key_of(url: &str) -> String {
     }
     PATTERNS.greenhouse.replace(&link, "greenhouse.io/").into_owned()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::key_of;
+
+    #[test]
+    fn one_posting_has_one_key_under_every_link_it_is_served_at() {
+        for (key, links) in [
+            (
+                "jobs.example.com/12",
+                &[
+                    "https://www.jobs.example.com/12/apply?utm_source=board",
+                    "http://jobs.example.com/12/",
+                ][..],
+            ),
+            ("jobs.example.com/12#top", &["https://jobs.example.com/12/#top"]),
+            (
+                "example.com/careers?job=12",
+                &["http://Example.com/Careers?job=12&ref=x&lever-origin=applied"],
+            ),
+            (
+                "workday:acme:r-7",
+                &[
+                    "https://acme.wd5.myworkdayjobs.com/en-US/External/job/Berlin/Engineer_R-7",
+                    "https://acme.wd103.myworkdayjobs.com/Careers/job/Other-Title_R-7/apply?source=LinkedIn",
+                    "https://wd5.myworkdaysite.com/en-US/recruiting/acme/External/job/Berlin/Engineer_R-7",
+                    "https://wd5.myworkdaysite.com/recruiting/acme/External/job/Engineer_R-7/apply",
+                ],
+            ),
+            (
+                "smartrecruiters:743999912345678",
+                &[
+                    "https://jobs.smartrecruiters.com/Acme/743999912345678-engineer?trid=1",
+                    "https://careers.smartrecruiters.com/Acme/some/743999912345678",
+                    "https://api.smartrecruiters.com/v1/companies/Acme/postings/743999912345678",
+                ],
+            ),
+            (
+                "jobs.smartrecruiters.com/acme/12345",
+                &["https://jobs.smartrecruiters.com/Acme/12345"],
+            ),
+            (
+                "greenhouse.io/acme/jobs/1",
+                &[
+                    "https://boards.greenhouse.io/acme/jobs/1?gh_src=abc",
+                    "https://job-boards.eu.greenhouse.io/acme/jobs/1",
+                ],
+            ),
+            (
+                "jobs.lever.co/acme/1",
+                &["https://jobs.lever.co/acme/1/apply?lever-source=x"],
+            ),
+            (
+                "jobs.ashbyhq.com/acme/1",
+                &["https://jobs.ashbyhq.com/acme/1/application?utm_campaign=a"],
+            ),
+            (
+                "x.example/a?gh_jid=1#apply",
+                &["https://x.example/a?gh_jid=1&gh_src=2#apply"],
+            ),
+            // The name of a job site in the path of another one is no posting of it.
+            (
+                "evil.example/https://acme.wd5.myworkdayjobs.com/a_r-7",
+                &["https://evil.example/https://acme.wd5.myworkdayjobs.com/a_R-7"],
+            ),
+            ("ftp://x", &["ftp://x/apply"]),
+            ("", &[""]),
+        ] {
+            for link in links {
+                assert_eq!(key_of(link), key, "{link}");
+            }
+        }
+    }
+}

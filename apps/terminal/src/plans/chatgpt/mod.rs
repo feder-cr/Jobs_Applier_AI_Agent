@@ -2,6 +2,8 @@
 //! is: https://developers.openai.com/siwc/token-sharing-open-source. It is kept in one file here and goes to OpenAI and to
 //! nobody else: it is in no message or log, and AIHawk's own servers never see it.
 
+#[cfg(test)]
+pub mod fake;
 mod identity;
 mod listener;
 mod openai;
@@ -260,3 +262,6 @@ fn without_tokens(kept: Kept) -> Kept {
         ..kept
     }
 }
+
+#[cfg(test)]
+mod tests;

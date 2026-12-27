@@ -50,5 +50,9 @@ webbrowser.workspace = true
 [target.'cfg(windows)'.dependencies]
 win32job.workspace = true
 
+[dev-dependencies]
+rcgen.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 rustix = { workspace = true, features = ["pty", "termios"] }

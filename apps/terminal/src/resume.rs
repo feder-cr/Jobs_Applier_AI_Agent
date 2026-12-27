@@ -160,3 +160,6 @@ pub fn read(path: &Path) -> Result<File, BadResume> {
     }
     Ok(File { bytes, file_name })
 }
+
+#[cfg(test)]
+mod tests;

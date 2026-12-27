@@ -207,3 +207,6 @@ pub fn by_line<'a>(fields: &'a Map<String, Value>, lines: &[Line]) -> Vec<(&'sta
         .filter_map(|(path, words)| Some((line_of(path)?.0, words.as_str()?)));
     said.collect()
 }
+
+#[cfg(test)]
+mod tests;

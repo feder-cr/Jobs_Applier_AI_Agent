@@ -20,6 +20,16 @@ mod show;
 mod store;
 mod wording;
 
+// The site that the tests of the whole program see.
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../tests/cli/site.rs"]
+mod site;
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../../crates/client/tests/wire/mod.rs"]
+mod wire;
+
 use args::Asked;
 use std::env::args_os;
 use std::process::ExitCode;

@@ -72,7 +72,8 @@ pub enum State {
 
 /// The person's Claude Code. On Windows, the program of one from npm, if there is one.
 pub fn find() -> Option<PathBuf> {
-    let found = which::which("claude").ok()?;
+    // A task runs in another folder, where a place told from this one would be nowhere.
+    let found = std::path::absolute(which::which("claude").ok()?).ok()?;
     if is_a_script(&found) {
         // Windows runs a .cmd through cmd.exe, which cuts the instructions at their first line break.
         return beside_the_script(&found).into_iter().find(|program| program.is_file());

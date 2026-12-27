@@ -342,3 +342,6 @@ fn quoted(text: &str) -> String {
         format!("'{}'", text.replace('\\', "\\\\").replace('\'', "\\'"))
     }
 }
+
+#[cfg(test)]
+mod tests;
