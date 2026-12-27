@@ -44,7 +44,7 @@ fn Steps(door: LinkDoor) -> Element {
                 p { class: "lead", id: HOW,
                     "Your terminal shows a code. Type it here, and your {plans} plan can work for you on that computer."
                 }
-                CodeForm { described: HOW, go: "Go on", wrong, onfound: move |asked| step.set(Step::Yes(asked)) }
+                CodeForm { alone: true, described: HOW, go: "Go on", wrong, onfound: move |asked| step.set(Step::Yes(asked)) }
                 p { class: "fine",
                     "No code yet? Start on "
                     Link { class: "link", to: "/ai", "Your AI" }
@@ -102,7 +102,7 @@ fn Yes(asked: AsksToLink, email: String, plans: String, ondone: EventHandler<Ste
     rsx! {
         AboutComputer { asked, plans }
         p { class: "fine", "You are signed in as {email}." }
-        Trouble { words: trouble() }
+        div { class: trouble.read().is_some().then_some("gap"), Trouble { words: trouble() } }
         div { class: "btns",
             Button { look: Look::Main, size: Size::Big, busy: act.is_busy().then_some("Linking it"), onclick: link, "Link this computer" }
             ButtonLink { size: Size::Big, to: "/ai", "Don’t link it" }
@@ -179,6 +179,9 @@ pub fn CodeForm(
     /// The id of what says where the code comes from.
     described: &'static str,
     go: &'static str,
+    /// It is all that is on the page, and not a step among others.
+    #[props(default)]
+    alone: bool,
     #[props(default)] wrong: Option<String>,
     onfound: EventHandler<AsksToLink>,
 ) -> Element {
@@ -213,33 +216,48 @@ pub fn CodeForm(
     };
     let wrong = trouble();
     let described = if wrong.is_some() { "code-wrong" } else { described };
+    let field = rsx! {
+        input {
+            class: "field code",
+            id: "code",
+            name: "code",
+            value: "{typed}",
+            maxlength: "12",
+            placeholder: "K7M-4QXR",
+            autocomplete: "off",
+            autocapitalize: "characters",
+            spellcheck: "false",
+            "aria-invalid": wrong.is_some().then_some("true"),
+            "aria-describedby": described,
+            oninput: move |event| {
+                typed.set(event.value());
+                trouble.set(None);
+            },
+        }
+    };
+    let press = rsx! {
+        Button { look: Look::Main, size: Size::Big, submit: true, busy: act.is_busy().then_some("Looking"), {go} }
+    };
+    let why = rsx! {
+        div { role: "alert",
+            if let Some(wrong) = wrong {
+                p { class: "wrong", id: "code-wrong", "{wrong}" }
+            }
+        }
+    };
     rsx! {
         form { onsubmit: look,
-            div { class: "code-row",
-                label { class: "sr", r#for: "code", "Code" }
-                input {
-                    class: "field code",
-                    id: "code",
-                    name: "code",
-                    value: "{typed}",
-                    maxlength: "12",
-                    placeholder: "K7M-4QXR",
-                    autocomplete: "off",
-                    autocapitalize: "characters",
-                    spellcheck: "false",
-                    "aria-invalid": wrong.is_some().then_some("true"),
-                    "aria-describedby": described,
-                    oninput: move |event| {
-                        typed.set(event.value());
-                        trouble.set(None);
-                    },
+            label { class: if alone { "label" } else { "sr" }, r#for: "code", "Code" }
+            if alone {
+                {field}
+                {why}
+                {press}
+            } else {
+                div { class: "code-row",
+                    {field}
+                    {press}
                 }
-                Button { look: Look::Main, size: Size::Big, submit: true, busy: act.is_busy().then_some("Looking"), "{go}" }
-            }
-            div { role: "alert",
-                if let Some(wrong) = &wrong {
-                    p { class: "wrong", id: "code-wrong", "{wrong}" }
-                }
+                {why}
             }
         }
     }

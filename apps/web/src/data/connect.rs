@@ -142,6 +142,12 @@ pub async fn who_asks(query: String) -> Result<Door<AsksIn>, Refusal> {
             let email = session.person().await?.email().to_owned();
             let asked = match told("read_request", agents::read_request(server, &query).await) {
                 Ok(asked) => asked,
+                // The server's words begin with the name the app gave itself, and nobody vouches for that here.
+                Err(refusal) if refusal.code == "invalid_redirect_uri" => {
+                    let words =
+                        "This app wants the answer sent to an address it did not name before, so AIHawk stopped here.";
+                    return Ok(AsksIn::Never { words: words.into() });
+                }
                 Err(refusal) if refusal.status < 500 => return Ok(AsksIn::Never { words: refusal.message }),
                 Err(broken) => return Err(broken),
             };

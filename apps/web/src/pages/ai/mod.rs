@@ -137,6 +137,7 @@ pub fn YourAi() -> Element {
     let refresh = use_fresh(page, waits);
     let mut asking = use_signal(|| None::<Asking>);
     let mut more = use_signal(|| false);
+    let mut steps = use_signal(|| Steps::None);
 
     let Page {
         now: ai,
@@ -161,6 +162,7 @@ pub fn YourAi() -> Element {
         Plans {
             offered: status.offered.clone(),
             has: status.computers.iter().map(|one| one.plan).collect::<Vec<_>>(),
+            open: steps,
             onfound: move |asked| asking.set(Some(Asking::Link(asked))),
         }
     };
@@ -215,8 +217,8 @@ pub fn YourAi() -> Element {
                         }
                     }
                 }
-                p { class: "sr", role: "status",
-                    if waits() && !is_ready { "Waiting for your computer" }
+                p { class: "soft", role: "status",
+                    if waits() && !is_ready { "Your computer is linked. This page waits for it to say hello." }
                 }
                 if !is_ready {
                     {plans}
@@ -255,6 +257,7 @@ pub fn YourAi() -> Element {
             ondone: move |linked| {
                 if linked {
                     waits.set(true);
+                    steps.set(None);
                 }
                 refresh.call(());
             },
@@ -316,6 +319,9 @@ fn Made(proposal: Proposal) -> Element {
     }
 }
 
+/// The plan whose steps are open, whether its line is the one for Windows, and how far they are.
+type Steps = Option<(AiPlan, bool, Step)>;
+
 /// How far someone is with connecting a plan.
 #[derive(Clone, Copy, PartialEq)]
 enum Step {
@@ -344,9 +350,9 @@ fn is_windows() -> bool {
 /// One big button for each plan. It copies the line that gets the terminal program and links this computer, and then says
 /// what is left to do. The line itself is shown only when it could not be copied, or when someone asks for it.
 #[component]
-fn Plans(offered: Offered, has: Vec<AiPlan>, onfound: EventHandler<AsksToLink>) -> Element {
+fn Plans(offered: Offered, has: Vec<AiPlan>, open: Signal<Steps>, onfound: EventHandler<AsksToLink>) -> Element {
     let device = use_device();
-    let mut open = use_signal(|| None::<(AiPlan, bool, Step)>);
+    let mut open = open;
     let connect = use_callback(move |plan| {
         if device.hand() == Hand::Fingers {
             open.set(Some((plan, false, Step::Elsewhere)));
