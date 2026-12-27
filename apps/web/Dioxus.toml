@@ -1,0 +1,8 @@
+[application]
+name = "aihawk"
+
+[web.app]
+title = "AIHawk"
+
+[web]
+pre_compress = true
