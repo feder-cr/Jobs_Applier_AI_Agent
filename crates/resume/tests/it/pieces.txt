@@ -139,8 +139,9 @@ work.0.name?: Acme, Inc.
 work.0.position?: Einkäufer
 work.0.startDate: 2001-10
 work.0.endDate: 2021-02
-work.0.highlights.0: Staff Nurse Mär, 2013 - 27 Okt 2005
-work.0.highlights.1: Harbour & Finch Analytics Inc.
+work.1.name?: Harbour & Finch Analytics Inc.
+work.1.position?: Staff Nurse Mär, 2013 - 27
+work.1.startDate: 2005-10
 titles.0: Staff Nurse Mär
 
 - Skills
@@ -299,9 +300,9 @@ work.1.highlights.2: Turned the five most common questions a one-page guide, and
 work.1.highlights.3: Hochschule Beispielstadt
 work.2.position?: Partner
 work.2.startDate: 2009-01
-work.3.name?: Paris
-work.3.position?: Senior Backend Engineer, Lakeside Example Hospital
-work.3.location?: France
+work.3.name?: Lakeside Example Hospital
+work.3.position?: Senior Backend Engineer
+work.3.location?: Paris, France
 work.3.startDate: 2005-07
 work.3.endDate: 2004-03
 titles.0: Senior Backend Engineer
@@ -566,9 +567,9 @@ Partnered with the product manager | Fieldwise
 SENIOR BACKEND ENGINEER
 =
 basics.name?: Native English
-work.0.name?: Paris
-work.0.position?: Partnered with the product manager | Fieldwise
-work.0.location?: France
+work.0.name?: Fieldwise
+work.0.position?: Partnered with the product manager
+work.0.location?: Paris, France
 work.0.startDate: 2026-11
 work.0.highlights.0: SENIOR BACKEND ENGINEER
 firstName: Native
@@ -1182,11 +1183,11 @@ Jährliche Preisverhandlungen mit 45 Erzeugern.
 basics.location.city?: Austin
 basics.location.region?: TX @ Tokyo
 basics.location.countryCode?: JP
+work.0.name?: Product Manager at Acme, Inc.
 work.0.position?: Account Executive
 work.0.startDate: 2016-12
 work.0.endDate: 2005-07
-work.0.highlights.0: Product Manager at Acme, Inc.
-work.0.highlights.1: Employee of the Month 2002-03 Lead the engineering team 13 june 2022 Contact Led the split of a single billing service into four, cutting the median invoice run from 47 to 6 minutes for 1,900 customers. Jährliche Preisverhandlungen mit 45 Erzeugern.
+work.0.highlights.0: Employee of the Month 2002-03 Lead the engineering team 13 june 2022 Contact Led the split of a single billing service into four, cutting the median invoice run from 47 to 6 minutes for 1,900 customers. Jährliche Preisverhandlungen mit 45 Erzeugern.
 titles.0: Product Manager
 
 Contact

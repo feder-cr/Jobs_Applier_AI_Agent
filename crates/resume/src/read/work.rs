@@ -2,7 +2,7 @@
 
 use super::basics::is_title;
 use super::dates::{Dates, dates, since};
-use super::places::split_place;
+use super::places::{is_place, split_place};
 use super::unmarked;
 use crate::document::{Work, length};
 use crate::letters::is_small;
@@ -15,12 +15,16 @@ patterns! {
     KIND = r"(?i)\s*·\s*(full-time|part-time|contract|self-employed|freelance|internship|apprenticeship|seasonal|temporary)$";
     /// Title Case or capitals, small words aside: "Head of Marketing", "UI/UX Designer", "CTO".
     TITLE_CASE = r"^\p{Lu}\S*( (\p{Lu}\S*|of|and|&|the|for|in|at|to))*$";
-    NAMES = r"^\p{Lu}[\p{L}\d&.'’-]*(\s\p{Lu}[\p{L}\d&.'’-]*)*$";
+    /// A name, with its town behind a comma or without: "Lakeside Diner", "Banque des Deux Rives, Lyon".
+    NAMES = r"^\p{Lu}[\p{L}\d&.'’-]*(\s(\p{Lu}[\p{L}\d&.'’-]*|&|and|of|the|und|de|des|du|del|della|di|da|do|la|le|les|los|las|y|et|e|van|der))*(, \p{Lu}[\p{L} .'’-]*)?$";
     CAPITAL_OR_DIGIT = r"^[\p{Lu}\d]";
     CAPITAL_IN_FIRST = r"^\S*\p{Lu}";
     /// Not a title's word, but a sentence's.
     IN_SENTENCES = r"(?i)\b(the|a|an|with|to|for|and|as|at|in|our|my|on|by|from|into|across)\b";
     BAR = r"\s+\|\s+";
+    DOT = r"\s+[·•]\s+";
+    SHORT_FORM = r"\b(Ltd|LTD|Inc|INC|Corp|CORP|Co|CO|Pvt|Pte|Pty|S\.A|S\.L|S\.p\.A|S\.r\.l|B\.V|N\.V|e\.V|o\.o)\.$";
+    NUMBERED = r"^\d{1,2}[.)]\s+(\p{Lu}.*[^.;:])$";
     AT = r"(?i)\s+at\s+|\s*[,@]\s+|\s+[–—-]\s+";
     BESIDE_PLACE = r"\s[—–|]\s";
     CITY_AND_COUNTRY = r"^\p{Lu}[\p{L} .'-]*, \p{Lu}[\p{L} .'-]*$";
@@ -33,10 +37,24 @@ patterns! {
     EXECUTIVE = r"(?i)\b(c[a-z]o|s?vp|evp|partner|principal|chief)\b";
     TITLE_WORD = r"^[\p{Lu}\d&(]|^(of|and|for|the|then|de|du|des|y|e|und)$";
     TITLE_AT = r"(?i)^(.+)\s(?:at|@)\s(.+)$";
+    /// More words of titles, which say one where a job stands. In other places they can be a name or a thing: "Emma Cook".
+    ROLE = r"(?i)\b(adviser|advisor|agent|apprentice|assembler|attendant|baker|banker|bartender|bookkeeper|broker|caregiver|carer|carpenter|cleaner|coach|cook|counsell?or|courier|dentist|dishwasher|dispatcher|educator|estimator|foreman|gardener|guard|hairdresser|handler|helper|host|hostess|housekeeper|inspector|instructor|janitor|journalist|laborer|labourer|librarian|loader|machinist|merchandiser|midwife|nanny|packer|painter|paramedic|photographer|picker|plumber|porter|principal|psychologist|roofer|salesperson|server|stocker|stylist|superintendent|surveyor|teller|tester|trainee|trainer|translator|tutor|underwriter|volunteer|waiter|waitress|welder|worker)s?\b";
+    ROLE_DE = r"(?i)(^|\s|-)\p{L}*(arbeiter|arzt|ärztin|azubi|auszubildender?|bäcker|berater|buchhalter|elektroniker|elektriker|erzieher|fachkraft|fahrer|friseur|gärtner|helfer|installateur|kellner|koch|köchin|maler|maurer|meister|mechatroniker|monteur|planer|praktikant|referent|schlosser|schweißer|student|tischler|vertreter)(in)?\b";
+    ROLE_FR = r"(?i)\b(agent|aide-soignante?|alternante?|analyste|apprentie?|assistante?|avocate?|caissi(er|ère)|chargée?|chauffeur|chef|commerciale?|comptable|conduct(eur|rice)|conseill(er|ère)|cuisini(er|ère)|direct(eur|rice)|développeu(r|se)|éducat(eur|rice)|électricien|employée?|enseignante?|gestionnaire|hôte(sse)?|infirmi(er|ère)|ingénieure?|juriste|magasini(er|ère)|maçon|mécanicien|opérat(eur|rice)|plombier|préparat(eur|rice)|professeure?|réceptionniste|responsable|secrétaire|serveu(r|se)|stagiaire|technicien(ne)?|vendeu(r|se))\b";
+    ROLE_ES = r"(?i)\b(abogad[oa]|administrativ[oa]|analista|asesora?|auxiliar|becari[oa]|cajer[oa]|camarer[oa]|cociner[oa]|comercial|conductora?|contable|contadora?|coordinadora?|dependient[ae]|desarrolladora?|directora?|diseñadora?|electricista|encargad[oa]|enfermer[oa]|gerente|ingenier[oa]|jef[ea]|limpiadora?|maestr[oa]|mecánic[oa]|moz[oa]|operari[oa]|profesora?|programadora?|recepcionista|repartidora?|secretari[oa]|técnic[oa]|vendedora?)\b";
+    ROLE_PT = r"(?i)\b(advogad[oa]|assistente|atendente|cozinheir[oa]|coordenadora?|desenvolvedora?|eletricista|enfermeir[oa]|engenheir[oa]|estagiári[oa]|garçom|garçonete|motorista|operadora?|professora?|técnic[oa])\b";
+    ROLE_IT = r"(?i)\b(addett[oa]|autista|avvocat[oa]|camerier[ea]|commess[oa]|consulente|contabile|cuoc[oa]|elettricista|impiegat[oa]|infermier[ea]|ingegnere|insegnante|magazzinier[ea]|operai[oa]|ragionier[ea]|responsabile|segretari[oa]|stagista|sviluppatore|tecnic[oa]|tirocinante)\b";
+    ROLE_NL = r"(?i)\b\p{L}*(adviseur|begeleider|beheerder|boekhouder|chauffeur|docent|kok|leraar|medewerker|monteur|ontwikkelaar|stagiaire?|verkoper|verpleegkundige|verzorgende)\b";
 }
 
 fn is_company(text: &str) -> bool {
     COMPANY.is_match(text)
+}
+
+/// A title, by the words that say one anywhere and by those that say one where a job stands.
+fn is_role(text: &str) -> bool {
+    let roles = [&ROLE, &ROLE_DE, &ROLE_FR, &ROLE_ES, &ROLE_PT, &ROLE_IT, &ROLE_NL];
+    is_title(text) || roles.iter().any(|role| role.is_match(text))
 }
 
 fn is_marked(line: &str) -> bool {
@@ -51,8 +69,9 @@ fn last_word(line: &str) -> &str {
     line.rsplit(' ').next().unwrap_or_default()
 }
 
+/// It ends with a sign for that, and not with a short form such as "Ltd.".
 fn ends_as_a_sentence(line: &str) -> bool {
-    line.ends_with(['.', ';', ':', '!', '?'])
+    line.ends_with(['.', ';', ':', '!', '?']) && !SHORT_FORM.is_match(line)
 }
 
 /// A line that can be a company's name: short, with a capital, no sentence.
@@ -66,14 +85,29 @@ fn can_be_company(line: &str) -> bool {
         && dates(line).is_none()
 }
 
+/// "Lakeside Studio · Product Designer", but not "Product Manager at Acme · Full-time".
+fn is_dotted(text: &str) -> bool {
+    let roles = DOT.split(text).filter(|part| is_role(part)).count();
+    roles == 1 && DOT.is_match(text) && !KIND.is_match(text)
+}
+
 /// "Engineer, Acme", "Engineer at Acme", "Acme | Engineer": the title and the company, told apart by their words.
 fn title_and_company(text: &str) -> (String, String) {
     // A bar says it best: "Registered Nurse, Emergency | Lakeside Hospital".
-    let between = if BAR.is_match(text) { &BAR } else { &AT };
+    let between = if BAR.is_match(text) {
+        &BAR
+    } else if is_dotted(text) {
+        &DOT
+    } else {
+        &AT
+    };
     let mut parts = between.split(text).map(str::trim).filter(|part| !part.is_empty());
     let first = parts.next().unwrap_or_default().to_owned();
     let second = parts.collect::<Vec<_>>().join(", ");
-    let swapped = !second.is_empty() && (is_company(&first) || (!is_title(&first) && is_title(&second)));
+    let is_only_second = |says_title: fn(&str) -> bool| !says_title(&first) && says_title(&second);
+    let neither = !is_title(&first) && !is_title(&second);
+    let swapped =
+        !second.is_empty() && (is_company(&first) || is_only_second(is_title) || (neither && is_only_second(is_role)));
     if swapped { (second, first) } else { (first, second) }
 }
 
@@ -81,7 +115,7 @@ fn title_and_company(text: &str) -> (String, String) {
 fn is_plain_title(line: &str) -> bool {
     word_count(line) <= 4
         && CAPITAL_IN_FIRST.is_match(line)
-        && is_title(last_word(line))
+        && is_role(last_word(line))
         && !VERB.is_match(line)
         && !IN_SENTENCES.is_match(line)
 }
@@ -95,7 +129,7 @@ fn is_stacked(above: &str, line: &str) -> bool {
         return true;
     }
     let placed = split_place(line, is_company).is_some();
-    is_title(above)
+    is_role(above)
         && word_count(above) <= 6
         && !is_title(line)
         && can_be_company(line)
@@ -109,7 +143,7 @@ fn is_title_over(title: &str, company: &str) -> bool {
     TITLE_CASE.is_match(title)
         && !is_title(company)
         && !company.contains(['|', ',', '@'])
-        && is_title(title)
+        && is_role(title)
         && word_count(title) <= 6
         && !is_marked(title)
         && !VERB.is_match(title)
@@ -146,7 +180,7 @@ fn dated_at<'a>(lines: &[&'a str], at: usize) -> Option<Dates<'a>> {
             && previous.is_some_and(|title| is_title_over(title, before))
     };
     let over_its_company = || {
-        is_title(if before.is_empty() { after } else { before })
+        is_role(if before.is_empty() { after } else { before })
             && lines
                 .get(at + 1)
                 .is_some_and(|next| can_be_company(next) && !is_title(next))
@@ -156,7 +190,7 @@ fn dated_at<'a>(lines: &[&'a str], at: usize) -> Option<Dates<'a>> {
 
 /// "Alpenstack 2021 – Present" over "Senior Account Manager".
 fn is_company_first(head: &str, next: &str) -> bool {
-    word_count(next) <= 8 && !next.ends_with(['.', ';']) && is_title(last_word(next)) && !is_title(head)
+    word_count(next) <= 8 && !next.ends_with(['.', ';']) && is_role(last_word(next)) && !is_title(head)
 }
 
 /// Written as a title, not a point that ends in a title's word: "Partnered with the product manager".
@@ -171,14 +205,14 @@ fn head_under(found: &Dates, previous: Option<&str>, next: Option<&str>) -> Opti
     }
     let head = TITLE_AT.captures(next?)?;
     let (position, name) = (&head[1], &head[2]);
-    let title = (is_title(position) || EXECUTIVE.is_match(position)) && reads_as_title(position);
+    let title = (is_role(position) || EXECUTIVE.is_match(position)) && reads_as_title(position);
     let fits = title && can_be_company(&format!("{position} {name}"));
     fits.then(|| (position.trim().to_owned(), name.trim().to_owned()))
 }
 
 /// Dates in a margin, drawn before the title, with the company under it: "04/2019 – heute | Einkaufsleiter".
 fn is_title_beside(found: &Dates, next: Option<&str>) -> bool {
-    found.before.is_empty() && is_title(found.after) && !is_company(found.after) && next.is_some_and(can_be_company)
+    found.before.is_empty() && is_role(found.after) && !is_company(found.after) && next.is_some_and(can_be_company)
 }
 
 /// The line over "Backend Engineer Jan 2019 – Feb 2022" is its company, not the end of the last job's points.
@@ -187,7 +221,7 @@ fn is_company_over(line: &str, title: &str, first: bool) -> bool {
         && !VERB.is_match(line)
         && !DONE.is_match(line)
         && (split_place(line, is_company).is_some()
-            || (can_be_company(line) && reads_as_title(line) && (first || is_title(title) || is_company(line))))
+            || (can_be_company(line) && reads_as_title(line) && (first || is_role(title) || is_company(line))))
 }
 
 /// What a line of dates and the lines around it say of its job.
@@ -275,7 +309,12 @@ fn head_of<'a>(lines: &[&'a str], at: usize, found: &Dates<'a>, last: Option<&Wo
             }
         };
     }
-    if !after.is_empty() {
+    // "Lakeside Studio · Product Designer" over "2019 – 2022 · Hamburg" has its company already, and so has "Nurse, Lakeside
+    // Clinic" over "2019 – 2022, Austin, TX".
+    let after = after.trim_start_matches([',', ' ']);
+    let has_both = || is_dotted(written) || is_place(after) && !title_and_company(written).1.is_empty();
+    let place = (before.is_empty() && has_both()).then_some(after);
+    if !after.is_empty() && place.is_none() {
         return head(written, after);
     }
     let (position, name) = title_and_company(written);
@@ -288,8 +327,9 @@ fn head_of<'a>(lines: &[&'a str], at: usize, found: &Dates<'a>, last: Option<&Wo
     Head {
         position,
         name: company.map_or(name, str::to_owned),
+        location: place.filter(|place| !place.is_empty()),
         back: company,
-        ..Head::default()
+        next: false,
     }
 }
 
@@ -303,7 +343,16 @@ fn take_back(job: &mut Work, line: &str) {
     }
 }
 
+/// "2. Site Engineer": jobs can have numbers, and the title has none.
+fn without_number(line: &str) -> &str {
+    let title = NUMBERED.captures(line).and_then(|numbered| numbered.get(1));
+    let title = title.filter(|title| is_role(title.as_str()) && word_count(title.as_str()) <= 6);
+    title.map_or(line, |title| title.as_str())
+}
+
 pub(super) fn work_of(lines: &[&str]) -> Vec<Work> {
+    let lines: Vec<&str> = lines.iter().map(|line| without_number(line)).collect();
+    let lines = &lines[..];
     let mut jobs: Vec<Work> = Vec::new();
     let mut bulleted = false;
     let mut taken = None;

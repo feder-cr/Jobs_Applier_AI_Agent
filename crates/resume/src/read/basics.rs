@@ -28,7 +28,10 @@ patterns! {
     /// "Name: Dana Whitlock", as forms and German resumes write it.
     CALLED = r"(?i)^(name|address|phone|telephone|mobile|tel|e-?mail|website|anschrift|adresse|wohnort|telefon|mobil)\.?\s*[:|]\s*";
     BARS = r"\s+\|\s+";
+    BARS_OR_DOTS = r"\s+[|·•]\s+";
     ZIP = r"\b([A-Z]{2}) \d{5}(-\d{4})?\b";
+    /// "London SE15", "Leeds LS1 4AP", "Lagos, Nigeria (open to remote)": what can stand behind a town.
+    BEHIND_A_TOWN = r" ([A-Z]{1,2}\d[A-Z\d]?( \d[A-Z]{2})?|\([^)]*\))$";
     AFTER_POSTCODE = r"\b\d{4,5} (\p{Lu}[\p{L} -]+)$";
     FOUR_DIGITS = r"\d{4}";
     RESUME = r"(?i)^(curriculumvitae|r[eé]sum[eé]|cv\b|lebenslauf)";
@@ -135,7 +138,8 @@ static NETWORKS: LazyLock<[(&str, Regex); 4]> = LazyLock::new(|| {
 
 /// "12 Example Street, Austin, TX 78701", "Musterweg 1, 50667 Köln": the town, without the street.
 fn town_in(text: &str) -> Option<String> {
-    let line = ZIP.replace(text, "$1");
+    let line = BEHIND_A_TOWN.replace(text, "");
+    let line = ZIP.replace(&line, "$1");
     let not_a_city = |part: &str| NOT_A_CITY.is_match(part);
     if is_place(&line) {
         let city = line.split(',').next().unwrap_or_default().trim();
@@ -150,7 +154,7 @@ fn parts_of(line: &str) -> Vec<String> {
     let line = without_addresses(&EMAIL.replace(line, " | "), " | ");
     let line = PHONE.replace_all(&line, " | ");
     line.split(['|', '•', '·', '/'])
-        .map(|part| part.trim().to_owned())
+        .map(|part| BEHIND_A_TOWN.replace(part.trim(), "").into_owned())
         .collect()
 }
 
@@ -163,9 +167,13 @@ pub(super) fn basics_of(header: &[&str], all: &str) -> Basics {
             let line = &labelled[CALLED.find(labelled).map_or(0, |called| called.end())..];
             let parts: Vec<_> = BARS.split(line).collect();
             if looks_like_name(parts[0], false) {
-                parts
-            } else {
-                vec![line]
+                return parts;
+            }
+            // "Product Designer · Berlin, Germany" is what and where.
+            let parts: Vec<_> = BARS_OR_DOTS.split(line).collect();
+            match parts[..] {
+                [title, town] if is_title(title) && is_place(town) => parts,
+                _ => vec![line],
             }
         })
         .collect();

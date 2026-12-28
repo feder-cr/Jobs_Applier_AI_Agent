@@ -18,7 +18,7 @@ AZ|Azerbaijan|Aserbaidschan
 BA|Bosnia|Bosnien und Herzegowina|Bosnia & Herzegovina|Bosnien und Herzegowina
 BB|Barbados|Barbados
 BD|Bangladesh|Bangladesch
-BE|Belgium|Belgien
+BE|Belgium|Belgien|Belgique|België
 BF|Burkina Faso|Burkina Faso
 BG|Bulgaria|Bulgarien
 BH|Bahrain|Bahrain
@@ -29,7 +29,7 @@ BM|Bermuda|Bermuda
 BN|Brunei|Brunei Darussalam
 BO|Bolivia|Bolivien
 BQ|Caribbean Netherlands|Karibische Niederlande
-BR|Brazil|Brasilien
+BR|Brazil|Brasilien|Brasil
 BS|Bahamas|Bahamas
 BT|Bhutan|Bhutan
 BV|Bouvet Island|Bouvetinsel
@@ -41,7 +41,7 @@ CC|Cocos Islands|Kokosinseln|Cocos (Keeling) Islands|Kokosinseln
 CD|Congo - Kinshasa|Kongo-Kinshasa
 CF|Central African Republic|Zentralafrikanische Republik
 CG|Congo - Brazzaville|Kongo-Brazzaville
-CH|Switzerland|Schweiz
+CH|Switzerland|Schweiz|Suisse|Svizzera
 CI|Côte d’Ivoire|Côte d’Ivoire
 CK|Cook Islands|Cookinseln
 CL|Chile|Chile
@@ -63,14 +63,14 @@ DJ|Djibouti|Dschibuti
 DK|Denmark|Dänemark
 DM|Dominica|Dominica
 DO|Dominican Republic|Dominikanische Republik
-DZ|Algeria|Algerien
+DZ|Algeria|Algerien|Algérie
 EA|Ceuta & Melilla|Ceuta und Melilla
 EC|Ecuador|Ecuador
 EE|Estonia|Estland
 EG|Egypt|Ägypten
 EH|Western Sahara|Westsahara
 ER|Eritrea|Eritrea
-ES|Spain|Spanien
+ES|Spain|Spanien|España
 ET|Ethiopia|Äthiopien
 EU|European Union|Europäische Union
 EZ|Eurozone|Eurozone
@@ -115,7 +115,7 @@ IO|British Indian Ocean Territory|Britisches Territorium im Indischen Ozean
 IQ|Iraq|Irak
 IR|Iran|Iran
 IS|Iceland|Island
-IT|Italy|Italien
+IT|Italy|Italien|Italia
 JE|Jersey|Jersey
 JM|Jamaica|Jamaika
 JO|Jordan|Jordanien
@@ -142,7 +142,7 @@ LT|Lithuania|Litauen
 LU|Luxembourg|Luxemburg
 LV|Latvia|Lettland
 LY|Libya|Libyen
-MA|Morocco|Marokko
+MA|Morocco|Marokko|Maroc
 MC|Monaco|Monaco
 MD|Moldova|Republik Moldau
 ME|Montenegro|Montenegro
@@ -162,7 +162,7 @@ MT|Malta|Malta
 MU|Mauritius|Mauritius
 MV|Maldives|Malediven
 MW|Malawi|Malawi
-MX|Mexico|Mexiko
+MX|Mexico|Mexiko|México
 MY|Malaysia|Malaysia
 MZ|Mozambique|Mosambik
 NA|Namibia|Namibia
@@ -171,7 +171,7 @@ NE|Niger|Niger
 NF|Norfolk Island|Norfolkinsel
 NG|Nigeria|Nigeria
 NI|Nicaragua|Nicaragua
-NL|Netherlands|Niederlande
+NL|Netherlands|Niederlande|Nederland
 NO|Norway|Norwegen
 NP|Nepal|Nepal
 NR|Nauru|Nauru
@@ -179,12 +179,12 @@ NU|Niue|Niue
 NZ|New Zealand|Neuseeland
 OM|Oman|Oman
 PA|Panama|Panama
-PE|Peru|Peru
+PE|Peru|Peru|Perú
 PF|French Polynesia|Französisch-Polynesien
 PG|Papua New Guinea|Papua-Neuguinea
 PH|Philippines|Philippinen
 PK|Pakistan|Pakistan
-PL|Poland|Polen
+PL|Poland|Polen|Polska
 PM|St. Pierre & Miquelon|St. Pierre und Miquelon
 PN|Pitcairn|Pitcairninseln|Pitcairn Islands|Pitcairninseln
 PR|Puerto Rico|Puerto Rico
@@ -230,7 +230,7 @@ TJ|Tajikistan|Tadschikistan
 TK|Tokelau|Tokelau
 TL|Timor-Leste|Timor-Leste
 TM|Turkmenistan|Turkmenistan
-TN|Tunisia|Tunesien
+TN|Tunisia|Tunesien|Tunisie
 TO|Tonga|Tonga
 TR|Türkiye|Türkei
 TT|Trinidad & Tobago|Trinidad und Tobago

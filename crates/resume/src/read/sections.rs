@@ -43,7 +43,7 @@ static HEADINGS: LazyLock<Vec<(Section, Regex)>> = LazyLock::new(|| {
         ),
         (
             Section::Skills,
-            r"((technical|key|core|professional) )?(skills|competencies|expertise|technologies|skill ?set|proficiencies)|(kenntnisse|f[äa]higkeiten|kompetenzen|competencias|habilidades|comp[ée]tences|compet[êe]ncias|competenze|vaardigheden|기술|スキル|技能)",
+            r"((technical|key|core|professional) )?(skills|competencies|expertise|technologies|skill ?set|proficiencies)|tools|(kenntnisse|f[äa]higkeiten|kompetenzen|competencias|habilidades|comp[ée]tences|compet[êe]ncias|competenze|vaardigheden|기술|スキル|技能)",
         ),
         (
             Section::Projects,
@@ -154,6 +154,14 @@ pub(super) fn heading_of(line: &str) -> Option<Section> {
     Some(named.into_iter().find(|section| !section.is_extra()).unwrap_or(first))
 }
 
+/// A section on one line: "Skills: grill, knife skills, stock control".
+fn on_one_line(line: &str) -> Option<(Section, &str)> {
+    let (name, rest) = line.split_once(": ")?;
+    let section = section_named(name.trim())?;
+    let is_list = matches!(section, Section::Skills | Section::Languages | Section::Certificates);
+    (is_list && !rest.trim().is_empty()).then(|| (section, rest.trim()))
+}
+
 /// The text's lines under each heading; `top` is everything before the first.
 #[derive(Debug, Default)]
 pub(super) struct Sections<'a> {
@@ -200,6 +208,16 @@ pub(super) fn sections_of<'a>(lines: &[&'a str]) -> Sections<'a> {
             within = heading;
             continue;
         }
+        // Under a job or a project it says what was used there, in a summary what they say of themselves, and under
+        // "Skills" it is a group of them.
+        let is_part = matches!(
+            within,
+            Some(Section::Summary | Section::Work | Section::Projects | Section::Skills)
+        );
+        let (within, line) = match on_one_line(line).filter(|_| !is_part) {
+            Some((section, rest)) => (Some(section), rest),
+            None => (within, *line),
+        };
         let under = match within {
             None => &mut sections.top,
             Some(Section::Summary) => &mut sections.summary,

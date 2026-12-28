@@ -391,6 +391,140 @@ fn what_is_no_resume_is_none_and_nothing_panics() {
     assert_eq!(of_lines(&[]).document, ResumeDocument::default());
 }
 
+/// Trades have other titles than offices, and each language its own.
+#[test]
+fn a_title_is_told_from_an_employer_in_every_trade_and_language() {
+    for (over, title, employer) in [
+        ("Experience", "Line Cook", "The Copper Ladle"),
+        ("Experience", "Warehouse Worker", "Harbor Freightways"),
+        ("Berufserfahrung", "Busfahrer", "Stadtwerke Musterstadt"),
+        (
+            "Expérience professionnelle",
+            "Conseillère clientèle",
+            "Banque des Deux Rives",
+        ),
+        ("Experiencia laboral", "Auxiliar administrativa", "Gestoría Los Olivos"),
+        ("Experiência profissional", "Técnico de enfermagem", "Clínica Boa Vista"),
+        ("Esperienza lavorativa", "Magazziniere", "Mobili Verdi"),
+        ("Werkervaring", "Magazijnmedewerker", "Bakkerij De Molen"),
+    ] {
+        let expected = vec![[title, employer, "2021-09", "now"]];
+        let point = "- Tasks of every day.";
+        let name = "Robin Beispiel";
+        let stacked = of_lines(&[name, over, title, employer, "09/2021 - present", point]).document;
+        assert_eq!(heads(&stacked), expected, "{title} over {employer}");
+        let barred = format!("{title} | {employer} | 09/2021 - present");
+        assert_eq!(
+            heads(&of_lines(&[name, over, &barred, point]).document),
+            expected,
+            "{barred}"
+        );
+        let swapped = format!("{employer} | {title} | 09/2021 - present");
+        assert_eq!(
+            heads(&of_lines(&[name, over, &swapped, point]).document),
+            expected,
+            "{swapped}"
+        );
+    }
+}
+
+#[test]
+fn dots_stand_between_what_and_where() {
+    let document = of_lines(&[
+        "Annelie Beispiel",
+        "Product Designer · Berlin, Germany",
+        "annelie@example.com",
+        "Experience",
+        "Papierkran · Product Designer",
+        "Mar 2022 – Present · Berlin",
+        "- Own the design of the invoices.",
+        "UX Designer · Lichtung Studio",
+        "Sep 2019 – Feb 2022 · Hamburg",
+    ])
+    .document;
+    let expected = [
+        ["Product Designer", "Papierkran", "2022-03", "now"],
+        ["UX Designer", "Lichtung Studio", "2019-09", "2022-02"],
+    ];
+    assert_eq!(heads(&document), expected);
+    assert_eq!(document.work[0].location, some("Berlin"));
+    assert_eq!(document.basics.label, some("Product Designer"));
+    let location = &document.basics.location;
+    assert_eq!((&location.city, &location.country_code), (&some("Berlin"), &some("DE")));
+}
+
+#[test]
+fn a_country_is_known_by_the_name_its_people_give_it() {
+    for (place, country) in [
+        ("Sevilla, España", "ES"),
+        ("São Paulo, Brasil", "BR"),
+        ("Torino, Italia", "IT"),
+        ("Utrecht, Nederland", "NL"),
+        ("Genève, Suisse", "CH"),
+        ("Kraków, Polska", "PL"),
+    ] {
+        let document = of_lines(&["Robin Beispiel", place, "robin@example.com"]).document;
+        assert_eq!(document.basics.location.country_code, some(country), "{place}");
+    }
+}
+
+#[test]
+fn what_stands_behind_a_town_is_no_part_of_it() {
+    for line in [
+        "London SE15 / robin@example.com",
+        "robin@example.com | London SW1A 1AA",
+        "London, UK (open to remote)",
+    ] {
+        let document = of_lines(&["Robin Beispiel", line]).document;
+        assert_eq!(document.basics.location.city, some("London"), "{line}");
+    }
+}
+
+#[test]
+fn jobs_can_have_numbers_and_places_beside_their_dates() {
+    let document = of_lines(&[
+        "Robin Beispiel",
+        "Work Experience",
+        "1. Site Engineer",
+        "Orange City Constructions",
+        "July 2022 - Present",
+        "* Checked the concrete of two towers.",
+        "2. Junior Engineer",
+        "Riverside Builders Ltd.",
+        "August 2020 - June 2022",
+        "* Drew the layout.",
+    ])
+    .document;
+    let expected = [
+        ["Site Engineer", "Orange City Constructions", "2022-07", "now"],
+        ["Junior Engineer", "Riverside Builders Ltd.", "2020-08", "2022-06"],
+    ];
+    assert_eq!(heads(&document), expected);
+    let document = of_lines(&[
+        "Robin Beispiel",
+        "Experience",
+        "Medical Assistant, Cedar Hollow Clinic",
+        "August 2021 – Present, Austin, TX",
+        "- Take vital signs.",
+    ])
+    .document;
+    assert_eq!(
+        heads(&document),
+        [["Medical Assistant", "Cedar Hollow Clinic", "2021-08", "now"]]
+    );
+    assert_eq!(document.work[0].location, some("Austin, TX"));
+}
+
+#[test]
+fn skills_can_stand_behind_their_heading_or_under_tools() {
+    let above = ["Robin Beispiel", "Qualifications", "Level 2 Food Hygiene"];
+    let behind = of_lines(&[&above[..], &["Skills: knife skills, grill, stock control"]].concat());
+    let under = of_lines(&[&above[..], &["Tools", "knife skills, grill, stock control"]].concat());
+    let expected = [skill("", &["knife skills", "grill", "stock control"])];
+    assert_eq!(behind.document.skills, expected);
+    assert_eq!(under.document.skills, expected);
+}
+
 #[test]
 fn a_languages_list_that_ends_in_a_comma_leaves_no_empty_skill() {
     let document = of_lines(&["Languages", "Deutsch (Muttersprache),", "Englisch (C1)"]).document;
