@@ -1,7 +1,7 @@
 //! What the server knows about someone: their details, sealed, and the search they saved.
 
 use chrono::{DateTime, Utc};
-use contract::{ApiError, Mail, MissingPart, Profile, ProfilePatch, Ready, ResumeFile};
+use contract::{ApiError, Details, Mail, MissingPart, Profile, ProfilePatch, Ready, ResumeFile};
 use rules::details::{empty_details, is_complete};
 use rules::search::empty_search;
 use serde::Serialize;
@@ -52,6 +52,13 @@ pub async fn read_profile(server: &Server, person: &Person) -> Result<Profile> {
     Ok(shown(known, resume, row.inbox_address))
 }
 
+/// The details of someone who said themselves in which country they live. `sealed` is how `profiles` keeps them.
+pub fn details_of_their_own(server: &Server, person: &Person, sealed: Option<Vec<u8>>) -> Result<Option<Details>> {
+    let known = known(server, person, sealed, None)?;
+    let is_said = !known.country_is_a_guess && !known.details.country.is_empty();
+    Ok(is_said.then_some(known.details))
+}
+
 fn shown(Known { details, search, .. }: Known, resume: Option<ResumeFile>, address: Option<String>) -> Profile {
     let (has_resume, has_details) = (resume.is_some(), is_complete(&details));
     let missing = [(MissingPart::Resume, has_resume), (MissingPart::Details, has_details)];
@@ -77,9 +84,12 @@ fn known(server: &Server, person: &Person, details: Option<Vec<u8>>, search: Opt
         secret.open_json::<Value>(Purpose::Details, person.id, &sealed)
     });
     let details = details.transpose()?;
+    let guessed = details.as_ref().map(|said| said[COUNTRY_IS_A_GUESS].as_bool());
+    let details: Details = over(empty_details(person.email.as_str()), details)?;
     let mut known = Known {
-        country_is_a_guess: details.as_ref().is_none_or(|said| said[COUNTRY_IS_A_GUESS] == true),
-        details: over(empty_details(person.email.as_str()), details)?,
+        // Details from before this was noted have the country of the network in them, until someone said it all.
+        country_is_a_guess: guessed.is_none_or(|noted| noted.unwrap_or(!is_complete(&details))),
+        details,
         search: over(empty_search(), search)?,
     };
     if known.details.email.is_empty() {
@@ -142,9 +152,7 @@ async fn change(
         .await?;
     let next = next(known(server, person, details, search)?)?;
     let mut details = serde_json::to_value(&next.details)?;
-    if next.country_is_a_guess {
-        details[COUNTRY_IS_A_GUESS] = true.into();
-    }
+    details[COUNTRY_IS_A_GUESS] = next.country_is_a_guess.into();
     let secret = &server.settings.secret;
     let sealed = secret.seal_json(Purpose::Details, person.id, &details);
     sqlx::query("UPDATE profiles SET details = $2, search = $3, updated_at = now() WHERE person_id = $1")

@@ -15,6 +15,8 @@ pub(super) enum Section {
     Work,
     Education,
     Skills,
+    /// The tools and methods of a trade. They are skills, but under a job they are what was used there.
+    Kit,
     Projects,
     Languages,
     Certificates,
@@ -28,6 +30,9 @@ impl Section {
         matches!(self, Self::Languages | Self::Certificates | Self::Other)
     }
 }
+
+/// What a trade works with. One of them alone is often a word in a list, and two are a heading: "KIT AND SOFTWARE".
+const KIT: &str = "(kit|tools|equipment|instruments|machines|machinery|software|hardware|techniques|matériel|outils|logiciels|geräte|maschinen|werkzeuge|equipos?|herramientas|programas|equipamentos?|ferramentas|attrezzature|strumenti|programmi|apparatuur|gereedschap|programma( ?s)?)";
 
 static HEADINGS: LazyLock<Vec<(Section, Regex)>> = LazyLock::new(|| {
     [
@@ -49,7 +54,11 @@ static HEADINGS: LazyLock<Vec<(Section, Regex)>> = LazyLock::new(|| {
         ),
         (
             Section::Skills,
-            r"((technical|key|core|professional|top) )?(skills|competencies|expertise|technologies|skill ?set|proficiencies)|tools|((fach|sprach|edv|it|top|computer|besondere|weitere)?[ -]?kenntnisse|f[äa]higkeiten|(kern)?kompetenzen|stärken|(principales )?(comp[ée]tences|aptitudes)( techniques| clés| professionnelles| informatiques| principales)?|(savoir-faire|atouts|logiciels)|(competencias|habilidades|conocimientos)( t[ée]cnic[ao]s| clave| profesionales| inform[áa]ticos)?|(principais )?(compet[êe]ncias|conhecimentos)( t[ée]cnic[ao]s| principais| profissionais)?|(competenze|capacità|conoscenze)( tecniche| principali| professionali| digitali| informatiche| personali)?|(belangrijkste |computer)?vaardigheden|competenties|kennis|기술|スキル|技能)",
+            r"((technical|key|core|professional|top) )?(skills|competencies|expertise|technologies|skill ?set|proficiencies)|((software|computer|it) )?skills|((fach|sprach|edv|it|top|computer|besondere|weitere)?[ -]?kenntnisse|f[äa]higkeiten|(kern)?kompetenzen|stärken|(principales )?(comp[ée]tences|aptitudes)( techniques| clés| professionnelles| informatiques| principales)?|(savoir-faire|atouts|logiciels)|(competencias|habilidades|conocimientos)( t[ée]cnic[ao]s| clave| profesionales| inform[áa]ticos)?|(principais )?(compet[êe]ncias|conhecimentos)( t[ée]cnic[ao]s| principais| profissionais)?|(competenze|capacità|conoscenze)( tecniche| principali| professionali| digitali| informatiche| personali)?|(belangrijkste |computer)?vaardigheden|competenties|kennis|기술|スキル|技能)",
+        ),
+        (
+            Section::Kit,
+            r"(lab(oratory)? )?techniques|tools|{KIT}(( (and|&|und|et|y|e|en) | ?/ ?| ){KIT})+|outils|herramientas|ferramentas|strumenti|werkzeuge|gereedschap(pen)?|techniken|technieken|tecniche|t[ée]cnicas",
         ),
         (
             Section::Projects,
@@ -65,10 +74,10 @@ static HEADINGS: LazyLock<Vec<(Section, Regex)>> = LazyLock::new(|| {
         ),
         (
             Section::Other,
-            r"(awards|achievements|honou?rs|volunteer(ing)?( experience| ?work)?|voluntary (experience|work)|interests|hobbies|publications|references|referees|activities|courses|training|extracurricular activities)|(interessen|hobbys|ehrenamt|referenzen|auszeichnungen|publikationen|(fort|weiter)bildung(en)?|centres d.int[ée]r[êe]t|loisirs|bénévolat|r[ée]f[ée]rences|intereses|aficiones|voluntariado|referencias|cursos|interesses|interessi|volontariato|referenze|corsi|vrijwilligerswerk|referenties|cursussen)",
+            r"(awards|achievements|honou?rs|volunteer(ing)?( experience| ?work)?|voluntary (experience|work)|interests|hobbies|publications|references|referees|activities|courses|training|extracurricular activities|(additional|other|further) (information|details)|miscellaneous)|((sonstige|weitere) (angaben|informationen)|sonstiges|(autres )?informations (complémentaires|supplémentaires|diverses)|divers|(otros|más) datos( de inter[ée]s)?|(datos|informaci[óo]n) adicional(es)?|otra informaci[óo]n|(outr[ao]s|mais) (informações|dados)|(informações|dados) (adicionais|complementares)|(altre|ulteriori) informazioni|informazioni aggiuntive|(overige|aanvullende) (gegevens|informatie)|overig)|(interessen|hobbys|ehrenamt|referenzen|auszeichnungen|publikationen|(fort|weiter)bildung(en)?|centres d.int[ée]r[êe]t|loisirs|bénévolat|r[ée]f[ée]rences|intereses|aficiones|voluntariado|referencias|cursos|interesses|interessi|volontariato|referenze|corsi|vrijwilligerswerk|referenties|cursussen)",
         ),
     ]
-    .map(|(section, names)| (section, pattern(&format!("(?i)^(?:{names})$"))))
+    .map(|(section, names)| (section, pattern(&format!("(?i)^(?:{})$", names.replace("{KIT}", KIT)))))
     .into()
 });
 
@@ -98,6 +107,10 @@ patterns! {
     KIND_OF_EXPERIENCE = r"(?i)^(\P{L}*([\p{L}&]+ ){1,4}(experiences?|(berufs)?erfahrung(en)?|ervaring)|(experiences?|exp[ée]riences?|experi[êe]n?cias?|esperienz[ae]|erfahrung(en)?|ervaring)( [\p{L}&]+){1,3})\P{L}*$";
     OTHER_EXPERIENCE = r"(?i)\b(user|customer|guest|client|candidate|employee|volunteer(ing)?|voluntary|years?|of)\b|^experience(d)? with\b";
     SELECTED = r"(?i)\b(selected|recent|featured|client|creative)$";
+    /// "EDV: Excel, SAP" and "Technical: Python" are skills too, when they stand under no job.
+    COMPUTERS = r"(?i)^(computers?|software|programming( languages)?|technical|technology|it|edv|informatique|inform[áa]tica|ofim[áa]tica)$";
+    /// "Proficient in Python and SQL", where somebody says what else there is to say.
+    KNOWS = r"(?i)^((highly |very )?(proficient|skilled|experienced|competent|familiar|expert) (in|with|at)|((strong|good|working|advanced|basic) )?knowledge of) ";
 }
 
 /// Letter-spaced text, even where the PDF's kerning glued a pair back together: "E X P E R I E N C E", "SU M M A RY".
@@ -162,11 +175,19 @@ pub(super) fn heading_of(line: &str) -> Option<Section> {
     Some(named.into_iter().find(|section| !section.is_extra()).unwrap_or(first))
 }
 
-/// A section on one line: "Skills: grill, knife skills, stock control".
+/// A section on one line: "Skills: grill, knife skills, stock control", also as one point of a list.
 fn on_one_line(line: &str) -> Option<(Section, &str)> {
+    let line = &line[LISTED.find(line).map_or(0, |mark| mark.end())..];
+    if let Some(knows) = KNOWS.find(line) {
+        return Some((Section::Skills, line[knows.end()..].trim_end_matches('.')));
+    }
     let (name, rest) = line.split_once(": ")?;
-    let section = section_named(name.trim())?;
-    let is_list = matches!(section, Section::Skills | Section::Languages | Section::Certificates);
+    let is_computers = COMPUTERS.is_match(name.trim());
+    let section = section_named(name.trim()).or(is_computers.then_some(Section::Skills))?;
+    let is_list = matches!(
+        section,
+        Section::Skills | Section::Kit | Section::Languages | Section::Certificates
+    );
     (is_list && !rest.trim().is_empty()).then(|| (section, rest.trim()))
 }
 
@@ -215,6 +236,13 @@ fn heads_jobs_of_a_kind(lines: &[&str], at: usize) -> bool {
             .any(|line| dates(line).or_else(|| from_then_on(line)).is_some())
 }
 
+/// "Tools and equipment" with another job behind it is what was used at the one before.
+fn is_between_jobs(lines: &[&str], at: usize) -> bool {
+    let is_on = |line: &&&str| heading_of(line).is_none_or(|heading| heading == Section::Kit);
+    let mut on = lines[at + 1..].iter().take_while(is_on);
+    on.any(|line| dates(line).is_some())
+}
+
 pub(super) fn sections_of<'a>(lines: &[&'a str]) -> Sections<'a> {
     let work_has_heading = lines.iter().any(|line| heading_of(line) == Some(Section::Work));
     let mut sections = Sections::default();
@@ -222,7 +250,9 @@ pub(super) fn sections_of<'a>(lines: &[&'a str]) -> Sections<'a> {
     for (at, line) in lines.iter().enumerate() {
         let is_work = || !work_has_heading && heads_jobs(lines, at, within) || heads_jobs_of_a_kind(lines, at);
         let heading = heading_of(line).or_else(|| is_work().then_some(Section::Work));
-        if heading.is_some() {
+        let has_jobs = matches!(within, Some(Section::Work | Section::Projects));
+        let is_of_a_job = heading == Some(Section::Kit) && has_jobs && is_between_jobs(lines, at);
+        if heading.is_some() && !is_of_a_job {
             within = heading;
             continue;
         }
@@ -230,7 +260,7 @@ pub(super) fn sections_of<'a>(lines: &[&'a str]) -> Sections<'a> {
         // "Skills" it is a group of them.
         let is_part = matches!(
             within,
-            Some(Section::Summary | Section::Work | Section::Projects | Section::Skills)
+            Some(Section::Summary | Section::Work | Section::Projects | Section::Skills | Section::Kit)
         );
         let (within, line) = match on_one_line(line).filter(|_| !is_part) {
             Some((section, rest)) => (Some(section), rest),
@@ -241,7 +271,7 @@ pub(super) fn sections_of<'a>(lines: &[&'a str]) -> Sections<'a> {
             Some(Section::Summary) => &mut sections.summary,
             Some(Section::Work) => &mut sections.work,
             Some(Section::Education) => &mut sections.education,
-            Some(Section::Skills) => &mut sections.skills,
+            Some(Section::Skills | Section::Kit) => &mut sections.skills,
             Some(Section::Projects) => &mut sections.projects,
             Some(Section::Languages) => &mut sections.languages,
             Some(Section::Certificates) => &mut sections.certificates,

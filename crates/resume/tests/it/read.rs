@@ -49,6 +49,21 @@ fn jobs() -> Vec<Work> {
     engineer().work.into_iter().take(3).collect()
 }
 
+fn document_of(resume: &str) -> ResumeDocument {
+    of_lines(&resume.lines().collect::<Vec<_>>()).document
+}
+
+/// "Austin TX US".
+fn where_lives(document: &ResumeDocument) -> String {
+    let location = &document.basics.location;
+    let parts = [&location.city, &location.region, &location.country_code];
+    parts
+        .map(|part| part.as_deref().unwrap_or_default())
+        .join(" ")
+        .trim()
+        .replace("  ", " ")
+}
+
 /// Each job's title, employer, and dates.
 fn heads(document: &ResumeDocument) -> Vec<[&str; 4]> {
     let mut heads = Vec::new();
@@ -1046,6 +1061,258 @@ fn one_company_can_stand_over_several_titles() {
         let read: Vec<_> = read.lines().map(str::trim).collect();
         assert_eq!(jobs_in(&resume), read.join("\n"), "{over}");
     }
+}
+
+#[test]
+fn a_list_of_skills_can_be_called_by_what_a_trade_works_with() {
+    for heading in [
+        "TECHNIQUES",
+        "Laboratory techniques",
+        "KIT AND SOFTWARE",
+        "Tools & Equipment",
+        "Machines, tools and software",
+        "Outils et logiciels",
+        "Werkzeuge und Maschinen",
+        "Geräte / Software",
+        "Techniken",
+        "Herramientas y programas",
+        "TÉCNICAS",
+        "Equipamentos e software",
+        "Strumenti e software",
+        "Tecniche",
+        "Apparatuur en software",
+    ] {
+        let resume = format!("Robin Beispiel\nEducation\nExample University, 2016\n{heading}\nPhase One, Lightroom");
+        let skills = document_of(&resume).skills;
+        let keywords: Vec<_> = skills.iter().flat_map(|group| &group.keywords).collect();
+        assert_eq!(keywords, ["Phase One", "Lightroom"], "{heading}");
+    }
+    // Under a job they are what was used there, and the next one is still a job.
+    for heading in [
+        "Tools and equipment",
+        "Laboratory techniques:",
+        "Software Tools",
+        "Outils",
+    ] {
+        let resume = format!(
+            "Robin Beispiel\nExperience\nWelder, Example Metal, 2019 - 2021\n- Welded frames.\n{heading}\n- Angle grinder\n\
+             Fitter, Example Works, 2015 - 2019\n- Fitted pipes."
+        );
+        let document = document_of(&resume);
+        let titles: Vec<_> = document.work.iter().map(|job| &*job.position).collect();
+        assert_eq!(titles, ["Welder", "Fitter"], "{heading}");
+    }
+    // One of them alone is a group in a list, or a line of a job.
+    let resume = "Robin Beispiel\nExperience\nLine Cook, The Copper Ladle, 2019 - 2021\nEquipment\n- Ovens.";
+    assert!(document_of(resume).skills.is_empty());
+}
+
+#[test]
+fn what_else_there_is_to_say_is_no_skill() {
+    for heading in [
+        "OTROS DATOS",
+        "Otros datos de interés",
+        "Información adicional",
+        "ADDITIONAL INFORMATION",
+        "Other information",
+        "Miscellaneous",
+        "Sonstiges",
+        "Weitere Angaben",
+        "Informations complémentaires",
+        "Divers",
+        "Outras informações",
+        "Informações adicionais",
+        "Altre informazioni",
+        "Overige gegevens",
+        "Aanvullende informatie",
+    ] {
+        let resume =
+            format!("Robin Beispiel\nSkills\nExcel, SAP\n{heading}\nCar and time, shifts\nLanguages: German, Spanish");
+        let document = document_of(&resume);
+        let keywords: Vec<_> = document.skills.iter().flat_map(|group| &group.keywords).collect();
+        assert_eq!(keywords, ["Excel", "SAP"], "{heading}");
+        assert_eq!(document.languages.len(), 2, "{heading}");
+    }
+    // Skills that are named there are some.
+    for line in [
+        "Technical Skills: Python, Tableau",
+        "- Computer: Python, Tableau",
+        "- EDV: Python, Tableau",
+        "Proficient in Python, Tableau",
+    ] {
+        let work = "Experience\nAnalyst, Example Bank, 2019 - 2021\n- Built models.";
+        let document = document_of(&format!(
+            "Robin Beispiel\n{work}\nAdditional information\n{line}\nOwn car"
+        ));
+        let keywords: Vec<_> = document.skills.iter().flat_map(|group| &group.keywords).collect();
+        assert_eq!(keywords, ["Python", "Tableau"], "{line}");
+        assert_eq!(document.work[0].highlights, ["Built models."]);
+    }
+}
+
+/// On a line of a job it is more often who it was for.
+#[test]
+fn a_company_can_stand_before_its_province() {
+    let resume = "Robin Beispiel\nExperience\nBaker\nMaple Foods, Ontario\n2019 - 2021\n- Baked bread.";
+    let document = document_of(resume);
+    assert_eq!(heads(&document), [["Baker", "Maple Foods", "2019", "2021"]]);
+}
+
+/// The code of the post stands before the town or behind it, and says nothing of either.
+#[test]
+fn a_town_is_read_with_its_postal_code() {
+    for (place, read) in [
+        ("Dallas, Texas 75201", "Dallas TX US"),
+        ("Austin, TX 78701-1234", "Austin TX US"),
+        ("12 Main Street, Austin, Texas", "Austin TX US"),
+        ("1200 Main Street, Austin, TX 78701", "Austin TX US"),
+        // What has a number as long is no town.
+        ("P.O. Box 1234, Boise, ID 83701", "Boise ID US"),
+        ("Apartment 1204, Boise, Idaho 83701", "Boise ID US"),
+        ("P.O. Box 12345, Nairobi, Kenya", "Nairobi KE"),
+        // Nor is what stands before the town.
+        ("One Main Street, Austin, TX 78701", "Austin TX US"),
+        ("4500 Oak, Dallas, Texas 75201", "Dallas TX US"),
+        ("12 Sunset Blvd Los Angeles, CA 90028", "Los Angeles CA US"),
+        ("12 Sunset Blvd St. Louis MO 63101", "St. Louis MO US"),
+        ("Lindenhof, 04107 Leipzig", "Leipzig"),
+        ("Rose Cottage, Little Whitwell, York YO1 7HH", "York GB"),
+        ("Toronto, ON M5V 2T6", "Toronto ON CA"),
+        ("Toronto, Ontario M5V 2T6", "Toronto ON CA"),
+        ("Vancouver, BC V6B 1A1, Canada", "Vancouver BC CA"),
+        ("Montréal, Québec", "Montréal QC CA"),
+        ("04107 Leipzig", "Leipzig"),
+        ("04107 Leipzig, Germany", "Leipzig DE"),
+        ("Domstraße 4 | 50667 Köln", "Köln"),
+        ("Lindenweg 4, 60311 Frankfurt am Main", "Frankfurt am Main"),
+        ("75011 Paris", "Paris"),
+        ("8001 Zürich, Switzerland", "Zürich CH"),
+        // Two letters behind the town are no state where the code comes first.
+        ("20121 Milano MI", "Milano"),
+        ("04107 Leipzig, DE", "Leipzig DE"),
+        // Some codes are only from one country.
+        ("3511 AB Utrecht", "Utrecht NL"),
+        ("1012 AB Amsterdam NL", "Amsterdam NL"),
+        ("London SW1A 1AA", "London GB"),
+        ("Bunbury WA 6230", "Bunbury WA AU"),
+        ("Recife, PE, 50010-000", "Recife PE BR"),
+        ("1000-001 Lisboa", "Lisboa PT"),
+        ("Mumbai, Maharashtra, India - 400001", "Mumbai Maharashtra IN"),
+        ("Noida, Uttar Pradesh 201301", "Noida Uttar Pradesh"),
+        ("12 Mill Lane, London SW1A 1AA, UK", "London GB"),
+        ("560001 Bengaluru", "Bengaluru"),
+        ("12 Lake Road, Bengaluru, Karnataka 560001", "Bengaluru Karnataka"),
+        ("Bengaluru - 560001, Karnataka, India", "Bengaluru Karnataka IN"),
+        ("Sydney, NSW 2000, Australia", "Sydney NSW AU"),
+    ] {
+        for line in [
+            place.to_owned(),
+            format!("{place} | robin@example.com | (312) 555-0123"),
+        ] {
+            let read_there = of_lines(&["Robin Beispiel", &line, "Experience"]);
+            assert_eq!(where_lives(&read_there.document), read, "{line}");
+        }
+    }
+    for line in [
+        "Nursing License 123456",
+        "2021 Graduate",
+        "12345 Elm Drive",
+        "ISO 27001",
+    ] {
+        assert_eq!(where_lives(&of_lines(&["Robin Beispiel", line]).document), "", "{line}");
+    }
+    // Nor is one with many digits the number of a phone, and a phone with as many is no code.
+    for (line, phone) in [
+        ("Austin, TX 78701-1234 | (312) 555-0123", "(312) 555-0123"),
+        ("Telefon: 04101-1234", "04101-1234"),
+        ("Hamburg | 04101-1234 | robin@example.com", "04101-1234"),
+    ] {
+        let read_there = of_lines(&["Robin Beispiel", line, "Experience"]).document;
+        assert_eq!(read_there.basics.phone, some(phone), "{line}");
+    }
+}
+
+#[test]
+fn a_town_is_read_behind_its_label_and_without_its_comma() {
+    for (line, read) in [
+        ("Location: Austin, TX", "Austin TX US"),
+        ("Location: Berlin", "Berlin"),
+        ("Address: 12 Mill Lane, Leeds LS1 4AB", "Leeds GB"),
+        ("Current location: Austin, TX or remote", "Austin TX US"),
+        ("Location: Remote, US", "US"),
+        ("Woonplaats: Utrecht", "Utrecht"),
+        ("Dirección: Zaragoza, España", "Zaragoza ES"),
+        ("Wohnort: Leipzig", "Leipzig"),
+        ("Adresse : 12 rue de l'Exemple, 69003 Lyon", "Lyon"),
+        ("Cidade: São Paulo", "São Paulo"),
+        ("Città: Torino", "Torino"),
+        (
+            "Email: robin@example.com | Location: Austin, TX | Phone: (312) 555-0123",
+            "Austin TX US",
+        ),
+        ("Location: Berlin   Phone: +49 30 5550123", "Berlin"),
+        ("Email address: robin@example.com | Location: Berlin", "Berlin"),
+        ("Based in Berlin, Germany", "Berlin DE"),
+        ("Product designer based in Rio de Janeiro, Brazil", "Rio de Janeiro BR"),
+        ("Based in London. Available from May.", "London"),
+        ("Based in the Netherlands", "NL"),
+        ("robin@example.com | Based in Berlin", "Berlin"),
+        ("Boston MA  (312) 555-0123", "Boston MA US"),
+        ("Tampa Florida", "Tampa FL US"),
+        ("Tampa Florida  813 555 0166  robin@example.com", "Tampa FL US"),
+        ("Austin TX", "Austin TX US"),
+        ("Charleston West Virginia", "Charleston WV US"),
+        ("Berlin Germany", "Berlin DE"),
+        ("Toronto Ontario Canada", "Toronto ON CA"),
+        // No towns, or not said well enough.
+        ("Location: Remote", ""),
+        ("Location: Open to relocation", ""),
+        ("Location: Flexible", ""),
+        ("Preferred location: Berlin", ""),
+        ("Nationality India", ""),
+        ("Marketing Germany", ""),
+        ("Human Resources IN", ""),
+        ("Address: Baker Street", ""),
+        ("Fort Washington", ""),
+        ("Country Manager Germany", ""),
+        ("Data Science MS", ""),
+        ("Baker at a small company based in Berlin", ""),
+    ] {
+        let document = of_lines(&["Robin Beispiel", line, "Experience"]).document;
+        assert_eq!(where_lives(&document), read, "{line}");
+        assert_eq!(document.basics.name, "Robin Beispiel");
+    }
+    // An accountant is not in California for it, and nobody is in the country of their name.
+    for lines in [
+        &["Robin Beispiel CA robin@example.com", "Experience"][..],
+        &["Robin Beispiel", "Robin Beispiel CA", "Experience"],
+        &["Curriculum Vitae", "Robin Holland  robin@example.com", "Experience"],
+    ] {
+        assert_eq!(of_lines(lines).document.basics.location.country_code, None, "{lines:?}");
+    }
+    // What is sure goes before what can be something else.
+    for line in [
+        "Key Account Germany",
+        "Preferred location: Berlin",
+        "Assistant to a director based in Berlin",
+        "Berlin Germany",
+    ] {
+        let read_there = of_lines(&["Robin Beispiel", line, "Austin, TX", "Experience"]).document;
+        assert_eq!(where_lives(&read_there), "Austin TX US", "{line}");
+    }
+    // And what stands beside it on the line is still read.
+    let nurse = of_lines(&[
+        "Robin Beispiel",
+        "Location: Austin, TX | Registered Nurse",
+        "Experience",
+    ])
+    .document;
+    assert_eq!(nurse.basics.label, some("Registered Nurse"));
+    let document = of_lines(&["CURRÍCULUM VÍTAE", "Nombre: Robin Beispiel", "Dirección: Zaragoza"]).document;
+    assert_eq!(
+        (&*document.basics.name, &*where_lives(&document)),
+        ("Robin Beispiel", "Zaragoza")
+    );
 }
 
 /// Beside or under the rest they have a heading of their own, and in a table no colon.

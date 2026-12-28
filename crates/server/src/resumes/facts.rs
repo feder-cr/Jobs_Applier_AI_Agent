@@ -1,18 +1,19 @@
 //! What a resume says that jobs are compared with. It is made when a resume is put in and kept sealed beside it, so that
 //! a search only has to look it up.
 
+use std::cmp::Reverse;
 use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{Datelike, Utc};
-use contract::{ResumeDocument, ResumeFacts, Suggestions};
+use contract::{Details, ResumeDocument, ResumeFacts, Suggestions};
 use matching::facts_from;
 use resume::read::{PdfText, facts_of};
 use serde_json::json;
 use store::later::later;
 use store::limits::{Limit, wait_for};
 use store::log::log_failure;
-use store::seal::Purpose;
+use store::seal::{OpenError, Purpose};
 use store::{PersonId, Tx, hold_person};
 use tokio::sync::oneshot;
 use tokio::time::timeout;
@@ -21,8 +22,8 @@ use uuid::Uuid;
 use super::draft::document_in_use;
 use super::reading::{Whose, pdf_resume, pdf_text};
 use super::{aside, resume_version};
-use crate::jobs::home_country;
-use crate::people::{Person, read_profile};
+use crate::jobs::{country_of_code, home_country, state_code};
+use crate::people::{Person, details_of_their_own, read_profile};
 use crate::{Error, Result, Server};
 
 /// How long a search waits for them, when they were never made. It can also go without.
@@ -30,50 +31,111 @@ const PATIENCE: Duration = Duration::from_millis(1500);
 
 /// None without a resume, and when it says nothing or cannot be read right now. It is never a reason to show no jobs.
 pub(crate) async fn facts_for(server: &Server, person: &Person) -> Option<ResumeFacts> {
-    let facts = match kept(server, person).await {
-        Ok(Kept::Facts(facts)) => Some(facts),
-        Ok(Kept::NotMade(version)) => made_soon(server, person, version).await,
-        Ok(Kept::NoResume) => None,
+    let (kept, details) = match kept(server, person).await {
+        Ok(kept) => kept,
         Err(error) => {
             log_failure("facts_not_read", &error, json!({ "person": person.id }));
-            None
+            return None;
         }
     };
-    facts.and_then(fitting)
+    let facts = match kept {
+        Kept::Facts(facts) => facts,
+        Kept::NotMade { version, unread } => made_soon(server, person, version, unread).await?,
+        Kept::NoResume => return None,
+    };
+    fitting(match details {
+        Some(details) => at_home(facts, &details),
+        None => facts,
+    })
+}
+
+/// Where someone says that they live goes before what their resume says, which can be from before they moved.
+fn at_home(facts: ResumeFacts, said: &Details) -> ResumeFacts {
+    let country = said.country.as_str();
+    let is_there = |place: &String| {
+        let there = home_country(place, facts.country.as_deref(), Some(country));
+        there.is_none_or(|there| there == country)
+    };
+    ResumeFacts {
+        place: place_at_home(facts.place.filter(is_there), said),
+        country: Some(country.to_owned()),
+        ..facts
+    }
+}
+
+/// As jobs have it: "Austin, TX". `of_resume` is in the country they said, and can say more than they did.
+fn place_at_home(of_resume: Option<String>, said: &Details) -> Option<String> {
+    let state = |name: &str| state_code(&said.country, name);
+    let region = said.state.as_deref().map(|name| state(name).unwrap_or(name));
+    let (town, around) = of_resume
+        .as_deref()
+        .map(|place| place.split_once(',').unwrap_or((place, "")))
+        .unwrap_or_default();
+    match (said.city.as_deref(), region) {
+        (Some(city), Some(region)) => Some(format!("{city}, {region}")),
+        (Some(city), None) if town.trim().to_lowercase() == city.to_lowercase() => of_resume,
+        (Some(city), None) => Some(city.to_owned()),
+        // "Munich" can be in "Bayern", and "Austin, TX" is not in "OH".
+        (None, Some(region)) => {
+            let is_elsewhere = state(around.trim())
+                .zip(state(region))
+                .is_some_and(|(there, here)| there != here);
+            of_resume.filter(|_| !is_elsewhere).or_else(|| Some(region.to_owned()))
+        }
+        (None, None) => of_resume,
+    }
 }
 
 enum Kept {
     NoResume,
-    /// The resume is from before jobs were compared with it, or could not be read when it came.
-    NotMade(Uuid),
+    /// The resume is from before jobs were compared with it, or could not be read when it came. `unread` is why the facts
+    /// that are there say nothing: another version of the server or another secret made them.
+    NotMade {
+        version: Uuid,
+        unread: Option<OpenError>,
+    },
     Facts(ResumeFacts),
 }
 
-async fn kept(server: &Server, person: &Person) -> Result<Kept> {
-    let row: Option<(Option<Uuid>, Option<Vec<u8>>)> = sqlx::query_as(
-        "SELECT profiles.resume_version_id, resume_facts.content FROM profiles
+/// With the details of someone who said themselves where they live.
+async fn kept(server: &Server, person: &Person) -> Result<(Kept, Option<Details>)> {
+    type Row = (Option<Uuid>, Option<Vec<u8>>, Option<Vec<u8>>);
+    let row: Option<Row> = sqlx::query_as(
+        "SELECT profiles.resume_version_id, resume_facts.content, profiles.details FROM profiles
          LEFT JOIN resume_facts USING (person_id, resume_version_id)
          WHERE profiles.person_id = $1",
     )
     .bind(person.id)
     .fetch_optional(&server.db)
     .await?;
+    let Some((Some(version), facts, details)) = row else {
+        return Ok((Kept::NoResume, None));
+    };
     let secret = &server.settings.secret;
-    Ok(match row {
-        Some((Some(_), Some(sealed))) => Kept::Facts(secret.open_json(Purpose::ResumeFacts, person.id, &sealed)?),
-        Some((Some(version), None)) => Kept::NotMade(version),
-        Some((None, _)) | None => Kept::NoResume,
-    })
+    let facts = match facts {
+        Some(sealed) => match secret.open_json(Purpose::ResumeFacts, person.id, &sealed) {
+            Ok(facts) => Kept::Facts(facts),
+            Err(error) => Kept::NotMade {
+                version,
+                unread: Some(error),
+            },
+        },
+        None => Kept::NotMade { version, unread: None },
+    };
+    Ok((facts, details_of_their_own(server, person, details)?))
 }
 
 /// Reads them from the resume again. When that takes long it goes on behind the answer, for the next search.
-async fn made_soon(server: &Server, person: &Person, version: Uuid) -> Option<ResumeFacts> {
+async fn made_soon(server: &Server, person: &Person, version: Uuid, unread: Option<OpenError>) -> Option<ResumeFacts> {
     let (tell, told) = oneshot::channel();
     let (here, person) = (server.clone(), person.clone());
     later(&*server.later, "facts_not_made", async move {
         // One that cannot be read right now is not tried again with each search.
         if wait_for(&here.db, Limit::FactsRead, person.id).await? > 0 {
             return Ok(());
+        }
+        if let Some(error) = unread {
+            log_failure("facts_not_read", &error, json!({ "person": person.id }));
         }
         if let Some(facts) = make(&here, &person, version).await? {
             let mut tx = here.db.begin().await?;
@@ -133,11 +195,29 @@ pub(super) async fn keep_facts(
 pub(super) fn facts_of_parts(document: &ResumeDocument, country: Option<&str>) -> ResumeFacts {
     let facts = facts_from(document, this_year());
     let home = facts.place.as_deref();
-    let settled = home.and_then(|place| home_country(place, facts.country.as_deref(), country));
+    let settled = home.and_then(|place| {
+        let named = home_country(place, facts.country.as_deref(), country);
+        // "Greater Minneapolis-St. Paul Area" is near their work.
+        named.or_else(|| facts.country.is_none().then(|| country_of_work(document, country))?)
+    });
     ResumeFacts {
         country: settled.map(str::to_owned).or(facts.country),
         ..facts
     }
+}
+
+/// Where the newest job is that says it. `around` as for [`facts_of_parts`]: who left a job in another country than that
+/// has moved, and lives where the job is no more.
+fn country_of_work(document: &ResumeDocument, around: Option<&str>) -> Option<&'static str> {
+    let mut jobs: Vec<_> = document.work.iter().collect();
+    // One without an end goes on. No year has a sign after its digits. Without any dates the first is the newest.
+    jobs.sort_by_key(|job| Reverse((job.end_date.as_deref().unwrap_or("~"), job.start_date.as_deref())));
+    let (job, country) = jobs
+        .into_iter()
+        .find_map(|job| Some((job, home_country(job.location.as_deref()?, None, around)?)))?;
+    let around = around.and_then(country_of_code);
+    let is_there = job.end_date.is_none() || around.is_none_or(|around| around == country);
+    is_there.then_some(country)
 }
 
 /// From a PDF of which the text was read already: its parts say more, when they can be told apart.
@@ -208,6 +288,8 @@ pub(crate) fn fitting(facts: ResumeFacts) -> Option<ResumeFacts> {
 
 #[cfg(test)]
 mod tests {
+    use contract::Work;
+
     use super::*;
 
     #[test]
@@ -227,6 +309,42 @@ mod tests {
         // When nobody found a name, the words are all the same without an address.
         let words = without_contacts("Baker\nbaker@example.com", &Suggestions::default());
         assert_eq!(words, "Baker");
+    }
+
+    #[test]
+    fn a_place_nobody_knows_is_in_the_country_of_the_newest_job_that_says_it() {
+        let country = |place: Option<&str>, jobs: &[(&str, Option<&str>, Option<&str>)], around| {
+            let work = jobs.iter().map(|(start, end, location)| Work {
+                position: "Planner".into(),
+                start_date: Some((*start).into()),
+                end_date: end.map(Into::into),
+                location: location.map(Into::into),
+                ..Work::default()
+            });
+            let mut document = ResumeDocument {
+                work: work.collect(),
+                ..ResumeDocument::default()
+            };
+            document.basics.location.city = place.map(Into::into);
+            facts_of_parts(&document, around).country
+        };
+        let abroad = ("2015", Some("2019"), Some("Lyon, France"));
+        let now = ("2022-04", None, Some("Minneapolis, Minnesota, United States"));
+        let says_nothing = ("2020", Some("2022"), None);
+        let area = Some("Greater Minneapolis-St. Paul Area");
+        let is = |code: &str| Some(code.to_owned());
+        assert_eq!(country(area, &[abroad, says_nothing, now], None), is("US"));
+        assert_eq!(country(area, &[says_nothing, abroad], None), is("FR"));
+        // They moved, and have no job there yet.
+        assert_eq!(country(area, &[says_nothing, abroad], Some("US")), None);
+        assert_eq!(country(area, &[abroad, now], Some("DE")), is("US"));
+        assert_eq!(country(area, &[says_nothing], Some("US")), None);
+        // Two letters are a state, or the country they are in.
+        let two_letters = [("2022", None, Some("Unterdorf, DE"))];
+        assert_eq!(country(Some("Oberdorf"), &two_letters, Some("DE")), is("DE"));
+        // Their own line says it, or there is none: then where they are now says more than where they worked.
+        assert_eq!(country(Some("Berlin"), &[now], None), is("DE"));
+        assert_eq!(country(None, &[now], Some("DE")), None);
     }
 
     #[test]

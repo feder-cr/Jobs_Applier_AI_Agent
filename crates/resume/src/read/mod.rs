@@ -17,6 +17,7 @@ mod lines;
 mod linkedin;
 mod pdf;
 mod places;
+mod postcodes;
 mod said;
 mod schools;
 mod sections;
