@@ -81,14 +81,6 @@ There is no subscription. You don't pay for an application that fails, or for on
 
 **Have a ChatGPT or Claude plan?** It can also judge each job for you, fit your resume to it and suggest answers, through a small program on your computer. We charge nothing for that. [How to link your plan](docs/connect.md#your-plan-on-the-website).
 
-## Your data
-
-- **Without an account,** your resume is read to find jobs that fit, and not kept.
-- **With an account,** we keep your resume, your details and your applications, so that AIHawk can apply for you. You can erase them at any time. Companies keep what they already received.
-- **We never ask for access to your mailbox.** Companies write to an AIHawk address made for you, and you read their mail in AIHawk.
-
-The [terms](https://aihawk.app/terms) and the [privacy policy](https://aihawk.app/privacy) say who runs AIHawk and who handles your data. More in [Security](SECURITY.md).
-
 ## For developers
 
 AIHawk is written in Rust, and it is open source under the [MIT license](LICENSE). The service that finds the jobs and sends the applications is not in this repository: AIHawk uses it through an API.
