@@ -168,6 +168,45 @@ fn a_title_is_kept_without_the_company() {
     }
 }
 
+/// Leave, a career break, a sabbatical and care for one's own family are no work: what they did before is still their work, and
+/// the time is no time of work.
+#[test]
+fn leave_is_no_work() {
+    let nurse = job("Registered Nurse", "Lakeside Clinic", "2014-01", "2021-01");
+    for (title, name) in [
+        ("Parental Leave", ""),
+        ("Full-time Parent", ""),
+        ("Stay-at-home Mom", ""),
+        ("Full-time parenting", "Career Break"),
+        ("Sabbatical", "Travel in South America"),
+        ("Career break to care for my mother", ""),
+        ("Elternzeit (drei Kinder)", ""),
+        ("Congé parental", ""),
+        ("Excedencia por cuidado de hijos", ""),
+        ("Licença-maternidade", ""),
+        ("Congedo di maternità", ""),
+        ("Ouderschapsverlof", ""),
+        ("Family Caregiver", ""),
+        ("Homemaker", "Self-employed"),
+        ("Family Caregiver", "Own family"),
+    ] {
+        let work = [job(title, name, "2021-01", ""), nurse.clone()];
+        assert_eq!(titles(&resume(&work)), ["Registered Nurse"], "{title}");
+        assert_eq!(years(&work), Some(7), "{title}");
+    }
+    for (title, name) in [
+        ("Homemaker", "Harbor Home Care"),
+        ("Family Caregiver", "Tidewater Family Services"),
+        ("Caregiver", ""),
+        ("Leave of Absence Coordinator", "Quarry"),
+        ("Parental Leave Cover, Teacher", "Pinemark School"),
+        ("Family Leave Specialist", "Quarry"),
+    ] {
+        let work = [job(title, name, "2021-01", ""), nurse.clone()];
+        assert_eq!(titles(&resume(&work)), [title, "Registered Nurse"], "{title}");
+    }
+}
+
 #[test]
 fn studies_say_what_someone_starts_as() {
     let student = |work: &[Work], area, end| {

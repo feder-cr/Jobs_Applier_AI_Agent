@@ -2,6 +2,7 @@
 
 mod person;
 
+use crate::leave::is_no_work;
 use crate::level::Step;
 use crate::own::{Own, own_titles};
 use crate::skills::{Shown, is_in_english};
@@ -27,6 +28,7 @@ mod most {
 
 /// What a resume says that jobs can be compared with. `this_year` is where a job goes that has no end.
 pub fn facts_from(document: &ResumeDocument, this_year: i32) -> ResumeFacts {
+    let document = &without_leave(document);
     let person = Person::of(document);
     let location = &document.basics.location;
     let place = [&location.city, &location.region]
@@ -43,6 +45,14 @@ pub fn facts_from(document: &ResumeDocument, this_year: i32) -> ResumeFacts {
         place: Some(cut(&place.join(", "), most::LETTERS_OF_A_PLACE)).filter(|place| !place.is_empty()),
         country: country.filter(|code| code.len() == 2).map(str::to_uppercase),
     }
+}
+
+/// A resume without the entries among its jobs that are no work, such as parental leave: the work before them is still what
+/// they do.
+fn without_leave(document: &ResumeDocument) -> ResumeDocument {
+    let mut document = document.clone();
+    document.work.retain(|work| !is_no_work(work));
+    document
 }
 
 /// The titles worth looking for: at most three, the newest first, without the words for a level, which narrow a search and

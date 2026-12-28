@@ -60,6 +60,13 @@ fn roots_in(list: &'static str) -> HashSet<String> {
     words.map(|word| root(&word.plain)).collect()
 }
 
+/// Whether a text has one of the words for what someone is, whatever their work: "specialist".
+pub fn says_what_someone_is(text: &str) -> bool {
+    spelled_alike(text)
+        .iter()
+        .any(|word| HEADS.contains(&root(&word.plain)))
+}
+
 /// A title taken apart: its words, and what was found in them.
 struct Parsed<'a> {
     words: Vec<Placed<'a>>,

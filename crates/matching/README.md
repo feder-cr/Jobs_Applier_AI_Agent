@@ -98,6 +98,7 @@ All lists are in `src/words`. A line that begins with `#` is a remark. Upper and
 | `languages.txt` | The small words that tell in which language a resume is written |
 | `soft.txt` | Words that say how someone is, which are left out of skills |
 | `studies.txt` | What someone can start as after their studies |
+| `leave.txt` | Parental leave, career breaks and the like, which are no work |
 | `heads.txt` | Words such as "specialist", which go with any work |
 | `quiet.txt` | Words of a title that say nothing of the work, such as "full time" |
 | `spellings.txt` | Short forms and other spellings: "Sr" is "senior" |
@@ -145,6 +146,7 @@ Invent the resumes, the jobs and the companies in tests. Real ones have no place
 | Where | What |
 | --- | --- |
 | `facts.rs` | What is taken from a resume. Names, addresses, links and phone numbers are left out. |
+| `leave.rs` | Which entries among the jobs of a resume are no work |
 | `studies.rs` | What someone starts as after their studies |
 | `title.rs` | What a title says, and what of it is worth a search |
 | `own.rs` | What the titles of a resume mean there |
