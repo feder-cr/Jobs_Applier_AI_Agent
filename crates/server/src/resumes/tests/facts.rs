@@ -255,6 +255,19 @@ async fn where_someone_says_that_they_live_goes_before_what_their_resume_says() 
             "OH",
             "US",
         ),
+        // And what the resume knows besides is not lost.
+        (
+            "Austin, TX",
+            json!({ "country": "US", "city": "austin", "state": null }),
+            "Austin, TX",
+            "US",
+        ),
+        (
+            "Munich, Germany",
+            json!({ "country": "DE", "city": null, "state": "Bayern" }),
+            "Munich",
+            "DE",
+        ),
         // The country says what the resume means by a town that nobody knows.
         (
             "Unterdorf, DE",

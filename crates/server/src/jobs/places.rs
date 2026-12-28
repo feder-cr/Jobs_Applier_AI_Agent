@@ -340,11 +340,12 @@ fn words_for_state(country: &'static str, code: &'static str) -> Option<&'static
     words.find(|words| find_place(words).place == all_of_it)
 }
 
-/// "TX" for the "Texas" of the United States. Other countries have no letters for theirs here.
+/// "TX" for the "Texas" of the United States, and for "TX". Other countries have no letters for theirs here.
 pub fn state_code(country: &str, name: &str) -> Option<&'static str> {
     // Alone, "New York" is the city.
     let named = [name, &format!("{name} State")].into_iter().find_map(region);
     named
+        .or_else(|| by_state_code(name))
         .filter(|state| state.country == Some(country))
         .and_then(|state| state.state)
 }
@@ -508,6 +509,7 @@ mod tests {
             ("Kutaisi, GA", Some("US"), Some("GE"), Some("GE")),
             ("Kutaisi, GA", Some("US"), Some("US"), Some("US")),
             ("Atlanta, GA", Some("US"), Some("GE"), Some("US")),
+            ("Tbilisi, GA", Some("US"), Some("US"), Some("GE")),
             // The reader took the country off, which said it: "Recife, PE, Brazil".
             ("Recife, PE", Some("BR"), Some("US"), Some("BR")),
             ("Porto Alegre, RS", Some("BR"), None, Some("BR")),

@@ -206,9 +206,13 @@ async fn the_country_on_the_resume_takes_the_place_of_the_one_they_signed_up_fro
     // From a hotel in the United States, and from where nobody knows.
     for (network, email) in [(Some("US"), "jane.doe@example.com"), (None, "john.roe@example.com")] {
         let me = new_from(network, email).await;
-        // The search is not where they live.
-        let search = says(json!({ "search": { "titles": ["Baker"] } }));
-        me.update_profile(search).await.unwrap();
+        // The search is not where they live, and neither is a phone.
+        for said in [
+            json!({ "search": { "titles": ["Baker"] } }),
+            json!({ "details": { "phone": "+1 312 555 0123" } }),
+        ] {
+            me.update_profile(says(said)).await.unwrap();
+        }
         for (place, country) in [
             ("Berlin, Germany", "DE"),
             ("Recife, PE, Brazil", "BR"),
@@ -218,9 +222,12 @@ async fn the_country_on_the_resume_takes_the_place_of_the_one_they_signed_up_fro
             me.put_resume(resume_from(place)).await.unwrap();
             assert_eq!(country_of(&*me).await, country, "{place}");
         }
-        // They leave it as it is, and that says it too.
-        let same = says(json!({ "details": { "country": "FR", "firstName": "Jane" } }));
-        me.update_profile(same).await.unwrap();
+        // They leave it as it is where they are asked for all of it, and that says it too. So does its name.
+        let same = match network {
+            Some(_) => json!({ "firstName": "Jane", "lastName": "Doe", "postalCode": "69003" }),
+            None => json!({ "country": "FR" }),
+        };
+        me.update_profile(says(json!({ "details": same }))).await.unwrap();
         me.put_resume(resume_from("Berlin, Germany")).await.unwrap();
         assert_eq!(country_of(&*me).await, "FR");
     }

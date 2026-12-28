@@ -22,7 +22,7 @@ use uuid::Uuid;
 use super::draft::document_in_use;
 use super::reading::{Whose, pdf_resume, pdf_text};
 use super::{aside, resume_version};
-use crate::jobs::{home_country, state_code};
+use crate::jobs::{country_of_code, home_country, state_code};
 use crate::people::{Person, details_of_their_own, read_profile};
 use crate::{Error, Result, Server};
 
@@ -52,26 +52,37 @@ pub(crate) async fn facts_for(server: &Server, person: &Person) -> Option<Resume
 /// Where someone says that they live goes before what their resume says, which can be from before they moved.
 fn at_home(facts: ResumeFacts, said: &Details) -> ResumeFacts {
     let country = said.country.as_str();
-    let of_resume = facts.place.filter(|place| {
+    let is_there = |place: &String| {
         let there = home_country(place, facts.country.as_deref(), Some(country));
         there.is_none_or(|there| there == country)
-    });
-    // As jobs have it: "Austin, TX".
-    let region = said.state.as_deref();
-    let region = region.map(|region| state_code(country, region).unwrap_or(region));
-    let place = match (said.city.as_deref(), region) {
-        (Some(city), Some(region)) => Some(format!("{city}, {region}")),
-        (Some(city), None) => Some(city.to_owned()),
-        (None, Some(region)) => {
-            let is_there = |place: &String| place.split(',').any(|part| part.trim().eq_ignore_ascii_case(region));
-            of_resume.filter(is_there).or_else(|| Some(region.to_owned()))
-        }
-        (None, None) => of_resume,
     };
     ResumeFacts {
-        place,
+        place: place_at_home(facts.place.filter(is_there), said),
         country: Some(country.to_owned()),
         ..facts
+    }
+}
+
+/// As jobs have it: "Austin, TX". `of_resume` is in the country they said, and can say more than they did.
+fn place_at_home(of_resume: Option<String>, said: &Details) -> Option<String> {
+    let state = |name: &str| state_code(&said.country, name);
+    let region = said.state.as_deref().map(|name| state(name).unwrap_or(name));
+    let (town, around) = of_resume
+        .as_deref()
+        .map(|place| place.split_once(',').unwrap_or((place, "")))
+        .unwrap_or_default();
+    match (said.city.as_deref(), region) {
+        (Some(city), Some(region)) => Some(format!("{city}, {region}")),
+        (Some(city), None) if town.trim().to_lowercase() == city.to_lowercase() => of_resume,
+        (Some(city), None) => Some(city.to_owned()),
+        // "Munich" can be in "Bayern", and "Austin, TX" is not in "OH".
+        (None, Some(region)) => {
+            let is_elsewhere = state(around.trim())
+                .zip(state(region))
+                .is_some_and(|(there, here)| there != here);
+            of_resume.filter(|_| !is_elsewhere).or_else(|| Some(region.to_owned()))
+        }
+        (None, None) => of_resume,
     }
 }
 
@@ -195,14 +206,18 @@ pub(super) fn facts_of_parts(document: &ResumeDocument, country: Option<&str>) -
     }
 }
 
-/// Where the newest job is that says it. `around` as for [`facts_of_parts`].
+/// Where the newest job is that says it. `around` as for [`facts_of_parts`]: who left a job in another country than that
+/// has moved, and lives where the job is no more.
 fn country_of_work(document: &ResumeDocument, around: Option<&str>) -> Option<&'static str> {
     let mut jobs: Vec<_> = document.work.iter().collect();
     // One without an end goes on. No year has a sign after its digits. Without any dates the first is the newest.
     jobs.sort_by_key(|job| Reverse((job.end_date.as_deref().unwrap_or("~"), job.start_date.as_deref())));
-    jobs.into_iter()
-        .filter_map(|job| job.location.as_deref())
-        .find_map(|place| home_country(place, None, around))
+    let (job, country) = jobs
+        .into_iter()
+        .find_map(|job| Some((job, home_country(job.location.as_deref()?, None, around)?)))?;
+    let around = around.and_then(country_of_code);
+    let is_there = job.end_date.is_none() || around.is_none_or(|around| around == country);
+    is_there.then_some(country)
 }
 
 /// From a PDF of which the text was read already: its parts say more, when they can be told apart.
@@ -319,7 +334,10 @@ mod tests {
         let area = Some("Greater Minneapolis-St. Paul Area");
         let is = |code: &str| Some(code.to_owned());
         assert_eq!(country(area, &[abroad, says_nothing, now], None), is("US"));
-        assert_eq!(country(area, &[says_nothing, abroad], Some("US")), is("FR"));
+        assert_eq!(country(area, &[says_nothing, abroad], None), is("FR"));
+        // They moved, and have no job there yet.
+        assert_eq!(country(area, &[says_nothing, abroad], Some("US")), None);
+        assert_eq!(country(area, &[abroad, now], Some("DE")), is("US"));
         assert_eq!(country(area, &[says_nothing], Some("US")), None);
         // Two letters are a state, or the country they are in.
         let two_letters = [("2022", None, Some("Unterdorf, DE"))];

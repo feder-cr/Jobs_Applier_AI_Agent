@@ -27,6 +27,7 @@ LV|Riga
 LT|Vilnius
 UA|Kyiv=kiev, Lviv
 TR|Istanbul, Ankara
+GE|Tbilisi (GA), Batumi (GA)
 IL|Tel Aviv=tel aviv yafo, Jerusalem, Haifa
 AE|Dubai, Abu Dhabi
 SA|Riyadh, Jeddah
