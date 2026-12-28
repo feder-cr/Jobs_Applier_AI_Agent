@@ -190,6 +190,61 @@ fn change(word: &mut String, endings: &[(&str, &str, usize)]) {
     }
 }
 
+/// Words for a woman with another vowel than the one for a man.
+const WOMEN_OF_THEIR_OWN: [(&str, &str); 5] = [
+    ("kochin", "koch"),
+    ("arztin", "arzt"),
+    ("anwaltin", "anwalt"),
+    ("kauffrau", "kaufmann"),
+    ("fachfrau", "fachmann"),
+];
+
+/// A title in the form for a man, when it has the one for a woman: "Projektleiter" for "Projektleiterin". Most ads have only
+/// this one in their title, with "(m/w/d)" or "H/F" behind it, and a search by words finds no other.
+pub fn as_most_ads_say(title: &str) -> Option<String> {
+    let words = words(title);
+    let mut said = String::with_capacity(title.len());
+    let mut end = 0;
+    for word in &words {
+        said.push_str(word.gap);
+        said.push_str(&for_a_man(word).unwrap_or_else(|| word.text.to_owned()));
+        end += word.gap.len() + word.text.len();
+    }
+    said.push_str(&title[end..]);
+    (said != title).then_some(said)
+}
+
+fn for_a_man(word: &Word) -> Option<String> {
+    let letters: Vec<char> = word.text.chars().collect();
+    if letters.len() != word.plain.chars().count() {
+        return None;
+    }
+    let of_their_own = WOMEN_OF_THEIR_OWN
+        .iter()
+        .map(|(ending, becomes)| (*ending, *becomes, 0));
+    let usual = WOMEN.iter().copied();
+    let (ending, becomes, _) = of_their_own
+        .chain(usual)
+        .find(|(ending, _, shortest)| word.plain.len() >= *shortest && word.plain.ends_with(ending))?;
+    // "Chargée" and "Employée" are for a woman, and "trainee" is not.
+    if ending == "ee" && !word.text.ends_with("ée") {
+        return None;
+    }
+    // Letters that stay keep their accents, as in "Técnica" and "Chargée", but "Infirmière" loses its own.
+    let is_same = |(one, other): &(char, char)| one == other;
+    let stay = ending.chars().zip(becomes.chars()).take_while(is_same).count();
+    let stay = if ending.len() == becomes.len() || ending == "ee" {
+        stay
+    } else {
+        0
+    };
+    let kept: String = letters[..letters.len() - ending.len() + stay].iter().collect();
+    Some(match kept.is_empty() && word.has_capital() {
+        true => becomes[..1].to_uppercase() + &becomes[1..],
+        false => kept + &becomes[stay..],
+    })
+}
+
 /// The form in which a word of a sentence is compared, so that "invoicing" finds "invoices", and "speech therapy" a "speech
 /// therapist". Who is a "backend engineer" does "backend development".
 pub fn stem(plain: &str) -> String {
@@ -290,6 +345,44 @@ pub fn spelled_alike(text: &str) -> Vec<Word<'_>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_title_for_a_woman_is_also_looked_for_as_most_ads_have_it() {
+        for (hers, his) in [
+            ("Erzieherin", "Erzieher"),
+            ("Projektleiterin im Hochbau", "Projektleiter im Hochbau"),
+            ("Architektin", "Architekt"),
+            ("Köchin", "Koch"),
+            ("Rechtsanwältin", "Rechtsanwalt"),
+            ("Bankkauffrau", "Bankkaufmann"),
+            ("Infirmière", "Infirmier"),
+            ("Conseillère clientèle", "Conseiller clientèle"),
+            ("Chargée de clientèle", "Chargé de clientèle"),
+            ("Vendeuse", "Vendeur"),
+            ("Directrice d'école", "Directeur d'école"),
+            ("Técnica de laboratorio (turno)", "Técnico de laboratorio (turno)"),
+            ("Psicóloga", "Psicólogo"),
+            ("Diseñadora", "Diseñador"),
+            ("Auxiliar administrativa", "Auxiliar administrativo"),
+            ("Enfermera", "Enfermero"),
+            ("Commessa", "Commesso"),
+        ] {
+            assert_eq!(as_most_ads_say(hers).as_deref(), Some(his), "{hers}");
+        }
+        for same in [
+            "Registered Nurse",
+            "Trainee",
+            "Data Engineer",
+            "Erzieher",
+            "Chef de projet",
+            "Kitchen Porter",
+            "Sales Representative",
+            "Office Manager",
+            "",
+        ] {
+            assert_eq!(as_most_ads_say(same), None, "{same}");
+        }
+    }
 
     fn plain_words(text: &str) -> Vec<String> {
         super::plain_words(&words(text))

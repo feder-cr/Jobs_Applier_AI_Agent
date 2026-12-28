@@ -485,9 +485,9 @@ async fn a_page_costs_a_visitor_two_searches_and_fifty_jobs_and_the_next_one_has
     assert!(of(&next).contains("Welder"));
     assert_eq!(asked(), [25, 25, 25, 25]);
 
-    // Nor does it look on for more when most of what it found is not wanted.
+    // Nor does it look on for more when some of what it found is not wanted.
     test.run("DELETE FROM rate_limits").await;
-    let unwanted = with(many(45, "Senior Baker"), |job| job.job_type = JobType::Experienced);
+    let unwanted = with(many(30, "Senior Baker"), |job| job.job_type = JobType::Experienced);
     test.visitors_have([unwanted, many(45, "Baker")].concat());
     let asked = json!({ "title": ["Baker"], "exclude": ["senior"] });
     let page = test.shows(asked, &me).await.unwrap();
@@ -497,13 +497,18 @@ async fn a_page_costs_a_visitor_two_searches_and_fifty_jobs_and_the_next_one_has
 
 /// Nobody hears that there is nothing while one of their titles was not looked for.
 #[tokio::test]
-async fn a_page_with_nothing_on_it_looks_for_the_other_titles_at_once() {
+async fn a_page_with_next_to_nothing_on_it_looks_for_the_other_titles_at_once() {
     let test = TestServer::new().await;
     test.visitors_have(many(5, "Welder"));
     let titles = json!(["Nurse", "Teacher", "Welder"]);
     let me = from(1, "US");
     let page = test.shows(json!({ "title": titles }), &me).await.unwrap();
     assert_eq!((page.jobs.len(), test.visitors_searches().len()), (5, 3));
+    // Three jobs are next to nothing.
+    test.visitors_have([many(3, "Nurse"), many(5, "Welder")].concat());
+    test.run("DELETE FROM rate_limits; TRUNCATE catalog").await;
+    let page = test.shows(json!({ "title": titles }), &me).await.unwrap();
+    assert_eq!(page.jobs.len(), 8);
 
     // As a search from a resume has them: near, and in all of the country when it is done from home.
     let wanted = json!({ "title": titles, "place": ["Texas"], "remote": true });

@@ -79,6 +79,10 @@ A 5 is meant to be rare and right. When you are in doubt about a rule, take the 
 
 At most three titles of the resume, each without its level and without what is there for the reader only, such as "full time". The name of a company is never searched for. What the work is about stays: a "buyer in fashion" is not any buyer. A name in several parts is put together, so "Clerk, Accounts Payable" is searched for as "Accounts Payable Clerk".
 
+Few ads have all the words of a long title. So that someone may do the work is left out ("licensed", "staatlich anerkannt"), and when there are fewer than three, the plain name of the work comes behind the title: "OTR Truck Driver", and then "Truck Driver".
+
+Most ads have a title in the form for a man, with "(m/w/d)" or "H/F" behind it. For "Projektleiterin", `as_most_ads_say` gives "Projektleiter", and AIHawk searches for both at once.
+
 ## An example
 
 A resume says: Registered Nurse, Emergency, and before that Staff Nurse. Seven years. Triage, Wound care, IV therapy, Epic. "Trained new nurses on sepsis screening." Austin, TX.
@@ -112,7 +116,7 @@ All lists are in `src/words`. A line that begins with `#` is a remark. Upper and
 | `studies.txt` | What someone can start as after their studies |
 | `leave.txt` | Parental leave, career breaks and the like, which are no work |
 | `heads.txt` | Words such as "specialist", which go with any work |
-| `quiet.txt` | Words of a title that say nothing of the work, such as "full time" |
+| `quiet.txt` | Words of a title that say nothing of the work, such as "full time" and "licensed" |
 | `spellings.txt` | Short forms and other spellings: "Sr" is "senior" |
 
 ### A kind of work

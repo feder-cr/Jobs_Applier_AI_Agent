@@ -15,6 +15,7 @@ mod words;
 mod work;
 
 pub use facts::{facts_from, titles_to_look_for};
+pub use words::as_most_ads_say;
 
 use career::Career;
 use contract::{Field, JobMatch, Level, ResumeFacts, Workplace};

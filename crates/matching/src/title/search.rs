@@ -4,7 +4,7 @@
 use super::names::{Found, named};
 use super::parts::Placed;
 use super::{HEADS, Parsed, Sure, Title};
-use crate::skills::names_a_skill;
+use crate::skills::{Skill, names_a_skill};
 use crate::studies::work_after;
 use crate::work::{Head, LEXICON, is_small};
 use std::ops::Range;
@@ -58,6 +58,23 @@ pub fn searched(title: &str) -> String {
         Some(subject) => parsed.written(wanted) + " " + &parsed.written(subject),
         None => parsed.written(wanted),
     }
+}
+
+/// Only the name of the work, for a title that says more: "Truck Driver" for "OTR Truck Driver". Few ads have all the words of
+/// the long one. Nothing when the title is that name, or when the name alone would mean another work or anything at all.
+pub fn plain_name(title: &str) -> Option<String> {
+    let parsed = Parsed::new(title);
+    let name = parsed.found.iter().min_by_key(|name| name.first())?;
+    let is_of_it = |at: &usize| {
+        let is_between = (name.first()..name.last()).contains(at) && is_small(&parsed.words[*at].word.plain);
+        name.places.contains(at) || is_between
+    };
+    let plain = parsed.written((0..parsed.words.len()).filter(is_of_it).collect());
+    let (whole, read) = (Title::read(title), Title::read(&plain));
+    let is_the_same_work = read.sure == Sure::Named && read.kinds == whole.kinds;
+    // "Accounts Payable" is what a clerk does, and no title.
+    let says_enough = !read.is_general && !read.is_of_any_subject() && Skill::called(&plain).is_none();
+    (plain != title && is_the_same_work && says_enough).then_some(plain)
 }
 
 /// Words that only the one people work for stands behind.

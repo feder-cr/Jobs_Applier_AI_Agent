@@ -5,7 +5,7 @@ mod parts;
 mod search;
 
 pub use names::nearest;
-pub use search::{FOR_WHOM, halves, searched};
+pub use search::{FOR_WHOM, halves, plain_name, searched};
 
 use crate::level::{Said, Step, said_in};
 use crate::words::{entries, lines, root, spelled_alike};

@@ -18,6 +18,9 @@ use crate::resumes::{facts_for, fitting};
 use crate::service::{CatalogJob, CatalogJobsPage, CatalogJobsQuery, Outcome, Refusal, ServiceError};
 use crate::{Error, Result, Server, ai, applications};
 
+/// A page with fewer jobs than this looks on, as far as it may.
+const FEW: usize = 10;
+
 /// So many searches of a plan take turns.
 const OPEN: usize = 4;
 const AT_ONCE: usize = 3;
@@ -206,8 +209,8 @@ async fn look(server: &Server, asker: &Asker, mut progress: Progress, limit: usi
             }
         }
         found.extend(fresh(lists, &progress.wish, &mut progress.seen));
-        if found.is_empty() {
-            cost.searches += std::mem::take(&mut cost.more_for_none);
+        if found.len() < FEW {
+            cost.searches += std::mem::take(&mut cost.more_for_few);
             cost.jobs = cost.jobs.max(limit);
         }
     }

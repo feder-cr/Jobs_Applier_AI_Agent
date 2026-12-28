@@ -143,6 +143,16 @@ fn each<T>(steps: &mut Vec<Ranked>, choices: &[T], choose: impl Fn(&mut CatalogJ
     *steps = chosen.collect();
 }
 
+/// What the service is asked for when someone looks for this title. It reads a "|" as "or", and a title in the form for a man
+/// is the one that most ads have.
+fn words_for(title: &str) -> String {
+    /// The most letters that it takes.
+    const MOST: usize = 120;
+    let both = matching::as_most_ads_say(title).map(|other| format!("{title} | {other}"));
+    both.filter(|both| both.chars().count() <= MOST)
+        .unwrap_or_else(|| title.to_owned())
+}
+
 pub(super) fn plan_of(Wish { search, sort }: &Wish) -> Vec<Step> {
     let mut steps: Vec<Ranked> = spots_of(search)
         .into_iter()
@@ -151,7 +161,7 @@ pub(super) fn plan_of(Wish { search, sort }: &Wish) -> Vec<Step> {
         .collect();
     let chosen = Chosen::of(search);
     each(&mut steps, &search.titles, |query, title| {
-        query.q = Some(title.clone());
+        query.q = Some(words_for(title));
         query.sort = Some(match sort {
             Sort::Relevance => CatalogSort::Relevance,
             Sort::Newest => CatalogSort::Newest,
@@ -434,6 +444,16 @@ mod tests {
                 [json!({ "q": "Nurse", "workplaceType": "REMOTE" })]
             );
         }
+    }
+
+    #[test]
+    fn a_title_for_a_woman_is_looked_for_in_the_form_for_a_man_as_well() {
+        let asks = |title: &str| asked(json!({ "titles": [title] }))[0]["q"].clone();
+        assert_eq!(asks("Erzieherin"), "Erzieherin | Erzieher");
+        assert_eq!(asks("Nurse"), "Nurse");
+        // One that is too long with both goes alone.
+        let long = format!("Projektleiterin {}", "x".repeat(60));
+        assert_eq!(asks(&long), long);
     }
 
     #[test]

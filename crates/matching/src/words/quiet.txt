@@ -20,6 +20,11 @@ open, pool, talent, unspecified, general, various, multiple, all, any, genders, 
 fh, gesucht, gn, sofort, ab, stelle, bereich, recrute, poste, offre, puesto, vaga, vagas, busca, cerca, cercasi, required,
 i, ii, iii, iv, v, a, b, c, one, two, plus, high, top, best, great, good, fast, growing, leading
 
+# That someone has learned the work and may do it
+licensed, licenced, certified, qualified, accredited, staatlich, anerkannt, anerkannte, anerkannter, geprüft, geprüfte,
+geprüfter, examiniert, examinierte, examinierter, diplomiert, diplomierte, diplomierter, diplômé, diplômée, titulado,
+titulada, diplomado, diplomada, habilitado, habilitada, abilitato, abilitata, gediplomeerd, gediplomeerde
+
 # Small words of the seven languages
 the, an, and, or, of, for, in, at, to, with, by, our, your, my, we, you, who, cum, der, die, das, den, dem, des, ein, eine,
 einen, und, oder, für, im, am, mit, bei, von, vom, zu, zum, zur, als, auf, aus, le, la, les, un, une, du, de, et, ou, au,

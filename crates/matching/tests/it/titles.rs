@@ -36,7 +36,7 @@ fn a_search_has_no_words_for_a_level_and_none_that_say_nothing_of_the_work() {
         ("PLC/SCADA Systems Technician", "PLC/SCADA Systems Technician"),
         ("Film Director", "Film Director"),
     ] {
-        assert_eq!(looked_for(&[title]), [searched], "{title}");
+        assert_eq!(looked_for(&[title])[0], searched, "{title}");
     }
 }
 
@@ -88,7 +88,7 @@ fn a_search_ends_where_a_title_stops_to_say_what_the_work_is() {
         ("Developer / Java", "Developer / Java"),
         ("Pizza Cook/Line Cook", "Pizza Cook"),
     ] {
-        assert_eq!(looked_for(&[title]), [searched], "{title}");
+        assert_eq!(looked_for(&[title])[0], searched, "{title}");
     }
 }
 
@@ -107,8 +107,42 @@ fn a_name_in_several_parts_is_put_together() {
         ("Assistant Manager - Sales", "Sales Manager"),
         ("Associate Director, Sales", "Sales Director"),
     ] {
-        assert_eq!(looked_for(&[title]), [searched], "{title}");
+        assert_eq!(looked_for(&[title])[0], searched, "{title}");
     }
+}
+
+/// Few ads have all the words of a long title. So the name of the work is looked for as well, after the title itself.
+#[test]
+fn a_long_title_is_looked_for_by_its_plain_name_too() {
+    for (title, searched) in [
+        ("OTR Truck Driver", &["OTR Truck Driver", "Truck Driver"][..]),
+        (
+            "HVAC Service Technician",
+            &["HVAC Service Technician", "HVAC Technician"],
+        ),
+        ("Buyer in Fashion", &["Buyer in Fashion", "Buyer"]),
+        ("Vendeuse en prêt-à-porter", &["Vendeuse en prêt-à-porter", "Vendeuse"]),
+        // That someone may do the work is in few titles of jobs.
+        ("Licensed Electrician", &["Electrician"]),
+        ("Staatlich anerkannte Erzieherin", &["Erzieherin"]),
+        ("Licensed Practical Nurse", &["Licensed Practical Nurse"]),
+        ("Certified Nursing Assistant", &["Certified Nursing Assistant"]),
+        // The name alone is another work, no title, or all that there is.
+        ("Clerk, Accounts Payable", &["Accounts Payable Clerk"]),
+        (
+            "Research Scientist, Molecular Biology",
+            &["Molecular Biology Research Scientist"],
+        ),
+        ("Registered Nurse", &["Registered Nurse"]),
+        ("Backend Engineer", &["Backend Engineer"]),
+    ] {
+        assert_eq!(looked_for(&[title]), searched, "{title}");
+    }
+    // Their other work goes before it.
+    assert_eq!(
+        looked_for(&["OTR Truck Driver", "Forklift Operator", "Warehouse Associate"]).len(),
+        3
+    );
 }
 
 /// "Scientist" finds all sciences, so their own goes with it.

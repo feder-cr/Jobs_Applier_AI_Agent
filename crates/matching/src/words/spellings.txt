@@ -43,6 +43,7 @@ management = mgmt
 hvac = hvac r
 manager = mgr, mngr, manger
 marketing = mktg, mkt
+mode = prêt à porter
 operations = ops, operation
 paraeducator = para educator
 parttime = part time

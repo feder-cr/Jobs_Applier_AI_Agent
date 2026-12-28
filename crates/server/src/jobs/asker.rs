@@ -54,12 +54,12 @@ impl Asker {
         match self {
             Self::Person(_) => PageCost {
                 searches: 4,
-                more_for_none: 0,
+                more_for_few: 0,
                 jobs: 4 * jobs,
             },
             Self::Visitor(_) => PageCost {
                 searches: 2,
-                more_for_none: 4,
+                more_for_few: 4,
                 jobs,
             },
         }
@@ -136,10 +136,10 @@ const ALL: &str = "all";
 
 pub(super) struct PageCost {
     pub searches: usize,
-    /// When those found nothing that is wanted, so that nobody hears that there is nothing while one of their titles was not
-    /// looked for. A resume has up to three, and each is looked for near its owner and as a remote job.
-    pub more_for_none: usize,
-    /// How many jobs the service gives for it, whether they are shown or not. While there is nothing to show, each round
+    /// When those found next to nothing that is wanted, so that nobody hears that there is nothing while one of their titles
+    /// was not looked for. A resume has up to three, and each is looked for near its owner and as a remote job.
+    pub more_for_few: usize,
+    /// How many jobs the service gives for it, whether they are shown or not. While there is little to show, each round
     /// of searches has as many.
     pub jobs: usize,
 }

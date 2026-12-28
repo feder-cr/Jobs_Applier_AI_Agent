@@ -7,7 +7,7 @@ use crate::level::Step;
 use crate::own::{Own, own_titles};
 use crate::skills::{Shown, is_in_english};
 use crate::studies::work_after;
-use crate::title::{FOR_WHOM, Sure, Title, halves, searched};
+use crate::title::{FOR_WHOM, Sure, Title, halves, plain_name, searched};
 use crate::words::{Word, plain, root, words};
 use crate::work::{Kind, LEXICON, closeness, is_small};
 use contract::{Field, ResumeDocument, ResumeFacts, School, Skill, Work};
@@ -92,7 +92,14 @@ pub fn titles_to_look_for(facts: &ResumeFacts) -> Vec<String> {
             chosen.push(one);
         }
     }
-    chosen.into_iter().map(|one| plainest(one, &titles)).collect()
+    let mut wanted: Vec<String> = chosen.into_iter().map(|one| plainest(one, &titles)).collect();
+    for plain_name in wanted.clone().iter().filter_map(|title| plain_name(title)) {
+        let is_new = !wanted.iter().any(|title| plain(title) == plain(&plain_name));
+        if is_new && wanted.len() < MOST {
+            wanted.push(plain_name);
+        }
+    }
+    wanted
 }
 
 /// The title that a search is for, or another one for the same work that says it in fewer words: "Photographer" for
