@@ -314,7 +314,7 @@ transcriptionist
   es: transcriptor
   it: trascrittore
 data annotator
-  en: ai data contributor, data labeler, data labeller, data annotation, ai trainer, search evaluator, ai evaluator, annotator, data collection, ai training, data collection executive
+  en: data labeler, data labeller, data annotation, ai trainer, search evaluator, ai evaluator, annotator, data collection, ai training, data collection executive
 content moderator
   near: data annotator, customer service representative
   en: content reviewer, trust and safety specialist, trust and safety analyst

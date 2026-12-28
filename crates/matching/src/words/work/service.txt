@@ -719,3 +719,10 @@ parts specialist
   es: vendedor de recambios, recambista
   pt: vendedor de autopeças
   it: addetto ricambi
+
+== taking part in a study: -, any years
+data contributor
+  en: ai data contributor, document contributor, document data contributor, study participant, research participant, clinical trial participant, clinical trial volunteer, focus group participant, test subject
+  de: studienteilnehmer, proband
+  fr: volontaire sain, participant à une étude
+  es: participante en estudio

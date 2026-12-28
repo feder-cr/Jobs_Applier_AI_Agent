@@ -344,6 +344,16 @@ fn a_title_with_words_of_another_work_is_not_that_work() {
     }
 }
 
+/// People are asked for papers of their own there, which is no work for the one who makes such papers.
+#[test]
+fn to_hand_in_ones_own_papers_is_no_work_in_a_laboratory() {
+    let job = "Health Lab Test Results - Freelance Document Data Contributor";
+    for own in ["Lab Technician", "Medical Laboratory Technician", "Data Annotator"] {
+        assert!(value(own, job, None) <= 2, "{own}");
+    }
+    assert_eq!(value("Study Participant", "Research Participant", None), 5);
+}
+
 /// Who helps, assists or still learns cannot take the job of the one who has the licence, and a licence for one work is none
 /// for another. A 3 is for what someone could do next month.
 #[test]
