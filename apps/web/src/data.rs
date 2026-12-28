@@ -8,7 +8,7 @@ pub mod jobs;
 pub mod person;
 pub mod resume;
 
-use contract::{ApiError, Details, SignInId, SignInStarted};
+use contract::{ApiError, Details, Pack, SignInId, SignInStarted};
 use dioxus::core::spawn_forever;
 use dioxus::fullstack::AsStatusCode;
 use dioxus::prelude::*;
@@ -89,6 +89,8 @@ pub struct Me {
     pub waiting: u32,
     /// How many can still be sent. None when that cannot be read, so that the page itself still opens.
     pub left: Option<u32>,
+    /// The smallest pack, for the way to more of them. None where packs are not on sale.
+    pub more: Option<Pack>,
 }
 
 /// None while they have not said it.
@@ -110,13 +112,17 @@ pub async fn me() -> Result<Option<Me>, Refusal> {
         };
         let (listed, account, profile) = tokio::join!(me.applications(newest), me.account(), me.profile());
         let number = |number: i64| u32::try_from(number).unwrap_or(0);
+        let account = account.ok();
         Ok(Some(Me {
             name: profile
                 .ok()
                 .and_then(|profile| full_name(&profile.details))
                 .unwrap_or_else(|| me.email().to_owned()),
             waiting: listed.map_or(0, |listed| number(listed.counts.waiting)),
-            left: account.ok().map(|account| number(account.applications_left.total)),
+            left: account.as_ref().map(|account| number(account.applications_left.total)),
+            more: account
+                .filter(|account| account.packs_on_sale)
+                .and_then(|account| account.packs.into_iter().min_by_key(|pack| pack.applications)),
         }))
     })
     .await
