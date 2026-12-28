@@ -24,6 +24,8 @@ The name is looked up in `src/words/work`, where the kinds of work stand with th
 
 A job is compared with every title of the resume, and the one that comes closest counts. Older titles count less. The newest title counts in full, and each step back takes 3 percent when it is the same work. Other work in the same group starts at 90 percent and loses 4 with each step. Work of a group they left starts at 80 percent and loses 5. No title counts less than 40 percent.
 
+"HVAC service technician" is an HVAC technician, because a trade says more than "service technician" does. "Owner" says nothing of the work, so there the name of the business is read: the owner of a bakery bakes.
+
 A title that is in no list is compared by its words, so a falconer still finds the jobs for falconers. When it shares none, the two count as in one group if the job is filed under the field of the resume, and as in one field if not.
 
 ### 2. Points
@@ -32,7 +34,7 @@ A job gets from 0 to 100 points.
 
 | What | Points |
 | --- | --- |
-| **The work** | 80 times the closeness, times what the title of the resume counts. 8 percent less when it is only a guess which work the title means. |
+| **The work** | 80 times the closeness, times what the title of the resume counts. 8 percent less when it is only a guess which work the title means. The same words are the same work, and no guess. |
 | **The rest of the title** | 2 when there is no more to it. 3 when the resume has one of its other words, and 3 less when it has none. 5 when it names a tool the resume shows, 10 when one kind of work is a part of the other as well, and 16 less when it names only tools the resume does not show. |
 | **The level** | 3 when it is right. One step up takes 9, two take 24, more take 40. One step down takes 7, two take 20, more take 35. |
 | **Skills** | From 12 more to 15 less, by how much of what the job names the resume shows. 40 percent is neither good nor bad. |
@@ -40,10 +42,11 @@ A job gets from 0 to 100 points.
 
 **What nobody knows counts neither way.** A job without a place, a level or skills loses nothing for it.
 
-- **The level** comes from the title of the job, else from the years it asks for, else from the level it is filed under. That last one is often a guess, so it moves a job by one step at most, and "mid" says nothing. When a job asks for more years than the resume has, every two years that are missing are a step.
-- **In some work years do not count**: a nurse of one year and one of twenty do the same. There it counts only whether someone still learns, and whether they lead others, as the title says it. To lead others when they do not yet takes 24, and the other way round 20.
+- **The level** comes from the title of the job, else from the years it asks for, else from the level it is filed under. That last one is often a guess, so it moves a job by one step at most, and "mid" says nothing. A job for "3 to 5 years" is right for everyone from three to five. When a job asks for more years than the resume has, every two years that are missing are a step.
+- **In some work years do not count**: a nurse of one year and one of twenty do the same. There it counts only whether someone still learns, and whether they lead others, as the title says it. A supervisor, a foreman and a manager do. A "lead electrician" is one step up, and need not lead anyone. To lead others when they do not yet takes 24, and the other way round 20. Whoever only starts loses by the steps that are between, which is more.
 - **Skills** count by what they tell. A tool or a language counts 1, a craft such as welding 0.8, words that no list knows 0.4, and what everybody says they can, such as Excel, 0.25. "Teamwork" and "good communication" are left out. A job that names one skill says less than one that names ten, so to all of them 1.5 more are added, of which the resume has 45 percent.
 - **A job that lists no skills** is searched for them in its text. There "childcare" can be what the company offers, so a craft counts only 0.25, and nobody is told that they lack it. Tools and languages count as always.
+- **Everyday words** such as "Chef" and "Spring" are tools only in work with software, data or computers. A sous chef needs no Chef.
 
 ### 3. A value
 
@@ -85,7 +88,7 @@ All lists are in `src/words`. A line that begins with `#` is a remark. Upper and
 | File | What is in it |
 | --- | --- |
 | `work/*.txt` | The kinds of work, the names they go by, and how close they are |
-| `levels.txt` | The words of a title that say a level |
+| `levels.txt` | The words of a title that say a level, and which of them say that one leads others |
 | `skills.txt` | Skills, their other names, and what comes with them |
 | `soft.txt` | Words that say how someone is, which are left out of skills |
 | `studies.txt` | What someone can start as after their studies |
@@ -106,9 +109,10 @@ barista
 
 - `==` begins a group: kinds of work that have something to do with each other. Behind the colon stands its field, or a dash when it has none, and `any years` where years do not count.
 - A line without room before it is a kind of work. That is a name for it as well.
+- All names of one kind are the same work: whoever does one could do any other tomorrow, and gets a 5 for it. A paramedic and a lifeguard could not, so each has a line of its own, and `near` or the group says how close they are. When in doubt, take two lines.
 - `part of` names the wider work it belongs to, and `near` the kinds that someone could do next month. It is enough to say it on one side.
 - `leads: yes` says that this work is to lead others.
-- `knows` has the skills that everyone who does this work has, so a resume need not say them. They have to stand in `skills.txt`.
+- `knows` has the skills that everyone who does this work has, so a resume need not say them. Its own craft is one: nobody should read that a baker lacks baking. They have to stand in `skills.txt`.
 - `en`, `de`, `fr`, `es`, `pt`, `it` and `nl` have its names in a language. Between their words others may stand: "registered nurse" is found in "Registered Night Nurse". A name that begins with a dash is the end of longer words: `-fahrer`. In English, German and Dutch the last name of a title counts, and in the others the first: a "nurse recruiter" recruits, and an "infirmier coordinateur" is a nurse.
 - `about` has words that say the line of work and are no name for it. They count when a title has no name in it, or only one of `heads.txt`, and then it is a guess.
 
