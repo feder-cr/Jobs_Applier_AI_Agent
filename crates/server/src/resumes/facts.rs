@@ -1,6 +1,7 @@
 //! What a resume says that jobs are compared with. It is made when a resume is put in and kept sealed beside it, so that
 //! a search only has to look it up.
 
+use std::cmp::Reverse;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -183,11 +184,25 @@ pub(super) async fn keep_facts(
 pub(super) fn facts_of_parts(document: &ResumeDocument, country: Option<&str>) -> ResumeFacts {
     let facts = facts_from(document, this_year());
     let home = facts.place.as_deref();
-    let settled = home.and_then(|place| home_country(place, facts.country.as_deref(), country));
+    let settled = home.and_then(|place| {
+        let named = home_country(place, facts.country.as_deref(), country);
+        // "Greater Minneapolis-St. Paul Area" is near their work.
+        named.or_else(|| facts.country.is_none().then(|| country_of_work(document, country))?)
+    });
     ResumeFacts {
         country: settled.map(str::to_owned).or(facts.country),
         ..facts
     }
+}
+
+/// Where the newest job is that says it. `around` as for [`facts_of_parts`].
+fn country_of_work(document: &ResumeDocument, around: Option<&str>) -> Option<&'static str> {
+    let mut jobs: Vec<_> = document.work.iter().collect();
+    // One without an end goes on. No year has a sign after its digits. Without any dates the first is the newest.
+    jobs.sort_by_key(|job| Reverse((job.end_date.as_deref().unwrap_or("~"), job.start_date.as_deref())));
+    jobs.into_iter()
+        .filter_map(|job| job.location.as_deref())
+        .find_map(|place| home_country(place, None, around))
 }
 
 /// From a PDF of which the text was read already: its parts say more, when they can be told apart.
@@ -258,6 +273,8 @@ pub(crate) fn fitting(facts: ResumeFacts) -> Option<ResumeFacts> {
 
 #[cfg(test)]
 mod tests {
+    use contract::Work;
+
     use super::*;
 
     #[test]
@@ -277,6 +294,39 @@ mod tests {
         // When nobody found a name, the words are all the same without an address.
         let words = without_contacts("Baker\nbaker@example.com", &Suggestions::default());
         assert_eq!(words, "Baker");
+    }
+
+    #[test]
+    fn a_place_nobody_knows_is_in_the_country_of_the_newest_job_that_says_it() {
+        let country = |place: Option<&str>, jobs: &[(&str, Option<&str>, Option<&str>)], around| {
+            let work = jobs.iter().map(|(start, end, location)| Work {
+                position: "Planner".into(),
+                start_date: Some((*start).into()),
+                end_date: end.map(Into::into),
+                location: location.map(Into::into),
+                ..Work::default()
+            });
+            let mut document = ResumeDocument {
+                work: work.collect(),
+                ..ResumeDocument::default()
+            };
+            document.basics.location.city = place.map(Into::into);
+            facts_of_parts(&document, around).country
+        };
+        let abroad = ("2015", Some("2019"), Some("Lyon, France"));
+        let now = ("2022-04", None, Some("Minneapolis, Minnesota, United States"));
+        let says_nothing = ("2020", Some("2022"), None);
+        let area = Some("Greater Minneapolis-St. Paul Area");
+        let is = |code: &str| Some(code.to_owned());
+        assert_eq!(country(area, &[abroad, says_nothing, now], None), is("US"));
+        assert_eq!(country(area, &[says_nothing, abroad], Some("US")), is("FR"));
+        assert_eq!(country(area, &[says_nothing], Some("US")), None);
+        // Two letters are a state, or the country they are in.
+        let two_letters = [("2022", None, Some("Unterdorf, DE"))];
+        assert_eq!(country(Some("Oberdorf"), &two_letters, Some("DE")), is("DE"));
+        // Their own line says it, or there is none: then where they are now says more than where they worked.
+        assert_eq!(country(Some("Berlin"), &[now], None), is("DE"));
+        assert_eq!(country(None, &[now], Some("DE")), None);
     }
 
     #[test]
