@@ -362,6 +362,39 @@ async fn a_resume_from_before_is_read_when_a_search_needs_it() {
     assert_eq!(events, ["facts_not_made"]);
 }
 
+/// They can be from another version of the server, which knew other things of a resume.
+#[tokio::test]
+async fn facts_that_cannot_be_read_are_made_again() {
+    let test = TestServer::new().await;
+    let dana = with_upload(&test, &nurse()).await;
+    let facts = test.facts_of(&dana).await;
+    assert!(facts.is_some());
+    let other_facts =
+        (test.server.settings.secret).seal_json(Purpose::ResumeFacts, dana.person.id, &json!({ "titles": "Baker" }));
+    for content in [other_facts, b"sealed with another secret".to_vec()] {
+        test.later.idle().await;
+        test.run("DELETE FROM rate_limits").await;
+        let puts = sqlx::query("UPDATE resume_facts SET content = $1").bind(content);
+        puts.execute(&test.server.db).await.unwrap();
+        for _ in 0..3 {
+            assert_eq!(test.facts_of(&dana).await, facts);
+            test.later.idle().await;
+        }
+    }
+    // And when the resume itself cannot be read right now either, not every search says so.
+    test.run("DELETE FROM rate_limits; UPDATE resume_facts SET content = ''; UPDATE resume_versions SET pdf = ''")
+        .await;
+    for _ in 0..3 {
+        assert_eq!(test.facts_of(&dana).await, None);
+        test.later.idle().await;
+    }
+    let events: Vec<_> = heard().into_iter().map(|line| line["event"].clone()).collect();
+    assert_eq!(
+        events,
+        ["facts_not_read", "facts_not_read", "facts_not_read", "facts_not_made"]
+    );
+}
+
 #[tokio::test]
 async fn a_resume_that_was_written_here_is_not_read_from_its_pdf() {
     let test = TestServer::new().await;

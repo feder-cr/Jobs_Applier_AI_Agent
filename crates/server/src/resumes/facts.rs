@@ -12,7 +12,7 @@ use serde_json::json;
 use store::later::later;
 use store::limits::{Limit, wait_for};
 use store::log::log_failure;
-use store::seal::Purpose;
+use store::seal::{OpenError, Purpose};
 use store::{PersonId, Tx, hold_person};
 use tokio::sync::oneshot;
 use tokio::time::timeout;
@@ -39,7 +39,7 @@ pub(crate) async fn facts_for(server: &Server, person: &Person) -> Option<Resume
     };
     let facts = match kept {
         Kept::Facts(facts) => facts,
-        Kept::NotMade(version) => made_soon(server, person, version).await?,
+        Kept::NotMade { version, unread } => made_soon(server, person, version, unread).await?,
         Kept::NoResume => return None,
     };
     fitting(match details {
@@ -76,8 +76,12 @@ fn at_home(facts: ResumeFacts, said: &Details) -> ResumeFacts {
 
 enum Kept {
     NoResume,
-    /// The resume is from before jobs were compared with it, or could not be read when it came.
-    NotMade(Uuid),
+    /// The resume is from before jobs were compared with it, or could not be read when it came. `unread` is why the facts
+    /// that are there say nothing: another version of the server or another secret made them.
+    NotMade {
+        version: Uuid,
+        unread: Option<OpenError>,
+    },
     Facts(ResumeFacts),
 }
 
@@ -97,20 +101,29 @@ async fn kept(server: &Server, person: &Person) -> Result<(Kept, Option<Details>
     };
     let secret = &server.settings.secret;
     let facts = match facts {
-        Some(sealed) => Kept::Facts(secret.open_json(Purpose::ResumeFacts, person.id, &sealed)?),
-        None => Kept::NotMade(version),
+        Some(sealed) => match secret.open_json(Purpose::ResumeFacts, person.id, &sealed) {
+            Ok(facts) => Kept::Facts(facts),
+            Err(error) => Kept::NotMade {
+                version,
+                unread: Some(error),
+            },
+        },
+        None => Kept::NotMade { version, unread: None },
     };
     Ok((facts, details_of_their_own(server, person, details)?))
 }
 
 /// Reads them from the resume again. When that takes long it goes on behind the answer, for the next search.
-async fn made_soon(server: &Server, person: &Person, version: Uuid) -> Option<ResumeFacts> {
+async fn made_soon(server: &Server, person: &Person, version: Uuid, unread: Option<OpenError>) -> Option<ResumeFacts> {
     let (tell, told) = oneshot::channel();
     let (here, person) = (server.clone(), person.clone());
     later(&*server.later, "facts_not_made", async move {
         // One that cannot be read right now is not tried again with each search.
         if wait_for(&here.db, Limit::FactsRead, person.id).await? > 0 {
             return Ok(());
+        }
+        if let Some(error) = unread {
+            log_failure("facts_not_read", &error, json!({ "person": person.id }));
         }
         if let Some(facts) = make(&here, &person, version).await? {
             let mut tx = here.db.begin().await?;
