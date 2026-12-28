@@ -3,26 +3,65 @@
 //! with several roles heads them with its total time.
 
 use super::basics::{Basics, basics_of, looks_like_name};
-use super::dates::{Dates, dates, year};
+use super::dates::{Dates, SPAN, dates, year};
 use super::schools::{degree_of, is_school};
 use super::{Parts, plain, unmarked};
 use crate::document::{Certificate, School, Skill, Spoken, Work, length};
 use crate::pattern::patterns;
 use std::collections::HashMap;
 
-const SPAN: &str = r"(?:less than a year|\d+ years?(?: \d+ months?)?|\d+ months?)";
+/// The headings beside the main column, and the same in the languages that LinkedIn prints for its members. Some of them it
+/// leaves in English.
+const SIDEBAR: [(&str, &str); 7] = [
+    (
+        "Contact",
+        "Contact|Kontakt|Coordonnées|Contactar|Contacto|Contato|Contatti|Contactgegevens",
+    ),
+    (
+        "Top Skills",
+        "Top Skills|Top-Kenntnisse|Principales compétences|Aptitudes principales|Principais competências|Competenze principali|Belangrijkste vaardigheden",
+    ),
+    ("Languages", "Languages|Sprachen|Langues|Idiomas|Lingue|Talen"),
+    (
+        "Certifications",
+        "Certifications|Zertifikate|Certificaciones|Certificações|Certificazioni|Certificaten",
+    ),
+    ("Honors-Awards", "Honors-Awards"),
+    ("Publications", "Publications"),
+    ("Patents", "Patents"),
+];
+const MAIN: [(&str, &str); 3] = [
+    (
+        "Summary",
+        "Summary|Zusammenfassung|Résumé|Extracto|Resumo|Riepilogo|Sommario|Samenvatting",
+    ),
+    (
+        "Experience",
+        "Experience|Berufserfahrung|Expérience|Experiencia|Experiência|Esperienza|Ervaring",
+    ),
+    (
+        "Education",
+        "Education|Ausbildung|Formation|Educación|Formação acadêmica|Formação académica|Formazione|Opleiding",
+    ),
+];
+
+/// The heading that a line is, by its English name.
+fn heading(headings: &[(&'static str, &str)], line: &str) -> Option<&'static str> {
+    let found = headings
+        .iter()
+        .find(|(_, names)| names.split('|').any(|name| name == line));
+    found.map(|(english, _)| *english)
+}
 
 patterns! {
-    SIDEBAR = r"^(Contact|Top Skills|Languages|Certifications|Honors-Awards|Publications|Patents)$";
-    MAIN = r"^(Summary|Experience|Education)$";
     /// What a contact is, after it: "jane.example.com (Personal)".
     LABEL = r"\s*\((LinkedIn|Personal|Company|Portfolio|Blog|Other|Mobile|Home|Work|RSS Feed)\)$";
-    TOTAL = format!("^{SPAN}$");
-    ROLE = format!(r"^(.+?)\s*\({SPAN}\)$");
-    /// "Berlin, Germany", "Greater Boston Area", "Remote".
-    PLACE = r"^(\p{Lu}[\p{L} .'-]*(, \p{Lu}[\p{L} .'-]*){1,3}|\p{Lu}[\p{L} .'-]* Area|Remote|Hybrid)$";
+    TOTAL = format!("(?i)^{SPAN}$");
+    ROLE = format!(r"(?i)^(.+?)\s*\({SPAN}\)$");
+    /// "Berlin, Germany", "Greater Boston Area", "Lyon et périphérie", "Remote".
+    PLACE = r"^(\p{Lu}[\p{L} .'-]*(, \p{Lu}[\p{L} .'-]*){1,3}|\p{Lu}[\p{L} .'-]* (Area|und Umgebung|et périphérie|y alrededores|e Região|e dintorni|en omgeving)|(Großraum|Metropolregion) [\p{L} .'-]+|Remote|Hybrid)$";
     PROFILE = r"(?i)linkedin\.com/in/";
-    PAGE = r"^Page \d+ of \d+$";
+    PAGE = r"^(Page|Seite|Página|Pagina) \d+ (of|von|sur|de|di|van) \d+$";
     LEGAL_END = r"(?i)\b(Inc|Ltd|Co|Corp|Bros|S\.A|N\.V|L\.L\.C)\.$";
     SMALL_WORD = r"^\p{Ll}+(\s|$)";
     /// "Bachelor of Science - BS, Computer Science · (2013 - 2017)".
@@ -37,9 +76,11 @@ fn role_dates(line: &str) -> Option<Dates<'_>> {
 }
 
 fn is_linkedin_pdf(lines: &[&str]) -> bool {
-    lines.first() == Some(&"Contact")
+    lines
+        .first()
+        .is_some_and(|line| heading(&SIDEBAR, line) == Some("Contact"))
         && lines.iter().any(|line| PROFILE.is_match(line))
-        && lines.iter().any(|line| MAIN.is_match(line))
+        && lines.iter().any(|line| heading(&MAIN, line).is_some())
         && lines.iter().any(|line| role_dates(line).is_some())
 }
 
@@ -78,9 +119,9 @@ fn sidebar_of(lines: &[&str]) -> HashMap<String, Vec<String>> {
     let mut sections = HashMap::from([("Contact".to_owned(), Vec::<String>::new())]);
     let mut within = "Contact";
     for line in lines {
-        if SIDEBAR.is_match(line) {
-            within = line;
-            sections.insert(within.to_owned(), Vec::new());
+        if let Some(name) = heading(&SIDEBAR, line) {
+            within = name;
+            sections.insert(name.to_owned(), Vec::new());
             continue;
         }
         let text = LABEL.replace(line, "");
@@ -215,7 +256,7 @@ pub(super) fn from_linkedin(all: &[&str]) -> Option<Parts> {
     let lines: Vec<_> = all.iter().filter(|line| !PAGE.is_match(line)).copied().collect();
     let main = lines
         .iter()
-        .position(|line| MAIN.is_match(line))
+        .position(|line| heading(&MAIN, line).is_some())
         .filter(|main| *main >= 2)?;
     let place_at = if PLACE.is_match(lines[main - 1]) {
         main - 1
@@ -227,8 +268,8 @@ pub(super) fn from_linkedin(all: &[&str]) -> Option<Parts> {
     let mut sections: HashMap<&str, Vec<&str>> = HashMap::new();
     let mut within = "";
     for line in &lines[main..] {
-        if MAIN.is_match(line) {
-            within = line;
+        if let Some(name) = heading(&MAIN, line) {
+            within = name;
         } else {
             sections.entry(within).or_default().push(line);
         }

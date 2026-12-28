@@ -1,7 +1,7 @@
 //! A resume's sections by their headings, which may be decorated, spaced out, numbered or in another language.
 
 use super::basics::is_title;
-use super::dates::dates;
+use super::dates::{dates, from_then_on};
 use crate::document::length;
 use crate::pattern::{pattern, patterns};
 use regex::Regex;
@@ -9,6 +9,8 @@ use std::sync::LazyLock;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Section {
+    /// Who they are and how to reach them, which most resumes print over all headings.
+    Person,
     Summary,
     Work,
     Education,
@@ -30,20 +32,24 @@ impl Section {
 static HEADINGS: LazyLock<Vec<(Section, Regex)>> = LazyLock::new(|| {
     [
         (
+            Section::Person,
+            r"contact( me| details| info(rmation)?)?|personal (details|info(rmation)?|data)|kontakt(daten)?|(persönliche|personen) ?(daten|angaben)|zur person|(informations|données) personnelles|coordonnées|(datos|información) (personal(es)?|de contacto)|contacto|(dados|informações) pessoais|contatos?|(dati|informazioni) personali|contatti|recapiti|(persoonlijke|contact) ?gegevens",
+        ),
+        (
             Section::Summary,
-            r"((professional|career|personal) )?(summary|profile|objective)|(about( me)?|personal statement|profile summary|summary of qualifications)|(perfil( profesional| profissional)?|profil|kurzprofil|zusammenfassung|sobre m[ií]m?|à propos)",
+            r"((professional|career|personal|executive) )?(summary|profile|objective)|(about( me)?|personal statement|profile summary|summary of qualifications)|(perfil( profesional| profissional)?|profil( professionnel)?|kurzprofil|über mich|zusammenfassung|extracto|resumen( profesional)?|resumo( profissional)?|sobre m[ií]m?|à propos( de moi)?|profilo( professionale| personale)?|sommario|riepilogo|chi sono|profiel|samenvatting|over mij)",
         ),
         (
             Section::Work,
-            r"((work|professional|relevant|relevant work|career) )?(experiences?|employment( history)?|work history|career( history)?|internships?)|professional background|((berufs)?erfahrung|(beruflicher )?werdegang|experiencia( laboral| profesional)?|exp[ée]riences?( professionnelles?)?|experi[êe]ncia( profissional)?|esperienza( lavorativa| professionale)?|werkervaring|경력|職歴|経歴|工作经历|工作经验)",
+            r"((work|professional|relevant|relevant work|career) )?(experiences?|employment( history)?|work history|career( history)?|internships?)|professional background|(berufliche |praktische |relevante )?(berufs|arbeits|praxis)?erfahrung(en)?|berufspraxis|(berufliche[rs]? )?(werdegang|stationen|laufbahn|tätigkeiten|hintergrund)|berufstätigkeit|praktika|(exp[ée]riences?|parcours|historique|emplois)( professionnel(le)?s?| de travail| pro)?|(experiencias?|trayectoria|historial|vida|historia)( laboral(es)?| profesional(es)?| de trabajo)|experiencias?|(experi[êe]ncias?|percurso|hist[óo]rico|trajet[óo]ria|atua[çc][ãa]o)( profissional| profissionais| laboral| de trabalho)|experi[êe]ncias?|(esperienz[ae]|percorso|storia)( lavorativ[ae]| professional[ei]| di lavoro)|esperienz[ae]|((relevante )?werk|beroeps)?ervaring(en)?|(arbeids|werk)verleden|loopbaan|(경력|職歴|経歴|工作经历|工作经验)",
         ),
         (
             Section::Education,
-            r"(education( history)?|(academic|educational) (background|qualifications?)|academics|qualifications|education and training)|(ausbildung|bildung|studium|educaci[óo]n|formaci[óo]n( acad[ée]mica)?|formation|[ée]ducation|forma[çc][ãa]o|educa[çc][ãa]o|istruzione|formazione|opleiding|학력|学歴|教育背景|教育经历)",
+            r"(education( history)?|(academic|educational) (background|qualifications?)|academics|qualifications|education and training)|((schul|hochschul|akademische |schulische )?(aus)?bildung|bildungsweg|(akademischer|schulischer) werdegang|aus und weiterbildung|studium|(educaci[óo]n|formaci[óo]n|estudios)( acad[ée]mic[ao]s?| universitari[ao]s?| reglada| realizados)?|(formations?|[ée]ducation|études|dipl[ôo]mes?|cursus|scolarité)( acad[ée]miques?| universitaires?| scolaires?| initiale| obtenus)?|parcours (scolaire|universitaire|acad[ée]mique)|(forma[çc][ãa]o|educa[çc][ãa]o|habilita[çc][õo]es)( acad[êeé]micas?| escolar| superior| liter[áa]rias)?|escolaridade|(istruzione|formazione|studi)( scolastica| accademica| universitaria)?|titoli di studio|opleiding(en)?|onderwijs|scholing|학력|学歴|教育背景|教育经历)",
         ),
         (
             Section::Skills,
-            r"((technical|key|core|professional) )?(skills|competencies|expertise|technologies|skill ?set|proficiencies)|tools|(kenntnisse|f[äa]higkeiten|kompetenzen|competencias|habilidades|comp[ée]tences|compet[êe]ncias|competenze|vaardigheden|기술|スキル|技能)",
+            r"((technical|key|core|professional|top) )?(skills|competencies|expertise|technologies|skill ?set|proficiencies)|tools|((fach|sprach|edv|it|top|computer|besondere|weitere)?[ -]?kenntnisse|f[äa]higkeiten|(kern)?kompetenzen|stärken|(principales )?(comp[ée]tences|aptitudes)( techniques| clés| professionnelles| informatiques| principales)?|(savoir-faire|atouts|logiciels)|(competencias|habilidades|conocimientos)( t[ée]cnic[ao]s| clave| profesionales| inform[áa]ticos)?|(principais )?(compet[êe]ncias|conhecimentos)( t[ée]cnic[ao]s| principais| profissionais)?|(competenze|capacità|conoscenze)( tecniche| principali| professionali| digitali| informatiche| personali)?|(belangrijkste |computer)?vaardigheden|competenties|kennis|기술|スキル|技能)",
         ),
         (
             Section::Projects,
@@ -51,15 +57,15 @@ static HEADINGS: LazyLock<Vec<(Section, Regex)>> = LazyLock::new(|| {
         ),
         (
             Section::Languages,
-            r"(languages|language skills|language proficiency|sprachen|sprachkenntnisse|idiomas|langues|lingue|talen|언어|言語|语言)",
+            r"(languages|language skills|language proficiency|(fremd)?sprachen|sprachkenntnisse|idiomas|l[ií]nguas|langues( étrangères)?|lingue( straniere)?|conoscenze linguistiche|talen(kennis)?|언어|言語|语言)",
         ),
         (
             Section::Certificates,
-            r"(certifications?|certificates|licen[cs]es)|(zertifikate|zertifizierungen|certificados|certificaciones|certificats|certificazioni|certificaten)",
+            r"(certifications?|certificates|licen[cs]es)|(zertifikate|zertifizierungen|certificados|certificaciones|certifica[çc][õo]es|certificats|certificazioni|certificaten)",
         ),
         (
             Section::Other,
-            r"(awards|achievements|honou?rs|volunteer( experience|ing|work)?|interests|hobbies|publications|references|referees|activities|courses|training|extracurricular activities)|(interessen|hobbys|ehrenamt|referenzen|auszeichnungen|publikationen|weiterbildung(en)?)",
+            r"(awards|achievements|honou?rs|volunteer( experience|ing|work)?|interests|hobbies|publications|references|referees|activities|courses|training|extracurricular activities)|(interessen|hobbys|ehrenamt|referenzen|auszeichnungen|publikationen|(fort|weiter)bildung(en)?|centres d.int[ée]r[êe]t|loisirs|bénévolat|r[ée]f[ée]rences|intereses|aficiones|voluntariado|referencias|cursos|interesses|interessi|volontariato|referenze|corsi|vrijwilligerswerk|referenties|cursussen)",
         ),
     ]
     .map(|(section, names)| (section, pattern(&format!("(?i)^(?:{names})$"))))
@@ -88,7 +94,9 @@ patterns! {
     CAPITALS = r"^[\p{Lu} ]+$";
     /// A qualifier keeps its space: "WO R K EX PE R IE NCE" is "WORK EXPERIENCE".
     QUALIFIER = r"^(WORK|PROFESSIONAL|RELEVANT|CAREER|TECHNICAL|KEY|CORE)(\p{Lu})";
-    BOTH = r"(?i)\s*(?:&|/|\band\b)\s*";
+    BOTH = r"(?i)\s*(?:&|/)\s*|\s+(?:and|und|et|y|e|en)\s+";
+    KIND_OF_EXPERIENCE = r"(?i)^(\P{L}*([\p{L}&]+ ){1,4}(experiences?|(berufs)?erfahrung(en)?|ervaring)|(experiences?|exp[ée]riences?|experi[êe]n?cias?|esperienz[ae]|erfahrung(en)?|ervaring)( [\p{L}&]+){1,3})\P{L}*$";
+    OTHER_EXPERIENCE = r"(?i)\b(user|customer|guest|client|candidate|employee|volunteer|years?|of)\b|^experience(d)? with\b";
     SELECTED = r"(?i)\b(selected|recent|featured|client|creative)$";
 }
 
@@ -194,16 +202,26 @@ fn heads_jobs(lines: &[&str], at: usize, within: Option<Section>) -> bool {
     dated.len() >= 2 && dated[0] < 3
 }
 
+/// "Clinical Experience", "Expérience hospitalière", "Experience in Sales": of any kind, when dates follow within three
+/// lines. "User experience" is a skill.
+fn heads_jobs_of_a_kind(lines: &[&str], at: usize) -> bool {
+    let line = lines[at];
+    KIND_OF_EXPERIENCE.is_match(line)
+        && !OTHER_EXPERIENCE.is_match(line)
+        && !is_title(line)
+        && lines[at + 1..]
+            .iter()
+            .take(3)
+            .any(|line| dates(line).or_else(|| from_then_on(line)).is_some())
+}
+
 pub(super) fn sections_of<'a>(lines: &[&'a str]) -> Sections<'a> {
     let work_has_heading = lines.iter().any(|line| heading_of(line) == Some(Section::Work));
     let mut sections = Sections::default();
     let mut within = None;
     for (at, line) in lines.iter().enumerate() {
-        let heading = if !work_has_heading && heads_jobs(lines, at, within) {
-            Some(Section::Work)
-        } else {
-            heading_of(line)
-        };
+        let is_work = || !work_has_heading && heads_jobs(lines, at, within) || heads_jobs_of_a_kind(lines, at);
+        let heading = heading_of(line).or_else(|| is_work().then_some(Section::Work));
         if heading.is_some() {
             within = heading;
             continue;
@@ -219,7 +237,7 @@ pub(super) fn sections_of<'a>(lines: &[&'a str]) -> Sections<'a> {
             None => (within, *line),
         };
         let under = match within {
-            None => &mut sections.top,
+            None | Some(Section::Person) => &mut sections.top,
             Some(Section::Summary) => &mut sections.summary,
             Some(Section::Work) => &mut sections.work,
             Some(Section::Education) => &mut sections.education,
@@ -239,8 +257,9 @@ pub(super) fn sections_of<'a>(lines: &[&'a str]) -> Sections<'a> {
             .enumerate()
             .find_map(|(at, line)| dates(line).map(|found| (at, found)));
         if let Some((at, found)) = first {
+            // The title and the company can stand over their dates. What stands over those is who it is about.
             let from = if found.before.is_empty() {
-                at.saturating_sub(1)
+                at.saturating_sub(2).max(1).min(at)
             } else {
                 at
             };

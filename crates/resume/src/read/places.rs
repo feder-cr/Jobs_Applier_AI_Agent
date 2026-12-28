@@ -37,6 +37,7 @@ patterns! {
     CITY = r"^\p{Lu}[\p{L}.'-]*( \p{Lu}[\p{L}.'-]*){0,2}$";
     /// "Co.", "LLP", "BV": the company's own, not a city. As the law writes them, so the towns As and Spa stay places.
     LEGAL = r"^(Inc|INC|Ltd|LTD|LLC|LLP|LP|PLC|Plc|Co|CO|Corp|CORP|GmbH|AG|SA|S\.A|SAS|SARL|SRL|SpA|S\.p\.A|BV|B\.V|NV|N\.V|AB|AS|A/S|Oy|Pty|PTY|Pvt|PVT|Pte|PTE|KK|Limited|LIMITED|Incorporated)\.?$";
+    ZIP = r" \d{5}(-\d{4})?$";
     DASHED = r"^(.+?)\s+[—–|]\s+([^—–|]+)$";
 }
 
@@ -60,8 +61,20 @@ pub(super) fn is_place_word(word: &str) -> bool {
     country(word).is_some() || NOWHERE.is_match(word) || is_region(word)
 }
 
-/// "Austin, TX", "Berlin, Germany", "Remote": a place and nothing else.
+/// "Inc.", "GmbH": what the law puts behind a company's name.
+pub(super) fn is_legal(text: &str) -> bool {
+    LEGAL.is_match(text)
+}
+
+/// "Hamburg", "New York", "Lyon (69)": it can be a town, as far as its letters say.
+pub(super) fn is_town(text: &str) -> bool {
+    let name = text.split(" (").next().unwrap_or_default();
+    CITY.is_match(name) && !is_legal(name)
+}
+
+/// "Austin, TX", "New York, NY 10001", "Berlin, Germany", "Remote": a place and nothing else.
 pub(super) fn is_place(text: &str) -> bool {
+    let text = ZIP.find(text).map_or(text, |zip| &text[..zip.start()]);
     if NOWHERE.is_match(text) || country(text).is_some() {
         return true;
     }
@@ -70,6 +83,16 @@ pub(super) fn is_place(text: &str) -> bool {
         [city, _, last] => CITY.is_match(city) && country(last).is_some(),
         _ => false,
     }
+}
+
+/// A place, and surely no company before it: "Acme, Berlin, Germany" has the parts of a town, a region and a country too.
+pub(super) fn is_only_place(text: &str) -> bool {
+    let mut parts = text.split(',').map(str::trim);
+    is_place(text)
+        && (parts.clone().count() < 3
+            || parts
+                .nth(1)
+                .is_some_and(|region| is_region(region) || state(region).is_some()))
 }
 
 pub(super) struct Placed {

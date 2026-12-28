@@ -86,6 +86,21 @@ fn titles_come_from_the_lines_with_dates_newest_first_each_once() {
     assert_eq!(facts(&page).titles.unwrap(), ["Staff Nurse", "Teacher"]);
 }
 
+/// Also in a text that does not read as a tidy resume.
+#[test]
+fn titles_stand_beside_today_in_every_language_and_can_be_any_trade() {
+    for (line, title) in [
+        ("Enfermera, marzo 2017 - presente", "Enfermera"),
+        ("Contabile | Gennaio 2018 - ad oggi", "Contabile"),
+        ("Vendedor | jan 2017 - atual", "Vendedor"),
+        ("Dental Hygienist, seit 01/2021", "Dental Hygienist"),
+        ("Phlebotomist | 2019 - 2021", "Phlebotomist"),
+    ] {
+        assert_eq!(facts(&["Jane Doe", line]).titles.unwrap(), [title], "{line}");
+    }
+    assert_eq!(facts(&["Jane Doe", "Bachelor of Arts, 2013 - 2017"]).titles, None);
+}
+
 #[test]
 fn a_line_made_to_be_slow_costs_no_time() {
     for piece in ["a", "a-", "a.", "jan", "2020 ", "+1 ", ".,"] {

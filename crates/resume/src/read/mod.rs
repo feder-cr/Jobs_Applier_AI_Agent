@@ -7,14 +7,17 @@ mod basics;
 mod dates;
 mod extras;
 mod facts;
+mod forms;
 #[cfg(not(target_family = "wasm"))]
 pub mod guard;
+mod heads;
 mod languages;
 mod layout;
 mod lines;
 mod linkedin;
 mod pdf;
 mod places;
+mod said;
 mod schools;
 mod sections;
 mod work;
