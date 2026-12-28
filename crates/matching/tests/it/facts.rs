@@ -277,6 +277,19 @@ fn who_has_a_profession_does_not_start_anew_after_their_studies() {
         assert_eq!(with_a_job(title, "2027-05"), ["Junior Software Engineer", title]);
     }
     assert_eq!(with_a_job("HR Coordinator", "2025-05"), ["HR Coordinator"]);
+    // Work in the same line is not yet the work that they study for.
+    let two_jobs = [
+        job("Peer Tutor", "Lakeside College", "2025-09", ""),
+        job("Analyst, Student Investment Fund", "Lakeside College", "2025-01", ""),
+    ];
+    assert_eq!(
+        with(&two_jobs, "Economics", Some("2028-05")),
+        [
+            "Junior Financial Analyst",
+            "Peer Tutor",
+            "Analyst, Student Investment Fund"
+        ]
+    );
 }
 
 /// "Owner" says that a business is their own, and not what they do there.

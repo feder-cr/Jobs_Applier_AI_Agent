@@ -379,6 +379,12 @@ fn start_after_studies(document: &ResumeDocument, titles: &[String], this_year: 
     let field = |kind: &Kind| LEXICON.field(*kind);
     let is_in_it = |start: &&str| {
         let start = Title::read(start);
+        // Who still studies takes what they get beside it. Only when the newest of it is what they study for, that says it all.
+        if is_student {
+            return titles
+                .first()
+                .is_some_and(|title| title.closeness(&start) >= closeness::PART);
+        }
         let mut fields = titles.iter().flat_map(|title| &title.kinds).map(field);
         fields.any(|own| start.kinds.iter().any(|kind| field(kind) == own))
     };
