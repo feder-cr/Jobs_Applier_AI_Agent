@@ -22,10 +22,12 @@ const WIDE: [&str; 2] = ["US", "CA"];
 
 /// Regions that people in these countries write behind a town as Americans write a state, with the same letters as a state
 /// or a province of Canada: "Modena, MO", "Coimbatore, TN".
-const REGIONS: [(&str, &str); 6] = [
+const REGIONS: [(&str, &str); 7] = [
     ("AU", "NT WA"),
     ("BR", "AL MA MS MT PA PE SC"),
     ("CH", "AR NE"),
+    // The reader of resumes takes "Kutaisi, Georgia" for the state, and has only its letters.
+    ("GE", "GA"),
     ("IN", "AR CT GA MN NL OR SK TN UT"),
     ("IT", "AL AR CA CO CT MB ME MI MN MO MS MT NU OR PA PE RI TN VA VT"),
     ("MX", "BC NL"),
@@ -502,6 +504,10 @@ mod tests {
             ("Recife, PE", Some("CA"), Some("BR"), Some("BR")),
             ("Fremantle, WA", Some("US"), Some("AU"), Some("AU")),
             ("Tijuana, B.C.", None, Some("MX"), Some("MX")),
+            // The reader has two letters for "Kutaisi, Georgia".
+            ("Kutaisi, GA", Some("US"), Some("GE"), Some("GE")),
+            ("Kutaisi, GA", Some("US"), Some("US"), Some("US")),
+            ("Atlanta, GA", Some("US"), Some("GE"), Some("US")),
             // The reader took the country off, which said it: "Recife, PE, Brazil".
             ("Recife, PE", Some("BR"), Some("US"), Some("BR")),
             ("Porto Alegre, RS", Some("BR"), None, Some("BR")),
