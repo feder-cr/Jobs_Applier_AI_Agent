@@ -12,6 +12,13 @@ mechanical engineer
   it: ingegnere, ingegnere meccanico, progettista meccanico
   nl: werktuigbouwkundige, werktuigbouwkundig ingenieur
   about: mechanical, mécanique, maschinenbau
+engineering design manager
+  near: mechanical engineer, architect, drafter
+  leads: yes
+  en: mechanical design manager, design engineering manager
+naval architect
+  near: mechanical engineer
+  en: marine architect, ship designer
 simulation engineer
   near: mechanical engineer, aerospace engineer
   en: cae engineer, fea engineer, cfd engineer, stress engineer
@@ -143,7 +150,7 @@ automation engineer
   es: ingeniero de automatización, ingeniero mecatrónico, programador plc
   pt: engenheiro de automação, engenheiro mecatrônico, técnico de automação
   it: ingegnere dell'automazione, programmatore plc, ingegnere meccatronico
-  about: automation, instrumentation, plc, scada
+  about: automation, instrumentation, scada
 robotics engineer
   near: automation engineer, embedded engineer
   en: robotics software engineer, autonomous systems engineer
@@ -189,6 +196,7 @@ water resources engineer
   es: ingeniero hidráulico
 land surveyor
   near: civil engineer, drafter
+  also: survey technician
   knows: Surveying
   en: surveyor
   de: vermessungsingenieur, geomatiker
@@ -209,6 +217,7 @@ gis analyst
   about: gis, geospatial
 architect
   near: drafter, urban planner
+  also: architectural designer
   en: project architect, design architect, registered architect, licensed architect
   de: architekt
   fr: architecte
@@ -238,7 +247,7 @@ bim specialist
   about: bim, revit
 urban planner
   near: civil engineer
-  en: planner, community planner, town planner, city planner, transportation planner, land use planner
+  en: planner, community planner, town planner, city planner, transportation planner, land use planner, environmental planner, regional planner
   de: stadtplaner, raumplaner
   fr: urbaniste
   es: urbanista
@@ -394,6 +403,7 @@ electrician
   nl: elektricien
 master electrician
   near: electrician
+  also: electrician
   knows: Electrical systems, Electrical troubleshooting
   de: elektromeister, elektrotechnikermeister, elektroinstallateurmeister
   fr: maître électricien
@@ -445,7 +455,7 @@ electronics assembler
   fr: câbleur
 instrumentation technician
   near: electronics technician, maintenance technician, automation engineer
-  en: instrument technician, calibration technician, controls technician, automation technician, i&c technician
+  en: instrument technician, calibration technician, controls technician, automation technician, i&c technician, plc technician, scada technician
   de: messtechniker
   fr: technicien instrumentation, instrumentiste
   es: técnico instrumentista, instrumentista
@@ -463,13 +473,16 @@ maintenance technician
   about: maintenance, instandhaltung, mantenimiento, manutenção, manutenzione
 maintenance engineer
   part of: maintenance technician
-  near: manufacturing engineer, mechanical engineer
-  en: reliability engineer, maintenance and reliability engineer
+  near: manufacturing engineer, mechanical engineer, reliability engineer
+  en: maintenance and reliability engineer
   de: instandhaltungsingenieur
   fr: ingénieur maintenance
   es: ingeniero de mantenimiento
   pt: engenheiro de manutenção
   it: ingegnere di manutenzione
+reliability engineer
+  near: quality engineer, mechanical engineer
+  en: maintenance and reliability engineer
 industrial mechanic
   part of: maintenance technician
   near: machinist
@@ -542,6 +555,7 @@ plumber
   about: plumbing
 master plumber
   near: plumber
+  also: plumber
   knows: Plumbing
   de: installateurmeister, installateur und heizungsbauermeister
 plumber helper
@@ -565,7 +579,7 @@ mechanic
   en: automotive technician, auto technician, vehicle technician, auto mechanic, automotive mechanic, car mechanic, master technician, master mechanic, shop foreman
   de: kfz mechatroniker, automechaniker, kraftfahrzeugmechatroniker, mechaniker, -mechaniker
   fr: mécanicien, technicien automobile
-  es: mecánico
+  es: mecánico, técnico mecánico
   pt: mecânico
   it: meccanico, meccatronico
   nl: automonteur, autotechnicus, mecanicien
@@ -613,7 +627,7 @@ aircraft mechanic
 machinist
   near: welder, production worker, tool maker
   knows: CNC machining
-  en: cnc operator, cnc machine operator, mill operator, lathe operator, cnc setter, cnc technician, vmc operator, turner, vmc setter, cnc operator cum programmer
+  en: cnc operator, cnc machine operator, mill operator, lathe operator, cnc setter, cnc technician, vmc operator, turner, vmc setter, cnc machinist, cnc operator cum programmer, cnc programmer / operator, cnc programmer / setter, cnc setter / programmer, cnc programmer / machinist, cnc machinist / programmer
   de: zerspanungsmechaniker, dreher, fräser
   fr: tourneur, fraiseur, usineur, opérateur cnc, opérateur commande numérique, régleur, opérateur usinage, rectifieur
   es: tornero, fresador, operador cnc, rectificador
@@ -623,7 +637,8 @@ machinist
   about: cnc, machining, usinage
 cnc programmer
   near: machinist
-  en: cam programmer, cad cam programmer, cmm programmer, vmc programmer, cnc operator cum programmer
+  also: machinist
+  en: cam programmer, cad cam programmer, cmm programmer, vmc programmer, cnc operator cum programmer, cnc programmer / operator, cnc programmer / setter, cnc setter / programmer, cnc programmer / machinist, cnc machinist / programmer
   de: cnc programmierer
   fr: programmeur cnc
   es: programador cnc
@@ -809,7 +824,7 @@ ndt technician
 == science: research
 research scientist
   near: chemist, biologist, research assistant, professor
-  en: researcher, scientist, research fellow, postdoc, postdoctoral fellow, principal investigator, research engineer, research associate, physicist, phd student, phd candidate, r&d specialist
+  en: researcher, scientist, research fellow, postdoc, postdoctoral fellow, principal investigator, research engineer, research associate, physicist, phd student, phd candidate, r&d specialist, computer scientist
   de: wissenschaftler, wissenschaftlicher mitarbeiter, forscher, doktorand, physiker, wissenschaftlicher referent
   fr: chercheur, ingénieur de recherche, doctorant, post doctorant, ingénieur r&d, ingénieur recherche et développement, physicien
   es: investigador, científico, doctorando

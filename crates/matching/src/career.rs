@@ -282,7 +282,12 @@ fn closest(kind: Kind, past: &[Past]) -> Close {
             .copied()
             .filter(|own| !is_narrower_now(own))
             .collect();
-        let closeness = nearest(kind, &own);
+        let also: Vec<Kind> = own.iter().flat_map(|own| LEXICON.also(*own)).collect();
+        // Whoever can do other work as well is as near to what is near to that, as long as it is in their own line.
+        let closeness = match nearest(kind, &own) {
+            own @ closeness::SAME_GROUP.. => own.max(nearest(kind, &also).min(closeness::PART)),
+            other => other,
+        };
         Close {
             work: match (closeness, when) {
                 (closeness::PART.., When::Elsewhere) => Work::Left,

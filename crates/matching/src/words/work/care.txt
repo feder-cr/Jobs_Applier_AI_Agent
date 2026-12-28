@@ -10,13 +10,15 @@ registered nurse
   es: enfermero, due, enfermería
   pt: enfermeiro, enfermagem
   it: infermiere
-  nl: verpleegkundige, wijkverpleegkundige
+  nl: verpleegkundige, wijkverpleegkundige, verpleegster
   about: nursing, pflege
 ibode
-  part of: registered nurse
+  near: registered nurse
+  also: registered nurse
   fr: infirmier de bloc opératoire
 puéricultrice
-  part of: registered nurse
+  near: registered nurse
+  also: registered nurse
   fr: infirmier puériculteur
 licensed practical nurse
   near: nursing assistant, medical assistant
@@ -37,6 +39,7 @@ nursing assistant
   nl: verpleeghulp, helpende, zorghulp, zorgassistent
 medication aide
   near: nursing assistant
+  also: nursing assistant
   knows: Patient care
   en: medication technician, certified medication aide, qualified medication aide
 patient sitter
@@ -107,7 +110,7 @@ nurse manager
 caregiver
   near: childcare worker
   knows: Personal care
-  en: home health aide, personal care aide, direct support professional, care worker, support worker, home care aide, personal care assistant, companion, dsp, hha, residential counselor, resident assistant, resident care associate, resident aide, psw, care giver, personal attendant, carer, home care assistant, habilitation technician, homecare assistant
+  en: home health aide, personal care aide, direct support professional, care worker, support worker, home care aide, personal care assistant, companion, dsp, hha, residential counselor, resident assistant, resident care associate, resident aide, psw, care giver, personal attendant, carer, home care assistant, habilitation technician, homecare assistant, community support worker
   de: betreuungskraft, alltagsbegleiter, betreuungsassistent, haushaltshilfe, betreuer, schulbegleiter
   fr: auxiliaire de vie, aide à domicile, accompagnant éducatif et social, assistant de vie, aide médico psychologique, accompagnant de personnes âgées, aide aux personnes âgées
   es: cuidador, ayuda a domicilio, auxiliar de geriatría
@@ -116,7 +119,8 @@ caregiver
   nl: thuishulp, begeleider, woonbegeleider, thuisbegeleider
   about: home care, homecare, home health, caregiving
 special needs caregiver
-  near: caregiver, special education teacher, social worker
+  near: caregiver, special education teacher, social worker, preschool teacher, social educator
+  also: caregiver
   de: heilerziehungspfleger, heilerziehungspflegehelfer
 activities coordinator
   near: caregiver, youth worker
@@ -377,6 +381,7 @@ dental hygienist
   nl: mondhygiënist
 optician
   near: sales associate
+  also: optical assistant
   de: augenoptiker, optiker
   fr: opticien
   es: óptico
@@ -406,6 +411,7 @@ pharmacy manager
   es: jefe de farmacia
 pharmacy technician
   near: medical assistant
+  also: pharmacy clerk
   knows: Medication dispensing
   en: pharmacy associate, pharmacy tech, certified pharmacy technician
   de: pta, pharmazeutisch technischer assistent
@@ -416,7 +422,7 @@ pharmacy technician
   about: pharmacy, pharma
 pharmacy clerk
   near: pharmacy technician, cashier
-  en: pharmacy assistant, pharmacy cashier, pharmacy sales assistant, pharmacy aide
+  en: pharmacy assistant, pharmacy sales assistant, pharmacy aide
   de: pka, pharmazeutisch kaufmännischer angestellter
 laboratory technician
   near: research assistant, chemist, quality inspector
@@ -431,6 +437,7 @@ laboratory technician
   about: laboratory, lab
 medical laboratory scientist
   near: laboratory technician
+  also: medical laboratory technician
   knows: Laboratory testing
   en: medical technologist, clinical laboratory scientist, medical laboratory technologist
   de: medizinischer technologe, mta
@@ -460,9 +467,11 @@ mri technologist
   en: mri technician
 ct technologist
   near: radiology technician
+  also: radiology technician
   en: ct technician, cat scan technologist
 mammographer
   near: radiology technician
+  also: radiology technician
   en: mammography technologist, mammogram technologist
 nuclear medicine technologist
   en: nuclear medicine technician, pet ct technologist
@@ -691,11 +700,12 @@ social worker
   about: social work, social services, sozialarbeit
 clinical social worker
   near: social worker
+  also: social worker
   knows: Case management, Mental health, Counseling
   en: lcsw, licensed clinical social worker, licsw, licensed social worker, psychiatric social worker
 social service assistant
   near: case manager, community health worker
-  en: social services assistant, social services aide, social work assistant, human services assistant, human services worker, family support specialist, family support worker, family advocate, community support specialist, community support worker, victim advocate
+  en: social services assistant, social services aide, social work assistant, human services assistant, human services worker, family support specialist, family support worker, family advocate, community support specialist, victim advocate
   de: sozialbetreuer, sozialassistent
   es: auxiliar de servicios sociales
   nl: sociaal pedagogisch medewerker
@@ -704,7 +714,7 @@ social educator
   fr: éducateur spécialisé, moniteur éducateur
   es: educador social, integrador social
   pt: educador social
-  it: educatore professionale
+  it: educatore professionale, educatore
 case manager
   near: social worker
   knows: Case management
@@ -737,6 +747,7 @@ youth worker
   nl: jongerenwerker
   about: youth, camp, recreation
 dietitian
+  also: nutritionist
   knows: Nutrition
   en: dietician
   de: diätassistent
@@ -755,6 +766,7 @@ life coach
   near: health coach, career counselor
   en: executive coach, leadership coach
 veterinary technician
+  also: veterinary assistant
   en: vet tech, veterinary nurse
   de: tiermedizinischer fachangestellter, tierarzthelfer, tiermedizinische fachangestellte
   fr: auxiliaire vétérinaire, assistant vétérinaire
@@ -772,13 +784,14 @@ veterinary receptionist
 == schools: education, any years
 teacher
   near: tutor, special education teacher, school principal, instructor
+  also: substitute teacher
   knows: Teaching, Lesson planning, Classroom management
   en: tgt, pgt, educator
   de: lehrer, lehrkraft, -lehrer, lehrkräfte
   fr: enseignant, professeur
   es: profesor, docente
   it: insegnante, professore
-  nl: leraar, docent, leerkracht
+  nl: leraar, docent, leerkracht, lerares
   about: teaching, enseignement
 substitute teacher
   near: teacher, teaching assistant
@@ -802,32 +815,39 @@ preschool teacher
   de: erzieher, kindergärtner, pädagogische fachkraft
   fr: éducateur de jeunes enfants
   es: educador infantil, técnico en educación infantil
-  pt: educador de infância
-  it: educatore di asilo nido, educatore asilo nido
+  pt: educador de infância, professor de educação infantil
+  it: educatore di asilo nido, educatore asilo nido, educatore nido, educatore, educatore prima infanzia
   nl: pedagogisch medewerker, kleuterleraar
   about: preschool, kindergarten, early childhood, early years, kita, montessori
 kindergarten teacher
   part of: teacher
   near: preschool teacher, primary school teacher
+  also: preschool teacher
   knows: Early childhood education, Childcare
   en: pre k teacher, prekindergarten teacher, reception teacher
   fr: professeur de maternelle
   es: maestro de educación infantil, maestro infantil
-  pt: professor de educação infantil
   it: insegnante di scuola dell'infanzia
 childcare worker
   near: teaching assistant
   knows: Childcare
   en: nanny, babysitter, child care provider, daycare worker, daycare assistant, childcare assistant, au pair, child caregiver, baby sitter, childcare provider, childminder, child care assistant, nursery assistant
-  de: tagesmutter, kinderbetreuer, kinderbetreuung, kinderpfleger
-  fr: garde d'enfants, garde d'enfant, assistant maternel, nounou, auxiliaire petite enfance, assistant petite enfance, auxiliaire parental, auxiliaire de puériculture
+  de: tagesmutter, kinderbetreuer, kinderbetreuung
+  fr: garde d'enfants, garde d'enfant, assistant maternel, nounou, auxiliaire petite enfance, assistant petite enfance, auxiliaire parental
   es: niñero, canguro, cuidador infantil, cuidador de niños
   pt: babá, auxiliar de creche
   it: tata
   nl: gastouder, oppas
   about: childcare, child care, petite enfance, daycare
+certified childcare worker
+  near: childcare worker, preschool teacher, nursing assistant
+  also: childcare worker
+  knows: Childcare
+  de: kinderpfleger
+  fr: auxiliaire de puériculture
 special education teacher
   near: preschool teacher
+  also: substitute teacher
   knows: Teaching, Special education
   en: special educator, special needs teacher, sped teacher, exceptional children teacher, resource teacher, sen teacher, learning support teacher, intervention specialist
   de: sonderpädagoge, förderschullehrer, heilpädagoge
@@ -866,7 +886,7 @@ language teacher
   it: insegnante di inglese, insegnante di lingue, insegnante di italiano
   nl: docent engels, taaldocent
 music teacher
-  near: teacher, musician
+  near: teacher, musician, pianist, guitarist
   knows: Teaching
   en: music instructor, piano teacher, guitar teacher, voice teacher
   de: musiklehrer, klavierlehrer

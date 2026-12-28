@@ -120,6 +120,14 @@ pub fn work_of(words: &[Placed]) -> (Vec<Found>, Sure) {
     (found, sure)
 }
 
+/// The words that say the work once more: the "CNA" of "Certified Nursing Assistant (CNA)".
+pub fn said_again(words: &[Placed], found: &[Found]) -> Vec<usize> {
+    let is_of_the_same = |kind: &Kind| found.iter().any(|name| name.kinds.contains(kind));
+    let names = named(words, &LEXICON.names).into_iter();
+    let again = names.filter(|name| name.places.len() == 1 && name.kinds.iter().all(is_of_the_same));
+    again.map(|name| name.first()).collect()
+}
+
 /// How sure it is what a name means that goes for these kinds of work.
 pub fn sure_of(kinds: &[Kind]) -> Sure {
     let is_close = |kind: &Kind| {

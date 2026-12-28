@@ -23,6 +23,8 @@ struct About {
     group: usize,
     part_of: Option<Kind>,
     near: Vec<Kind>,
+    /// Work that whoever does this can do as well, and not the other way round.
+    also: Vec<Kind>,
     leads: bool,
     /// Skills of the list that everyone who does this work has.
     knows: Vec<&'static str>,
@@ -161,11 +163,16 @@ impl Lexicon {
                 match what {
                     "part of" => about.part_of = Some(named(said.trim())),
                     "near" => about.near.extend(entries(said).map(named)),
+                    "also" => about.also.extend(entries(said).map(named)),
                     "leads" => about.leads = said.trim() == "yes",
                     "knows" => about.knows.extend(entries(said)),
                     "about" => entries(said).for_each(|clue| add(&mut lexicon.clues, clue, kind, Head::Last)),
                     "en" | "de" | "nl" => lexicon.add_names(said, kind, Head::Last),
-                    "fr" | "es" | "pt" | "it" => lexicon.add_names(said, kind, Head::First),
+                    "fr" | "es" | "pt" => lexicon.add_names(said, kind, Head::First),
+                    "it" => {
+                        lexicon.add_names(said, kind, Head::First);
+                        lexicon.add_names(&in_italian_for_a_woman(said), kind, Head::First);
+                    }
                     _ => panic!("{what:?} says nothing of a kind of work"),
                 }
             } else {
@@ -176,6 +183,7 @@ impl Lexicon {
                     group,
                     part_of: None,
                     near: Vec::new(),
+                    also: Vec::new(),
                     leads: false,
                     knows: Vec::new(),
                 });
@@ -242,6 +250,13 @@ impl Lexicon {
         self.with_wider(kind).skip(1).any(|parent| parent == wider)
     }
 
+    /// The work that whoever does this can do as well, though who does that cannot do this: a master electrician is an
+    /// electrician.
+    pub fn also(&self, kind: Kind) -> impl Iterator<Item = Kind> {
+        self.with_wider(kind)
+            .flat_map(|kind| self.about(kind).also.iter().copied())
+    }
+
     /// The names of the skills that everyone who does this work has.
     pub fn knows(&self, kind: Kind) -> impl Iterator<Item = &'static str> {
         self.with_wider(kind)
@@ -271,6 +286,16 @@ impl Lexicon {
             closeness::NONE
         }
     }
+}
+
+/// "Educatore" as "educatrice". The endings of words do not do this: they make a French "éducateur" of her, who is not always
+/// the same. An "installatrice" stays out, for in French she is a plumber.
+fn in_italian_for_a_woman(names: &str) -> String {
+    let words = names.split(' ').map(|word| match word.split_once("atore") {
+        Some((start, rest)) if start != "install" => format!("{start}atrice{rest}"),
+        _ => word.to_owned(),
+    });
+    words.collect::<Vec<_>>().join(" ")
 }
 
 /// "nursing: healthcare, any years"

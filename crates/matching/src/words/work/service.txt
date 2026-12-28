@@ -29,6 +29,7 @@ bartender
   about: bar, beverage
 cook
   near: kitchen helper, baker, fast food worker, restaurant manager
+  also: pizza maker
   knows: Cooking, Food preparation
   en: chef, sous chef, chef de partie, commis chef, commis, commi, demi chef de partie, cdp, dcdp
   de: koch, -koch, köchin, -köchin, souschef
@@ -36,7 +37,7 @@ cook
   es: cocinero, ayudante de cocina, jefe de partida
   pt: cozinheiro, ajudante de cozinha
   it: cuoco, aiuto cuoco, capo partita
-  nl: kok, hulpkok
+  nl: kok, hulpkok, kokkin
   about: culinary, kitchen, cuisine, küche, cocina
 pizza maker
   near: cook, baker, fast food worker
@@ -168,7 +169,7 @@ cleaner
   es: limpiador, camarero de pisos, personal de limpieza, auxiliar de limpieza, empleado de hogar
   pt: auxiliar de limpeza, faxineiro, camareiro, empregado de limpeza, empregado doméstico
   it: addetto alle pulizie, cameriere ai piani, colf
-  nl: schoonmaker, kamermeisje, huishoudelijk medewerker, interieurverzorger, huishoudelijke hulp
+  nl: schoonmaker, kamermeisje, huishoudelijk medewerker, interieurverzorger, huishoudelijke hulp, schoonmaakster
   about: cleaning, laundry, reinigung, nettoyage, limpieza
 laundry attendant
   near: cleaner
@@ -208,7 +209,7 @@ sales associate
   es: dependiente, vendedor de tienda, vendedor, asistente de tienda
   pt: vendedor de loja, atendente de loja, balconista, operador de loja, assistente de loja
   it: commesso, addetto alle vendite, addetto vendita, assistente alle vendite
-  nl: verkoopmedewerker, winkelmedewerker, verkoper, verkoopadviseur
+  nl: verkoopmedewerker, winkelmedewerker, verkoper, verkoopadviseur, verkoopster
   about: retail, showroom, store, shop, tienda, magasin, einzelhandel, boutique
 brand ambassador
   near: sales associate
@@ -274,11 +275,13 @@ security guard
   about: security, sicherheit, sécurité, seguridad, surveillance
 armed guard
   near: security guard
+  also: security guard
   knows: Security patrols
   en: armed security officer, armed security guard, armed officer
   es: vigilante armado
 bodyguard
   near: security guard, armed guard
+  also: security guard
   en: executive protection agent, close protection officer, personal protection officer
   de: personenschützer
   fr: garde du corps
@@ -303,6 +306,7 @@ police officer
   nl: politieagent
 detective
   near: police officer
+  also: police officer
   en: police detective, criminal investigator, crime scene investigator
   de: kriminalbeamter, kommissar
   fr: enquêteur de police
@@ -364,7 +368,7 @@ hairdresser
   es: peluquero
   pt: cabeleireiro
   it: parrucchiere
-  nl: kapper
+  nl: kapper, kapster
   about: salon, hair
 barber
   near: hairdresser
@@ -659,10 +663,22 @@ stage technician
   nl: podiumtechnicus
 film crew member
   near: stage technician
-  en: production assistant, film production assistant, tv production assistant, television production assistant, set production assistant, production runner, film crew
+  en: production assistant, film production assistant, tv production assistant, television production assistant, set production assistant, production runner, film crew, film production coordinator
   de: aufnahmeleiter
   fr: régisseur adjoint
   about: film, television, tv, broadcast, movie, movies, film set
+film director
+  near: film producer, video editor
+  en: movie director, television director, tv director
+  de: filmregisseur
+  fr: réalisateur
+  es: director de cine
+  it: regista
+film producer
+  near: film crew member, video editor
+  en: movie producer, television producer, tv producer
+  de: filmproduzent
+  fr: producteur audiovisuel
 actor
   en: actress, performer, entertainer
   de: schauspieler

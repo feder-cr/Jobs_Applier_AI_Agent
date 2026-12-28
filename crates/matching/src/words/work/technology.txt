@@ -65,7 +65,7 @@ game developer
 devops engineer
   near: software engineer, systems administrator, network engineer
   knows: DevOps
-  en: site reliability engineer, sre, platform engineer, cloud engineer, infrastructure engineer, release engineer, build engineer, aws engineer, azure engineer, gcp engineer, kubernetes engineer, devsecops engineer, kubernetes administrator, cloud operations engineer, system reliability engineer
+  en: site reliability engineer, sre, platform engineer, cloud engineer, infrastructure engineer, release engineer, build engineer, aws engineer, azure engineer, gcp engineer, kubernetes engineer, devsecops engineer, kubernetes administrator, cloud operations engineer, system reliability engineer, reliability engineer
   fr: ingénieur infrastructure
   about: devops, devsecops, cloud, site reliability
 qa engineer
@@ -96,7 +96,7 @@ software architect
 engineering manager
   near: software engineer, software architect, it manager
   leads: yes
-  en: software development manager, software engineering manager, software manager, head of software, cto, vp engineering, chief technology officer, head of engineering, director of engineering, director of software engineering, head of software engineering, engineering team lead, engineering lead
+  en: software development manager, software engineering manager, software manager, head of software, cto, vp engineering, chief technology officer, head of engineering, director of engineering, director of software engineering, head of software engineering
   de: leiter softwareentwicklung, entwicklungsleiter
   fr: responsable développement logiciel, directeur technique
 developer advocate
@@ -127,7 +127,7 @@ statistician
 machine learning engineer
   near: software engineer, data engineer, research scientist
   knows: Machine learning
-  en: ml engineer, ai engineer, deep learning engineer, nlp engineer, computer vision engineer, mlops engineer, generative ai engineer, genai engineer, artificial intelligence engineer, llm engineer, machine learning scientist, ai researcher, machine learning researcher, ai scientist, deep learning researcher, ai architect, algorithm engineer, machine learning software engineer, ai software engineer, prompt engineer, ai specialist, ai consultant
+  en: ml engineer, ai engineer, deep learning engineer, nlp engineer, computer vision engineer, mlops engineer, generative ai engineer, genai engineer, artificial intelligence engineer, llm engineer, machine learning scientist, ai researcher, machine learning researcher, ai scientist, deep learning researcher, ai architect, algorithm engineer, machine learning software engineer, ai software engineer, prompt engineer, ai specialist, ai consultant, ai and automation engineer
   de: ki entwickler, ki ingenieur
   fr: ingénieur ia, ingénieur intelligence artificielle, développeur ia, ingénieur machine learning
   es: ingeniero de inteligencia artificial, ingeniero ia
@@ -178,7 +178,7 @@ product owner
 graphic designer
   near: ux designer, video editor, illustrator, web designer
   knows: Graphic design
-  en: visual designer, communication designer, brand designer, layout designer, packaging designer, graphic artist, designer, creative artist, multimedia designer, dtp operator, digital designer, marketing designer, production artist, artworker, desktop publisher, presentation designer, graphic and web designer
+  en: visual designer, communication designer, brand designer, layout designer, packaging designer, graphic artist, designer, creative artist, multimedia designer, dtp operator, digital designer, marketing designer, production artist, artworker, desktop publisher, presentation designer, graphic and web designer, graphic design lead, visual design lead, brand design lead
   de: grafikdesigner, grafiker, mediengestalter, kommunikationsdesigner
   fr: graphiste, infographiste, designer graphique, maquettiste
   es: diseñador gráfico, diseñador
@@ -200,7 +200,7 @@ design manager
 ux designer
   near: product manager, web designer, frontend engineer
   knows: UX design
-  en: designer, ui designer, ui ux designer, product designer, interaction designer, experience designer, user interface designer, service designer, product design
+  en: designer, ui designer, ui ux designer, product designer, interaction designer, experience designer, user interface designer, service designer, product design, ux design lead, ui design lead, ui ux design lead
   es: diseñador ux, diseñador ui, diseñador de producto
   about: ux, ui ux
 ux researcher
@@ -240,7 +240,7 @@ illustrator
   es: ilustrador
 interior designer
   near: architect, drafter
-  en: interior architect, kitchen designer, space planner
+  en: interior architect, kitchen designer, space planner, kitchen planner, facilities planner
   de: innenarchitekt, raumausstatter
   fr: architecte d'intérieur, décorateur
   es: interiorista, diseñador de interiores, decorador
@@ -288,7 +288,7 @@ industrial designer
 it support specialist
   near: systems administrator, network engineer, customer service representative
   knows: Help desk
-  en: it support, help desk, helpdesk, service desk, desktop support, desktop engineer, it technician, it specialist, technical support, support engineer, it assistant, computer technician, field technician, computer hardware engineer, application support, l1 support, l2 support, end user computing, it coordinator, it analyst, workplace engineer, support specialist, support technician, it officer, it executive, it engineer, it administrator, first level support, second level support, first line support, second line support, it operations specialist
+  en: it support, help desk, helpdesk, service desk, desktop support, desktop engineer, it technician, it specialist, technical support, support engineer, it assistant, computer technician, field technician, computer hardware engineer, application support, l1 support, l2 support, end user computing, it coordinator, it analyst, workplace engineer, support specialist, support technician, it officer, it executive, it engineer, it administrator, first level support, second level support, first line support, second line support, it operations specialist, technology analyst
   de: fachinformatiker, it systemelektroniker, it servicetechniker, anwendungsbetreuer, it mitarbeiter
   fr: technicien support, technicien informatique, support informatique, technicien de proximité, technicien helpdesk
   es: técnico de soporte, técnico informático, soporte técnico, soporte informático, técnico de sistemas
@@ -322,7 +322,7 @@ network engineer
 security engineer
   near: compliance officer
   knows: Cybersecurity
-  en: cybersecurity engineer, cyber security engineer, cybersecurity analyst, cyber security analyst, information security analyst, information security engineer, information security officer, soc analyst, security analyst, security architect, secops analyst, security consultant, incident response analyst, vulnerability analyst, threat analyst, security operations analyst, security operations engineer, grc analyst, cyber defense analyst, security specialist, security operations center analyst
+  en: cybersecurity engineer, cyber security engineer, cybersecurity analyst, cyber security analyst, information security analyst, information security engineer, information security officer, soc analyst, security analyst, security architect, secops analyst, security consultant, incident response analyst, vulnerability analyst, threat analyst, security operations analyst, security operations engineer, grc analyst, cyber defense analyst, security specialist, security operations center analyst, operational technology analyst, operational technology engineer
   de: it sicherheitsbeauftragter, informationssicherheitsbeauftragter
   fr: analyste soc, ingénieur sécurité informatique, ingénieur cybersécurité, architecte sécurité, architecte cybersécurité
   es: ingeniero de ciberseguridad, analista de ciberseguridad, arquitecto de seguridad

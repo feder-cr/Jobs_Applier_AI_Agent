@@ -36,6 +36,8 @@ fn a_search_has_no_words_for_a_level_and_none_that_say_nothing_of_the_work() {
         ("HVAC Service Technician", "HVAC Service Technician"),
         ("Chief of Staff", "Chief of Staff"),
         ("Charge Nurse", "Charge Nurse"),
+        ("PLC/SCADA Systems Technician", "PLC/SCADA Systems Technician"),
+        ("Film Director", "Film Director"),
     ] {
         assert_eq!(looked_for(&[title]), [searched], "{title}");
     }
@@ -120,7 +122,7 @@ fn value(title: &str, job: &str, field: Option<Field>) -> u8 {
 /// Titles as they stand in ads and on profiles, with the plain name of their work and the field they are filed under.
 #[test]
 fn a_usual_title_is_the_work_it_says() {
-    let works: [(&str, Field, &[&str]); 31] = [
+    let works: [(&str, Field, &[&str]); 40] = [
         (
             "Software Engineer",
             Field::Software,
@@ -154,7 +156,11 @@ fn a_usual_title_is_the_work_it_says() {
         (
             "DevOps Engineer",
             Field::Software,
-            &["Cloud Operations Engineer", "Systems Reliability Engineer"],
+            &[
+                "Cloud Operations Engineer",
+                "Systems Reliability Engineer",
+                "Reliability Engineer",
+            ],
         ),
         (
             "QA Engineer",
@@ -175,7 +181,12 @@ fn a_usual_title_is_the_work_it_says() {
         (
             "Machine Learning Engineer",
             Field::Data,
-            &["AI Software Engineer", "Prompt Engineer", "AI Specialist"],
+            &[
+                "AI Software Engineer",
+                "Prompt Engineer",
+                "AI Specialist",
+                "AI & Automation Engineer",
+            ],
         ),
         (
             "Data Engineer",
@@ -185,14 +196,21 @@ fn a_usual_title_is_the_work_it_says() {
                 "Software Engineer, Data",
                 "Data Integration Engineer",
                 "Data Modeler",
+                "Data Engineering Lead",
             ],
         ),
         ("Data Analyst", Field::Data, &["Reporting Specialist", "Datenanalystin"]),
         (
             "Graphic Designer",
             Field::Design,
-            &["Marketing Designer", "Artworker", "Graphic and Web Designer"],
+            &[
+                "Marketing Designer",
+                "Artworker",
+                "Graphic and Web Designer",
+                "Graphic Design Lead",
+            ],
         ),
+        ("UX Designer", Field::Design, &["UX Design Lead"]),
         (
             "Network Engineer",
             Field::It,
@@ -220,7 +238,13 @@ fn a_usual_title_is_the_work_it_says() {
         (
             "IT Support Specialist",
             Field::It,
-            &["1st Level Support", "IT Operations Specialist", "IT Engineer"],
+            &[
+                "1st Level Support",
+                "IT Operations Specialist",
+                "IT Engineer",
+                "Technology Analyst",
+                "Info Technology Analyst",
+            ],
         ),
         (
             "Sales Representative",
@@ -237,6 +261,16 @@ fn a_usual_title_is_the_work_it_says() {
             Field::Sales,
             &["Director of Sales", "Inside Sales Manager"],
         ),
+        (
+            "Key Account Manager",
+            Field::Sales,
+            &[
+                "Key Accounts Manager",
+                "National Accounts Manager",
+                "Major Accounts Executive",
+            ],
+        ),
+        ("Account Manager", Field::Sales, &["Accounts Manager"]),
         ("Accountant", Field::Finance, &["R2R Analyst", "Accounts Executive"]),
         (
             "Financial Analyst",
@@ -267,6 +301,8 @@ fn a_usual_title_is_the_work_it_says() {
             Field::Marketing,
             &["Content Marketing Specialist", "Content Editor"],
         ),
+        ("Marketing Analyst", Field::Marketing, &["Digital Marketing Analyst"]),
+        ("Management Consultant", Field::Consulting, &["AI Consultant"]),
         ("HR Generalist", Field::People, &["HR Operations Specialist"]),
         ("Recruiter", Field::People, &["Sourcing Specialist", "Resourcer"]),
         ("Architect", Field::Engineering, &["Project Architect", "Architektin"]),
@@ -276,11 +312,19 @@ fn a_usual_title_is_the_work_it_says() {
             &["Planner II", "Community Planner"],
         ),
         (
+            "Mechanical Engineer",
+            Field::Engineering,
+            &["Mechanical Engineering Lead"],
+        ),
+        (
             "Production Planner",
             Field::Operations,
             &["Planner", "Operations Planner"],
         ),
+        ("Event Coordinator", Field::Marketing, &["Party Planner"]),
+        ("Merchandise Planner", Field::Operations, &["Allocation Planner"]),
         ("Psychologe", Field::Healthcare, &["Psychologin"]),
+        ("Caregiver", Field::Healthcare, &["Community Support Worker"]),
     ];
     for (work, field, titles) in works {
         for title in titles {
@@ -306,9 +350,30 @@ fn the_same_work_has_one_name_for_women_and_men() {
         ("Impiegato amministrativo", "Impiegata amministrativa"),
         ("Direttore commerciale", "Direttrice commerciale"),
         ("Arquiteto", "Arquiteta"),
+        ("Programmatore", "Programmatrice"),
+        ("Sviluppatore software", "Sviluppatrice software"),
+        ("Educatore di asilo nido", "Educatrice di asilo nido"),
+        ("Rechtsanwalt", "Anwältin"),
+        ("Verkoper", "Verkoopster"),
+        ("Leraar", "Lerares"),
+        ("Verpleegkundige", "Verpleegster"),
     ] {
         let values = [value(man, woman, None), value(woman, man, None)];
         assert!(values.iter().all(|value| *value >= 4), "{man}, {woman}: {values:?}");
+    }
+}
+
+/// The short form behind a name is no word that the resume lacks.
+#[test]
+fn a_name_said_once_again_says_nothing_new() {
+    for (own, job, right) in [
+        ("Registered Nurse", "Registered Nurse (RN)", 5),
+        ("Registered Nurse", "Registered Nurse (RN) - Oncology", 4),
+        ("Certified Nursing Assistant", "Certified Nursing Assistant (CNA)", 5),
+        ("LCSW", "Licensed Clinical Social Worker (LCSW)", 5),
+        ("Waiter", "Waiter/Waitress", 5),
+    ] {
+        assert_eq!(value(own, job, None), right, "{own}, {job}");
     }
 }
 
@@ -338,6 +403,16 @@ fn a_title_with_words_of_another_work_is_not_that_work() {
         ("Solutions Architect", "Architect", Field::Engineering),
         ("Account Manager", "Accountant", Field::Finance),
         ("Accounts Executive", "Sales Representative", Field::Sales),
+        ("National Accounts Manager", "Accounting Manager", Field::Finance),
+        ("City Planner", "Merchandise Planner", Field::Operations),
+        ("City Planner", "Workforce Planner", Field::Operations),
+        ("City Planner", "Party Planner", Field::Marketing),
+        ("Software Engineer", "Info Technology Analyst", Field::It),
+        ("QA Engineer", "AI & Automation Engineer", Field::Software),
+        ("QA Engineer", "Marketing Automation Engineer", Field::Marketing),
+        ("Architect", "Naval Architect", Field::Engineering),
+        // An "installatrice" is a technician in Italian, and a plumber in French.
+        ("Field Service Technician", "Installateur", Field::Engineering),
     ] {
         let value = value(one, other, Some(field));
         assert!(value <= 2, "{one}, {other}: {value}");
@@ -348,7 +423,7 @@ fn a_title_with_words_of_another_work_is_not_that_work() {
 /// at a machine. The field of the job says which it is, and without one it stays open.
 #[test]
 fn a_word_of_several_trades_is_not_the_same_work_in_each() {
-    use Field::{Design, Finance, Operations, Sales};
+    use Field::{Design, Engineering, Finance, Operations, Sales, Software};
     let table: &[(&str, &str, Option<Field>, u8)] = &[
         ("Hair Stylist", "Hairstylist", None, 5),
         ("Hair Stylist", "Stylist", Some(Sales), 1),
@@ -362,6 +437,8 @@ fn a_word_of_several_trades_is_not_the_same_work_in_each() {
         ("Machine Operator", "Film Production Assistant", None, 1),
         ("Film Production Assistant", "Machine Operator", None, 1),
         ("Film Production Assistant", "Production Assistant", None, 3),
+        ("Film Director", "Video Producer", None, 3),
+        ("Film Director", "Director of Sales", Some(Sales), 1),
         ("Air Traffic Controller", "Air Traffic Control Specialist", None, 5),
         ("Air Traffic Controller", "Financial Controller", Some(Finance), 1),
         ("Financial Controller", "Traffic Controller", None, 1),
@@ -376,11 +453,33 @@ fn a_word_of_several_trades_is_not_the_same_work_in_each() {
         ("DJ", "Pianist", None, 2),
         ("Pianist", "Guitarist", None, 2),
         ("Pianist", "Musician", None, 3),
+        ("Musician", "Pianist", None, 3),
         ("Singer", "Vocalist", None, 5),
         ("Grinder", "CNC Programmer", None, 2),
         ("CNC Operator", "CNC Programmer", None, 3),
         ("CNC Operator", "Machinist", None, 5),
         ("Machinist", "Rectifieur", None, 5),
+        ("CNC Programmer", "Machinist", None, 4),
+        ("CNC Machinist", "CNC Machinist / Programmer", None, 4),
+        ("CNC Machinist / Programmer", "CNC Programmer", None, 4),
+        ("CNC Machinist / Programmer", "CNC Machinist", None, 4),
+        ("CNC Machinist", "CNC Programmer/Operator", None, 4),
+        ("CNC Programmer", "CNC Operator cum Programmer", None, 4),
+        ("Accounting Manager", "Accounts Manager", Some(Finance), 4),
+        ("Accounting Manager", "Accounts Manager", Some(Sales), 1),
+        ("Reliability Engineer", "Site Reliability Engineer", Some(Software), 4),
+        ("Reliability Engineer", "Maintenance Engineer", Some(Engineering), 3),
+        (
+            "Site Reliability Engineer",
+            "Reliability Engineer",
+            Some(Engineering),
+            1,
+        ),
+        ("Auto Mechanic", "Técnico Mecânico", Some(Engineering), 3),
+        ("Design Lead", "Design Manager", Some(Design), 5),
+        ("Design Lead", "Mechanical Engineer", Some(Engineering), 1),
+        ("Controls Engineer", "PLC Technician", Some(Engineering), 3),
+        ("Automation Technician", "PLC Technician", Some(Engineering), 5),
     ];
     let wrong: Vec<_> = table
         .iter()
@@ -401,7 +500,7 @@ fn to_hand_in_ones_own_papers_is_no_work_in_a_laboratory() {
 }
 
 /// Who helps, assists or still learns cannot take the job of the one who has the licence, and a licence for one work is none
-/// for another. A 3 is for what someone could do next month.
+/// for another. A 3 is for what someone could do next month. Who has more than the job asks for can take it, and sees a 4.
 #[test]
 fn work_that_needs_another_licence_is_not_the_same_work() {
     let table: &[(&str, &[(&str, u8)])] = &[
@@ -422,6 +521,7 @@ fn work_that_needs_another_licence_is_not_the_same_work() {
             &[("Electrician", 5), ("Master Electrician", 3), ("Electrical Helper", 3)],
         ),
         ("Plumber's Helper", &[("Plumber", 3), ("Master Plumber", 2)]),
+        ("Master Electrician", &[("Journeyman Electrician", 4), ("Lineman", 3)]),
         ("Mason Tender", &[("Mason", 3)]),
         ("Rigger", &[("Tower Crane Operator", 3)]),
         ("Mechanical Technician", &[("Mechanical Engineer", 2)]),
@@ -446,6 +546,7 @@ fn work_that_needs_another_licence_is_not_the_same_work() {
                 ("Registered Nurse", 2),
             ],
         ),
+        ("Medication Aide", &[("Certified Nursing Assistant", 4)]),
         (
             "Altenpfleger",
             &[("Pflegefachkraft", 5), ("Altenpflegehelfer", 2), ("Betreuungskraft", 2)],
@@ -468,6 +569,10 @@ fn work_that_needs_another_licence_is_not_the_same_work() {
             ],
         ),
         (
+            "CT Technologist",
+            &[("Radiologic Technologist", 4), ("MRI Technologist", 3)],
+        ),
+        (
             "OT Assistant",
             &[
                 ("Occupational Therapy Assistant", 4),
@@ -487,15 +592,22 @@ fn work_that_needs_another_licence_is_not_the_same_work() {
             "Dental Office Manager",
             &[("Medical Office Manager", 5), ("Hospital Administrator", 2)],
         ),
-        ("Pharmacy Technician", &[("Pharmacy Assistant", 3), ("Pharmacist", 2)]),
+        (
+            "Pharmacy Technician",
+            &[("Pharmacy Assistant", 4), ("Pharmacist", 2), ("Cashier", 1)],
+        ),
+        ("Pharmacy Assistant", &[("Pharmacy Technician", 3)]),
         (
             "Veterinary Assistant",
             &[("Veterinary Technician", 3), ("Veterinarian", 1)],
         ),
+        ("Veterinary Technician", &[("Veterinary Assistant", 4)]),
         (
             "Social Service Assistant",
             &[("Case Manager", 3), ("Medical Social Worker", 2), ("LCSW", 2)],
         ),
+        ("LCSW", &[("Social Worker", 4)]),
+        ("Social Worker", &[("LCSW", 3)]),
         (
             "Substance Abuse Counselor",
             &[("Addiction Counselor", 5), ("Marriage and Family Therapist", 2)],
@@ -508,8 +620,17 @@ fn work_that_needs_another_licence_is_not_the_same_work() {
         ("Teacher Assistant", &[("Paraprofessional", 5), ("Teacher", 2)]),
         (
             "Preschool Teacher",
-            &[("Toddler Teacher", 5), ("Kindergarten Teacher", 3)],
+            &[
+                ("Toddler Teacher", 5),
+                ("Professor de Educação Infantil", 5),
+                ("Kindergarten Teacher", 3),
+            ],
         ),
+        ("Kindergarten Teacher", &[("Preschool Teacher", 4)]),
+        ("Elementary School Teacher", &[("Substitute Teacher", 4)]),
+        ("Substitute Teacher", &[("Elementary School Teacher", 2)]),
+        ("Nanny", &[("Kinderpfleger", 3), ("Auxiliaire de puériculture", 3)]),
+        ("Kinderpfleger", &[("Kinderpflegerin", 5), ("Nanny", 4)]),
         ("School Coordinator", &[("Principal", 1), ("Dean", 1)]),
         ("Principal", &[("School Principal", 5), ("Dean", 2)]),
         ("Customs Officer", &[("Border Patrol Agent", 5), ("Detective", 2)]),
@@ -517,10 +638,20 @@ fn work_that_needs_another_licence_is_not_the_same_work() {
             "Accounts Assistant",
             &[("Accounting Clerk", 5), ("Accountant", 3), ("CPA", 2)],
         ),
-        ("CPA", &[("Accountant", 4)]),
+        (
+            "CPA",
+            &[
+                ("Accountant", 4),
+                ("Tax Preparer", 4),
+                ("Bookkeeper", 3),
+                ("Auditor", 3),
+            ],
+        ),
         ("Steuerfachangestellte", &[("Steuerberater", 2)]),
         ("Paralegal", &[("Lawyer", 2)]),
         ("Loan Processor", &[("Loan Officer", 3)]),
+        ("Security Officer", &[("Armed Security Officer", 3)]),
+        ("Armed Security Officer", &[("Security Officer", 4)]),
         ("Waiter", &[("Server", 5)]),
     ];
     for (own, jobs) in table {
