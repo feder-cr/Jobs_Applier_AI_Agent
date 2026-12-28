@@ -137,6 +137,10 @@ async fn two_letters_behind_a_city_are_a_country_when_it_is_there_or_the_person_
         ("Austin, TX", "DE", "US"),
         ("Unterdorf, DE", "DE", "DE"),
         ("Unterdorf, DE", "FR", "US"),
+        ("Modena, MO", "IT", "IT"),
+        ("Modena, MO, Italy", "DE", "IT"),
+        ("Recife, PE, Brazil", "BR", "BR"),
+        ("Corner Brook, NL", "CA", "CA"),
     ] {
         test.run("DELETE FROM rate_limits").await;
         let visitor = Visitor {

@@ -209,7 +209,12 @@ async fn the_country_on_the_resume_takes_the_place_of_the_one_they_signed_up_fro
         // The search is not where they live.
         let search = says(json!({ "search": { "titles": ["Baker"] } }));
         me.update_profile(search).await.unwrap();
-        for (place, country) in [("Berlin, Germany", "DE"), ("Lyon, France", "FR"), ("Unterdorf", "FR")] {
+        for (place, country) in [
+            ("Berlin, Germany", "DE"),
+            ("Recife, PE, Brazil", "BR"),
+            ("Lyon, France", "FR"),
+            ("Unterdorf", "FR"),
+        ] {
             me.put_resume(resume_from(place)).await.unwrap();
             assert_eq!(country_of(&*me).await, country, "{place}");
         }

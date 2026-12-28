@@ -20,6 +20,17 @@ const CITIES: &str = include_str!("cities.txt");
 /// Countries as wide as a continent: a job at the other end of one is far from anyone.
 const WIDE: [&str; 2] = ["US", "CA"];
 
+/// Regions that people in these countries write behind a town as Americans write a state, with the same letters as a state
+/// or a province of Canada: "Modena, MO", "Coimbatore, TN".
+const REGIONS: [(&str, &str); 6] = [
+    ("AU", "NT WA"),
+    ("BR", "AL MA MS MT PA PE SC"),
+    ("CH", "AR NE"),
+    ("IN", "AR CT GA MN NL OR SK TN UT"),
+    ("IT", "AL AR CA CO CT MB ME MI MN MO MS MT NU OR PA PE RI TN VA VT"),
+    ("MX", "BC NL"),
+];
+
 /// The United States and the territories that share its ZIP codes.
 pub const ZIP_COUNTRIES: [&str; 6] = ["US", "PR", "GU", "VI", "AS", "MP"];
 
@@ -265,23 +276,37 @@ pub fn words_for(country: &'static str) -> Option<&'static str> {
 /// stands: `read` is what it found. `around` is the country the person is in, which says what is meant by the two letters
 /// behind a town that nobody here knows.
 pub fn home_country(place: &str, read: Option<&str>, around: Option<&str>) -> Option<&'static str> {
-    let is_code = |last: &&str| last.len() == 2 && last.bytes().all(|one| one.is_ascii_uppercase());
-    let parts = place.rsplit_once(',').map(|(town, last)| (town, last.trim()));
+    let read = read.and_then(country_of_code);
+    let is_code = |last: &String| last.len() == 2 && last.bytes().all(|one| one.is_ascii_uppercase());
+    let parts = place
+        .rsplit_once(',')
+        .map(|(town, last)| (town, last.trim().replace('.', "")));
     let Some((town, code)) = parts.filter(|(_, last)| is_code(last)) else {
         // A country was taken off already, and "Torino, TO" is not in Tonga.
         let own = |read: &str| ATLAS.cities.get(&plain(&format!("{place} {read}")));
         return match read {
-            Some(read) => own(read).map_or_else(|| country_of_code(read), |city| city.country),
+            Some(read) => own(read).map_or(Some(read), |city| city.country),
             None => find_place(place).place.country,
         };
     };
+    // The letters alone are a state or a province to the reader. Any other country stood behind them: "Recife, PE, Brazil".
+    if read.is_some_and(|read| !WIDE.contains(&read)) {
+        return read;
+    }
     let found = find_place(place).place.country;
     let of_city = ATLAS.cities.get(&plain(town)).and_then(|city| city.country);
     if found.is_some() && found == of_city {
         return found;
     }
-    let theirs = around.filter(|around| *around == code).and_then(country_of_code);
-    theirs.or(found).or_else(|| country_of_code(read?))
+    let is_region = |around| {
+        REGIONS
+            .iter()
+            .any(|(country, codes)| *country == around && codes.contains(&code))
+    };
+    let theirs = around
+        .and_then(country_of_code)
+        .filter(|around| *around == code || read == Some(around) || is_region(*around));
+    theirs.or(found).or(read)
 }
 
 /// Where someone looks for work whose resume says these things, in words that people read and [`find_place`] knows: in
@@ -433,6 +458,8 @@ mod tests {
             ("Torino, TO", "Turin, IT"),
             ("Chennai, TN", "Chennai, IN"),
             ("Bogotá, D.C.", "Bogotá, CO"),
+            ("Monterrey, NL", "Monterrey, MX"),
+            ("Hyderabad, TG", "Hyderabad, IN"),
             ("Vancouver, WA", "Vancouver, WA, US"),
         ]);
     }
@@ -457,8 +484,25 @@ mod tests {
             ("Dover, DE", Some("US"), Some("US"), Some("US")),
             ("Unterdorf, ZZ", None, Some("DE"), None),
             ("Unterdorf", None, Some("DE"), None),
-            // The reader took the country off, and only "Torino, TO" was none.
+            ("Corner Brook, NL", Some("CA"), Some("CA"), Some("CA")),
+            ("Delft, NL", Some("CA"), Some("DE"), Some("NL")),
+            // They stand for a region where this person is.
+            ("Coimbatore, TN", Some("US"), Some("IN"), Some("IN")),
+            ("Modena, MO", Some("US"), Some("IT"), Some("IT")),
+            ("Modena, MO", Some("US"), Some("DE"), Some("US")),
+            ("Recife, PE", Some("CA"), Some("BR"), Some("BR")),
+            ("Fremantle, WA", Some("US"), Some("AU"), Some("AU")),
+            ("Tijuana, B.C.", None, Some("MX"), Some("MX")),
+            // The reader took the country off, which said it: "Recife, PE, Brazil".
+            ("Recife, PE", Some("BR"), Some("US"), Some("BR")),
+            ("Porto Alegre, RS", Some("BR"), None, Some("BR")),
+            ("Coimbatore, TN", Some("IN"), None, Some("IN")),
+            ("Fribourg, FR", Some("CH"), Some("FR"), Some("CH")),
+            ("Fremantle, WA", Some("AU"), None, Some("AU")),
+            ("Monterrey, NL", Some("MX"), None, Some("MX")),
+            // Of "Torino, TO" it took the letters off for a country's, and there they are none.
             ("Torino", Some("TO"), None, Some("IT")),
+            ("Porto Alegre", Some("RS"), Some("BR"), Some("BR")),
             ("Cambridge", Some("GB"), Some("US"), Some("GB")),
             ("Regensburg, Bavaria", Some("DE"), None, Some("DE")),
         ] {
@@ -472,6 +516,7 @@ mod tests {
             // The whole country where it is small enough, and the state where it is not.
             (Some("Lyon"), Some("FR"), Some("US"), "France"),
             (Some("Munich, DE"), Some("DE"), Some("US"), "Germany"),
+            (Some("Recife, PE"), Some("BR"), Some("BR"), "Brazil"),
             (Some("Austin, TX"), Some("US"), None, "Texas"),
             (Some("Austin, Texas, United States"), None, None, "Texas"),
             (Some("New Orleans, LA"), Some("US"), None, "Louisiana"),

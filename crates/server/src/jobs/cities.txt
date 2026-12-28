@@ -34,7 +34,7 @@ EG|Cairo
 NG|Lagos
 KE|Nairobi
 ZA|Cape Town, Johannesburg (GP)
-IN|Bengaluru=bangalore, Mumbai (MH)=bombay, Delhi=new delhi, Hyderabad, Chennai (TN)=madras, Pune (MH), Kolkata=calcutta, Gurugram (HR)=gurgaon, Noida, Ahmedabad
+IN|Bengaluru=bangalore, Mumbai (MH)=bombay, Delhi=new delhi, Hyderabad (TG), Chennai (TN)=madras, Pune (MH), Kolkata=calcutta, Gurugram (HR)=gurgaon, Noida, Ahmedabad
 PK|Karachi, Lahore, Islamabad
 BD|Dhaka
 CN|Shanghai, Beijing, Shenzhen, Guangzhou, Hangzhou
@@ -48,9 +48,9 @@ ID|Jakarta
 PH|Manila, Makati, Cebu City=cebu
 AU|Sydney, Melbourne, Brisbane, Perth (WA), Adelaide (SA), Canberra
 NZ|Auckland, Wellington, Christchurch
-BR|São Paulo, Rio de Janeiro, Belo Horizonte (MG), Curitiba (PR)
+BR|São Paulo, Rio de Janeiro, Belo Horizonte (MG), Curitiba (PR), Porto Alegre (RS), Salvador (BA), Manaus (AM)
 AR|Buenos Aires (BA)
 CL|Santiago
 CO|Bogotá (DC)=bogota d c, Medellín
 PE|Lima
-MX|Mexico City=ciudad de mexico=cdmx, Guadalajara, Monterrey
+MX|Mexico City=ciudad de mexico=cdmx, Guadalajara, Monterrey (NL)
