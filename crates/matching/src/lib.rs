@@ -83,6 +83,7 @@ impl Matcher {
         if asked.is_empty() {
             asked = self.shown.answers_to(job.asks);
         }
+        asked.extend(self.shown.lacking_in_title(job.title, &asked));
         let mut seen = HashSet::new();
         asked.retain(|asked| seen.insert(words::plain(&asked.name)));
         asked

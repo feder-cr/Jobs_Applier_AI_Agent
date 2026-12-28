@@ -83,6 +83,7 @@ Snowflake > SQL
 BigQuery, google bigquery > SQL
 Redshift, amazon redshift > SQL
 Databricks
+Unity Catalog
 Microsoft Fabric
 dbt
 Airflow, apache airflow

@@ -428,6 +428,54 @@ fn a_title_is_told_from_an_employer_in_every_trade_and_language() {
     }
 }
 
+/// The title on a line of its own, and the company with its place beside the dates.
+#[test]
+fn a_company_can_stand_with_its_place_beside_the_dates() {
+    for (company, name) in [
+        ("Copper Kettle Coffee, Portland, OR", "Copper Kettle Coffee"),
+        ("Harborlight Inc, Austin, TX", "Harborlight Inc"),
+        ("Fennel & Co, London", "Fennel & Co"),
+        ("Oakline, Manchester", "Oakline"),
+        ("Oakline", "Oakline"),
+    ] {
+        let read = of_lines(&[
+            "Robin Beispiel",
+            "Experience",
+            "Barista",
+            &format!("{company} | 2022 - Present"),
+            "• Made 300 drinks a day and trained five new people.",
+            "Registered Nurse, Emergency Department",
+            &format!("{company} | 2020 - 2022"),
+            "• Cared for up to 40 patients a shift.",
+        ]);
+        let expected = [
+            ["Barista", name, "2022", "now"],
+            ["Registered Nurse, Emergency Department", name, "2020", "2022"],
+        ];
+        assert_eq!(heads(&read.document), expected, "{company}");
+        let points = read.document.work.iter().map(|work| work.highlights.len());
+        assert_eq!(points.collect::<Vec<_>>(), [1, 1], "{company}");
+    }
+}
+
+/// The title under a company is that job's, though the next company stands right under it.
+#[test]
+fn a_title_under_its_company_is_not_taken_for_the_next_one() {
+    let lines = [
+        "Robin Beispiel",
+        "Experience",
+        "Acme 2019 - 2021",
+        "Senior Accountant",
+        "Beta Corp 2017 - 2019",
+        "Accountant",
+    ];
+    let expected = [
+        ["Senior Accountant", "Acme", "2019", "2021"],
+        ["Accountant", "Beta Corp", "2017", "2019"],
+    ];
+    assert_eq!(heads(&of_lines(&lines).document), expected);
+}
+
 #[test]
 fn dots_stand_between_what_and_where() {
     let document = of_lines(&[

@@ -38,6 +38,9 @@ nurse practitioner
 physician assistant
   near: physician, medical assistant
   en: physician associate
+nurse case manager
+  near: registered nurse, nurse practitioner, social worker
+  en: rn case manager, registered nurse case manager, case manager rn, case manager registered nurse, nurse care manager, rn care manager, nurse care coordinator, rn care coordinator, utilization review nurse, utilization management nurse
 nurse educator
   near: registered nurse, nurse practitioner
   en: nursing educator, nursing instructor, nursing faculty, nurse trainer, nursing tutor, clinical instructor
@@ -54,7 +57,7 @@ midwife
 nurse manager
   near: nursing home administrator
   leads: yes
-  en: nursing supervisor, director of nursing, head nurse, nurse supervisor, clinical manager, nursing manager, clinical supervisor, matron, ward manager, chief nursing officer, nursing superintendent, nursing director, patient care manager, rn supervisor
+  en: registered nurse manager, nursing supervisor, director of nursing, head nurse, nurse supervisor, clinical manager, nursing manager, clinical supervisor, matron, ward manager, chief nursing officer, nursing superintendent, nursing director, patient care manager, rn supervisor
   de: stationsleiter, pflegedienstleiter, wohnbereichsleiter, stationsleitung, pflegedienstleitung, wohnbereichsleitung
   fr: cadre de santé, infirmier cadre
   es: supervisor de enfermería, coordinador de enfermería

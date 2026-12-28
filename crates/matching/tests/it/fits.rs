@@ -264,7 +264,8 @@ fn a_step_up_is_worth_less_and_many_steps_little() {
 fn where_years_do_not_count_the_title_is_enough() {
     let new = facts(&["Registered Nurse"], 1, &[]);
     let old = facts(&["Registered Nurse"], 25, &[]);
-    for level in [Some(Level::Entry), Some(Level::Senior), None] {
+    // Many a hospital and many a shop files all that it offers as internships.
+    for level in [Some(Level::Internship), Some(Level::Entry), Some(Level::Senior), None] {
         let job = Opening {
             title: "Registered Nurse",
             level,
@@ -281,7 +282,7 @@ fn where_years_do_not_count_the_title_is_enough() {
     );
     assert_eq!(
         (director.value, director.reason.as_str()),
-        (2, "Close to your work, but to lead others.")
+        (2, "Close to your work, but with a team to lead.")
     );
 }
 
@@ -453,7 +454,7 @@ fn the_example_of_the_readme() {
         ..emergency
     };
     let matcher = Matcher::new(&resume);
-    assert_eq!([emergency, manager].map(|job| matcher.points(&job)), [97, 38]);
+    assert_eq!([emergency, manager].map(|job| matcher.points(&job)), [98, 39]);
     assert_eq!(
         matcher.compare(&emergency),
         JobMatch {
@@ -466,7 +467,7 @@ fn the_example_of_the_readme() {
     let manager = matcher.compare(&manager);
     assert_eq!(
         (manager.value, manager.reason.as_str()),
-        (2, "Close to your work, but to lead others.")
+        (2, "Close to your work, but with a team to lead.")
     );
 }
 
@@ -483,4 +484,52 @@ fn skills_are_read_from_what_a_job_asks_for_when_it_lists_none() {
         },
     );
     assert_eq!((fit.has, fit.lacks), (texts(&["Go"]), texts(&["Terraform"])));
+}
+
+/// "We offer childcare" asks nobody to look after children.
+#[test]
+fn a_craft_that_running_text_names_is_not_said_to_be_missing() {
+    let asks = "We offer childcare and insurance. Our recruitment is quick. You know Python and Terraform.";
+    let job = Opening {
+        title: "Backend Engineer",
+        asks,
+        ..Opening::default()
+    };
+    let fit = fit(&software(), &job);
+    assert_eq!((fit.has, fit.lacks), (texts(&["Python"]), texts(&["Terraform"])));
+}
+
+#[test]
+fn a_language_in_a_title_is_said_to_be_missing() {
+    let job = Opening {
+        title: "Registered Nurse, Bilingual Spanish",
+        ..Opening::default()
+    };
+    let fit = fit(&nurse(), &job);
+    assert_eq!(fit.lacks, texts(&["Spanish"]));
+    assert_eq!(
+        fit.reason,
+        "The same work and level as in your resume, but with skills your resume does not show."
+    );
+}
+
+/// Between two jobs that fit as well, the one at home comes before one that can be done from home for another place.
+#[test]
+fn what_is_near_comes_first() {
+    let resume = nurse();
+    let points = |workplace, place: &str| {
+        let job = Opening {
+            title: "Registered Nurse",
+            workplace: Some(workplace),
+            places: &texts(&[place]),
+            countries: &texts(&["US"]),
+            ..Opening::default()
+        };
+        Matcher::new(&resume).points(&job)
+    };
+    let here = points(Workplace::Onsite, "Austin, TX");
+    let region = points(Workplace::Onsite, "Dallas, TX");
+    let remote = points(Workplace::Remote, "Remote");
+    let elsewhere = points(Workplace::Remote, "Sacramento, CA");
+    assert!(here > region && region > remote && remote > elsewhere);
 }

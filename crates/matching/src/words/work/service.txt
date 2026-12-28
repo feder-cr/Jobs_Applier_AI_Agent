@@ -4,7 +4,7 @@
 barista
   near: waiter, bartender, fast food worker, cashier
   knows: Espresso, Beverage preparation, Customer service
-  en: coffee maker, coffee shop worker, coffee shop team member, coffee shop attendant, cafe attendant, coffee shop assistant, cafe worker, cafe assistant, cafe team member
+  en: coffee maker, coffee shop worker, coffee shop team member, coffee shop attendant, cafe attendant, coffee shop assistant, cafe worker, cafe assistant, cafe team member, barista trainer
   about: coffee, espresso
 waiter
   near: bartender, host, fast food worker, restaurant manager

@@ -36,13 +36,14 @@ A job gets from 0 to 100 points.
 | **The rest of the title** | 2 when there is no more to it. 3 when the resume has one of its other words, and 3 less when it has none. 5 when it names a tool the resume shows, 10 when one kind of work is a part of the other as well, and 16 less when it names only tools the resume does not show. |
 | **The level** | 3 when it is right. One step up takes 9, two take 24, more take 40. One step down takes 7, two take 20, more take 35. |
 | **Skills** | From 12 more to 15 less, by how much of what the job names the resume shows. 40 percent is neither good nor bad. |
-| **The place** | 5 in the same city, 3 in the same region or remote, 1 in the same country, 12 less in another country. |
+| **The place** | 5 in the same city, 4 in the same region, 3 when it is remote, 1 in the same country or remote for another town, 12 less in another country. |
 
 **What nobody knows counts neither way.** A job without a place, a level or skills loses nothing for it.
 
 - **The level** comes from the title of the job, else from the years it asks for, else from the level it is filed under. That last one is often a guess, so it moves a job by one step at most, and "mid" says nothing. When a job asks for more years than the resume has, every two years that are missing are a step.
-- **In some work years do not count**: a nurse of one year and one of twenty do the same. There it counts only whether someone still learns, and whether they lead others. To lead others when they do not yet takes 24, and the other way round 20.
+- **In some work years do not count**: a nurse of one year and one of twenty do the same. There it counts only whether someone still learns, and whether they lead others, as the title says it. To lead others when they do not yet takes 24, and the other way round 20.
 - **Skills** count by what they tell. A tool or a language counts 1, a craft such as welding 0.8, words that no list knows 0.4, and what everybody says they can, such as Excel, 0.25. "Teamwork" and "good communication" are left out. A job that names one skill says less than one that names ten, so to all of them 1.5 more are added, of which the resume has 45 percent.
+- **A job that lists no skills** is searched for them in its text. There "childcare" can be what the company offers, so a craft counts only 0.25, and nobody is told that they lack it. Tools and languages count as always.
 
 ### 3. A value
 
@@ -70,10 +71,10 @@ A job says: Registered Nurse - Emergency Department, in Round Rock, TX. "Two yea
 | The rest of the title | 3 | "Emergency" is on the resume, and one word is enough. |
 | The level | 3 | Years do not count for nurses, and neither of the two leads others. |
 | Skills | 8 | The resume shows Triage, IV insertion and Epic. It does not show BLS and Trauma care. Compassion is left out. That is 60 percent. |
-| The place | 3 | The same region. |
-| **Together** | **97** | A 5: "The same work and level as in your resume." |
+| The place | 4 | The same region. |
+| **Together** | **98** | A 5: "The same work and level as in your resume." |
 
-The same job with the title "ICU Nurse Manager" gets 38 points. The work is near and not the same, which is 54. "ICU" is new, which takes 3. It is to lead others, which takes 24. Skills and place add the same 11. That is a 2: "Close to your work, but to lead others."
+The same job with the title "ICU Nurse Manager" gets 39 points. The work is near and not the same, which is 54. "ICU" is new, which takes 3. It is to lead others, which takes 24. Skills and place add the same 12. That is a 2: "Close to your work, but with a team to lead."
 
 A test holds both to these numbers: `the_example_of_the_readme` in `tests/it/fits.rs`.
 

@@ -142,7 +142,7 @@ impl Career {
         };
         let filed = job.level.and_then(level::step_of);
         if title.any_years() {
-            return self.level_where_years_do_not_count(title, filed, own);
+            return self.level_where_years_do_not_count(title, own);
         }
         let asked = level::years_asked(job.asks);
         let missing = match (asked, self.years) {
@@ -166,13 +166,14 @@ impl Career {
     }
 
     /// A nurse of one year and one of twenty do the same work. Who still learns does not, and who leads others does not.
-    fn level_where_years_do_not_count(&self, title: &Title, filed: Option<Step>, own: Step) -> Fit {
+    /// Its title says so. Where a job is filed says little here: many a shop files all that it offers as internships.
+    fn level_where_years_do_not_count(&self, title: &Title, own: Step) -> Fit {
         match (self.leads, title.leads()) {
             (false, true) => return Fit::ToLead,
             (true, false) => return Fit::NotToLead,
             _ => {}
         }
-        match title.step.or(filed.filter(|step| *step == Step::Learning)) {
+        match title.step {
             Some(step) if step <= Step::Starting && own > step => Fit::of(step.up_from(own)),
             Some(step) if step >= Step::Directing && own < Step::Leading => Fit::Above(1),
             _ => Fit::Right,

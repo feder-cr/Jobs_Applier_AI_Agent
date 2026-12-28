@@ -95,14 +95,12 @@ pub fn work_of(words: &[Placed]) -> (Vec<Found>, Sure) {
     let across = across_parts(words);
     let mut sure = Sure::Named;
     for name in &mut found {
-        if name.places.len() == 1 {
-            if let Some(longer) = across.iter().find(|longer| longer.says_more_than(name)) {
-                // "Engineer, Software" is a software engineer, though the first part says less.
-                *name = longer.clone();
-            } else if let Some(more) = with_a_clue(words, name, &clues) {
-                *name = more;
-                sure = Sure::Guessed;
-            }
+        if let Some(longer) = across.iter().find(|longer| longer.says_more_than(name)) {
+            // "Engineer, Software" is a software engineer, though the first part says less.
+            *name = longer.clone();
+        } else if let Some(more) = with_a_clue(words, name, &clues).filter(|_| name.places.len() == 1) {
+            *name = more;
+            sure = Sure::Guessed;
         }
         narrow(words, name, &names, &clues);
         match sure_of(&name.kinds) {

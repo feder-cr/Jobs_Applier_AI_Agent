@@ -203,6 +203,9 @@ pub struct Asked {
     pub name: String,
     pub weight: f32,
     pub answer: Answer,
+    /// It was found in running text and is a craft, and no name of a tool or a language. "Childcare" can be what the company
+    /// offers, and "recruitment" what happens after one applies. So it counts little, and nobody is told that they lack it.
+    pub in_passing: bool,
 }
 
 impl Shown {
@@ -313,16 +316,36 @@ impl Shown {
             name: asked.to_owned(),
             weight,
             answer,
+            in_passing: false,
         })
+    }
+
+    /// The tools and languages that a title names and the resume does not show, unless the job names them anyway. The title
+    /// has its own points, so here they count nothing and are only told.
+    pub fn lacking_in_title(&self, title: &str, asked: &[Asked]) -> Vec<Asked> {
+        let named: Vec<Skill> = asked.iter().flat_map(|asked| named_in(&asked.name)).collect();
+        let is_new =
+            |skill: &Skill| (skill.is_tool() || skill.is_spoken()) && !self.has(*skill) && !named.contains(skill);
+        let lacking = named_in(title).into_iter().filter(is_new).map(|skill| Asked {
+            name: KNOWN.names[usize::from(skill.0)].to_owned(),
+            weight: 0.0,
+            answer: Answer::Lacks,
+            in_passing: false,
+        });
+        lacking.collect()
     }
 
     /// What the resume says to the skills of the list that a text names, for a job whose skills nobody wrote down.
     pub fn answers_to(&self, text: &str) -> Vec<Asked> {
         let worth_it = named_in(text).into_iter().filter(|skill| !skill.kind().little);
-        let answer = |skill: Skill| Asked {
-            name: KNOWN.names[usize::from(skill.0)].to_owned(),
-            weight: skill.weight(),
-            answer: if self.has(skill) { Answer::Has } else { Answer::Lacks },
+        let answer = |skill: Skill| {
+            let in_passing = !skill.is_tool() && !skill.is_spoken();
+            Asked {
+                name: KNOWN.names[usize::from(skill.0)].to_owned(),
+                weight: if in_passing { weight::LITTLE } else { skill.weight() },
+                answer: if self.has(skill) { Answer::Has } else { Answer::Lacks },
+                in_passing,
+            }
         };
         worth_it.map(answer).collect()
     }
