@@ -71,15 +71,15 @@ async fn a_visitors_resume_is_read_and_leaves_no_trace() {
     assert_eq!(heard(), Vec::<serde_json::Value>::new());
     let mut stored = test.all_that_is_stored().await;
     stored.retain(|row| !before.contains(row));
-    // How many files came from this network, and how many were read by anyone.
+    // How often this network asked and with how many files, and how many were read by anyone.
     let tables: Vec<_> = stored.iter().filter_map(|row| row.split(':').next()).collect();
     assert_eq!(
         tables.iter().filter(|table| **table == "rate_limits").count(),
-        2,
+        3,
         "{stored:?}"
     );
     assert_eq!(tables.iter().filter(|table| **table == "daily_counts").count(), 1);
-    assert_eq!(stored.len(), 3, "{stored:?}");
+    assert_eq!(stored.len(), 4, "{stored:?}");
     for private in ["Jane", "Doe", "Harborlight", "Engineer"] {
         assert!(!stored.iter().any(|row| row.contains(private)), "{stored:?}");
     }
@@ -109,6 +109,56 @@ async fn a_visitors_resume_is_read_and_leaves_no_trace() {
             !stored.iter().any(|row| row.contains(private)),
             "{private} is in {stored:?}"
         );
+    }
+}
+
+fn someone_from(place: &str) -> File {
+    let lines = [
+        "Jane Doe",
+        &format!("{place} | jane.doe@example.com"),
+        "Experience",
+        "Baker, Paper Lantern, Jan 2021 - Present",
+        "- Baked four hundred loaves of bread before six in the morning, every day of the week, all year.",
+    ];
+    File {
+        bytes: pdf_saying(&lines),
+        file_name: "baker.pdf".into(),
+    }
+}
+
+#[tokio::test]
+async fn two_letters_behind_a_city_are_a_country_when_it_is_there_or_the_person_is() {
+    let test = TestServer::new().await;
+    for (place, network, country) in [
+        ("Munich, DE", "US", "DE"),
+        ("Bengaluru, IN", "US", "IN"),
+        ("Milano, MI", "US", "IT"),
+        ("Toronto, CA", "US", "CA"),
+        ("Austin, TX", "DE", "US"),
+        ("Unterdorf, DE", "DE", "DE"),
+        ("Unterdorf, DE", "FR", "US"),
+    ] {
+        test.run("DELETE FROM rate_limits").await;
+        let visitor = Visitor {
+            country: Some(network.into()),
+            ..me()
+        };
+        let facts = test.server.read_resume(someone_from(place), &visitor).await.unwrap();
+        assert_eq!(facts.country.as_deref(), Some(country), "{place} from {network}");
+    }
+
+    // Of someone with an account it is known where they are, also when it is read again later.
+    let jane = test.signed_in("jane.doe@example.com").await;
+    let in_germany = serde_json::json!({ "details": { "country": "DE" } });
+    jane.api
+        .update_profile(contract::read(in_germany).unwrap())
+        .await
+        .unwrap();
+    jane.api.put_resume(someone_from("Unterdorf, DE")).await.unwrap();
+    for _ in 0..2 {
+        assert_eq!(test.facts_of(&jane).await.unwrap().country.as_deref(), Some("DE"));
+        test.later.idle().await;
+        test.run("DELETE FROM resume_facts").await;
     }
 }
 

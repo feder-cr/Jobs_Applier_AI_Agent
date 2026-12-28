@@ -8,7 +8,6 @@ use contract::{
     ApiError, DetailsPatch, File, MAX_RESUME_BYTES, ProfilePatch, ResumeDocument, ResumeFacts, ResumeFile,
     ResumeUploaded, SearchPatch, Suggestions, Visitor,
 };
-use matching::facts_from;
 use resume::read::{PdfText, facts_of};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -20,11 +19,11 @@ use store::{PersonId, Tx, hold_person};
 use tokio::time::timeout;
 use uuid::Uuid;
 
-use super::facts::{facts_in, fitting, keep_facts, this_year};
+use super::facts::{facts_in, facts_of_parts, fitting, keep_facts};
 use super::reading::{Whose, pdf_text};
 use super::{aside, erase_resumes};
 use crate::counts::{Counted, note};
-use crate::people::{Known, Person, change_profile, patched};
+use crate::people::{Known, Person, fill_in_profile, patched, read_profile};
 use crate::{Result, Server};
 
 /// For what jobs are compared with. An installed terminal waits a minute for all of its answer.
@@ -47,9 +46,10 @@ pub(super) async fn put(
     let read = readable(person.id, pdf.clone()).await?;
     // A text made for it keeps this busy for a while.
     let (suggestions, read) = aside(move || (facts_of(&read), read)).await;
+    let country = read_profile(server, person).await?.details.country;
     let facts = match built_from {
-        Some(document) => Some(facts_from(document, this_year())),
-        None => made_in_time(person, pdf.clone(), &read, &suggestions).await,
+        Some(document) => Some(facts_of_parts(document, Some(&country))),
+        None => made_in_time(person, pdf.clone(), &read, &suggestions, &country).await,
     };
 
     // All in one, so that a deletion in the middle leaves nothing of it.
@@ -80,7 +80,8 @@ pub(super) async fn put(
         .execute(&mut tx)
         .await?;
     }
-    change_profile(server, &mut tx, person, |now| missing_of(now, &suggestions)).await?;
+    let country = facts.and_then(|facts| facts.country);
+    fill_in_profile(server, &mut tx, person, |now| missing_of(now, &suggestions, country)).await?;
     tx.commit().await?;
     Ok(ResumeUploaded {
         resume: ResumeFile {
@@ -93,8 +94,15 @@ pub(super) async fn put(
 }
 
 /// The resume goes in without them as well, and then the first search reads it again.
-async fn made_in_time(person: &Person, pdf: Arc<Vec<u8>>, read: &PdfText, said: &Suggestions) -> Option<ResumeFacts> {
-    match timeout(PATIENCE, facts_in(person.id, pdf, read, said)).await.ok()? {
+async fn made_in_time(
+    person: &Person,
+    pdf: Arc<Vec<u8>>,
+    read: &PdfText,
+    said: &Suggestions,
+    country: &str,
+) -> Option<ResumeFacts> {
+    let facts = facts_in(person.id, pdf, read, said, Some(country));
+    match timeout(PATIENCE, facts).await.ok()? {
         Ok(facts) => Some(facts),
         Err(error) => {
             log_failure("facts_not_made", &error, json!({ "person": person.id }));
@@ -113,7 +121,7 @@ pub(crate) async fn read_visitors_resume(server: &Server, file: File, visitor: &
     let pdf = Arc::new(file.bytes);
     let read = readable(visitor, pdf.clone()).await?;
     let (said, read) = aside(move || (facts_of(&read), read)).await;
-    let facts = facts_in(visitor, pdf, &read, &said).await?;
+    let facts = facts_in(visitor, pdf, &read, &said, visitor.country.as_deref()).await?;
     note(server, Counted::ResumeRead);
     Ok(fitting(facts).unwrap_or_default())
 }
@@ -203,8 +211,8 @@ fn pdf_name(file_name: &str) -> String {
     }
 }
 
-/// Only what is still empty: what the person typed themselves is never replaced.
-fn missing_of(now: &Known, suggestions: &Suggestions) -> ProfilePatch {
+/// Only what is still empty, and the country while it is a guess: what the person typed themselves is never replaced.
+fn missing_of(now: &Known, suggestions: &Suggestions, country: Option<String>) -> ProfilePatch {
     let fields = |of: Value| {
         if let Value::Object(fields) = of {
             fields
@@ -223,8 +231,10 @@ fn missing_of(now: &Known, suggestions: &Suggestions) -> ProfilePatch {
         titles: None,
         ..suggestions.clone()
     }));
+    let country = country.filter(|_| now.country_is_a_guess);
+    facts.extend(country.map(|country| ("country".into(), country.into())));
     facts.retain(|field, fact| {
-        let known = known[field].as_str().is_some_and(|known| !known.is_empty());
+        let known = field != "country" && known[field].as_str().is_some_and(|known| !known.is_empty());
         let alone = Map::from_iter([(field.clone(), fact.clone())]);
         !known && !(named && field.ends_with("Name")) && patched(now.clone(), patch(alone)).is_ok()
     });

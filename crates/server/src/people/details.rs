@@ -16,6 +16,8 @@ use crate::jobs::{ZIP_COUNTRIES, country_name};
 pub struct Known {
     pub details: Details,
     pub search: Search,
+    /// Nobody has said where they live. The country is the one they signed up from, or the one on their resume.
+    pub country_is_a_guess: bool,
 }
 
 pub fn is_email(text: &str) -> bool {
@@ -45,10 +47,11 @@ impl Problems {
     }
 }
 
-/// What is known with the patch in it. What is empty is fine: it is missing, not wrong.
+/// What is known with the patch of the person in it. What is empty is fine: it is missing, not wrong.
 pub fn patched(now: Known, patch: ProfilePatch) -> Result<Known, ApiError> {
     let mut problems = Problems::default();
     let next = Known {
+        country_is_a_guess: now.country_is_a_guess && patch.details.is_none(),
         details: match patch.details {
             Some(patch) => patch_details(now.details, patch, &mut problems),
             None => now.details,

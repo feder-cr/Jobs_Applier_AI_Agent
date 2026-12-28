@@ -4,7 +4,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::LazyLock;
 
-use contract::is_blank;
+use contract::{ResumeFacts, Visitor, is_blank};
 use regex::Regex;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
@@ -13,8 +13,12 @@ use unicode_normalization::char::is_combining_mark;
 const COUNTRIES: &str = include_str!("countries.txt");
 /// `US|AL Alabama, AK Alaska`
 const STATES: &str = include_str!("states.txt");
-/// The cities people search for most, with the country, so that Paris is not the one in Texas: `US|New York=nyc`.
+/// The cities people search for most, with the country, so that Paris is not the one in Texas: `US|New York=nyc`. In
+/// brackets stands what people write behind one that would be a state or a country elsewhere: `IT|Milan (MI)=milano`.
 const CITIES: &str = include_str!("cities.txt");
+
+/// Countries as wide as a continent: a job at the other end of one is far from anyone.
+const WIDE: [&str; 2] = ["US", "CA"];
 
 /// The United States and the territories that share its ZIP codes.
 pub const ZIP_COUNTRIES: [&str; 6] = ["US", "PR", "GU", "VI", "AS", "MP"];
@@ -96,13 +100,19 @@ static ATLAS: LazyLock<Atlas> = LazyLock::new(|| {
     for (country, names) in entries(CITIES) {
         let mut names = names.split('=');
         let city = names.next().unwrap_or_default();
+        let (city, region) = city
+            .strip_suffix(')')
+            .and_then(|city| city.split_once(" ("))
+            .unwrap_or((city, ""));
         let place = Where {
             country: Some(country),
             city: Some(city.into()),
             ..Where::default()
         };
-        for name in names.map(str::to_owned).chain([plain(city)]) {
-            atlas.cities.insert(name, place.clone());
+        for name in names.chain([city]) {
+            for behind in ["", region] {
+                atlas.cities.insert(plain(&format!("{name} {behind}")), place.clone());
+            }
         }
     }
     atlas
@@ -152,6 +162,9 @@ fn resolve(parts: &[String]) -> Found {
     let Some((first, others)) = parts.split_first() else {
         return known(Where::default());
     };
+    if let Some(city) = ATLAS.cities.get(&plain(&parts.join(" "))) {
+        return known(city.clone());
+    }
     let city = ATLAS.cities.get(&plain(first));
     let Some(last) = others.last() else {
         let place = city.cloned().or_else(|| region(first)).or_else(|| {
@@ -245,6 +258,58 @@ pub fn words_for(country: &'static str) -> Option<&'static str> {
         ..Where::default()
     };
     let mut words = country_name(country).into_iter().chain([country]);
+    words.find(|words| find_place(words).place == all_of_it)
+}
+
+/// The country of a place on a resume. The reader of resumes knows few cities, and takes "DE" for Delaware wherever it
+/// stands: `read` is what it found. `around` is the country the person is in, which says what is meant by the two letters
+/// behind a town that nobody here knows.
+pub fn home_country(place: &str, read: Option<&str>, around: Option<&str>) -> Option<&'static str> {
+    let is_code = |last: &&str| last.len() == 2 && last.bytes().all(|one| one.is_ascii_uppercase());
+    let parts = place.rsplit_once(',').map(|(town, last)| (town, last.trim()));
+    let Some((town, code)) = parts.filter(|(_, last)| is_code(last)) else {
+        // A country was taken off already, and "Torino, TO" is not in Tonga.
+        let own = |read: &str| ATLAS.cities.get(&plain(&format!("{place} {read}")));
+        return match read {
+            Some(read) => own(read).map_or_else(|| country_of_code(read), |city| city.country),
+            None => find_place(place).place.country,
+        };
+    };
+    let found = find_place(place).place.country;
+    let of_city = ATLAS.cities.get(&plain(town)).and_then(|city| city.country);
+    if found.is_some() && found == of_city {
+        return found;
+    }
+    let theirs = around.filter(|around| *around == code).and_then(country_of_code);
+    theirs.or(found).or_else(|| country_of_code(read?))
+}
+
+/// Where someone looks for work whose resume says these things, in words that people read and [`find_place`] knows: in
+/// their country, or in their state when that is a wide one.
+pub fn place_to_look_in(facts: &ResumeFacts, visitor: &Visitor) -> Option<&'static str> {
+    let written = facts.place.as_deref().unwrap_or_default();
+    let home = find_place(written).place;
+    let countries = [facts.country.as_deref(), home.country, visitor.country.as_deref()];
+    let country = countries.into_iter().flatten().find_map(country_of_code)?;
+    // Behind a city, "LA" is Louisiana. What stands first is a city, and one can be called like a state.
+    let behind = |part: &str| region(part).or_else(|| by_state_code(part.trim()));
+    let states = [home].into_iter().chain(written.split(',').skip(1).filter_map(behind));
+    let state = states
+        .filter(|around| WIDE.contains(&country) && around.country == Some(country))
+        .find_map(|around| around.state);
+    let its_words = state.and_then(|state| words_for_state(country, state));
+    its_words.or_else(|| words_for(country))
+}
+
+/// "Texas", or "TX" when its name means something else.
+fn words_for_state(country: &'static str, code: &'static str) -> Option<&'static str> {
+    let all_of_it = Where {
+        country: Some(country),
+        state: Some(code),
+        ..Where::default()
+    };
+    let name = entries(STATES).find_map(|(of, state)| state.strip_prefix(code).filter(|_| of == country));
+    let mut words = name.map(str::trim).into_iter().chain([code]);
     words.find(|words| find_place(words).place == all_of_it)
 }
 
@@ -363,7 +428,88 @@ mod tests {
             ("Bangalore, IN", "Bengaluru, IN"),
             ("Gary, IN", "Gary, IN, US"),
             ("Delft, NL", "Delft, NL"),
+            // Or a province, which nobody has a list of for every country. Of these cities we know theirs.
+            ("Milano, MI", "Milan, IT"),
+            ("Torino, TO", "Turin, IT"),
+            ("Chennai, TN", "Chennai, IN"),
+            ("Bogotá, D.C.", "Bogotá, CO"),
+            ("Vancouver, WA", "Vancouver, WA, US"),
         ]);
+    }
+
+    #[test]
+    fn the_country_on_a_resume_is_the_one_of_its_city_and_else_the_one_they_are_in_if_it_can_be_meant() {
+        for (place, read, around, country) in [
+            ("Munich, DE", Some("US"), None, Some("DE")),
+            ("Bengaluru, IN", Some("US"), Some("US"), Some("IN")),
+            ("Milano, MI", Some("US"), Some("DE"), Some("IT")),
+            ("Toronto, CA", Some("US"), None, Some("CA")),
+            ("Tel Aviv, IL", Some("US"), None, Some("IL")),
+            ("Munich", None, None, Some("DE")),
+            // They stay where they are.
+            ("Austin, TX", Some("US"), Some("DE"), Some("US")),
+            ("Paris, TX", Some("US"), Some("FR"), Some("US")),
+            ("Indianapolis, IN", Some("US"), Some("IN"), Some("US")),
+            ("London, ON", Some("CA"), Some("GB"), Some("CA")),
+            // Nobody here knows these towns.
+            ("Unterdorf, DE", Some("US"), Some("DE"), Some("DE")),
+            ("Unterdorf, DE", Some("US"), Some("FR"), Some("US")),
+            ("Dover, DE", Some("US"), Some("US"), Some("US")),
+            ("Unterdorf, ZZ", None, Some("DE"), None),
+            ("Unterdorf", None, Some("DE"), None),
+            // The reader took the country off, and only "Torino, TO" was none.
+            ("Torino", Some("TO"), None, Some("IT")),
+            ("Cambridge", Some("GB"), Some("US"), Some("GB")),
+            ("Regensburg, Bavaria", Some("DE"), None, Some("DE")),
+        ] {
+            assert_eq!(home_country(place, read, around), country, "{place} in {around:?}");
+        }
+    }
+
+    #[test]
+    fn someone_looks_for_work_where_they_can_and_reads_there_what_it_is() {
+        for (place, country, network, expected) in [
+            // The whole country where it is small enough, and the state where it is not.
+            (Some("Lyon"), Some("FR"), Some("US"), "France"),
+            (Some("Munich, DE"), Some("DE"), Some("US"), "Germany"),
+            (Some("Austin, TX"), Some("US"), None, "Texas"),
+            (Some("Austin, Texas, United States"), None, None, "Texas"),
+            (Some("New Orleans, LA"), Some("US"), None, "Louisiana"),
+            (Some("Brooklyn, NY"), Some("US"), None, "New York State"),
+            (Some("Seattle, WA"), Some("US"), None, "Washington"),
+            (Some("Washington, DC"), Some("US"), None, "District of Columbia"),
+            (Some("Toronto, Ontario"), Some("CA"), None, "Ontario"),
+            (Some("California"), None, None, "California"),
+            (Some("Austin"), Some("US"), None, "United States"),
+            // A place nobody knows, and none.
+            (Some("Unterdorf"), Some("CH"), Some("DE"), "Switzerland"),
+            (Some("Unterdorf"), None, Some("DE"), "Germany"),
+            (None, None, Some("DE"), "Germany"),
+        ] {
+            let facts = ResumeFacts {
+                place: place.map(str::to_owned),
+                country: country.map(str::to_owned),
+                ..ResumeFacts::default()
+            };
+            let visitor = Visitor {
+                ip: "192.0.2.1".into(),
+                country: network.map(str::to_owned),
+            };
+            assert_eq!(place_to_look_in(&facts, &visitor), Some(expected), "{place:?}");
+        }
+        let nobody_knows = Visitor {
+            ip: "192.0.2.1".into(),
+            country: None,
+        };
+        assert_eq!(place_to_look_in(&ResumeFacts::default(), &nobody_knows), None);
+    }
+
+    #[test]
+    fn every_state_has_words_that_find_all_of_it() {
+        for (country, state) in entries(STATES).filter(|(_, state)| !state.starts_with("NL")) {
+            let words = words_for_state(country, &state[..2]).unwrap_or_default();
+            assert!(state.ends_with(words) && words.len() > 2, "{state}: {words}");
+        }
     }
 
     #[test]

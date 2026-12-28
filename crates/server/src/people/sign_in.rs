@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use super::keys::{Person, Scope, create_key};
 use super::mailbox::{mailbox_of, own_domain_of};
-use super::profile::change_profile;
+use super::profile::fill_in_profile;
 use crate::jobs::country_name;
 use crate::mail::{Email, send_email};
 use crate::{Error, Result, Server};
@@ -123,7 +123,7 @@ pub async fn verify_sign_in(server: &Server, input: SignInVerifyInput, visitor: 
     let key = create_key(&mut tx, person, &input.device, Scope::Person).await?;
     let country = visitor.country.clone().filter(|code| country_name(code).is_some());
     if created && country.is_some() {
-        // The form of their details then has where they are, for them to change.
+        // The form of their details then has where they are, for them to change, or for their resume.
         let person = Person {
             id: person,
             email: email.clone(),
@@ -137,7 +137,7 @@ pub async fn verify_sign_in(server: &Server, input: SignInVerifyInput, visitor: 
             details: Some(details),
             search: None,
         };
-        change_profile(server, &mut tx, &person, |_| patch).await?;
+        fill_in_profile(server, &mut tx, &person, |_| patch).await?;
     }
     tx.commit().await?;
     log("signed_in", json!({ "person": person, "created": created }));
