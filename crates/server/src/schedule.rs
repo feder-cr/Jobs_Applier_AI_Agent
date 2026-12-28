@@ -5,7 +5,7 @@ use std::time::Duration;
 use store::later::later;
 use tokio::time::Instant;
 
-use crate::{Result, Server, agents, ai, applications, mail, money, people};
+use crate::{Result, Server, agents, ai, applications, jobs, mail, money, people};
 
 /// Returns how many applications were read. Every part of it can run twice at the same time, here or in the version of
 /// the site before this one, because each takes its rows with a lock.
@@ -21,6 +21,7 @@ pub async fn every_minute(server: &Server) -> Result<usize> {
     agents::sweep_agents(server).await?;
     ai::sweep_links(server).await?;
     ai::sweep_tasks(server).await?;
+    jobs::keep_one_ready(server).await?;
     // The mail first: it is one call, and reading applications can use up what the service lets us ask in a minute.
     mail::fetch_new(server).await;
     let telling = server.clone();

@@ -167,5 +167,9 @@ shape! {
         jobs: Vec<Job>,
         next_cursor: String | null,
         unknown_places: Vec<String>,
+        /// Nothing was asked for, and among these are remote jobs of other countries: theirs has few, or its list cannot be
+        /// made right now, or nobody knows which it is. Left out when it is not so.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        from_elsewhere: bool,
     }
 }

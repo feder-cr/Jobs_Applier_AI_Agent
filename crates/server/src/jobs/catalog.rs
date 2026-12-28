@@ -13,14 +13,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sqlx::types::Json;
 use store::PersonId;
-use store::limits::CountError;
 use store::log::log_failure;
 use store::seal::hash_secret;
 use store::text::{clean_line, plain_text};
 use tokio::sync::{OwnedRwLockWriteGuard, RwLock};
 use tokio::time::timeout;
 
-use super::asker::{Asker, VISITORS, count_opening_search};
+use super::asker::{Asker, SearchLimits, VISITORS};
 use crate::service::{BRIEFLY, CatalogJobDetail, CatalogJobsPage, CatalogJobsQuery, Service, ServiceError};
 use crate::{Result, Server};
 
@@ -28,22 +27,24 @@ const MINUTES: i32 = 60;
 const DAYS: i32 = 24 * 60 * MINUTES;
 const LASTS: i32 = 10 * MINUTES;
 const NEEDS_LAST: i32 = 3 * DAYS;
+/// As many jobs as the service gives when it is not told how many.
+const USUAL_PAGE: usize = 50;
 
 pub(super) async fn page_of_jobs(server: &Server, asker: &Asker, query: &CatalogJobsQuery) -> Result<CatalogJobsPage> {
     let service = server.service_for(asker.customer());
-    page(server, &*service, asker.count_search(&server.db), query).await
+    page(server, &*service, asker.search_limits(), query).await
 }
 
 /// For the list that everyone in a country begins with. Someone may wait for it, and there is another one to show.
 pub(super) async fn page_for_opening(server: &Server, query: &CatalogJobsQuery) -> Result<CatalogJobsPage> {
     let service = server.service.service(VISITORS, Some(BRIEFLY));
-    page(server, &*service, count_opening_search(&server.db), query).await
+    page(server, &*service, SearchLimits::of_opening_lists(), query).await
 }
 
 async fn page(
     server: &Server,
     service: &dyn Service,
-    count: impl Future<Output = Result<(), CountError>>,
+    limits: SearchLimits,
     query: &CatalogJobsQuery,
 ) -> Result<CatalogJobsPage> {
     let asked = written(query);
@@ -51,8 +52,16 @@ async fn page(
     if let Some(known) = known {
         return Ok(known);
     }
-    count.await?;
-    let page = service.search_jobs(query).await?;
+    let most = query.limit.and_then(|most| most.try_into().ok()).unwrap_or(USUAL_PAGE);
+    limits.count(&server.db, most).await?;
+    let page = service.search_jobs(query).await;
+    let brought = page.as_ref().map_or(0, |page| page.jobs.len());
+    if brought < most
+        && let Err(error) = limits.give_back(&server.db, most - brought).await
+    {
+        log_failure("jobs_not_given_back", &error, Value::Null);
+    }
+    let page = page?;
     keep(server, &asked, &page, LASTS).await;
     Ok(page)
 }

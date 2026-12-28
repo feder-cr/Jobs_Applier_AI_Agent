@@ -1,9 +1,8 @@
 //! Who asks for jobs, and so whose limits it counts against when an answer was not kept here from someone else's asking.
-//! The narrow limits come first: a network that is over its own takes nothing from what all visitors share.
 
 use contract::Visitor;
 use serde_json::{Value, json};
-use store::limits::{CountError, Limit, count_against, room_for, uncount};
+use store::limits::{CountError, Limit, count_times, room_for, uncount_times};
 use store::{Db, PersonId};
 use uuid::Uuid;
 
@@ -49,25 +48,54 @@ impl Asker {
         }
     }
 
-    pub async fn count_search(&self, db: &Db) -> Result<(), CountError> {
+    /// What one page of so many jobs may cost, because everyone who searches here shares one limit for it. What a visitor's
+    /// first page has no room for, such as their third title, comes with the next one.
+    pub fn page_may_cost(&self, jobs: usize) -> PageCost {
         match self {
-            Self::Person(person) => count_against(db, Limit::Search, person).await,
-            Self::Visitor(network) => {
-                let own = [Limit::VisitorSearch, Limit::VisitorSearchToday];
-                count_visit(db, network, own, [Limit::VisitorsSearch, Limit::VisitorsSearchToday]).await
-            }
+            Self::Person(_) => PageCost {
+                searches: 4,
+                jobs: 4 * jobs,
+            },
+            Self::Visitor(_) => PageCost { searches: 2, jobs },
+        }
+    }
+
+    /// What a search of theirs counts against.
+    pub fn search_limits(&self) -> SearchLimits {
+        match self {
+            Self::Person(person) => SearchLimits {
+                search: vec![(Limit::Search, person.to_string())],
+                each_job: vec![(Limit::JobsFoundToday, person.to_string())],
+            },
+            Self::Visitor(network) => SearchLimits {
+                search: vec![
+                    (Limit::VisitorSearch, network.clone()),
+                    (Limit::VisitorSearchToday, network.clone()),
+                    (Limit::VisitorsSearch, ALL.into()),
+                ],
+                each_job: vec![
+                    (Limit::VisitorJobsFoundToday, network.clone()),
+                    (Limit::VisitorsJobsFoundToday, ALL.into()),
+                ],
+            },
         }
     }
 
     /// For a job that someone opened.
     pub async fn count_job(&self, db: &Db) -> Result<(), CountError> {
-        match self {
-            Self::Person(person) => count_against(db, Limit::Job, person).await,
-            Self::Visitor(network) => {
-                let own = [Limit::VisitorJob, Limit::VisitorJobToday];
-                count_visit(db, network, own, [Limit::VisitorsJob, Limit::VisitorsJobToday]).await
-            }
-        }
+        let limits = match self {
+            Self::Person(person) => vec![
+                (Limit::Job, person.to_string()),
+                (Limit::JobsFoundToday, person.to_string()),
+            ],
+            Self::Visitor(network) => vec![
+                (Limit::VisitorJob, network.clone()),
+                (Limit::VisitorJobToday, network.clone()),
+                (Limit::VisitorsJob, ALL.into()),
+                (Limit::VisitorsJobToday, ALL.into()),
+            ],
+        };
+        count_all(db, limits.iter().map(|limit| (limit, 1)).collect()).await
     }
 
     /// How many of so many jobs may be read only to compare them. It takes nothing from the jobs a person opens, and
@@ -77,19 +105,23 @@ impl Asker {
             Self::Person(person) => (person.to_string(), "people"),
             Self::Visitor(network) => (network.clone(), "visitors"),
         };
-        let mut room = wanted;
-        for (limit, who) in [
+        let mut limits = vec![
             (Limit::JobCompared, who.as_str()),
             (Limit::JobComparedToday, &who),
             (Limit::JobComparedByAll, all),
             (Limit::JobComparedByAllToday, all),
-        ] {
+        ];
+        if let Self::Visitor(_) = self {
+            limits.extend([(Limit::VisitorsJob, ALL), (Limit::VisitorsJobToday, ALL)]);
+        }
+        let mut room = wanted;
+        let mut counted = Vec::with_capacity(limits.len());
+        for (limit, who) in limits {
+            counted.push((limit, who, room));
             room = room_for(db, limit, who, room).await?;
         }
-        if let Self::Visitor(_) = self {
-            for limit in [Limit::VisitorsJob, Limit::VisitorsJobToday] {
-                room = room_for(db, limit, ALL, room).await?;
-            }
+        for (limit, who, times) in counted.into_iter().filter(|(.., times)| *times > room) {
+            uncount_times(db, limit, who, as_count(times - room)).await?;
         }
         Ok(room)
     }
@@ -97,29 +129,63 @@ impl Asker {
 
 const ALL: &str = "all";
 
-/// Each minute before its day, so that what the minute refuses does not use up the day.
-async fn count_visit(db: &Db, network: &str, own: [Limit; 2], everyones: [Limit; 2]) -> Result<(), CountError> {
-    for limit in own {
-        count_against(db, limit, network).await?;
+pub(super) struct PageCost {
+    pub searches: usize,
+    /// How many jobs the service gives for it, whether they are shown or not.
+    pub jobs: usize,
+}
+
+/// A limit, and whom it holds for.
+type Of = (Limit, String);
+
+/// What a search counts against for itself, and for each job that it brings.
+pub(super) struct SearchLimits {
+    search: Vec<Of>,
+    each_job: Vec<Of>,
+}
+
+impl SearchLimits {
+    /// For the lists that everyone in a country begins with, which are nobody's own search.
+    pub fn of_opening_lists() -> Self {
+        Self {
+            search: vec![(Limit::OpeningSearch, ALL.into())],
+            each_job: vec![(Limit::OpeningJobsFoundToday, ALL.into())],
+        }
     }
-    for limit in everyones {
-        let counted = count_against(db, limit, ALL).await;
-        if let Err(refused @ CountError::Over(_)) = counted {
-            // It is not theirs that there were too many of all.
-            for limit in own {
-                uncount(db, limit, network).await?;
+
+    /// Before the service is asked, with as many jobs as it may bring: so those who search at the same moment do not get
+    /// more together than there is.
+    pub async fn count(&self, db: &Db, most: usize) -> Result<(), CountError> {
+        let search = self.search.iter().map(|limit| (limit, 1));
+        let jobs = self.each_job.iter().map(|limit| (limit, as_count(most)));
+        count_all(db, search.chain(jobs).collect()).await
+    }
+
+    /// The jobs that it did not bring after all.
+    pub async fn give_back(&self, db: &Db, jobs: usize) -> Result<(), sqlx::Error> {
+        for (limit, who) in &self.each_job {
+            uncount_times(db, *limit, who, as_count(jobs)).await?;
+        }
+        Ok(())
+    }
+}
+
+/// Against all of these or, when one of them refuses, against none: then nothing is asked for, and nobody pays for it. The
+/// narrow ones come first, so that people hear of a limit of their own before one that they share.
+async fn count_all(db: &Db, limits: Vec<(&Of, i32)>) -> Result<(), CountError> {
+    for (at, ((limit, who), times)) in limits.iter().enumerate() {
+        let counted = count_times(db, *limit, who, *times).await;
+        if let Err(CountError::Over(_)) = counted {
+            for ((limit, who), times) in &limits[..=at] {
+                uncount_times(db, *limit, who, *times).await?;
             }
-            return Err(refused);
         }
         counted?;
     }
     Ok(())
 }
 
-/// For the lists that everyone in a country begins with, which are nobody's own search.
-pub(super) async fn count_opening_search(db: &Db) -> Result<(), CountError> {
-    for limit in [Limit::VisitorsSearch, Limit::OpeningSearchToday] {
-        count_against(db, limit, ALL).await?;
-    }
-    Ok(())
+/// Never more than a page or two of them.
+fn as_count(jobs: usize) -> i32 {
+    i32::try_from(jobs).unwrap_or(i32::MAX)
 }

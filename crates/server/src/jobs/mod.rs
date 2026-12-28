@@ -20,7 +20,11 @@ use store::text::plain_text;
 pub use asker::VISITORS;
 pub(crate) use catalog::Underway;
 pub use catalog::job_now;
-pub use places::{Found, Where, ZIP_COUNTRIES, countries_in, country_name, country_of_code, find_place, is_state_code};
+pub(crate) use opening::keep_one_ready;
+pub use places::{
+    Found, Where, ZIP_COUNTRIES, countries_in, country_name, country_of_code, find_place, home_country, is_state_code,
+    place_to_look_in,
+};
 pub use search::{look_for_jobs, search_jobs};
 pub use ways::{look_elsewhere, ways_out};
 pub use words::LOGOS;

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{Datelike, Utc};
-use contract::{ResumeFacts, Suggestions};
+use contract::{ResumeDocument, ResumeFacts, Suggestions};
 use matching::facts_from;
 use resume::read::{PdfText, facts_of};
 use serde_json::json;
@@ -21,7 +21,8 @@ use uuid::Uuid;
 use super::draft::document_in_use;
 use super::reading::{Whose, pdf_resume, pdf_text};
 use super::{aside, resume_version};
-use crate::people::Person;
+use crate::jobs::home_country;
+use crate::people::{Person, read_profile};
 use crate::{Error, Result, Server};
 
 /// How long a search waits for them, when they were never made. It can also go without.
@@ -88,8 +89,9 @@ async fn made_soon(server: &Server, person: &Person, version: Uuid) -> Option<Re
 }
 
 async fn make(server: &Server, person: &Person, version: Uuid) -> Result<Option<ResumeFacts>> {
+    let country = read_profile(server, person).await?.details.country;
     if let Some(document) = document_in_use(server, &server.db, person).await? {
-        return Ok(Some(facts_from(&document, this_year())));
+        return Ok(Some(facts_of_parts(&document, Some(&country))));
     }
     let Some(pdf) = resume_version(server, person.id, version).await? else {
         return Ok(None);
@@ -100,7 +102,8 @@ async fn make(server: &Server, person: &Person, version: Uuid) -> Result<Option<
         return Ok(Some(ResumeFacts::default()));
     };
     let said = aside(move || (facts_of(&read), read)).await;
-    Ok(Some(facts_in(person.id, pdf, &said.1, &said.0).await?))
+    let facts = facts_in(person.id, pdf, &said.1, &said.0, Some(&country)).await?;
+    Ok(Some(facts))
 }
 
 /// Only while that version is the one in use. Whoever calls this holds the person, so nothing comes back after they
@@ -126,15 +129,27 @@ pub(super) async fn keep_facts(
     .map(drop)
 }
 
+/// From the parts of a resume. `country` is the one its owner is in, as far as anyone knows.
+pub(super) fn facts_of_parts(document: &ResumeDocument, country: Option<&str>) -> ResumeFacts {
+    let facts = facts_from(document, this_year());
+    let home = facts.place.as_deref();
+    let settled = home.and_then(|place| home_country(place, facts.country.as_deref(), country));
+    ResumeFacts {
+        country: settled.map(str::to_owned).or(facts.country),
+        ..facts
+    }
+}
+
 /// From a PDF of which the text was read already: its parts say more, when they can be told apart.
 pub(super) async fn facts_in(
     whose: impl Into<Whose>,
     pdf: Arc<Vec<u8>>,
     read: &PdfText,
     said: &Suggestions,
+    country: Option<&str>,
 ) -> Result<ResumeFacts> {
     let parts = pdf_resume(whose, pdf).await?;
-    let mut facts = parts.map_or_else(ResumeFacts::default, |parts| facts_from(&parts.document, this_year()));
+    let mut facts = parts.map_or_else(ResumeFacts::default, |parts| facts_of_parts(&parts.document, country));
     if facts.titles.is_empty() {
         facts.titles = said.titles.clone().unwrap_or_default();
     }
@@ -164,7 +179,7 @@ fn without_contacts(text: &str, said: &Suggestions) -> String {
     lines.join("\n")
 }
 
-pub(super) fn this_year() -> i32 {
+fn this_year() -> i32 {
     Utc::now().year()
 }
 

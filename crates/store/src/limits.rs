@@ -17,9 +17,11 @@ pub enum Limit {
     /// Every request of a person, over all of their devices.
     Person,
     /// What was not kept from someone else's asking: the service has 60 searches and 240 jobs a minute, for everyone
-    /// together.
+    /// together. Of the searches, visitors have 25 and the lists that everyone begins with 15.
     Search,
     Job,
+    /// What costs is how many jobs the service gives, so those are counted too. Nobody gets here by hand.
+    JobsFoundToday,
     /// Jobs, however they are spread over calls. The service has 120 requests a minute for what everyone sends.
     JobsSent,
     JobsSentToday,
@@ -45,22 +47,28 @@ pub enum Limit {
     LinkStart,
     /// Five tries, each one looked up and then approved.
     LinkCode,
-    /// One network without an account. Again only what was not kept from someone else's asking.
+    /// Every request of one network without an account.
+    Visitor,
+    /// Again only what was not kept from someone else's asking.
     VisitorSearch,
     VisitorSearchToday,
+    VisitorJobsFoundToday,
     VisitorJob,
     VisitorJobToday,
     VisitorResume,
     VisitorResumeToday,
     /// All visitors together, so that however many come, those with an account still find their jobs.
     VisitorsSearch,
-    VisitorsSearchToday,
+    VisitorsJobsFoundToday,
     VisitorsJob,
     VisitorsJobToday,
     /// The list that everyone in a country begins with: for each country, one makes it at a time.
     OpeningList,
-    /// What such lists cost. Their minute is the one of all visitors.
-    OpeningSearchToday,
+    /// The one that the schedule keeps ready, once there is one.
+    OpeningListAgain,
+    /// What such lists cost. It is their own, so that they can be made however much visitors search.
+    OpeningSearch,
+    OpeningJobsFoundToday,
     /// Jobs read to compare them with a resume, for one person or network. A page can do without, so these end long
     /// before nobody can open a job any more.
     JobCompared,
@@ -112,6 +120,7 @@ impl Limit {
         const OPENED: &str = "You opened many jobs in a short time.";
         const LOOKING: &str = "Many people are looking for jobs right now.";
         const LOOKED: &str = "Many people looked for jobs here today.";
+        const FOUND: &str = "You looked through very many jobs today.";
         const fn coded(code: &'static str, rule: Rule) -> Rule {
             Rule { code, ..rule }
         }
@@ -119,6 +128,7 @@ impl Limit {
             Self::Person => rule("person", 300, MINUTE, ANY),
             Self::Search => rule("search", 30, MINUTE, SEARCHED),
             Self::Job => rule("job", 40, MINUTE, OPENED),
+            Self::JobsFoundToday => rule("jobs_found_today", 5000, DAY, FOUND),
             Self::JobsSent => rule("jobs_sent", 50, MINUTE, "You applied to many jobs in a short time."),
             Self::JobsSentToday => rule("jobs_sent_today", 200, DAY, "You applied to many jobs today."),
             Self::Resume => rule("resume", 60, MINUTE, ANY),
@@ -150,13 +160,15 @@ impl Limit {
             Self::PaymentRead => rule("payment_read", 1, 3, ANY),
             Self::LinkStart => rule("link_start", 20, HOUR, ANY),
             Self::LinkCode => rule("link_code", 10, 10 * MINUTE, ANY),
-            Self::VisitorSearch => visitor(rule("visitor_search", 12, MINUTE, SEARCHED)),
+            Self::Visitor => visitor(rule("visitor", 300, MINUTE, ANY)),
+            Self::VisitorSearch => visitor(rule("visitor_search", 20, MINUTE, SEARCHED)),
             Self::VisitorSearchToday => visitor(rule(
                 "visitor_search_today",
-                100,
+                200,
                 DAY,
                 "You searched a lot today without an account.",
             )),
+            Self::VisitorJobsFoundToday => visitor(rule("visitor_jobs_found_today", 1500, DAY, FOUND)),
             Self::VisitorJob => visitor(rule("visitor_job", 30, MINUTE, OPENED)),
             Self::VisitorJobToday => visitor(rule(
                 "visitor_job_today",
@@ -177,15 +189,17 @@ impl Limit {
                 "Many resumes were added from your network today.",
             )),
             Self::VisitorsSearch => visitor(rule("visitors_search", 25, MINUTE, LOOKING)),
-            Self::VisitorsSearchToday => visitor(rule("visitors_search_today", 1500, DAY, LOOKED)),
+            Self::VisitorsJobsFoundToday => visitor(rule("visitors_jobs_found_today", 18_000, DAY, LOOKED)),
             Self::VisitorsJob => visitor(rule("visitors_job", 90, MINUTE, LOOKING)),
-            Self::VisitorsJobToday => visitor(rule("visitors_job_today", 6000, DAY, LOOKED)),
+            Self::VisitorsJobToday => visitor(rule("visitors_job_today", 4000, DAY, LOOKED)),
             Self::OpeningList => rule("opening_list", 1, MINUTE, ANY),
-            Self::OpeningSearchToday => rule("opening_search_today", 1000, DAY, LOOKED),
+            Self::OpeningListAgain => rule("opening_list_again", 1, DAY, ANY),
+            Self::OpeningSearch => rule("opening_search", 15, MINUTE, LOOKING),
+            Self::OpeningJobsFoundToday => rule("opening_jobs_found_today", 5000, DAY, LOOKED),
             Self::JobCompared => rule("job_compared", 40, MINUTE, ANY),
             Self::JobComparedToday => rule("job_compared_today", 400, DAY, ANY),
             Self::JobComparedByAll => rule("job_compared_by_all", 60, MINUTE, ANY),
-            Self::JobComparedByAllToday => rule("job_compared_by_all_today", 4000, DAY, ANY),
+            Self::JobComparedByAllToday => rule("job_compared_by_all_today", 3000, DAY, ANY),
             Self::FactsRead => rule("facts_read", 1, MINUTE, ANY),
             Self::Noted => rule("noted", 30, HOUR, ANY),
         }
@@ -263,11 +277,17 @@ async fn counted(db: &Db, limit: Limit, who: impl Display, times: i32) -> Result
 
 /// For what was counted and then did not happen.
 pub async fn uncount(db: &Db, limit: Limit, who: impl Display) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE rate_limits SET count = count - 1 WHERE key = $1")
+    uncount_times(db, limit, who, 1).await
+}
+
+/// Never below nothing: the count can have started again meanwhile.
+pub async fn uncount_times(db: &Db, limit: Limit, who: impl Display, times: i32) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE rate_limits SET count = greatest(count - $2, 0) WHERE key = $1")
         .bind(format!("{}:{who}", limit.rule().name))
+        .bind(times)
         .execute(db)
-        .await?;
-    Ok(())
+        .await
+        .map(drop)
 }
 
 fn in_words(seconds: u32) -> String {
@@ -362,6 +382,12 @@ mod tests {
         uncount(&home.db, Limit::JobsSent, "jane").await.unwrap();
         uncount(&home.db, Limit::JobsSent, "jane").await.unwrap();
         assert_eq!(code_of(count_against(&home.db, Limit::JobsSent, "jane")).await, "in");
+        // A new minute began before the last of them were taken off.
+        uncount_times(&home.db, Limit::JobsSent, "jane", 90).await.unwrap();
+        assert_eq!(
+            code_of(count_times(&home.db, Limit::JobsSent, "jane", 51)).await,
+            "rate_limited"
+        );
     }
 
     #[tokio::test]
@@ -406,7 +432,7 @@ mod tests {
     #[tokio::test]
     async fn whoever_has_no_account_hears_that_one_would_help() {
         let home = TestDatabase::new().await;
-        count_times(&home.db, Limit::VisitorSearch, "203.0.113.1", 12)
+        count_times(&home.db, Limit::VisitorSearch, "203.0.113.1", 20)
             .await
             .unwrap();
         let Err(CountError::Over(refusal)) = count_against(&home.db, Limit::VisitorSearch, "203.0.113.1").await else {

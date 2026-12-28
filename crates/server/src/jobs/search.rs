@@ -18,8 +18,8 @@ use crate::resumes::{facts_for, fitting};
 use crate::service::{CatalogJob, CatalogJobsPage, CatalogJobsQuery, Outcome, Refusal, ServiceError};
 use crate::{Error, Result, Server, ai, applications};
 
-/// What one page may cost: everyone who searches here shares one limit for it.
-const SEARCHES: usize = 4;
+/// So many searches of a plan take turns.
+const OPEN: usize = 4;
 const AT_ONCE: usize = 3;
 
 /// What a search found, before anything of the one who asked is put to it.
@@ -27,6 +27,8 @@ pub(super) struct Found {
     pub jobs: Vec<Listed>,
     pub next_cursor: Option<String>,
     pub unknown_places: Vec<String>,
+    /// See `JobPage`.
+    pub from_elsewhere: bool,
 }
 
 impl Found {
@@ -35,6 +37,7 @@ impl Found {
             jobs: self.jobs.into_iter().map(|one| one.job).collect(),
             next_cursor: self.next_cursor,
             unknown_places: self.unknown_places,
+            from_elsewhere: self.from_elsewhere,
         }
     }
 }
@@ -156,19 +159,21 @@ async fn look(server: &Server, asker: &Asker, mut progress: Progress, limit: usi
     let mut found: Vec<CatalogJob> = Vec::new();
     let mut failure = None;
     let mut answered = false;
+    // Whether it found nothing is not known while one of its searches has no answer.
+    let mut unanswered = false;
 
-    let mut left = SEARCHES;
-    while left > 0 && found.len() * 2 < limit && failure.is_none() {
-        while progress.open.len() < SEARCHES && progress.next < plan.len() {
+    let mut cost = asker.page_may_cost(limit);
+    while cost.searches > 0 && found.len() * 2 < limit && failure.is_none() {
+        while progress.open.len() < OPEN && progress.next < plan.len() {
             progress.open.push((progress.next, None));
             progress.next += 1;
         }
-        let room = limit - found.len();
-        let count = left.min(room).min(progress.open.len());
+        let room = cost.jobs.min(limit - found.len());
+        let count = cost.searches.min(room).min(progress.open.len());
         if count == 0 {
             break;
         }
-        left -= count;
+        cost.searches -= count;
         let round: Vec<_> = progress.open.drain(..count).collect();
         let share = (room / count) as i64;
         let pages = pages_of(server, asker, &plan, &round, share).await;
@@ -177,6 +182,7 @@ async fn look(server: &Server, asker: &Asker, mut progress: Progress, limit: usi
             match page {
                 Ok(CatalogJobsPage { jobs, pagination }) => {
                     answered = true;
+                    cost.jobs = cost.jobs.saturating_sub(jobs.len());
                     if !jobs.is_empty() {
                         silent.retain(|place| plan[step].unknown_place.as_deref() != Some(place));
                     }
@@ -193,6 +199,7 @@ async fn look(server: &Server, asker: &Asker, mut progress: Progress, limit: usi
                     // What got no answer is left for the next page. What was refused would be refused again.
                     if !matches!(&error, Error::Service(error) if error.outcome() == Outcome::Refused) {
                         progress.open.push((step, cursor));
+                        unanswered = true;
                     }
                     failure = Some(error);
                 }
@@ -201,7 +208,7 @@ async fn look(server: &Server, asker: &Asker, mut progress: Progress, limit: usi
         found.extend(fresh(lists, &progress.wish, &mut progress.seen));
     }
     if let Some(error) = failure {
-        if !answered {
+        if !answered || (found.is_empty() && unanswered) {
             return Err(in_words(error));
         }
         log_failure("search_incomplete", &error, asker.in_log());
@@ -224,6 +231,7 @@ async fn look(server: &Server, asker: &Asker, mut progress: Progress, limit: usi
         jobs: found.into_iter().map(|job| Listed::of(server, job)).collect(),
         next_cursor,
         unknown_places,
+        from_elsewhere: false,
     })
 }
 

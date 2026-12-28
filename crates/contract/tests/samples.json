@@ -1088,7 +1088,11 @@
 ["unknownPlaces","a",0],
 ["unknownPlaces",[],1],
 ["unknownPlaces.0",7,0],
-["unknownPlaces.0",[],0]]},
+["unknownPlaces.0",[],0],
+["fromElsewhere",true,1],
+["fromElsewhere",false,1,{"$gone":1}],
+["fromElsewhere",null,0],
+["fromElsewhere","true",0]]},
 "jobSchema": {"good": {"listingId":"Nürnberg🦅東京","title":"Nürnberg🦅東京","company":"Nürnberg🦅東京","logo":"Nürnberg🦅東京","locations":["Nürnberg🦅東京"],"workplace":"remote","employment":"Nürnberg🦅東京","salary":"Nürnberg🦅東京","postedAt":"Nürnberg🦅東京","url":"Nürnberg🦅東京","application":{"applicationId":"Nürnberg🦅東京","status":"sending"},"score":{"value":3,"reason":"Nürnberg🦅東京"},"fit":null}, "cases": [
 ["",[],0],
 ["","a",0],

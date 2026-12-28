@@ -1,12 +1,15 @@
-use contract::{ApplicationsLeft, Is, PublicApi, Reply, SignInId, SignInVerifyInput, SignedIn, Typed, Visitor};
+use contract::{
+    ApplicationsLeft, File, Is, PersonApi, PublicApi, Reply, SignInId, SignInVerifyInput, SignedIn, Typed, Visitor,
+};
 use futures_util::future::join_all;
 use rules::offer::TERMS_VERSION;
+use serde_json::json;
 use store::PersonId;
 use store::testing::heard;
 use uuid::Uuid;
 
 use crate::people::{Scope, find_key};
-use crate::testing::{Sent, TestServer};
+use crate::testing::{Sent, TestServer, pdf_saying};
 
 const HERE: &str = "203.0.113.7";
 
@@ -167,6 +170,59 @@ async fn someone_new_begins_with_the_country_they_are_in_and_keeps_the_one_they_
             sign_in_from(unknown, &format!("john{at}@example.com")).await.country,
             "US"
         );
+    }
+}
+
+#[tokio::test]
+async fn the_country_on_the_resume_takes_the_place_of_the_one_they_signed_up_from_until_they_say_it_themselves() {
+    let test = TestServer::new().await;
+    let new_from = async |country: Option<&str>, email: &str| {
+        let Started { id, code } = test.start(email).await.unwrap();
+        let input = SignInVerifyInput {
+            sign_in_id: id,
+            code: Typed::new(&code).unwrap(),
+            accept_terms: Is,
+            device: Typed::new("AIHawk website").unwrap(),
+        };
+        let visitor = Visitor {
+            country: country.map(Into::into),
+            ..from(HERE)
+        };
+        let signed_in = test.server.verify_sign_in(input, &visitor).await.unwrap();
+        test.server.signed_in(&signed_in.api_key).await.unwrap().unwrap()
+    };
+    let country_of = async |me: &dyn PersonApi| me.profile().await.unwrap().details.country;
+    let resume_from = |place: &str| File {
+        bytes: pdf_saying(&[
+            "Jane Doe",
+            &format!("{place} | jane.doe@example.com"),
+            "Experience",
+            "Baker, Paper Lantern, Jan 2021 - Present",
+            "- Baked four hundred loaves of bread before six in the morning, every day of the week, all year.",
+        ]),
+        file_name: "baker.pdf".into(),
+    };
+    let says = |patch: serde_json::Value| contract::read(patch).unwrap();
+    // From a hotel in the United States, and from where nobody knows.
+    for (network, email) in [(Some("US"), "jane.doe@example.com"), (None, "john.roe@example.com")] {
+        let me = new_from(network, email).await;
+        // The search is not where they live.
+        let search = says(json!({ "search": { "titles": ["Baker"] } }));
+        me.update_profile(search).await.unwrap();
+        for (place, country) in [
+            ("Berlin, Germany", "DE"),
+            ("Recife, PE, Brazil", "BR"),
+            ("Lyon, France", "FR"),
+            ("Unterdorf", "FR"),
+        ] {
+            me.put_resume(resume_from(place)).await.unwrap();
+            assert_eq!(country_of(&*me).await, country, "{place}");
+        }
+        // They leave it as it is, and that says it too.
+        let same = says(json!({ "details": { "country": "FR", "firstName": "Jane" } }));
+        me.update_profile(same).await.unwrap();
+        me.put_resume(resume_from("Berlin, Germany")).await.unwrap();
+        assert_eq!(country_of(&*me).await, "FR");
     }
 }
 
