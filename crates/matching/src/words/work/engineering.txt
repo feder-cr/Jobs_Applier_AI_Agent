@@ -613,17 +613,17 @@ aircraft mechanic
 machinist
   near: welder, production worker, tool maker
   knows: CNC machining
-  en: cnc operator, cnc machine operator, mill operator, lathe operator, cnc setter, cnc technician, vmc operator, turner, vmc setter
+  en: cnc operator, cnc machine operator, mill operator, lathe operator, cnc setter, cnc technician, vmc operator, turner, vmc setter, cnc operator cum programmer
   de: zerspanungsmechaniker, dreher, fräser
-  fr: tourneur, fraiseur, usineur, opérateur cnc, opérateur commande numérique, régleur, opérateur usinage
-  es: tornero, fresador, operador cnc
+  fr: tourneur, fraiseur, usineur, opérateur cnc, opérateur commande numérique, régleur, opérateur usinage, rectifieur
+  es: tornero, fresador, operador cnc, rectificador
   pt: torneiro mecânico, fresador
-  it: tornitore, fresatore, operatore cnc
+  it: tornitore, fresatore, operatore cnc, rettificatore
   nl: verspaner, draaier, frezer
   about: cnc, machining, usinage
 cnc programmer
   near: machinist
-  en: cam programmer, cad cam programmer, cmm programmer, vmc programmer
+  en: cam programmer, cad cam programmer, cmm programmer, vmc programmer, cnc operator cum programmer
   de: cnc programmierer
   fr: programmeur cnc
   es: programador cnc
@@ -632,9 +632,7 @@ grinder
   near: machinist, welder, production worker
   en: surface grinder, grinding operator, grinder operator
   de: schleifer
-  fr: rectifieur, meuleur
-  es: rectificador
-  it: rettificatore
+  fr: meuleur
 tool maker
   en: tool and die maker, toolmaker, mold maker, die maker, tool room engineer
   de: werkzeugmacher, werkzeugmechaniker, feinwerkmechaniker

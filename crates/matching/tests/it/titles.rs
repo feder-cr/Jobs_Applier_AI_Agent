@@ -380,6 +380,7 @@ fn a_word_of_several_trades_is_not_the_same_work_in_each() {
         ("Grinder", "CNC Programmer", None, 2),
         ("CNC Operator", "CNC Programmer", None, 3),
         ("CNC Operator", "Machinist", None, 5),
+        ("Machinist", "Rectifieur", None, 5),
     ];
     let wrong: Vec<_> = table
         .iter()
