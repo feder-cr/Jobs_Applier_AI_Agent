@@ -115,16 +115,24 @@ fn rest_of(country: Country, from_elsewhere: bool) -> Wish {
 }
 
 /// For the schedule: the list for nowhere is always there, because it is what everyone gets whose own cannot be made. While
-/// it is fresh this is one short question to the database.
+/// it is fresh this is one short question to the database. The schedule makes one that got old anew once a day, whether
+/// that goes well or not, so that most of what such lists may cost is left for the countries that people come from.
+/// Whoever is shown an old one has it made sooner.
 pub async fn keep_one_ready(server: &Server) -> Result<()> {
-    let is_fresh: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM catalog WHERE key = $1 AND ends_at > now() + make_interval(mins => $2))",
+    let is_fresh: Option<bool> = sqlx::query_scalar(
+        "SELECT ends_at > now() + make_interval(mins => $2) FROM catalog
+         WHERE key = $1 AND ends_at > now() AND answer <> 'null'",
     )
     .bind(key_of(None))
     .bind(OLD_LASTS)
-    .fetch_one(&server.db)
+    .fetch_optional(&server.db)
     .await?;
-    if !is_fresh {
+    let is_due = match is_fresh {
+        Some(true) => false,
+        Some(false) => wait_for(&server.db, Limit::OpeningListAgain, "nowhere").await? == 0,
+        None => true,
+    };
+    if is_due {
         drop(make_behind(server, None));
     }
     Ok(())

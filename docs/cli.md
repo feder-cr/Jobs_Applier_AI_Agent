@@ -76,7 +76,7 @@ Nothing is sent to a company until you say so: with `aihawk review ID --send` fo
 
 | Command | What it does | With `--json` |
 |---|---|---|
-| `aihawk jobs` | The jobs for what your profile looks for. While it looks for nothing, the newest of many kinds in your country. | `jobs`: a list of [Job](#job); `nextCursor`; `unknownPlaces`; `fromElsewhere`: `true` when remote jobs of other countries are among them because yours has few, and left out when not |
+| `aihawk jobs` | The jobs for what your profile looks for. While it looks for nothing, the newest of many kinds in your country. | `jobs`: a list of [Job](#job); `nextCursor`; `unknownPlaces`; `fromElsewhere`: `true` when remote jobs of other countries are among them because AIHawk has too few from yours right now, and left out when not |
 | `aihawk jobs TITLE... --where PLACE` | The jobs for other titles and places. `--where` can be given more than once. Also `--remote`, `--days N` (up to 30), `--exclude WORD`, `--limit N` (up to 100). | The same |
 | `aihawk jobs --cursor CURSOR` | The next jobs of the same search: give the same options again, and the `nextCursor` of the last answer. | The same |
 | `aihawk job ID` | One job, with what its posting says. | [Job](#job), with `description` |

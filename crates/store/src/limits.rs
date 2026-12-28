@@ -64,6 +64,8 @@ pub enum Limit {
     VisitorsJobToday,
     /// The list that everyone in a country begins with: for each country, one makes it at a time.
     OpeningList,
+    /// The one that the schedule keeps ready, once there is one.
+    OpeningListAgain,
     /// What such lists cost. It is their own, so that they can be made however much visitors search.
     OpeningSearch,
     OpeningJobsFoundToday,
@@ -191,6 +193,7 @@ impl Limit {
             Self::VisitorsJob => visitor(rule("visitors_job", 90, MINUTE, LOOKING)),
             Self::VisitorsJobToday => visitor(rule("visitors_job_today", 4000, DAY, LOOKED)),
             Self::OpeningList => rule("opening_list", 1, MINUTE, ANY),
+            Self::OpeningListAgain => rule("opening_list_again", 1, DAY, ANY),
             Self::OpeningSearch => rule("opening_search", 15, MINUTE, LOOKING),
             Self::OpeningJobsFoundToday => rule("opening_jobs_found_today", 5000, DAY, LOOKED),
             Self::JobCompared => rule("job_compared", 40, MINUTE, ANY),

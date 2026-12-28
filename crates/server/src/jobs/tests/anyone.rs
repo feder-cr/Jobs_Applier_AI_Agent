@@ -551,12 +551,14 @@ async fn what_costs_is_how_many_jobs_come_and_each_has_so_many_a_day() {
 async fn a_search_that_was_refused_before_anything_was_found_says_so_and_does_not_say_there_is_nothing() {
     let test = TestServer::new().await;
     let me = from(1, "US");
-    test.visitors_have(many(3, "Teacher"));
+    // Whichever of the two is made finds nothing.
+    test.visitors_have(vec![]);
     let asked = json!({ "title": ["Nurse", "Teacher"] });
     test.had(Limit::VisitorsSearch, "all", 24).await;
     let refused = test.shows(asked.clone(), &me).await.unwrap_err();
     assert_eq!(told(&refused), LOOKING);
-    test.run("DELETE FROM rate_limits").await;
+    test.visitors_have(many(3, "Teacher"));
+    test.run("DELETE FROM rate_limits; TRUNCATE catalog").await;
     assert_eq!(test.shows(asked, &me).await.unwrap().jobs.len(), 3);
 }
 
@@ -634,6 +636,28 @@ async fn the_schedule_keeps_a_list_ready_for_whoever_would_get_none() {
     an_hour_later().await;
     an_hour_later().await;
     assert_eq!(minute().await, 20);
+}
+
+#[tokio::test]
+async fn one_search_that_never_answers_does_not_use_up_what_the_lists_of_all_countries_may_cost() {
+    let test = TestServer::new().await;
+    let remote = with(a_country_full("US"), |job| job.workplace_type = WorkplaceType::Remote);
+    test.visitors_have(remote);
+    for _ in 0..180 {
+        test.for_visitors().next(Call::SearchJobs, [Mishap::LostBefore]);
+        crate::every_minute(&test.server).await.unwrap();
+        test.later.idle().await;
+        test.for_visitors().forgive();
+        test.run(
+            "UPDATE catalog SET ends_at = ends_at - interval '1 minute';
+             UPDATE rate_limits SET ends_at = ends_at - interval '1 minute'",
+        )
+        .await;
+    }
+    // As much as one whole list, and not one every ten minutes.
+    let cost = test.counted("opening_jobs_found_today").await.unwrap();
+    assert!(cost <= 12 + 8 * 3, "{cost}");
+    drop(heard());
 }
 
 #[tokio::test]
