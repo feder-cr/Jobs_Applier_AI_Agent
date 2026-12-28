@@ -111,7 +111,7 @@ barista
 
 - `==` begins a group: kinds of work that have something to do with each other. Behind the colon stands its field, or a dash when it has none, and `any years` where years do not count.
 - A line without room before it is a kind of work. That is a name for it as well.
-- All names of one kind are the same work: whoever does one could do any other tomorrow, and gets a 5 for it. A paramedic and a lifeguard could not, so each has a line of its own, and `near` or the group says how close they are. When in doubt, take two lines.
+- All names of one kind are the same work: whoever does one could do any other tomorrow, and gets a 5 for it. A paramedic and a lifeguard could not, so each has a line of its own, and `near` or the group says how close they are. Who helps an electrician is no electrician, and an X-ray technician may not do an ultrasound: work that needs a licence stands apart from the work of those who assist, and from work that needs another one. When in doubt, take two lines.
 - `part of` names the wider work it belongs to, and `near` the kinds that someone could do next month. It is enough to say it on one side.
 - `leads: yes` says that this work is to lead others.
 - `knows` has the skills that everyone who does this work has, so a resume need not say them. Its own craft is one: nobody should read that a baker lacks baking. They have to stand in `skills.txt`.

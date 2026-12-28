@@ -343,3 +343,132 @@ fn a_title_with_words_of_another_work_is_not_that_work() {
         assert!(value <= 2, "{one}, {other}: {value}");
     }
 }
+
+/// Who helps, assists or still learns cannot take the job of the one who has the licence, and a licence for one work is none
+/// for another. A 3 is for what someone could do next month.
+#[test]
+fn work_that_needs_another_licence_is_not_the_same_work() {
+    let table: &[(&str, &[(&str, u8)])] = &[
+        (
+            "Electrical Helper",
+            &[
+                ("Electrician Helper", 5),
+                ("Journeyman Electrician", 3),
+                ("Master Electrician", 2),
+            ],
+        ),
+        (
+            "Apprentice Electrician",
+            &[("Journeyman Electrician", 4), ("Master Electrician", 3)],
+        ),
+        (
+            "Journeyman Electrician",
+            &[("Electrician", 5), ("Master Electrician", 3), ("Electrical Helper", 3)],
+        ),
+        ("Plumber's Helper", &[("Plumber", 3), ("Master Plumber", 2)]),
+        ("Mason Tender", &[("Mason", 3)]),
+        ("Rigger", &[("Tower Crane Operator", 3)]),
+        ("Mechanical Technician", &[("Mechanical Engineer", 2)]),
+        ("Architectural Designer", &[("Registered Architect", 3)]),
+        ("Survey Technician", &[("Land Surveyor", 3)]),
+        (
+            "Registered Nurse",
+            &[
+                ("Staff Nurse", 5),
+                ("Licensed Practical Nurse", 3),
+                ("Nurse Practitioner", 2),
+                ("Nurse Anesthetist", 2),
+                ("Midwife", 2),
+            ],
+        ),
+        ("Student Nurse", &[("Registered Nurse", 3), ("Nursing Assistant", 3)]),
+        (
+            "CNA",
+            &[
+                ("Certified Nursing Assistant", 5),
+                ("Medication Aide", 3),
+                ("Registered Nurse", 2),
+            ],
+        ),
+        (
+            "Altenpfleger",
+            &[("Pflegefachkraft", 5), ("Altenpflegehelfer", 2), ("Betreuungskraft", 2)],
+        ),
+        ("Medical Assistant", &[("CMA", 5), ("Physician Assistant", 1)]),
+        ("Assistenzarzt", &[("Assistenzärztin", 5), ("Oberarzt", 3)]),
+        ("Neurosurgeon", &[("Orthopedic Surgeon", 2)]),
+        ("Endodontist", &[("Orthodontist", 2)]),
+        (
+            "Medical Laboratory Technician",
+            &[("MLT", 5), ("Medical Technologist", 3), ("Cytotechnologist", 2)],
+        ),
+        (
+            "X-Ray Technician",
+            &[
+                ("Radiographer", 5),
+                ("MRI Technologist", 3),
+                ("Nuclear Medicine Technologist", 2),
+                ("Sonographer", 2),
+            ],
+        ),
+        (
+            "OT Assistant",
+            &[
+                ("Occupational Therapy Assistant", 4),
+                ("Surgical Technologist", 4),
+                ("Occupational Therapist", 2),
+            ],
+        ),
+        (
+            "Physical Therapist Assistant",
+            &[("Physical Therapist", 2), ("Physical Therapy Aide", 2)],
+        ),
+        (
+            "Hearing Aid Specialist",
+            &[("Hearing Instrument Specialist", 5), ("Audiologist", 2)],
+        ),
+        (
+            "Dental Office Manager",
+            &[("Medical Office Manager", 5), ("Hospital Administrator", 2)],
+        ),
+        ("Pharmacy Technician", &[("Pharmacy Assistant", 3), ("Pharmacist", 2)]),
+        (
+            "Veterinary Assistant",
+            &[("Veterinary Technician", 3), ("Veterinarian", 1)],
+        ),
+        (
+            "Social Service Assistant",
+            &[("Case Manager", 3), ("Medical Social Worker", 2), ("LCSW", 2)],
+        ),
+        (
+            "Substance Abuse Counselor",
+            &[("Addiction Counselor", 5), ("Marriage and Family Therapist", 2)],
+        ),
+        (
+            "Therapist",
+            &[("Mental Health Counselor", 5), ("LMFT", 5), ("Psychologist", 2)],
+        ),
+        ("Library Clerk", &[("Library Assistant", 5), ("Librarian", 2)]),
+        ("Teacher Assistant", &[("Paraprofessional", 5), ("Teacher", 2)]),
+        (
+            "Preschool Teacher",
+            &[("Toddler Teacher", 5), ("Kindergarten Teacher", 3)],
+        ),
+        ("School Coordinator", &[("Principal", 1), ("Dean", 1)]),
+        ("Principal", &[("School Principal", 5), ("Dean", 2)]),
+        ("Customs Officer", &[("Border Patrol Agent", 5), ("Detective", 2)]),
+        (
+            "Accounts Assistant",
+            &[("Accounting Clerk", 5), ("Accountant", 3), ("CPA", 2)],
+        ),
+        ("CPA", &[("Accountant", 4)]),
+        ("Steuerfachangestellte", &[("Steuerberater", 2)]),
+        ("Paralegal", &[("Lawyer", 2)]),
+        ("Loan Processor", &[("Loan Officer", 3)]),
+        ("Waiter", &[("Server", 5)]),
+    ];
+    for (own, jobs) in table {
+        let found: Vec<(&str, u8)> = jobs.iter().map(|(job, _)| (*job, value(own, job, None))).collect();
+        assert_eq!(found, *jobs, "for a {own}");
+    }
+}

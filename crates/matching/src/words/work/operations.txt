@@ -101,13 +101,16 @@ production manager
 delivery driver
   near: truck driver, bus driver
   knows: Driver's license
-  en: courier, driver, delivery associate, delivery helper, delivery executive, delivery person, delivery boy, delivery partner, delivery rider, motor vehicle operator, vehicle operator
+  en: courier, driver, delivery associate, delivery executive, delivery person, delivery boy, delivery partner, delivery rider, motor vehicle operator, vehicle operator
   de: kurierfahrer, zusteller, auslieferungsfahrer, fahrer, lieferfahrer, -zusteller
   fr: chauffeur livreur, livreur, coursier
   es: repartidor, conductor, mensajero, chofer
   pt: entregador, motorista, estafeta, motoboy
   it: corriere, autista, fattorino
   nl: bezorger, koerier, chauffeur, pakketbezorger
+delivery helper
+  near: delivery driver, warehouse worker
+  en: driver helper, truck helper, drivers helper, mover, furniture mover, moving helper
 mail carrier
   near: delivery driver
   knows: Driver's license

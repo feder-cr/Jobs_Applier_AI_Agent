@@ -2,34 +2,51 @@
 
 == nursing: healthcare, any years
 registered nurse
-  near: licensed practical nurse, nurse practitioner, midwife, nurse manager
+  near: licensed practical nurse, nurse manager
   knows: Registered nurse license, Patient care, Patient assessment, Vital signs, Medication administration, Care plans
   en: rn, nurse, nursing officer, charge nurse
-  de: krankenpfleger, krankenschwester, pflegefachkraft, pflegefachmann, pflegefachfrau, gesundheits und krankenpfleger, fachkrankenpfleger, kinderkrankenschwester, intensivpfleger, pflegefachperson, pflegefachkräfte
-  fr: infirmier, infirmier diplômé d'état, ide, ibode, puéricultrice
+  de: krankenpfleger, krankenschwester, pflegefachkraft, pflegefachmann, pflegefachfrau, gesundheits und krankenpfleger, fachkrankenpfleger, kinderkrankenschwester, intensivpfleger, pflegefachperson, pflegefachkräfte, altenpfleger
+  fr: infirmier, infirmier diplômé d'état, ide
   es: enfermero, due, enfermería
   pt: enfermeiro, enfermagem
   it: infermiere
   nl: verpleegkundige, wijkverpleegkundige
   about: nursing, pflege
+ibode
+  part of: registered nurse
+  fr: infirmier de bloc opératoire
+puéricultrice
+  part of: registered nurse
+  fr: infirmier puériculteur
 licensed practical nurse
   near: nursing assistant, medical assistant
   knows: Patient care, Vital signs, Medication administration
   en: lpn, lvn, licensed vocational nurse, enrolled nurse, practical nurse
   de: pflegeassistent, krankenpflegehelfer
-  es: tcae, técnico en cuidados auxiliares de enfermería
   pt: técnico de enfermagem
-  nl: verzorgende ig
+  nl: verzorgende ig, verzorgende
 nursing assistant
   near: caregiver, medical assistant
   knows: Patient care, Personal care, Vital signs
-  en: cna, nurse aide, nursing aide, patient care technician, healthcare assistant, patient care assistant, health care assistant, patient care associate, nursing attendant, nurse assistant, stna, pct, hospital attendant, care assistant, patient sitter, medication aide, ward boy, nurse tech, nurse technician, healthcare support worker
-  de: pflegehelfer, pflegehilfskraft, pflegekraft
+  en: cna, nurse aide, nursing aide, patient care technician, healthcare assistant, patient care assistant, health care assistant, patient care associate, nursing attendant, nurse assistant, stna, pct, care assistant, nurse tech, nurse technician, healthcare support worker, certified nursing assistant, assistant nurse, nurse aid
+  de: pflegehelfer, pflegehilfskraft, pflegekraft, altenpflegehelfer
   fr: aide soignant, auxiliaire de soins, agent de soins
-  es: auxiliar de enfermería, gerocultor
+  es: auxiliar de enfermería, gerocultor, tcae, técnico en cuidados auxiliares de enfermería
   pt: auxiliar de enfermagem, auxiliar de ação médica
   it: operatore socio sanitario, oss
   nl: verpleeghulp, helpende, zorghulp, zorgassistent
+medication aide
+  near: nursing assistant
+  knows: Patient care
+  en: medication technician, certified medication aide, qualified medication aide
+patient sitter
+  near: nursing assistant, caregiver
+  en: hospital attendant, ward boy, ward attendant, ward assistant
+student nurse
+  near: registered nurse, nursing assistant
+  en: nursing student, nurse extern, nurse intern
+  de: pflegeschüler
+  fr: étudiant infirmier, élève infirmier
 patient transporter
   near: nursing assistant
   knows: Patient care
@@ -41,17 +58,23 @@ patient transporter
 nurse practitioner
   near: physician assistant
   knows: Patient care, Patient assessment, Vital signs
-  en: np, aprn, advanced practice registered nurse, advanced practice provider, clinical nurse specialist, fnp, pmhnp, advanced practice nurse
+  en: np, aprn, advanced practice registered nurse, advanced practice provider, fnp, advanced practice nurse
   fr: infirmier en pratique avancée
   nl: verpleegkundig specialist
+psychiatric nurse practitioner
+  near: nurse practitioner
+  knows: Patient care, Patient assessment, Mental health
+  en: pmhnp, psychiatric mental health nurse practitioner, psych nurse practitioner
+clinical nurse specialist
+  near: nurse practitioner, nurse educator
+  knows: Registered nurse license, Patient care, Patient assessment
+  en: advanced nurse specialist
 nurse anesthetist
-  near: registered nurse, nurse practitioner
   knows: Registered nurse license, Patient care, Patient assessment, Vital signs
   en: crna
   de: anästhesiepfleger
   fr: iade, infirmier anesthésiste
 physician assistant
-  near: medical assistant
   knows: Patient care, Patient assessment, Vital signs
   en: physician associate
 nurse case manager
@@ -85,13 +108,16 @@ caregiver
   near: childcare worker
   knows: Personal care
   en: home health aide, personal care aide, direct support professional, care worker, support worker, home care aide, personal care assistant, companion, dsp, hha, residential counselor, resident assistant, resident care associate, resident aide, psw, care giver, personal attendant, carer, home care assistant, habilitation technician, homecare assistant
-  de: altenpfleger, altenpflegehelfer, betreuungskraft, alltagsbegleiter, betreuungsassistent, heilerziehungspfleger, haushaltshilfe, betreuer, schulbegleiter
+  de: betreuungskraft, alltagsbegleiter, betreuungsassistent, haushaltshilfe, betreuer, schulbegleiter
   fr: auxiliaire de vie, aide à domicile, accompagnant éducatif et social, assistant de vie, aide médico psychologique, accompagnant de personnes âgées, aide aux personnes âgées
   es: cuidador, ayuda a domicilio, auxiliar de geriatría
   pt: cuidador de idosos, ajudante de lar, acompanhante de idosos
   it: badante, assistente familiare, assistente domiciliare, assistente agli anziani
-  nl: verzorgende, thuishulp, begeleider, woonbegeleider, thuisbegeleider
+  nl: thuishulp, begeleider, woonbegeleider, thuisbegeleider
   about: home care, homecare, home health, caregiving
+special needs caregiver
+  near: caregiver, special education teacher, social worker
+  de: heilerziehungspfleger, heilerziehungspflegehelfer
 activities coordinator
   near: caregiver, youth worker
   en: activities assistant, activity assistant, activities director, activity director, life enrichment coordinator
@@ -100,15 +126,23 @@ activities coordinator
 
 == doctors: healthcare, any years
 physician
-  near: psychiatrist
   knows: Patient care, Patient assessment
   en: doctor, general practitioner, medical officer, hospitalist, internist, rmo, medical consultant, primary care provider, family physician
-  de: arzt, facharzt, oberarzt, ärztin, assistenzärztin, fachärztin, oberärztin, allgemeinmediziner, -arzt, -ärztin
+  de: arzt, facharzt, oberarzt, ärztin, fachärztin, oberärztin, allgemeinmediziner, -arzt, -ärztin
   fr: médecin, praticien hospitalier
   es: médico
   pt: clínico geral
   nl: arts, huisarts, basisarts, specialist ouderengeneeskunde
   about: medicine
+resident physician
+  near: physician
+  knows: Patient care, Patient assessment
+  en: medical resident, resident doctor, junior doctor, house officer, foundation doctor
+  de: assistenzarzt, assistenzärztin, arzt in weiterbildung
+  fr: interne en médecine, médecin assistant
+  es: médico residente
+  pt: médico residente
+  it: medico specializzando
 medical director
   part of: physician
   leads: yes
@@ -117,6 +151,7 @@ medical director
   fr: directeur médical
   es: director médico
   pt: diretor médico
+  it: direttore sanitario
 pediatrician
   near: physician
   knows: Patient care, Patient assessment
@@ -127,12 +162,41 @@ pediatrician
   nl: kinderarts
 surgeon
   knows: Patient care, Patient assessment
-  en: orthopedic surgeon, neurosurgeon
   de: chirurg
   fr: chirurgien
   es: cirujano
   pt: cirurgião
   it: chirurgo
+orthopedic surgeon
+  near: surgeon
+  knows: Patient care, Patient assessment
+  en: orthopaedic surgeon, orthopedist, trauma surgeon
+  de: orthopäde, unfallchirurg
+  fr: chirurgien orthopédiste
+  es: traumatólogo, cirujano ortopédico
+  pt: ortopedista
+  it: ortopedico
+neurosurgeon
+  near: surgeon
+  knows: Patient care, Patient assessment
+  de: neurochirurg
+  fr: neurochirurgien
+  es: neurocirujano
+  pt: neurocirurgião
+  it: neurochirurgo
+heart surgeon
+  near: surgeon
+  knows: Patient care, Patient assessment
+  en: cardiac surgeon, cardiothoracic surgeon, cardiovascular surgeon
+  de: herzchirurg
+  fr: chirurgien cardiaque
+  es: cirujano cardiovascular
+plastic surgeon
+  near: surgeon
+  knows: Patient care, Patient assessment
+  en: cosmetic surgeon
+  es: cirujano plástico
+  pt: cirurgião plástico
 anesthesiologist
   knows: Patient care, Patient assessment
   en: anaesthetist
@@ -195,7 +259,6 @@ gastroenterologist
 nephrologist
 pulmonologist
 psychiatrist
-  near: psychologist, nurse practitioner
   en: psychiatry
   de: psychiater
   fr: psychiatre
@@ -210,18 +273,24 @@ dentist
   it: odontoiatra
   nl: tandarts
 orthodontist
-  near: dentist
-  en: endodontist, periodontist, prosthodontist
   de: kieferorthopäde
   fr: orthodontiste
   es: ortodoncista
   pt: ortodontista
   it: ortodontista
+endodontist
+  es: endodoncista
+  pt: endodontista
+periodontist
+  de: parodontologe
+  es: periodoncista
+  pt: periodontista
+prosthodontist
+  es: prostodoncista
+  pt: protesista
 oral surgeon
-  near: dentist
   en: maxillofacial surgeon
 veterinarian
-  near: veterinary technician
   knows: Veterinary medicine
   en: vet, veterinary surgeon, veterinary doctor
   de: tierarzt, tierärztin
@@ -233,7 +302,7 @@ veterinarian
 medical assistant
   near: medical receptionist, dental assistant
   knows: Patient care, Vital signs
-  en: clinical assistant, clinic assistant, cma, ophthalmic technician, medical technician, ophthalmic assistant, orthopedic technician, chiropractic assistant
+  en: clinical assistant, clinic assistant, cma, ophthalmic technician, medical technician, ophthalmic assistant, orthopedic technician, chiropractic assistant, certified medical assistant
   de: medizinischer fachangestellter, medizinische fachangestellte, arzthelfer, mfa
   fr: assistant médical, assistant médico technique
   es: auxiliar de consultorio, asistente médico, auxiliar de clínica
@@ -246,7 +315,9 @@ medical scribe
 ecg technician
   near: medical assistant
   knows: Patient care
-  en: ekg technician, eeg technician, cardiac technician, cardiovascular technician, telemetry technician, monitor technician
+  en: ekg technician, cardiac technician, cardiovascular technician, telemetry technician, monitor technician
+eeg technician
+  en: neurodiagnostic technologist, eeg technologist
 dialysis technician
   near: nursing assistant
   knows: Patient care, Vital signs
@@ -286,13 +357,16 @@ dental assistant
   nl: tandartsassistent
   about: dental
 dental technician
-  en: dental lab technician, dental ceramist, denturist
+  en: dental lab technician, dental ceramist
   de: zahntechniker
   fr: prothésiste dentaire
   es: protésico dental
   pt: técnico em prótese dentária
   it: odontotecnico
   nl: tandtechnicus
+denturist
+  near: dental technician
+  fr: denturologiste
 dental hygienist
   en: hygienist
   de: dentalhygieniker
@@ -303,19 +377,19 @@ dental hygienist
   nl: mondhygiënist
 optician
   near: sales associate
-  en: optical consultant, optical assistant
   de: augenoptiker, optiker
   fr: opticien
   es: óptico
   it: ottico
   nl: opticien
+optical assistant
+  near: optician, sales associate
+  en: optical consultant, optometric assistant, optometric technician, optical sales associate
 optometrist
-  near: optician
   es: optometrista
   pt: optometrista
   it: optometrista
 pharmacist
-  near: pharmacy technician
   knows: Medication dispensing, Pharmacology
   en: pharmacy intern
   de: apotheker
@@ -333,19 +407,23 @@ pharmacy manager
 pharmacy technician
   near: medical assistant
   knows: Medication dispensing
-  en: pharmacy assistant, pharmacy clerk, pharmacy associate, pharmacy tech
-  de: pta, pka, pharmazeutisch technischer assistent
+  en: pharmacy associate, pharmacy tech, certified pharmacy technician
+  de: pta, pharmazeutisch technischer assistent
   fr: préparateur en pharmacie
   es: auxiliar de farmacia, técnico en farmacia
   pt: técnico de farmácia, atendente de farmácia
   nl: apothekersassistent
   about: pharmacy, pharma
+pharmacy clerk
+  near: pharmacy technician, cashier
+  en: pharmacy assistant, pharmacy cashier, pharmacy sales assistant, pharmacy aide
+  de: pka, pharmazeutisch kaufmännischer angestellter
 laboratory technician
   near: research assistant, chemist, quality inspector
   knows: Laboratory testing
   en: lab technician, lab assistant, laboratory assistant, laboratory analyst, lab analyst, lab tech, laboratory technologist, laboratory specialist
-  de: laborant, chemielaborant, biologielaborant, biologisch technischer assistent, bta, cta, labormitarbeiter, laborassistent, mitarbeiter labor, fachkraft labor
-  fr: technicien de laboratoire, laborantin, technicien d'analyses, analyste laboratoire, analyste contrôle qualité
+  de: laborant, chemielaborant, biologielaborant, biologisch technischer assistent, bta, cta, labormitarbeiter, laborassistent, mitarbeiter labor, fachkraft labor, chemietechniker
+  fr: technicien de laboratoire, laborantin, technicien d'analyses, analyste laboratoire, analyste contrôle qualité, technicien chimie
   es: técnico de laboratorio, analista de laboratorio, auxiliar de laboratorio
   pt: técnico de laboratório, analista de laboratório, auxiliar de laboratório
   it: tecnico di laboratorio, analista di laboratorio
@@ -354,14 +432,22 @@ laboratory technician
 medical laboratory scientist
   near: laboratory technician
   knows: Laboratory testing
-  en: medical technologist, clinical laboratory scientist, medical laboratory technologist, medical laboratory technician, histotechnologist, cytotechnologist
+  en: medical technologist, clinical laboratory scientist, medical laboratory technologist
   de: medizinischer technologe, mta
   fr: technicien d'analyses biomédicales
-  es: técnico de laboratorio clínico
   pt: biomédico
   it: tecnico di laboratorio biomedico
+medical laboratory technician
+  near: medical laboratory scientist, laboratory technician
+  knows: Laboratory testing
+  en: mlt, clinical laboratory technician, medical lab technician
+  es: técnico de laboratorio clínico
+histotechnologist
+  en: histotechnician, histology technician
+cytotechnologist
+  en: cytologist
 radiology technician
-  en: radiologic technologist, radiographer, x ray technician, mri technologist, ct technologist, radiology technologist, mammographer, imaging technologist, nuclear medicine technologist, multi modality technologist
+  en: radiologic technologist, radiographer, x ray technician, radiology technologist, imaging technologist, multi modality technologist
   de: mtra, medizinisch technischer radiologieassistent, medizinischer technologe für radiologie
   fr: manipulateur en électroradiologie médicale, manipulateur radio
   es: técnico de radiología, técnico en radiodiagnóstico, técnico de rayos x
@@ -369,12 +455,24 @@ radiology technician
   it: tecnico di radiologia, tsrm
   nl: radiodiagnostisch laborant
   about: radiology, imaging
+mri technologist
+  near: radiology technician, ct technologist
+  en: mri technician
+ct technologist
+  near: radiology technician
+  en: ct technician, cat scan technologist
+mammographer
+  near: radiology technician
+  en: mammography technologist, mammogram technologist
+nuclear medicine technologist
+  en: nuclear medicine technician, pet ct technologist
 sonographer
-  near: radiology technician
-  en: ultrasound technician, ultrasound technologist, echocardiographer
+  en: ultrasound technician, ultrasound technologist
   nl: echografist
+echocardiographer
+  near: sonographer
+  en: cardiac sonographer, echo technician
 radiation therapist
-  near: radiology technician
   es: técnico en radioterapia
 surgical technologist
   en: surgical technician, ot technician, ot assistant, scrub tech, operating room technician
@@ -437,16 +535,28 @@ medical science liaison
   near: clinical research associate, medical sales representative
 nursing home administrator
   leads: yes
-  en: healthcare administrator, hospital administrator, assisted living director, medical office manager, health services manager, practice manager, clinic administrator, clinic manager, hospital manager, dental office manager
-  de: einrichtungsleiter, heimleiter, einrichtungsleitung, praxismanager
+  en: assisted living director
+  de: einrichtungsleiter, heimleiter, einrichtungsleitung
   fr: directeur d'ehpad, directeur de résidence
-  es: director de residencia, gerente de clínica
+  es: director de residencia
+hospital administrator
+  near: nursing home administrator
+  leads: yes
+  en: healthcare administrator, health services manager, hospital manager, hospital director
+  de: klinikleiter, krankenhausmanager
+  fr: directeur d'hôpital
+  es: director de hospital, gerente de hospital
   pt: gerente hospitalar, gestor hospitalar
-  it: direttore sanitario
+medical office manager
+  near: medical receptionist, office manager
+  leads: yes
+  en: practice manager, clinic administrator, clinic manager, dental office manager, dental practice manager, medical practice manager
+  de: praxismanager, praxisleiter
+  es: gerente de clínica
+  nl: praktijkmanager
 
 == therapy and social work: healthcare, any years
 physical therapist
-  near: physical therapist assistant
   knows: Physical therapy, Patient care
   en: physiotherapist
   de: physiotherapeut
@@ -456,7 +566,6 @@ physical therapist
   nl: fysiotherapeut
   about: physiotherapy, physical therapy, rehabilitation
 osteopath
-  near: physical therapist
   knows: Patient care
   fr: ostéopathe
   es: osteópata
@@ -467,7 +576,7 @@ chiropractor
   es: quiropráctico
   pt: quiropraxista
 athletic trainer
-  near: fitness trainer, physical therapist assistant
+  near: fitness trainer
   knows: Patient care
 podiatrist
   de: podologe
@@ -476,7 +585,10 @@ podiatrist
   pt: podólogo
 physical therapist assistant
   knows: Physical therapy, Patient care
-  en: pta, physical therapy assistant, physical therapy aide, rehab aide, rehab technician, physical therapy technician, physiotherapy assistant, therapy aide
+  en: pta, physical therapy assistant
+therapy aide
+  near: nursing assistant
+  en: physical therapy aide, rehab aide, rehab technician, rehabilitation assistant, physical therapy technician, physiotherapy assistant, occupational therapy aide, therapy assistant, therapy support worker
 occupational therapist
   knows: Occupational therapy, Patient care
   en: occupational therapy
@@ -485,9 +597,8 @@ occupational therapist
   es: terapeuta ocupacional
   it: terapista occupazionale
 occupational therapy assistant
-  near: occupational therapist, physical therapist assistant
   knows: Occupational therapy, Patient care
-  en: cota, occupational therapy aide
+  en: cota, ot assistant
 recreational therapist
   near: activities coordinator
   en: therapeutic recreation specialist, art therapist, music therapist
@@ -504,10 +615,15 @@ speech therapist
   pt: terapeuta da fala
   it: logopedista
 audiologist
-  en: hearing aid specialist, hearing instrument specialist
-  de: hörakustiker
+  fr: audiologiste
+  es: audiólogo
+  nl: audioloog
+hearing aid specialist
+  near: optician
+  en: hearing instrument specialist, hearing aid dispenser, hearing aid audiologist
+  de: hörakustiker, hörgeräteakustiker
   fr: audioprothésiste
-  es: audioprotesista, audiólogo
+  es: audioprotesista
   it: audioprotesista
   nl: audicien
 massage therapist
@@ -519,42 +635,76 @@ massage therapist
   pt: massagista, massoterapeuta
   it: massaggiatore, massoterapista
 psychologist
-  near: counselor
   knows: Mental health
-  en: psychotherapist, neuropsychologist
-  de: psychologe, psychotherapeut
-  fr: psychologue, psychothérapeute
+  de: psychologe
+  fr: psychologue
   es: psicólogo, psicoterapeuta
   it: psicologo
   nl: psycholoog
   about: psychology
+neuropsychologist
+  part of: psychologist
+  es: neuropsicólogo
+  pt: neuropsicólogo
+school psychologist
+  near: psychologist, school counselor
+  de: schulpsychologe
+  fr: psychologue scolaire
+psychotherapist
+  near: counselor, psychologist
+  knows: Mental health
+  de: psychologischer psychotherapeut
+  fr: psychothérapeute, psychopraticien
+  it: psicoterapeuta
 counselor
-  near: social worker, school counselor
+  near: social worker, school counselor, clinical social worker
   knows: Mental health, Counseling
-  en: therapist, lpc, marriage and family therapist, lmft, behavioral health clinician, counsellor, mental health clinician, lmhc, clinical therapist, mental health specialist, clinician, substance abuse counselor, addiction counselor
-  de: suchtberater, therapeut
-  fr: thérapeute, conseiller conjugal
+  en: counsellor, therapist, mental health therapist, lpc, licensed professional counselor, marriage and family therapist, lmft, lmhc, mental health counselor, clinical counselor, professional counselor, behavioral health clinician, mental health clinician, behavioral health therapist, clinical therapist, clinician, psychotherapist
+  de: therapeut
+  fr: conseiller conjugal, thérapeute
   es: terapeuta
   it: consulente familiare
   about: mental health, behavioral health, counseling, therapy
+substance abuse counselor
+  near: peer support specialist, mental health technician
+  knows: Counseling
+  en: addiction counselor, addictions counselor, chemical dependency counselor, drug and alcohol counselor, recovery counselor, substance use counselor, alcohol and drug counselor
+  de: suchtberater, suchttherapeut
+  fr: conseiller en addictologie, intervenant en addictologie
 mental health technician
   near: behavior technician, nursing assistant, counselor
   knows: Mental health, Patient care
-  en: behavioral health technician, mental health worker, psychiatric technician
+  en: behavioral health technician, mental health worker, psychiatric technician, mental health specialist
 peer support specialist
   near: community health worker, mental health technician
   en: peer specialist, peer recovery specialist, recovery coach
 social worker
   near: youth worker
   knows: Case management
-  en: lcsw, msw, lmsw, family support specialist, social service assistant, family advocate, community support specialist, victim advocate, child welfare specialist, social work case manager, medical social worker
-  de: sozialarbeiter, sozialpädagoge, sozialbetreuer, sozialberater
-  fr: assistant social, travailleur social, éducateur spécialisé, conseiller en économie sociale familiale, moniteur éducateur, conseiller accompagnement social, accompagnateur social
-  es: trabajador social, educador social, integrador social
+  en: msw, lmsw, child welfare specialist, social work case manager, medical social worker
+  de: sozialarbeiter, sozialpädagoge, sozialberater
+  fr: assistant social, travailleur social, conseiller en économie sociale familiale, conseiller accompagnement social, accompagnateur social
+  es: trabajador social
   pt: assistente social
-  it: assistente sociale, educatore professionale, operatore sociale
+  it: assistente sociale, operatore sociale
   nl: maatschappelijk werker, sociaal werker, jeugdzorgwerker, ambulant begeleider
   about: social work, social services, sozialarbeit
+clinical social worker
+  near: social worker
+  knows: Case management, Mental health, Counseling
+  en: lcsw, licensed clinical social worker, licsw, licensed social worker, psychiatric social worker
+social service assistant
+  near: case manager, community health worker
+  en: social services assistant, social services aide, social work assistant, human services assistant, human services worker, family support specialist, family support worker, family advocate, community support specialist, community support worker, victim advocate
+  de: sozialbetreuer, sozialassistent
+  es: auxiliar de servicios sociales
+  nl: sociaal pedagogisch medewerker
+social educator
+  near: social worker, youth worker
+  fr: éducateur spécialisé, moniteur éducateur
+  es: educador social, integrador social
+  pt: educador social
+  it: educatore professionale
 case manager
   near: social worker
   knows: Case management
@@ -588,20 +738,24 @@ youth worker
   about: youth, camp, recreation
 dietitian
   knows: Nutrition
-  en: nutritionist, dietician
-  de: diätassistent, ernährungsberater
+  en: dietician
+  de: diätassistent
   fr: diététicien, nutritionniste
   es: dietista, nutricionista
   nl: diëtist
   about: nutrition
+nutritionist
+  near: dietitian
+  knows: Nutrition
+  de: ernährungsberater, ernährungswissenschaftler
 health coach
-  near: dietitian, fitness trainer
+  near: nutritionist, fitness trainer
   en: wellness coach, nutrition coach
 life coach
   near: health coach, career counselor
   en: executive coach, leadership coach
 veterinary technician
-  en: veterinary assistant, vet tech, veterinary nurse, vet assistant
+  en: vet tech, veterinary nurse
   de: tiermedizinischer fachangestellter, tierarzthelfer, tiermedizinische fachangestellte
   fr: auxiliaire vétérinaire, assistant vétérinaire
   es: auxiliar de veterinaria, asistente veterinario
@@ -609,20 +763,28 @@ veterinary technician
   it: assistente veterinario
   nl: dierenartsassistent
   about: veterinary
+veterinary assistant
+  near: veterinary technician, animal caretaker
+  en: vet assistant, veterinary aide, animal hospital assistant
 veterinary receptionist
   near: veterinary technician, medical receptionist
 
 == schools: education, any years
 teacher
-  near: teaching assistant, tutor, special education teacher, school principal, instructor
+  near: tutor, special education teacher, school principal, instructor
   knows: Teaching, Lesson planning, Classroom management
-  en: tgt, pgt, educator, cover supervisor
+  en: tgt, pgt, educator
   de: lehrer, lehrkraft, -lehrer, lehrkräfte
   fr: enseignant, professeur
   es: profesor, docente
   it: insegnante, professore
   nl: leraar, docent, leerkracht
   about: teaching, enseignement
+substitute teacher
+  near: teacher, teaching assistant
+  en: supply teacher, relief teacher, cover teacher, guest teacher
+  de: vertretungslehrer
+  fr: professeur remplaçant, enseignant remplaçant
 primary school teacher
   part of: teacher
   near: preschool teacher
@@ -636,29 +798,38 @@ primary school teacher
 preschool teacher
   near: childcare worker, teaching assistant
   knows: Early childhood education, Childcare
-  en: early childhood educator, kindergarten teacher, nursery teacher, montessori teacher, early childhood teacher, infant teacher, toddler teacher, pre k teacher, early years teacher, early years practitioner, early years educator, daycare teacher, pre primary teacher, nursery practitioner, nursery nurse, childcare teacher
-  de: erzieher, kindergärtner, pädagogische fachkraft, kinderpfleger
-  fr: éducateur de jeunes enfants, atsem, auxiliaire de puériculture, professeur de maternelle
-  es: educador infantil, maestro de educación infantil, técnico en educación infantil, maestro infantil
-  pt: educador de infância, professor de educação infantil
-  it: educatore di asilo nido, insegnante di scuola dell'infanzia, educatore asilo nido
+  en: early childhood educator, nursery teacher, montessori teacher, early childhood teacher, infant teacher, toddler teacher, early years teacher, early years practitioner, early years educator, daycare teacher, pre primary teacher, nursery practitioner, nursery nurse, childcare teacher
+  de: erzieher, kindergärtner, pädagogische fachkraft
+  fr: éducateur de jeunes enfants
+  es: educador infantil, técnico en educación infantil
+  pt: educador de infância
+  it: educatore di asilo nido, educatore asilo nido
   nl: pedagogisch medewerker, kleuterleraar
   about: preschool, kindergarten, early childhood, early years, kita, montessori
+kindergarten teacher
+  part of: teacher
+  near: preschool teacher, primary school teacher
+  knows: Early childhood education, Childcare
+  en: pre k teacher, prekindergarten teacher, reception teacher
+  fr: professeur de maternelle
+  es: maestro de educación infantil, maestro infantil
+  pt: professor de educação infantil
+  it: insegnante di scuola dell'infanzia
 childcare worker
   near: teaching assistant
   knows: Childcare
   en: nanny, babysitter, child care provider, daycare worker, daycare assistant, childcare assistant, au pair, child caregiver, baby sitter, childcare provider, childminder, child care assistant, nursery assistant
-  de: tagesmutter, kinderbetreuer, kinderbetreuung
-  fr: garde d'enfants, garde d'enfant, assistant maternel, nounou, auxiliaire petite enfance, assistant petite enfance, auxiliaire parental
+  de: tagesmutter, kinderbetreuer, kinderbetreuung, kinderpfleger
+  fr: garde d'enfants, garde d'enfant, assistant maternel, nounou, auxiliaire petite enfance, assistant petite enfance, auxiliaire parental, auxiliaire de puériculture
   es: niñero, canguro, cuidador infantil, cuidador de niños
   pt: babá, auxiliar de creche
   it: tata
   nl: gastouder, oppas
   about: childcare, child care, petite enfance, daycare
 special education teacher
-  near: teaching assistant, preschool teacher
+  near: preschool teacher
   knows: Teaching, Special education
-  en: special educator, special needs teacher, sped teacher, exceptional children teacher, resource teacher, sen teacher, learning support teacher, intervention specialist, shadow teacher
+  en: special educator, special needs teacher, sped teacher, exceptional children teacher, resource teacher, sen teacher, learning support teacher, intervention specialist
   de: sonderpädagoge, förderschullehrer, heilpädagoge
   fr: enseignant spécialisé
   es: maestro de educación especial, pedagogo terapéutico
@@ -667,9 +838,9 @@ special education teacher
   about: special education, special needs
 teaching assistant
   near: tutor
-  en: teacher assistant, teacher aide, paraprofessional, paraeducator, classroom assistant, instructional aide, learning support assistant, instructional assistant, classroom aide, educational assistant, assistant teacher, school aide, school monitor, education assistant, classroom paraprofessional
+  en: teacher assistant, teacher aide, paraprofessional, paraeducator, classroom assistant, instructional aide, learning support assistant, instructional assistant, classroom aide, educational assistant, assistant teacher, school aide, school monitor, education assistant, classroom paraprofessional, cover supervisor, shadow teacher
   de: schulassistent, pädagogischer mitarbeiter
-  fr: accompagnant d'élèves en situation de handicap, aesh, assistant d'éducation, surveillant scolaire, assistant pédagogique
+  fr: accompagnant d'élèves en situation de handicap, aesh, assistant d'éducation, surveillant scolaire, assistant pédagogique, atsem
   es: auxiliar de educación, asistente de maestro, monitor escolar, auxiliar de conversación
   pt: auxiliar de classe, auxiliar de sala
   it: assistente educativo, assistente scolastico
@@ -750,22 +921,48 @@ dance instructor
   it: insegnante di danza
 school principal
   leads: yes
-  en: principal, head teacher, school administrator, headteacher, headmaster, school director, academic coordinator, academic director, school coordinator, education manager, academic manager, childcare center director, preschool director, dean, school superintendent, superintendent of schools
-  de: schulleiter, konrektor, schulleitung, kitaleiter
-  fr: directeur d'école, proviseur, directeur pédagogique, responsable pédagogique, directeur de crèche
-  es: director de colegio, jefe de estudios, coordinador académico, coordinador pedagógico
-  pt: diretor de escola, coordenador pedagógico
-  it: dirigente scolastico, coordinatore didattico
+  en: principal, head teacher, school administrator, headteacher, headmaster, school director, assistant principal, vice principal, head of school
+  de: schulleiter, konrektor, schulleitung
+  fr: directeur d'école, proviseur, directeur pédagogique
+  es: director de colegio, jefe de estudios
+  pt: diretor de escola
+  it: dirigente scolastico
   nl: schooldirecteur, schoolleider
+school superintendent
+  near: school principal
+  leads: yes
+  en: superintendent of schools, assistant superintendent
+dean
+  near: professor
+  leads: yes
+  en: academic dean, dean of students, provost, academic director
+  de: dekan
+  fr: doyen
+  es: decano
+  pt: decano
+academic coordinator
+  near: teacher, academic advisor
+  en: school coordinator, education manager, academic manager, education coordinator, curriculum coordinator
+  fr: responsable pédagogique, coordinateur pédagogique
+  es: coordinador académico, coordinador pedagógico
+  pt: coordenador pedagógico
+  it: coordinatore didattico
+childcare center director
+  near: preschool teacher
+  leads: yes
+  en: preschool director, daycare director, child care director, childcare director, nursery manager
+  de: kitaleiter, kita leitung, kitaleitung
+  fr: directeur de crèche
+  es: director de escuela infantil
+  it: direttore asilo nido
 school counselor
-  near: admissions counselor
-  en: guidance counselor, college counselor
+  en: guidance counselor
   fr: conseiller d'orientation
   es: orientador escolar
   pt: orientador educacional
 academic advisor
-  near: school counselor, admissions counselor, career counselor
-  en: academic counselor, student advisor, student counselor, student success advisor, education counselor, education consultant, study abroad counselor
+  near: admissions counselor, career counselor
+  en: academic counselor, student advisor, student counselor, student success advisor, education counselor, education consultant, study abroad counselor, college counselor
   de: studienberater
   fr: conseiller formation
   es: asesor educativo
@@ -785,13 +982,18 @@ admissions counselor
   es: asesor de admisiones, coordinador de admisiones
   about: admissions, admission, enrollment
 librarian
-  near: teaching assistant
-  en: library assistant, library technician, library clerk, library associate
   de: bibliothekar
   fr: bibliothécaire
   es: bibliotecario
   nl: bibliothecaris
   about: library
+library assistant
+  near: administrative assistant, teaching assistant
+  en: library technician, library clerk, library associate, library aide, library page
+  de: bibliotheksassistent, bibliotheksangestellter
+  fr: agent de bibliothèque
+  es: auxiliar de biblioteca
+  pt: auxiliar de biblioteca
 archivist
   near: librarian, document controller
   en: records manager
@@ -803,11 +1005,14 @@ archivist
   nl: archivaris
 curator
   near: archivist
-  en: museum educator, museum assistant, gallery assistant
   de: kurator
-  fr: médiateur culturel, conservateur de musée
+  fr: conservateur de musée
   es: conservador de museo
   pt: curador
   it: curatore
   nl: conservator
   about: museum
+museum assistant
+  near: tour guide
+  en: museum educator, gallery assistant, museum attendant, gallery attendant
+  fr: médiateur culturel

@@ -363,14 +363,29 @@ instructional designer
 accountant
   near: auditor, financial analyst, financial controller, tax specialist
   knows: Accounting
-  en: accounting specialist, accounts executive, accounts assistant, account assistant, accounting assistant, accounting associate, accounts officer, accounting analyst, accounting clerk, finance executive, finance officer, finance associate, finance assistant, finance specialist, cpa, tally operator, record to report analyst, r2r analyst, account executive
+  en: accounting specialist, accounts executive, accounting associate, accounts officer, accounting analyst, finance executive, finance officer, finance associate, finance specialist, tally operator, record to report analyst, r2r analyst, account executive
   de: buchhalter, -buchhalter, steuerfachangestellter, buchhaltung, finanzbuchhaltung, rechnungswesen, steuerfachangestellte
   fr: comptable
   es: contable, contador
-  pt: contabilista, analista contábil, assistente contábil, auxiliar contábil, técnico de contabilidade
-  it: contabile, ragioniere, addetto contabilità, commercialista
+  pt: contabilista, analista contábil, técnico de contabilidade
+  it: contabile, ragioniere, addetto contabilità
   nl: boekhouder, financieel administrateur, financieel medewerker
   about: accounting, accounts, comptabilité, contabilidad, contabilidade, contabilità, bookkeeping, finance
+certified public accountant
+  part of: accountant
+  knows: Accounting, Audit
+  en: cpa, chartered accountant, chartered certified accountant
+  es: contador público
+  it: commercialista
+  fr: expert comptable
+accounting assistant
+  near: accountant, bookkeeper, administrative assistant
+  knows: Accounting
+  en: accounts assistant, account assistant, accounting clerk, accounts clerk, finance assistant, finance clerk, account clerk
+  de: buchhaltungsassistent
+  fr: assistant comptable, aide comptable
+  es: auxiliar contable, asistente contable
+  pt: assistente contábil, auxiliar contábil
 accounting manager
   part of: accountant
   near: financial controller, finance manager
@@ -443,23 +458,36 @@ auditor
   near: compliance officer, tax specialist
   knows: Audit
   en: audit associate, audit manager, audit executive, audit assistant, audit senior, internal audit, audit analyst
-  de: wirtschaftsprüfer, interner revisor, prüfungsassistent, revisor
-  fr: auditeur, commissaire aux comptes
+  de: interner revisor, prüfungsassistent, revisor
+  fr: auditeur
   es: asistente de auditoría, auxiliar de auditoría
   pt: assistente de auditoria
   it: revisore
   about: audit
+statutory auditor
+  near: auditor
+  knows: Audit
+  de: wirtschaftsprüfer
+  fr: commissaire aux comptes
 tax specialist
-  near: lawyer
   knows: Tax returns
-  en: tax consultant, tax manager, tax preparer, tax accountant, tax analyst, tax associate, tax advisor, gst executive
-  de: steuerberater, steuerfachwirt, steuerreferent
+  en: tax consultant, tax manager, tax accountant, tax analyst, tax associate, tax advisor, gst executive
+  de: steuerfachwirt, steuerreferent
   fr: fiscaliste, responsable fiscal
   es: asesor fiscal, técnico fiscal, analista de impuestos, consultor fiscal
   pt: analista fiscal, consultor tributário, assistente fiscal
   it: consulente fiscale, consulente tributario
   nl: belastingadviseur
   about: tax, taxation, steuer
+tax preparer
+  near: tax specialist, accountant
+  knows: Tax returns
+  en: tax associate seasonal
+certified tax advisor
+  near: tax specialist
+  knows: Tax returns
+  de: steuerberater
+  fr: avocat fiscaliste
 financial advisor
   near: bank teller, sales representative, investment analyst
   en: wealth manager, financial consultant, financial planner, financial services representative, wealth advisor, investment advisor, credit card sales, financial representative
@@ -482,7 +510,7 @@ personal banker
   about: banking, bank, banque
 loan officer
   near: financial advisor
-  en: loan processor, loan advisor, loan originator, loan specialist, mortgage advisor, mortgage broker, mortgage consultant
+  en: loan advisor, loan originator, loan specialist, mortgage advisor, mortgage broker, mortgage consultant
   de: baufinanzierungsberater, finanzierungsberater
   fr: courtier en crédit, conseiller crédit
   es: asesor hipotecario, ejecutivo de crédito
@@ -490,6 +518,9 @@ loan officer
   it: consulente mutui
   nl: hypotheekadviseur
   about: mortgage, loan
+loan processor
+  near: loan officer, data entry clerk
+  en: mortgage processor, loan closer, mortgage loan processor
 bank teller
   en: teller, bank clerk, universal banker, branch associate, bank officer, bank associate
   de: bankangestellter, bankangestellte
@@ -577,11 +608,14 @@ claims adjuster
 underwriter
   near: claims adjuster, credit analyst, insurance agent
   knows: Underwriting
-  en: underwriting assistant, underwriting analyst, mortgage underwriter
+  en: underwriting analyst, mortgage underwriter
   fr: souscripteur, responsable souscription
   es: suscriptor
   pt: subscritor
   about: underwriting, souscription
+underwriting assistant
+  near: underwriter, claims adjuster
+  en: underwriting support specialist, assistant underwriter
 
 == advice: consulting
 management consultant
@@ -608,7 +642,7 @@ business analyst
 
 == law: legal
 lawyer
-  near: paralegal, compliance officer
+  near: compliance officer
   knows: Legal research
   en: attorney, legal counsel, counsel, solicitor, legal advisor, barrister, legal officer, legal manager, legal associate, legal consultant, head of legal, prosecutor, public defender, general counsel, legal advocate, advocate at law
   de: rechtsanwalt, rechtsanwältin, jurist, syndikusrechtsanwalt, -jurist
@@ -628,23 +662,28 @@ judge
   it: giudice, magistrato
   nl: rechter
 notary
-  near: lawyer, paralegal
-  en: notary public, loan signing agent
   de: notar
   fr: notaire
   es: notario
   pt: notário, tabelião
   it: notaio
   nl: notaris
+notary public
+  near: paralegal
+  en: loan signing agent, mobile notary, signing agent
 paralegal
   knows: Legal research
   en: legal assistant, legal secretary, law clerk, legal administrator, legal coordinator, legal specialist, court clerk
   de: rechtsanwaltsfachangestellter, rechtsfachwirt, notarfachangestellter, justizfachangestellter, rechtsanwaltsfachangestellte, notarfachangestellte, justizfachangestellte
   fr: assistant juridique, secrétaire juridique, clerc de notaire, greffier
-  es: asistente legal, procurador, auxiliar jurídico, pasante
-  pt: assistente jurídico, solicitador
+  es: asistente legal, auxiliar jurídico, pasante
+  pt: assistente jurídico
   it: assistente legale, praticante avvocato, segretario legale
   nl: juridisch medewerker
+court representative
+  near: paralegal
+  es: procurador, procurador de los tribunales
+  pt: solicitador
 compliance officer
   near: security engineer
   knows: Compliance
@@ -668,7 +707,7 @@ regulatory affairs specialist
   it: affari regolatori
   about: regulatory
 data protection officer
-  near: compliance officer, lawyer
+  near: compliance officer
   knows: GDPR
   en: privacy officer, privacy manager, privacy analyst
   de: datenschutzbeauftragter
