@@ -234,7 +234,7 @@ impl Lexicon {
     }
 
     /// The kind itself, and all that it is a part of.
-    fn with_wider(&self, kind: Kind) -> impl Iterator<Item = Kind> {
+    pub fn with_wider(&self, kind: Kind) -> impl Iterator<Item = Kind> {
         std::iter::successors(Some(kind), |kind| self.about(*kind).part_of)
     }
 
@@ -246,6 +246,11 @@ impl Lexicon {
     pub fn knows(&self, kind: Kind) -> impl Iterator<Item = &'static str> {
         self.with_wider(kind)
             .flat_map(|kind| self.about(kind).knows.iter().copied())
+    }
+
+    /// The ones of them that a wider kind of work does not have.
+    pub fn knows_first(&self, kind: Kind) -> impl Iterator<Item = &'static str> {
+        self.about(kind).knows.iter().copied()
     }
 
     /// All kinds of work there are.

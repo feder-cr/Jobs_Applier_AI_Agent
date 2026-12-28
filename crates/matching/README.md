@@ -22,6 +22,10 @@ The name is looked up in `src/words/work`, where the kinds of work stand with th
 | 0.25 | in one field | cook and truck driver |
 | 0 | nothing to each other | nurse and electrician |
 
+**A title with two works**, such as "Accountant / Office Manager", is both of them. Neither half is older than the other, and a job is held to the level of the half that it is about.
+
+**A title with several meanings** has the one that the rest of the resume speaks of. An "architect" builds houses or software, and a "planner" plans cities or production. The other titles say it first. Then all that goes with a kind of work speaks for it and for those near to it: the words of its `about` line, what everyone in it `knows`, and the skills in its names, as in "CAD designer". What stands among the skills counts twice as much as what a sentence says. A meaning that has half as much for it as the best one, or less, is dropped, and jobs for it are another kind of work. When the resume says too little, all meanings stay, and no job is more than a 4.
+
 A job is compared with every title of the resume, and the one that comes closest counts. Older titles count less. The newest title counts in full, and each step back takes 3 percent when it is the same work. Other work in the same group starts at 90 percent and loses 4 with each step. Work of a group they left starts at 80 percent and loses 5. No title counts less than 40 percent.
 
 "HVAC service technician" is an HVAC technician, because a trade says more than "service technician" does. "Owner" says nothing of the work, so there the name of the business is read: the owner of a bakery bakes.
@@ -116,7 +120,7 @@ barista
 - `leads: yes` says that this work is to lead others.
 - `knows` has the skills that everyone who does this work has, so a resume need not say them. Its own craft is one: nobody should read that a baker lacks baking. They have to stand in `skills.txt`.
 - `en`, `de`, `fr`, `es`, `pt`, `it` and `nl` have its names in a language. Between their words others may stand: "registered nurse" is found in "Registered Night Nurse". A name that begins with a dash is the end of longer words: `-fahrer`. In English, German and Dutch the last name of a title counts, and in the others the first: a "nurse recruiter" recruits, and an "infirmier coordinateur" is a nurse.
-- `about` has words that say the line of work and are no name for it. They count when a title has no name in it, or only one of `heads.txt`, and then it is a guess.
+- `about` has words that say the line of work and are no name for it. They count when a title has no name in it, or only one of `heads.txt`, and then it is a guess. In the text of a resume they say which of several meanings its title has.
 
 A name may stand with several kinds of work when it goes for all of them, such as "analyst". The rest of the title and the field of the job then say which one it is.
 
@@ -141,7 +145,9 @@ Invent the resumes, the jobs and the companies in tests. Real ones have no place
 | Where | What |
 | --- | --- |
 | `facts.rs` | What is taken from a resume. Names, addresses, links and phone numbers are left out. |
-| `title.rs` | What a title says |
+| `studies.rs` | What someone starts as after their studies |
+| `title.rs` | What a title says, and what of it is worth a search |
+| `own.rs` | What the titles of a resume mean there |
 | `work.rs` | The kinds of work, and how close they are |
 | `career.rs` | How the work and the level of a job compare with a resume |
 | `skills.rs` | Which skills a resume shows |

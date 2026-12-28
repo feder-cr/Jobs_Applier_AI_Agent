@@ -125,20 +125,46 @@ fn a_company_and_a_title_that_changed_places_change_back() {
     assert_eq!(titles(&document), ["Warehouse Associate"]);
 }
 
+/// Both are as new as the other, which only the whole title says.
 #[test]
-fn two_titles_beside_a_slash_are_two() {
-    for (title, expected) in [
-        ("Barista / Shift Supervisor", vec!["Barista", "Shift Supervisor"]),
-        (
-            "Forklift Operator / Warehouse Associate",
-            vec!["Forklift Operator", "Warehouse Associate"],
-        ),
-        ("Senior / Lead Engineer", vec!["Senior / Lead Engineer"]),
-        ("Owner / Operator", vec!["Owner"]),
-        ("UI/UX Designer", vec!["UI/UX Designer"]),
+fn two_titles_beside_a_slash_stay_together() {
+    for (title, kept) in [
+        ("Barista / Shift Supervisor", "Barista / Shift Supervisor"),
+        ("Owner / Operator", "Owner"),
     ] {
-        let work = job(title, "Northwind", "2021-03", "");
-        assert_eq!(titles(&resume(&[work])), expected, "{title}");
+        assert_eq!(titles(&resume(&[job(title, "Northwind", "2021-03", "")])), [kept]);
+    }
+}
+
+#[test]
+fn a_title_is_kept_without_the_company() {
+    let document = |label: &str, title: &str, name: &str| {
+        let mut document = resume(&[job(title, name, "2021-03", "")]);
+        document.basics.label = Some(label.into());
+        titles(&document)
+    };
+    for (label, title, name, kept) in [
+        (
+            "Registered Nurse at Mercy Lakes Hospital",
+            "Registered Nurse",
+            "Mercy Lakes Hospital",
+            vec!["Registered Nurse"],
+        ),
+        (
+            "",
+            "Research Scientist, Tidewater Oncology",
+            "Tidewater Oncology",
+            vec!["Research Scientist"],
+        ),
+        (
+            "",
+            "Consultant for Northwind (Payroll)",
+            "Northwind",
+            vec!["Consultant"],
+        ),
+        ("", "Baker", "Baker", vec!["Baker"]),
+    ] {
+        assert_eq!(document(label, title, name), kept, "{label} {title}");
     }
 }
 

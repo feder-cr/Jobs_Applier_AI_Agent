@@ -217,10 +217,11 @@ bim specialist
   about: bim, revit
 urban planner
   near: civil engineer
-  en: town planner, city planner, transportation planner, land use planner
+  en: planner, community planner, town planner, city planner, transportation planner, land use planner
   de: stadtplaner, raumplaner
   fr: urbaniste
   es: urbanista
+  about: zoning, land use, urban planning, city planning
 drafter
   en: designer, draftsman, draughtsman, cad designer, cad technician, cad operator, autocad designer, 3d modeler
   de: technischer zeichner, technischer produktdesigner, bauzeichner, cad zeichner

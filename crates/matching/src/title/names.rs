@@ -28,7 +28,7 @@ impl Found {
         self.places[0]
     }
 
-    fn last(&self) -> usize {
+    pub fn last(&self) -> usize {
         self.places[self.places.len() - 1]
     }
 
@@ -227,7 +227,7 @@ fn is_head_of_something(words: &[Placed], at: usize) -> bool {
 }
 
 /// Every name whose words stand in one part of the title, in their order. Other words may stand in between.
-fn named(words: &[Placed], names: &HashMap<String, Vec<Name>>) -> Vec<Found> {
+pub fn named(words: &[Placed], names: &HashMap<String, Vec<Name>>) -> Vec<Found> {
     let mut found: Vec<Found> = Vec::new();
     for (at, placed) in words
         .iter()

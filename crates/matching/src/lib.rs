@@ -4,9 +4,11 @@
 mod career;
 mod facts;
 mod level;
+mod own;
 mod place;
 mod score;
 mod skills;
+mod studies;
 mod title;
 mod words;
 mod work;
@@ -15,6 +17,7 @@ pub use facts::{facts_from, titles_to_look_for};
 
 use career::Career;
 use contract::{Field, JobMatch, Level, ResumeFacts, Workplace};
+use own::own_titles;
 use place::Home;
 use score::{Compared, Words};
 use skills::{Asked, Shown};
@@ -54,9 +57,11 @@ pub struct Matcher {
 
 impl Matcher {
     pub fn new(facts: &ResumeFacts) -> Self {
+        let shown = Shown::new(facts);
+        let titles = own_titles(facts, &shown);
         Self {
-            career: Career::new(facts),
-            shown: Shown::new(facts),
+            career: Career::new(&titles, facts.years),
+            shown: shown.with_what_goes_with(&titles),
             home: Home::new(facts.place.as_deref(), facts.country.as_deref()),
         }
     }

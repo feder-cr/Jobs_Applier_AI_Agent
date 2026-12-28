@@ -218,7 +218,7 @@ supply chain manager
   es: jefe de cadena de suministro, gerente de cadena de suministro
 material planner
   near: logistics coordinator
-  en: materials planner, material coordinator, production planner, production scheduler, master scheduler, planner, scheduler, ppc executive, production planning, production planning engineer, material planning engineer
+  en: materials planner, material coordinator, production planner, manufacturing planner, production scheduler, master scheduler, planner, scheduler, ppc executive, production planning, production planning engineer, material planning engineer
   de: arbeitsvorbereiter, produktionsplaner, fertigungsplaner
   fr: ordonnanceur, planificateur de production, gestionnaire de production, agent de planning
   es: planificador de producción, programador de producción

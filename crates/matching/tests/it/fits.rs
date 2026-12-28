@@ -672,6 +672,119 @@ fn professions_that_nobody_could_swap_tomorrow_are_told_apart() {
     ]);
 }
 
+/// "Accountant / Office Manager" is the work of today twice, and neither half is older than the other.
+#[test]
+fn both_halves_of_a_title_are_their_work_now() {
+    let austin = texts(&["Austin, TX"]);
+    let fits = |own: &str, title: &str| {
+        let job = Opening {
+            title,
+            places: &austin,
+            ..Opening::default()
+        };
+        let fit = fit(&facts(&[own, "Cashier"], 6, &[]), &job);
+        (fit.value, fit.reason.starts_with("The same work"))
+    };
+    for (own, halves) in [
+        ("Accountant / Office Manager", ["Accountant", "Office Manager"]),
+        (
+            "Web Developer / Graphic Designer",
+            ["Web Developer", "Graphic Designer"],
+        ),
+        ("Electrician / Site Supervisor", ["Electrician", "Site Supervisor"]),
+        ("Cook / Kitchen Manager", ["Cook", "Kitchen Manager"]),
+        ("Data Analyst / Data Scientist", ["Data Analyst", "Data Scientist"]),
+    ] {
+        assert_eq!(halves.map(|title| fits(own, title)), [(5, true); 2], "{own}");
+    }
+    // Who is senior in one of them need not be so in the other.
+    let reason = |title| {
+        let job = Opening {
+            title,
+            ..Opening::default()
+        };
+        fit(&facts(&["Senior Accountant / Junior Web Developer"], 6, &[]), &job).reason
+    };
+    let right = "The same work and level as in your resume.";
+    assert_eq!(["Senior Accountant", "Junior Web Developer"].map(reason), [right; 2]);
+}
+
+/// "Architect" and "planner" are the names of two professions each. The rest of the resume says which one is theirs.
+#[test]
+fn a_title_with_two_professions_means_the_one_the_resume_speaks_of() {
+    const HOUSES: (&str, Field) = ("Architect", Field::Engineering);
+    const SOFTWARE: (&str, Field) = ("Solutions Architect", Field::Software);
+    const CITY: (&str, Field) = ("City Planner", Field::Operations);
+    const FACTORY: (&str, Field) = ("Production Planner", Field::Operations);
+    let text = |text: &str| ResumeFacts {
+        text: text.into(),
+        ..facts(&["Architect"], 8, &[])
+    };
+    const DATA: (&str, Field) = ("Data Analyst", Field::Data);
+    const ELECTRICITY: (&str, Field) = ("Electrical Engineer", Field::Engineering);
+    const PROGRAMS: (&str, Field) = ("Software Engineer", Field::Software);
+    for (resume, [(own, own_field), (other, other_field)]) in [
+        (
+            facts(&["Architect"], 8, &["Revit", "AutoCAD", "Building codes"]),
+            [HOUSES, SOFTWARE],
+        ),
+        (facts(&["Architect", "Drafter"], 8, &[]), [HOUSES, SOFTWARE]),
+        (
+            text("Drew schools in AutoCAD.\nKept the Revit standards of an office of 18."),
+            [HOUSES, SOFTWARE],
+        ),
+        (
+            facts(&["Architect"], 8, &["Java", "Kubernetes", "AWS"]),
+            [SOFTWARE, HOUSES],
+        ),
+        (facts(&["Architect", "Software Engineer"], 8, &[]), [SOFTWARE, HOUSES]),
+        (
+            facts(&["Senior Planner", "Associate Planner"], 8, &["Zoning"]),
+            [CITY, FACTORY],
+        ),
+        (facts(&["Planner"], 8, &["Inventory", "Supply chain"]), [FACTORY, CITY]),
+        (
+            facts(&["Engineer"], 8, &["Python", "AWS", "Kubernetes"]),
+            [PROGRAMS, ELECTRICITY],
+        ),
+        (facts(&["Analyst"], 8, &["Tableau", "SQL"]), [DATA, HOUSES]),
+    ] {
+        let judged = |title, field| {
+            let job = Opening {
+                title,
+                field: Some(field),
+                ..Opening::default()
+            };
+            fit(&resume, &job)
+        };
+        let (own, other) = (judged(own, own_field), judged(other, other_field));
+        assert!(own.value >= 4, "{:?} {:?}: {own:?}", resume.titles, resume.skills);
+        assert_eq!(other.value, 1, "{:?} {:?}: {other:?}", resume.titles, resume.skills);
+        assert_eq!(other.reason, "Another kind of work than in your resume.");
+    }
+    // Nothing says which, so it can be either and is never sure. To manage projects goes with all of them.
+    for (title, jobs) in [
+        ("Architect", [HOUSES, SOFTWARE]),
+        ("Planner", [CITY, FACTORY]),
+        ("Engineer", [PROGRAMS, ELECTRICITY]),
+    ] {
+        for (job, field) in jobs {
+            let austin = texts(&["Austin, TX"]);
+            let job = Opening {
+                title: job,
+                field: Some(field),
+                places: &austin,
+                ..Opening::default()
+            };
+            assert_eq!(
+                fit(&facts(&[title], 8, &["Project management"]), &job).value,
+                4,
+                "{title}: {job:?}"
+            );
+        }
+    }
+}
+
 #[test]
 fn a_service_technician_is_one_of_a_trade() {
     assert_values(&[

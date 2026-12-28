@@ -2,8 +2,10 @@
 
 mod names;
 mod parts;
+mod search;
 
 pub use names::nearest;
+pub use search::{FOR_WHOM, halves, searched};
 
 use crate::level::{Said, Step, said_in};
 use crate::words::{entries, lines, root, spelled_alike};
@@ -214,6 +216,21 @@ impl Title {
         }
     }
 
+    /// Keeps of several meanings the ones that the rest of a resume speaks for, when it says enough to tell: beside "Revit" an
+    /// architect builds houses, and no software.
+    pub fn meant_by(&mut self, speaks_for: impl Fn(Kind) -> f32) {
+        // One skill of that very work says enough, and one of near work, or one word in a sentence, does not.
+        const LEAST: f32 = 1.5;
+        let said: Vec<f32> = self.kinds.iter().map(|kind| speaks_for(*kind)).collect();
+        let most = said.iter().copied().fold(0.0, f32::max);
+        if most < LEAST {
+            return;
+        }
+        let mut said = said.into_iter();
+        self.kinds.retain(|_| said.next().is_some_and(|said| said * 2.0 > most));
+        self.sure = sure_of(&self.kinds);
+    }
+
     /// Whether years of experience say nothing of who can do this work.
     pub fn any_years(&self) -> bool {
         !self.kinds.is_empty() && self.kinds.iter().all(|kind| LEXICON.any_years(*kind))
@@ -237,60 +254,4 @@ impl Title {
             .map(|kind| nearest(*kind, &other.kinds))
             .fold(0.0, f32::max)
     }
-}
-
-/// A title as one would type it into a search: the part that names the work, without its level, and without what is there
-/// for the reader only, such as "full time" or "(m/w/d)".
-pub fn searched(title: &str) -> String {
-    let parsed = Parsed::new(title);
-    let words = &parsed.words;
-    // One of "Barista / Cashier" is enough: the other is a search of its own when it was a job of its own.
-    let mut starts: Vec<usize> = parsed.found.iter().map(Found::first).collect();
-    starts.sort_unstable();
-    starts.dedup();
-    let name = starts.first().copied();
-    let part = name.map_or(0, |at| words[at].part);
-    let end = starts.get(1).copied().unwrap_or(words.len());
-    let in_part: Vec<usize> = (0..end)
-        .filter(|at| words[*at].part == part && !words[*at].word.text.is_empty())
-        .collect();
-    // "3rd Grade Teacher" would find only those, and "Teacher" all.
-    let has_number = name.is_some()
-        && in_part
-            .iter()
-            .any(|at| words[*at].word.plain.starts_with(char::is_numeric));
-    // "Head of marketing" without its level is no title, and "line supervisor" says nothing without it.
-    let is_needed = |at: usize| {
-        let is_before_of = words
-            .get(at + 1)
-            .is_some_and(|next| next.part == part && is_small(&next.word.plain));
-        is_before_of || name.is_none() && HEADS.contains(&words[at].root)
-    };
-    let is_wanted = |at: usize| {
-        let is_before_the_name = name.is_some_and(|name| at < name) && !is_small(&words[at].word.plain);
-        let is_noise = match parsed.is_level(at) {
-            true => !is_needed(at),
-            false => has_number || is_before_the_name && parsed.is_quiet(at),
-        };
-        // The "of" of "chief of staff".
-        let joins_the_name =
-            is_small(&words[at].word.plain) && at > 0 && parsed.is_of_the_name(at - 1) && parsed.is_of_the_name(at + 1);
-        parsed.is_of_the_name(at) || joins_the_name || !is_noise
-    };
-    let mut wanted: Vec<usize> = in_part.into_iter().filter(|at| is_wanted(*at)).collect();
-    while wanted.last().is_some_and(|at| is_small(&words[*at].word.plain)) {
-        wanted.pop();
-    }
-    let mut text = String::new();
-    let mut before = None;
-    for at in wanted {
-        text.push_str(match before {
-            None => "",
-            Some(before) if before + 1 == at => words[at].word.gap,
-            Some(_) => " ",
-        });
-        text.push_str(words[at].word.text);
-        before = Some(at);
-    }
-    text
 }
