@@ -29,6 +29,9 @@ impl Section {
     }
 }
 
+/// What a trade works with. One of them alone can be a word in a list, and two are a heading: "KIT AND SOFTWARE".
+const KIT: &str = "(kit|tools|equipment|instruments|machines|machinery|software|hardware|techniques|matériel|outils|logiciels|geräte|maschinen|werkzeuge|equipos?|herramientas|programas|equipamentos?|ferramentas|attrezzature|strumenti|programmi|apparatuur|gereedschap|programma( ?s)?)";
+
 static HEADINGS: LazyLock<Vec<(Section, Regex)>> = LazyLock::new(|| {
     [
         (
@@ -49,7 +52,7 @@ static HEADINGS: LazyLock<Vec<(Section, Regex)>> = LazyLock::new(|| {
         ),
         (
             Section::Skills,
-            r"((technical|key|core|professional|top) )?(skills|competencies|expertise|technologies|skill ?set|proficiencies)|tools|((fach|sprach|edv|it|top|computer|besondere|weitere)?[ -]?kenntnisse|f[äa]higkeiten|(kern)?kompetenzen|stärken|(principales )?(comp[ée]tences|aptitudes)( techniques| clés| professionnelles| informatiques| principales)?|(savoir-faire|atouts|logiciels)|(competencias|habilidades|conocimientos)( t[ée]cnic[ao]s| clave| profesionales| inform[áa]ticos)?|(principais )?(compet[êe]ncias|conhecimentos)( t[ée]cnic[ao]s| principais| profissionais)?|(competenze|capacità|conoscenze)( tecniche| principali| professionali| digitali| informatiche| personali)?|(belangrijkste |computer)?vaardigheden|competenties|kennis|기술|スキル|技能)",
+            r"((technical|key|core|professional|top) )?(skills|competencies|expertise|technologies|skill ?set|proficiencies)|software skills|(lab(oratory)? )?techniques|tools|{KIT}(( (and|&|und|et|y|e|en) | ?/ ?| ){KIT})+|((fach|sprach|edv|it|top|computer|besondere|weitere)?[ -]?kenntnisse|f[äa]higkeiten|(kern)?kompetenzen|stärken|(principales )?(comp[ée]tences|aptitudes)( techniques| clés| professionnelles| informatiques| principales)?|(savoir-faire|atouts|logiciels)|(competencias|habilidades|conocimientos)( t[ée]cnic[ao]s| clave| profesionales| inform[áa]ticos)?|(principais )?(compet[êe]ncias|conhecimentos)( t[ée]cnic[ao]s| principais| profissionais)?|(competenze|capacità|conoscenze)( tecniche| principali| professionali| digitali| informatiche| personali)?|(belangrijkste |computer)?vaardigheden|competenties|kennis|outils|herramientas|ferramentas|strumenti|werkzeuge|gereedschap(pen)?|techniken|technieken|tecniche|t[ée]cnicas|기술|スキル|技能)",
         ),
         (
             Section::Projects,
@@ -65,10 +68,10 @@ static HEADINGS: LazyLock<Vec<(Section, Regex)>> = LazyLock::new(|| {
         ),
         (
             Section::Other,
-            r"(awards|achievements|honou?rs|volunteer(ing)?( experience| ?work)?|voluntary (experience|work)|interests|hobbies|publications|references|referees|activities|courses|training|extracurricular activities)|(interessen|hobbys|ehrenamt|referenzen|auszeichnungen|publikationen|(fort|weiter)bildung(en)?|centres d.int[ée]r[êe]t|loisirs|bénévolat|r[ée]f[ée]rences|intereses|aficiones|voluntariado|referencias|cursos|interesses|interessi|volontariato|referenze|corsi|vrijwilligerswerk|referenties|cursussen)",
+            r"(awards|achievements|honou?rs|volunteer(ing)?( experience| ?work)?|voluntary (experience|work)|interests|hobbies|publications|references|referees|activities|courses|training|extracurricular activities|(additional|other|further) (information|details)|miscellaneous)|((sonstige|weitere) (angaben|informationen)|sonstiges|(autres )?informations (complémentaires|supplémentaires|diverses)|divers|(otros|más) datos( de inter[ée]s)?|(datos|informaci[óo]n) adicional(es)?|otra informaci[óo]n|(outr[ao]s|mais) (informações|dados)|(informações|dados) (adicionais|complementares)|(altre|ulteriori) informazioni|informazioni aggiuntive|(overige|aanvullende) (gegevens|informatie)|overig)|(interessen|hobbys|ehrenamt|referenzen|auszeichnungen|publikationen|(fort|weiter)bildung(en)?|centres d.int[ée]r[êe]t|loisirs|bénévolat|r[ée]f[ée]rences|intereses|aficiones|voluntariado|referencias|cursos|interesses|interessi|volontariato|referenze|corsi|vrijwilligerswerk|referenties|cursussen)",
         ),
     ]
-    .map(|(section, names)| (section, pattern(&format!("(?i)^(?:{names})$"))))
+    .map(|(section, names)| (section, pattern(&format!("(?i)^(?:{})$", names.replace("{KIT}", KIT)))))
     .into()
 });
 

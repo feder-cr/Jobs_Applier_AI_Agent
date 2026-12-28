@@ -49,6 +49,10 @@ fn jobs() -> Vec<Work> {
     engineer().work.into_iter().take(3).collect()
 }
 
+fn document_of(resume: &str) -> ResumeDocument {
+    of_lines(&resume.lines().collect::<Vec<_>>()).document
+}
+
 /// Each job's title, employer, and dates.
 fn heads(document: &ResumeDocument) -> Vec<[&str; 4]> {
     let mut heads = Vec::new();
@@ -1045,6 +1049,63 @@ fn one_company_can_stand_over_several_titles() {
             Cashier | Brightside Shoes | 2015-06 - 2018-01";
         let read: Vec<_> = read.lines().map(str::trim).collect();
         assert_eq!(jobs_in(&resume), read.join("\n"), "{over}");
+    }
+}
+
+#[test]
+fn a_list_of_skills_can_be_called_by_what_a_trade_works_with() {
+    for heading in [
+        "TECHNIQUES",
+        "Laboratory techniques",
+        "KIT AND SOFTWARE",
+        "Tools & Equipment",
+        "Machines, tools and software",
+        "Outils et logiciels",
+        "Werkzeuge und Maschinen",
+        "Geräte / Software",
+        "Techniken",
+        "Herramientas y programas",
+        "TÉCNICAS",
+        "Equipamentos e software",
+        "Strumenti e software",
+        "Tecniche",
+        "Apparatuur en software",
+    ] {
+        let resume = format!("Robin Beispiel\nEducation\nExample University, 2016\n{heading}\nPhase One, Lightroom");
+        let skills = document_of(&resume).skills;
+        let keywords: Vec<_> = skills.iter().flat_map(|group| &group.keywords).collect();
+        assert_eq!(keywords, ["Phase One", "Lightroom"], "{heading}");
+    }
+    // One of them alone is a group in a list, or a line of a job.
+    let resume = "Robin Beispiel\nExperience\nLine Cook, The Copper Ladle, 2019 - 2021\nEquipment\n- Ovens.";
+    assert!(document_of(resume).skills.is_empty());
+}
+
+#[test]
+fn what_else_there_is_to_say_is_no_skill() {
+    for heading in [
+        "OTROS DATOS",
+        "Otros datos de interés",
+        "Información adicional",
+        "ADDITIONAL INFORMATION",
+        "Other information",
+        "Miscellaneous",
+        "Sonstiges",
+        "Weitere Angaben",
+        "Informations complémentaires",
+        "Divers",
+        "Outras informações",
+        "Informações adicionais",
+        "Altre informazioni",
+        "Overige gegevens",
+        "Aanvullende informatie",
+    ] {
+        let resume =
+            format!("Robin Beispiel\nSkills\nExcel, SAP\n{heading}\nCar and time, shifts\nLanguages: German, Spanish");
+        let document = document_of(&resume);
+        let keywords: Vec<_> = document.skills.iter().flat_map(|group| &group.keywords).collect();
+        assert_eq!(keywords, ["Excel", "SAP"], "{heading}");
+        assert_eq!(document.languages.len(), 2, "{heading}");
     }
 }
 
