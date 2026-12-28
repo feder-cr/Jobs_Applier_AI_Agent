@@ -1,0 +1,13 @@
+[package]
+name = "matching"
+description = "Which jobs fit a resume, by plain rules: titles, skills, years and place. No AI, and a reason for each"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+contract.workspace = true

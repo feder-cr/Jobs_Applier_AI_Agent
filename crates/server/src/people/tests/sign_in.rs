@@ -14,6 +14,13 @@ struct Started {
     code: String,
 }
 
+fn from(ip: &str) -> Visitor {
+    Visitor {
+        ip: ip.into(),
+        country: None,
+    }
+}
+
 /// Eight digits that are not these.
 fn wrong(code: &str, by: u32) -> String {
     let code: u32 = code.parse().unwrap();
@@ -27,7 +34,7 @@ fn said<T>(attempt: Reply<T>) -> String {
 
 impl TestServer {
     async fn start_from(&self, ip: &str, email: &str) -> Reply<Started> {
-        let started = self.server.start_sign_in(email, &Visitor { ip: ip.into() }).await?;
+        let started = self.server.start_sign_in(email, &from(ip)).await?;
         let subject = self.outbox.sent().pop().expect("an email went out").subject;
         Ok(Started {
             id: started.sign_in_id,
@@ -46,7 +53,7 @@ impl TestServer {
             accept_terms: Is,
             device: Typed::new(device).unwrap(),
         };
-        self.server.verify_sign_in(input, &Visitor { ip: ip.into() }).await
+        self.server.verify_sign_in(input, &from(ip)).await
     }
 
     async fn verify(&self, id: &SignInId, code: &str) -> Reply<SignedIn> {
@@ -74,7 +81,7 @@ impl TestServer {
 #[tokio::test]
 async fn a_code_goes_to_the_address_and_typing_it_makes_a_person() {
     let test = TestServer::new().await;
-    let visitor = Visitor { ip: HERE.into() };
+    let visitor = from(HERE);
     let started = test
         .server
         .start_sign_in(" Jane.Doe@example.com", &visitor)
@@ -399,7 +406,7 @@ async fn a_code_that_was_never_sent_is_not_counted() {
 
 #[tokio::test]
 async fn without_a_key_for_email_a_site_in_production_says_no_and_one_at_home_goes_on() {
-    let visitor = Visitor { ip: HERE.into() };
+    let visitor = from(HERE);
     for (production, goes_on) in [(false, true), (true, false)] {
         let test = TestServer::with(|settings| {
             settings.email.key = None;

@@ -404,6 +404,7 @@ mod tests {
                 value,
                 reason: String::new(),
             }),
+            fit: None,
         }
     }
 

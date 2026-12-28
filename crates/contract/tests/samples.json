@@ -937,7 +937,7 @@
 ["","a",1],
 ["",[7],0],
 ["",[[]],0]]},
-"jobDetailSchema": {"good": {"listingId":"Nürnberg🦅東京","title":"Nürnberg🦅東京","company":"Nürnberg🦅東京","logo":"Nürnberg🦅東京","locations":["Nürnberg🦅東京"],"workplace":"remote","employment":"Nürnberg🦅東京","salary":"Nürnberg🦅東京","postedAt":"Nürnberg🦅東京","url":"Nürnberg🦅東京","application":{"applicationId":"Nürnberg🦅東京","status":"sending"},"score":{"value":3,"reason":"Nürnberg🦅東京"},"description":"Nürnberg🦅東京","tailoredResume":"proposed"}, "cases": [
+"jobDetailSchema": {"good": {"listingId":"Nürnberg🦅東京","title":"Nürnberg🦅東京","company":"Nürnberg🦅東京","logo":"Nürnberg🦅東京","locations":["Nürnberg🦅東京"],"workplace":"remote","employment":"Nürnberg🦅東京","salary":"Nürnberg🦅東京","postedAt":"Nürnberg🦅東京","url":"Nürnberg🦅東京","application":{"applicationId":"Nürnberg🦅東京","status":"sending"},"score":{"value":3,"reason":"Nürnberg🦅東京"},"fit":null,"description":"Nürnberg🦅東京","tailoredResume":"proposed"}, "cases": [
 ["",[],0],
 ["","a",0],
 ["somethingNew",1,1,{"$gone":1}],
@@ -1031,7 +1031,7 @@
 ["tailoredResume","approved",1],
 ["tailoredResume","nonsense",0],
 ["tailoredResume","PROPOSED",0]]},
-"jobPageSchema": {"good": {"jobs":[{"listingId":"Nürnberg🦅東京","title":"Nürnberg🦅東京","company":"Nürnberg🦅東京","logo":"Nürnberg🦅東京","locations":["Nürnberg🦅東京"],"workplace":"remote","employment":"Nürnberg🦅東京","salary":"Nürnberg🦅東京","postedAt":"Nürnberg🦅東京","url":"Nürnberg🦅東京","application":{"applicationId":"Nürnberg🦅東京","status":"sending"},"score":{"value":3,"reason":"Nürnberg🦅東京"}}],"nextCursor":"Nürnberg🦅東京","unknownPlaces":["Nürnberg🦅東京"]}, "cases": [
+"jobPageSchema": {"good": {"jobs":[{"listingId":"Nürnberg🦅東京","title":"Nürnberg🦅東京","company":"Nürnberg🦅東京","logo":"Nürnberg🦅東京","locations":["Nürnberg🦅東京"],"workplace":"remote","employment":"Nürnberg🦅東京","salary":"Nürnberg🦅東京","postedAt":"Nürnberg🦅東京","url":"Nürnberg🦅東京","application":{"applicationId":"Nürnberg🦅東京","status":"sending"},"score":{"value":3,"reason":"Nürnberg🦅東京"},"fit":null}],"nextCursor":"Nürnberg🦅東京","unknownPlaces":["Nürnberg🦅東京"]}, "cases": [
 ["",[],0],
 ["","a",0],
 ["somethingNew",1,1,{"$gone":1}],
@@ -1089,7 +1089,7 @@
 ["unknownPlaces",[],1],
 ["unknownPlaces.0",7,0],
 ["unknownPlaces.0",[],0]]},
-"jobSchema": {"good": {"listingId":"Nürnberg🦅東京","title":"Nürnberg🦅東京","company":"Nürnberg🦅東京","logo":"Nürnberg🦅東京","locations":["Nürnberg🦅東京"],"workplace":"remote","employment":"Nürnberg🦅東京","salary":"Nürnberg🦅東京","postedAt":"Nürnberg🦅東京","url":"Nürnberg🦅東京","application":{"applicationId":"Nürnberg🦅東京","status":"sending"},"score":{"value":3,"reason":"Nürnberg🦅東京"}}, "cases": [
+"jobSchema": {"good": {"listingId":"Nürnberg🦅東京","title":"Nürnberg🦅東京","company":"Nürnberg🦅東京","logo":"Nürnberg🦅東京","locations":["Nürnberg🦅東京"],"workplace":"remote","employment":"Nürnberg🦅東京","salary":"Nürnberg🦅東京","postedAt":"Nürnberg🦅東京","url":"Nürnberg🦅東京","application":{"applicationId":"Nürnberg🦅東京","status":"sending"},"score":{"value":3,"reason":"Nürnberg🦅東京"},"fit":null}, "cases": [
 ["",[],0],
 ["","a",0],
 ["somethingNew",1,1,{"$gone":1}],

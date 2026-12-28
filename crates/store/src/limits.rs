@@ -196,7 +196,12 @@ pub fn visitor_of(headers: &http::HeaderMap) -> Visitor {
         .map(str::trim)
         .filter(|address| !address.is_empty())
         .unwrap_or("unknown");
-    Visitor { ip: network_of(first) }
+    let country = headers.get("x-vercel-ip-country").and_then(|value| value.to_str().ok());
+    let is_code = |code: &&str| code.len() == 2 && code.bytes().all(|one| one.is_ascii_uppercase());
+    Visitor {
+        ip: network_of(first),
+        country: country.filter(is_code).map(str::to_owned),
+    }
 }
 
 /// Someone who rents one server gets a /48 of IPv6 as easily: 65,536 visitors. An IPv4 address is its own.
@@ -346,13 +351,15 @@ mod tests {
         }
         assert_eq!(
             nearby(&Visitor {
-                ip: "2001:db8:0:7::/64".into()
+                ip: "2001:db8:0:7::/64".into(),
+                country: None,
             }),
             "2001:db8:0::/48"
         );
         assert_eq!(
             nearby(&Visitor {
-                ip: "203.0.113.9".into()
+                ip: "203.0.113.9".into(),
+                country: None,
             }),
             "203.0.113.9"
         );

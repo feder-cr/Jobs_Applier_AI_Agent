@@ -54,6 +54,42 @@ shape! {
         reason: String,
     }
 
+    /// How well a job fits a resume, from 1 to 5, by plain rules: titles, skills, years, place. No AI has read either.
+    JobMatch {
+        #[garde(range(min = 1, max = 5))]
+        value: u8,
+        /// In one sentence what speaks for it, or against it.
+        #[garde(length(chars, max = 400))]
+        reason: String,
+        /// What the job asks for that is in the resume, in the words of the job.
+        has: Vec<String>,
+        /// What it asks for that is not.
+        lacks: Vec<String>,
+    }
+
+    /// What a resume says that a job can be compared with. No name, no address, no way to reach whoever it is about.
+    #[derive(Default)]
+    ResumeFacts {
+        /// What they work as, the newest first.
+        #[garde(length(max = 12), inner(length(chars, max = 120)))]
+        titles: Vec<String>,
+        /// Skills it lists as such.
+        #[garde(length(max = 100), inner(length(chars, max = 80)))]
+        skills: Vec<String>,
+        /// What it says of their work, to look for the skills that a job names.
+        #[garde(length(chars, max = 20_000))]
+        text: String,
+        /// How many years they have worked.
+        #[garde(range(min = 0, max = 60))]
+        years: i64 | null,
+        /// "Austin, TX"
+        #[garde(length(chars, max = 120))]
+        place: String | null,
+        /// Its two letters.
+        #[garde(length(chars, min = 2, max = 2))]
+        country: String | null,
+    }
+
     /// That the person applied to this job already.
     JobApplication { application_id: ApplicationId, status: ApplicationStatus }
 
@@ -72,6 +108,11 @@ shape! {
         application: JobApplication | null,
         #[garde(dive)]
         score: Score | null,
+        /// Beside their resume, where there is one to compare with.
+        #[garde(dive)]
+        #[serde(default)]
+        #[schemars(!default)]
+        fit: JobMatch | null,
     }
 
     JobDetail {

@@ -32,6 +32,7 @@ fn code_of<T: std::fmt::Debug>(answer: Result<T>) -> (u16, String) {
 fn visitor() -> Visitor {
     Visitor {
         ip: "203.0.113.7".into(),
+        country: None,
     }
 }
 

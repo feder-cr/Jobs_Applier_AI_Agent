@@ -18,9 +18,11 @@ use std::sync::Arc;
 pub type Reply<T> = Result<T, ApiError>;
 
 /// Who is asking, for limits that count a visitor and not a person.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub struct Visitor {
     pub ip: String,
+    /// The country their network is in, in two letters. None when nobody knows.
+    pub country: Option<String>,
 }
 
 /// A file with its name.
@@ -39,6 +41,28 @@ pub trait PublicApi: Send + Sync {
     async fn verify_sign_in(&self, input: SignInVerifyInput, visitor: &Visitor) -> Reply<SignedIn>;
     /// The person behind an AIHawk key, or None when it is unknown or revoked. Counts one request against their limit.
     async fn signed_in(&self, key: &ApiKey) -> Reply<Option<Arc<dyn PersonApi>>>;
+
+    /// Open jobs for someone who is not signed in. Each says how it fits when they bring what their resume says. A search
+    /// for nothing finds a little of everything in their country, the newest first.
+    async fn look_for_jobs(&self, _: JobSearch, _: Option<ResumeFacts>, _: &Visitor) -> Reply<JobPage> {
+        Err(only_on_the_site())
+    }
+    async fn look_at_job(&self, _: &ListingId, _: Option<ResumeFacts>, _: &Visitor) -> Reply<JobDetail> {
+        Err(only_on_the_site())
+    }
+    /// For a search that found nothing. Empty where nobody can say.
+    async fn look_elsewhere(&self, _: JobSearch, _: &Visitor) -> Reply<Vec<WayOut>> {
+        Ok(Vec::new())
+    }
+    /// What a resume says that jobs can be compared with. Nothing of the file is kept.
+    async fn read_resume(&self, _: File, _: &Visitor) -> Reply<ResumeFacts> {
+        Err(only_on_the_site())
+    }
+}
+
+/// What only the pages of the site ask for. It has no address in the API.
+fn only_on_the_site() -> ApiError {
+    ApiError::new(404, "not_found", "There is nothing at this address.")
 }
 
 /// What a signed-in person can do. Every call is already theirs: no method takes a person's id.

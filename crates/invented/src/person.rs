@@ -2,6 +2,7 @@
 
 use crate::ai::Ai;
 use crate::applications::Kept;
+use crate::matches::{adas_facts, compare};
 use crate::people::{ada_rossi, adas_mail, nobody_yet, suggestions};
 use crate::resumes::Resumes;
 use crate::search::page;
@@ -192,6 +193,12 @@ impl State {
         }
     }
 
+    pub(crate) fn job(&self, listing: &ListingId) -> Reply<JobDetail> {
+        let job = self.jobs.iter().find(|job| job.job.listing_id == *listing);
+        let job = job.ok_or_else(|| refuse(404, "job_not_found", "This job is no longer listed."))?;
+        Ok(self.with_application(job))
+    }
+
     /// Says again what is missing, after something changed.
     pub(crate) fn check(&mut self) -> Profile {
         let (resume, details) = (self.profile.resume.is_some(), is_complete(&self.profile.details));
@@ -344,7 +351,12 @@ impl PersonApi for Person {
     }
 
     async fn search_jobs(&self, search: JobSearch) -> Reply<JobPage> {
-        Ok(self.state().search_jobs(search))
+        let state = self.state();
+        let mut page = state.search_jobs(search);
+        if state.profile.resume.is_some() {
+            compare(&adas_facts(), &mut page.jobs);
+        }
+        Ok(page)
     }
 
     async fn ways_out(&self, search: JobSearch) -> Reply<Vec<WayOut>> {
@@ -353,9 +365,11 @@ impl PersonApi for Person {
 
     async fn job(&self, listing: &ListingId) -> Reply<JobDetail> {
         let state = self.state();
-        let job = state.jobs.iter().find(|job| job.job.listing_id == *listing);
-        let job = job.ok_or_else(|| refuse(404, "job_not_found", "This job is no longer listed."))?;
-        Ok(state.with_application(job))
+        let mut detail = state.job(listing)?;
+        if state.profile.resume.is_some() {
+            compare(&adas_facts(), [&mut detail.job]);
+        }
+        Ok(detail)
     }
 
     async fn apply(&self, input: ApplyInput) -> Reply<ApplyResult> {

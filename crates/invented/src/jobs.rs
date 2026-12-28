@@ -107,6 +107,7 @@ pub(crate) fn invented_jobs(now: DateTime<Utc>) -> Vec<JobDetail> {
                     posted_at: Some(Time::from(now - TimeDelta::hours(hours_ago))),
                     application: None,
                     score,
+                    fit: None,
                 },
             }
         },

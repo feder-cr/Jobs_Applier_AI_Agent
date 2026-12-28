@@ -43,7 +43,10 @@ fn site(offered: Offered) -> (Invented, Clock) {
 }
 
 fn visitor() -> Visitor {
-    Visitor { ip: "192.0.2.1".into() }
+    Visitor {
+        ip: "192.0.2.1".into(),
+        country: Some("DE".into()),
+    }
 }
 
 async fn verify(site: &Invented, id: &SignInId, code: &str) -> Reply<SignedIn> {

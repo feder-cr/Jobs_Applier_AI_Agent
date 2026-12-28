@@ -28,6 +28,7 @@ mod ai;
 mod applications;
 mod forms;
 mod jobs;
+mod matches;
 mod outside;
 mod people;
 mod person;
@@ -40,9 +41,10 @@ pub use outside::{Outside, Pretend};
 
 use async_trait::async_trait;
 use contract::{
-    ApiError, ApiKey, Dollars, Extra, Offer, Offered, PersonApi, PublicApi, Reply, SignInId, SignInStarted,
-    SignInVerifyInput, SignedIn, Visitor,
+    ApiError, ApiKey, Dollars, Extra, File, JobDetail, JobPage, JobSearch, ListingId, Offer, Offered, PersonApi,
+    PublicApi, Reply, ResumeFacts, SignInId, SignInStarted, SignInVerifyInput, SignedIn, Visitor, WayOut,
 };
+use matches::{adas_facts, compare};
 use person::Person;
 use rules::links::SITE_URL;
 use rules::offer::{FREE_APPLICATIONS, PRICE_CENTS, TERMS_VERSION, packs};
@@ -53,6 +55,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 pub struct Invented {
     world: Arc<World>,
     people: Mutex<HashMap<String, Arc<Person>>>,
+    /// Whoever looks around without signing in.
+    visitor: Person,
     sign_ins: Mutex<HashMap<SignInId, SignIn>>,
 }
 
@@ -82,8 +86,10 @@ fn open<T>(kept: &Mutex<T>) -> MutexGuard<'_, T> {
 impl Invented {
     pub fn new(outside: impl Outside + 'static, offered: Offered) -> Self {
         let outside = Box::new(outside);
+        let world = Arc::new(World { outside, offered });
         Self {
-            world: Arc::new(World { outside, offered }),
+            visitor: Person::new("new", world.clone()),
+            world,
             people: Mutex::default(),
             sign_ins: Mutex::default(),
         }
@@ -190,5 +196,31 @@ impl PublicApi for Invented {
 
     async fn signed_in(&self, key: &ApiKey) -> Reply<Option<Arc<dyn PersonApi>>> {
         Ok(email_in(key).map(|email| self.person(&email) as _))
+    }
+
+    async fn look_for_jobs(&self, search: JobSearch, resume: Option<ResumeFacts>, _: &Visitor) -> Reply<JobPage> {
+        let mut page = self.visitor.state().search_jobs(search);
+        if let Some(resume) = resume {
+            compare(&resume, &mut page.jobs);
+        }
+        Ok(page)
+    }
+
+    async fn look_at_job(&self, id: &ListingId, resume: Option<ResumeFacts>, _: &Visitor) -> Reply<JobDetail> {
+        let mut detail = self.visitor.state().job(id)?;
+        if let Some(resume) = resume {
+            compare(&resume, [&mut detail.job]);
+        }
+        Ok(detail)
+    }
+
+    async fn look_elsewhere(&self, search: JobSearch, _: &Visitor) -> Reply<Vec<WayOut>> {
+        Ok(self.visitor.state().ways_out(&search))
+    }
+
+    async fn read_resume(&self, file: File, _: &Visitor) -> Reply<ResumeFacts> {
+        // Refused as an upload is, and then forgotten.
+        Person::new("new", self.world.clone()).state().put_resume(file)?;
+        Ok(adas_facts())
     }
 }

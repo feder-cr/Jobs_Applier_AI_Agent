@@ -57,6 +57,7 @@ async fn start(State(server): State<Server>, headers: HeaderMap, body: Bytes) ->
     let LinkStart { device } = contract::read(json(&body))?;
     let visitor = Visitor {
         ip: "203.0.113.7".into(),
+        country: None,
     };
     let place = place_of(&headers);
     Ok(Json(start_link(&server, &device, place.as_deref(), &visitor).await?))

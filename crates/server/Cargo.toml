@@ -21,6 +21,7 @@ chrono.workspace = true
 contract.workspace = true
 futures-util.workspace = true
 http.workspace = true
+matching.workspace = true
 miniz_oxide.workspace = true
 paper.workspace = true
 percent-encoding.workspace = true
