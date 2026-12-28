@@ -171,10 +171,11 @@ pub fn Jobs(query: Query) -> Element {
     let count = jobs_words(jobs.len(), more.is_there);
     let country = around.and_then(|around| around.read().country.clone());
     let is_opening = wanted.is_for_nothing();
+    let is_from_elsewhere = page.as_ref().is_some_and(|page| page.from_elsewhere);
     let title = match country {
         _ if !is_opening || jobs.is_empty() => count.clone(),
-        Some(country) => format!("New jobs in {country}"),
-        None => "New jobs".into(),
+        Some(country) if !is_from_elsewhere => format!("New jobs in {country}"),
+        _ => "New jobs".into(),
     };
     let has_found = !jobs.is_empty();
     let groups = match wanted.sort {
@@ -415,6 +416,7 @@ pub fn Jobs(query: Query) -> Element {
             if let Some(refusal) = refused {
                 NotSearched {
                     sign_in: (is_visitor || refusal.code == "signed_out").then(sign_in_here),
+                    is_over: refusal.code == "signed_out",
                     words: refusal.message,
                     filters: in_use,
                     onfilters: move |()| filtering.set(true),

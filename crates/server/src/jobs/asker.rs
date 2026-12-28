@@ -54,9 +54,14 @@ impl Asker {
         match self {
             Self::Person(_) => PageCost {
                 searches: 4,
+                more_for_none: 0,
                 jobs: 4 * jobs,
             },
-            Self::Visitor(_) => PageCost { searches: 2, jobs },
+            Self::Visitor(_) => PageCost {
+                searches: 2,
+                more_for_none: 2,
+                jobs,
+            },
         }
     }
 
@@ -131,6 +136,8 @@ const ALL: &str = "all";
 
 pub(super) struct PageCost {
     pub searches: usize,
+    /// When those found nothing, so that nobody hears that there is nothing while their third title was not looked for.
+    pub more_for_none: usize,
     /// How many jobs the service gives for it, whether they are shown or not.
     pub jobs: usize,
 }

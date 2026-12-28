@@ -119,9 +119,26 @@ fn titles(document: &ResumeDocument, person: &Person, this_year: i32) -> Vec<Str
     let mut seen = HashSet::new();
     let titles = titles.iter().filter_map(|title| person.left_out_of_title(title));
     let titles = titles
+        .flat_map(|title| each_of(&title))
         .map(|title| cut(&without_shouting(&title), most::LETTERS_OF_A_TITLE))
         .filter(|title| seen.insert(plain(title)));
     titles.take(most::TITLES).collect()
+}
+
+/// "Barista / Shift Supervisor" is two titles, and someone with both is right for either. "Senior / Lead Engineer" is one, and
+/// so is "Owner / Operator".
+fn each_of(title: &str) -> Vec<String> {
+    let halves: Vec<&str> = title.split(" / ").map(str::trim).collect();
+    let says_the_work = |half: &str| {
+        let title = Title::read(half);
+        title.sure == Sure::Named && !title.is_general
+    };
+    let are_titles = says_the_work(halves[0])
+        && halves
+            .iter()
+            .all(|half| says_the_work(half) || half.split_whitespace().count() > 1);
+    let titles = if are_titles { halves } else { vec![title] };
+    titles.into_iter().map(str::to_owned).collect()
 }
 
 /// A title in small letters when all of it is in capitals: "SENIOR ACCOUNTANT". "RN" and "HR" stay as they are.

@@ -126,6 +126,23 @@ fn a_company_and_a_title_that_changed_places_change_back() {
 }
 
 #[test]
+fn two_titles_beside_a_slash_are_two() {
+    for (title, expected) in [
+        ("Barista / Shift Supervisor", vec!["Barista", "Shift Supervisor"]),
+        (
+            "Forklift Operator / Warehouse Associate",
+            vec!["Forklift Operator", "Warehouse Associate"],
+        ),
+        ("Senior / Lead Engineer", vec!["Senior / Lead Engineer"]),
+        ("Owner / Operator", vec!["Owner"]),
+        ("UI/UX Designer", vec!["UI/UX Designer"]),
+    ] {
+        let work = job(title, "Northwind", "2021-03", "");
+        assert_eq!(titles(&resume(&[work])), expected, "{title}");
+    }
+}
+
+#[test]
 fn studies_say_what_someone_starts_as() {
     let student = |work: &[Work], area, end| {
         let document = ResumeDocument {

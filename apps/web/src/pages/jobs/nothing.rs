@@ -139,6 +139,8 @@ pub fn Nothing(
 pub fn NotSearched(
     /// For who is not signed in, or not any more. Who is may look for more.
     sign_in: Option<String>,
+    /// They were signed in when this page was drawn, and trying again would say the same.
+    is_over: bool,
     words: String,
     filters: usize,
     onfilters: EventHandler<()>,
@@ -152,9 +154,11 @@ pub fn NotSearched(
                 p { "{words}" }
             }
             div { class: "btns",
-                Button { look: Look::Main, size: Size::Big, onclick: move |_| onagain.call(()), "Try again" }
+                if !is_over {
+                    Button { look: Look::Main, size: Size::Big, onclick: move |_| onagain.call(()), "Try again" }
+                }
                 if let Some(sign_in) = sign_in {
-                    ButtonLink { to: sign_in, size: Size::Big, "Sign in" }
+                    ButtonLink { to: sign_in, look: if is_over { Look::Main } else { Look::Plain }, size: Size::Big, "Sign in" }
                 }
                 ToFilters { count: filters, size: Size::Big, onopen: onfilters }
             }

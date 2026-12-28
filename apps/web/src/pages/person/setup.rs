@@ -145,7 +145,7 @@ fn Steps(
                             Which::Details => rsx! {
                                 form { novalidate: true, onsubmit: save(About::Details),
                                     if saved.resume.is_some() {
-                                        p { class: "soft", "Read from your resume. Check them, and change what is wrong." }
+                                        p { class: "soft", "Read from your resume. Check all of it, your country too, and change what is wrong." }
                                     } else {
                                         p { class: "soft", "What every company’s form asks for." }
                                     }

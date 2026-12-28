@@ -39,7 +39,9 @@ pub fn SignUp(
             spawn(async move {
                 // In another tab, since this page was drawn. It asks the person then, as after signing in here.
                 if signed_in().await.unwrap_or(false) {
-                    device.open(&next);
+                    if job.peek().is_some() {
+                        device.open(&next);
+                    }
                 } else {
                     _ = noted(FromAJob::SignUpAsked).await;
                 }

@@ -206,6 +206,9 @@ async fn look(server: &Server, asker: &Asker, mut progress: Progress, limit: usi
             }
         }
         found.extend(fresh(lists, &progress.wish, &mut progress.seen));
+        if found.is_empty() {
+            cost.searches += std::mem::take(&mut cost.more_for_none);
+        }
     }
     if let Some(error) = failure {
         if !answered || (found.is_empty() && unanswered) {

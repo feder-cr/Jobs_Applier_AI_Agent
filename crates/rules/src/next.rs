@@ -1,6 +1,7 @@
 //! Where someone goes after signing in.
 
 use crate::links::encoded;
+use crate::search::Wanted;
 use url::{Url, quirks};
 
 /// Where people go who were on their way to nothing else.
@@ -21,8 +22,15 @@ pub fn safe_next(next: &str) -> Option<String> {
     is_ours.then(|| [path, quirks::search(&url), quirks::hash(&url)].concat())
 }
 
+/// The jobs without a search and without a job, which is where everyone begins. A link can have more on it that says neither,
+/// such as "?utm_source=mail".
+fn is_home(next: &str) -> bool {
+    let query = next.split_once('?').map(|(_, query)| query).unwrap_or_default();
+    path_of(next) == HOME && Wanted::read(query).is_none() && !query.split('&').any(|part| part.starts_with("job="))
+}
+
 pub fn sign_in_path(next: Option<&str>) -> String {
-    match next.and_then(safe_next).filter(|next| next != HOME) {
+    match next.and_then(safe_next).filter(|next| !is_home(next)) {
         Some(next) => format!("/sign-in?next={}", encoded(&next)),
         None => "/sign-in".into(),
     }
@@ -124,8 +132,20 @@ mod tests {
     fn the_way_to_sign_in_remembers_where_the_person_was_unless_they_get_there_anyway() {
         let path = sign_in_path(Some("/applications/app_1/review?x=1&y=2"));
         assert_eq!(path, "/sign-in?next=%2Fapplications%2Fapp_1%2Freview%3Fx%3D1%26y%3D2");
-        for next in [Some("/jobs"), None, Some("//evil.example")] {
+        for next in [
+            Some("/jobs"),
+            Some("/jobs?utm_source=mail&ref=list"),
+            None,
+            Some("//evil.example"),
+        ] {
             assert_eq!(sign_in_path(next), "/sign-in");
+        }
+        for next in [
+            "/jobs?title=Baker&utm_source=mail",
+            "/jobs?job=lst_1",
+            "/about?utm_source=mail",
+        ] {
+            assert_eq!(sign_in_path(Some(next)), format!("/sign-in?next={}", encoded(next)));
         }
     }
 

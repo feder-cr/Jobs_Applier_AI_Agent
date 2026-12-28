@@ -141,6 +141,7 @@ mod tests {
             jobs: vec![],
             next_cursor: None,
             unknown_places: vec![],
+            from_elsewhere: false,
         };
         let found = Found {
             asked: asked("title=Baker", 0),

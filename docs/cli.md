@@ -177,7 +177,7 @@ At your plan's limit it waits a quarter of an hour before it tries again. Only y
   "score": null,
   "fit": {
     "value": 4,
-    "reason": "Close to your work, at the same level.",
+    "reason": "Close to your work, and you have most of the skills it names.",
     "has": ["Go", "PostgreSQL"],
     "lacks": ["Kafka"]
   }

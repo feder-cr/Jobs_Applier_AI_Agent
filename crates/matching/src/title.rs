@@ -44,7 +44,7 @@ pub struct Title {
     /// is, such as "engineer".
     pub all: Vec<String>,
     /// All that names the work is one word that goes with many kinds, or a few letters: "analyst", "developer", "RN".
-    is_general: bool,
+    pub is_general: bool,
 }
 
 /// Words that say what someone is, and nothing of the work: "specialist".

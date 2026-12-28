@@ -31,7 +31,7 @@ cook
   near: kitchen helper, baker, fast food worker, restaurant manager
   knows: Cooking, Food preparation
   en: chef, sous chef, chef de partie, commis chef, commis, commi, demi chef de partie, cdp, dcdp, pizza maker
-  de: koch, -koch, souschef, pizzabäcker
+  de: koch, -koch, köchin, -köchin, souschef, pizzabäcker
   fr: cuisinier, commis de cuisine, second de cuisine, pizzaiolo
   es: cocinero, ayudante de cocina, pizzero, jefe de partida
   pt: cozinheiro, ajudante de cozinha

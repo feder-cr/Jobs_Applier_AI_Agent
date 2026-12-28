@@ -611,7 +611,7 @@ lawyer
   near: paralegal, compliance officer
   knows: Legal research
   en: attorney, legal counsel, counsel, solicitor, legal advisor, barrister, legal officer, legal manager, legal associate, legal consultant, head of legal, prosecutor, public defender, general counsel, legal advocate, advocate at law
-  de: rechtsanwalt, jurist, syndikusrechtsanwalt, -jurist
+  de: rechtsanwalt, rechtsanwältin, jurist, syndikusrechtsanwalt, -jurist
   fr: avocat, juriste, conseiller juridique, responsable juridique, directeur juridique
   es: abogado, asesor jurídico, asesor legal
   pt: advogado, jurista, consultor jurídico, assessor jurídico

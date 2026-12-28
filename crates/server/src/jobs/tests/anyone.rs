@@ -495,6 +495,16 @@ async fn a_page_costs_a_visitor_two_searches_and_fifty_jobs_and_the_next_one_has
     assert_eq!(test.counted("visitor_jobs_found_today").await, Some(50));
 }
 
+/// Nobody hears that there is nothing while one of their titles was not looked for.
+#[tokio::test]
+async fn a_page_with_nothing_on_it_looks_for_the_other_titles_at_once() {
+    let test = TestServer::new().await;
+    test.visitors_have(many(5, "Welder"));
+    let wanted = json!({ "title": ["Nurse", "Teacher", "Welder"] });
+    let page = test.shows(wanted, &from(1, "US")).await.unwrap();
+    assert_eq!((page.jobs.len(), test.visitors_searches().len()), (5, 3));
+}
+
 #[tokio::test]
 async fn what_costs_is_how_many_jobs_come_and_each_has_so_many_a_day() {
     let test = TestServer::new().await;

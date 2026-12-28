@@ -156,6 +156,7 @@ mod tests {
             jobs: ids.iter().map(|id| job(id)).collect(),
             next_cursor: next.map(Into::into),
             unknown_places: vec![],
+            from_elsewhere: false,
         }
     }
 
