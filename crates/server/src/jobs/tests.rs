@@ -1,3 +1,5 @@
+mod anyone;
+
 use std::collections::{BTreeSet, HashMap};
 use std::time::Duration;
 
@@ -118,6 +120,7 @@ async fn a_job_in_the_words_a_person_reads() {
             "url": "https://jobs.example.com/job_austin",
             "application": null,
             "score": null,
+            "fit": null,
         })
     );
     assert_eq!((page.next_cursor, page.unknown_places), (None, vec![]));

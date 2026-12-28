@@ -91,6 +91,16 @@ fn families_of(field: &Field) -> &'static [RoleFamily] {
     }
 }
 
+/// The field of a job, by its family at the service. None for the families that belong to no field.
+pub(super) fn field_in(family: &RoleFamily) -> Option<Field> {
+    let has = |field: &&Field| families_of(field).contains(family);
+    Field::ALL.iter().find(has).copied()
+}
+
+pub(super) fn level_in(job_type: &JobType) -> Option<Level> {
+    Level::ALL.iter().find(|level| level_of(level) == *job_type).copied()
+}
+
 /// All of them is the same as none: a job that does not say is wanted too.
 pub(super) fn some<'a, T>(chosen: &'a [T], all: &[T]) -> &'a [T] {
     if chosen.len() < all.len() { chosen } else { &[] }
@@ -379,6 +389,17 @@ mod tests {
             query
         };
         plan_of(&wish(filters)).into_iter().map(plain).collect()
+    }
+
+    #[test]
+    fn a_job_is_in_the_field_and_of_the_level_that_finds_it() {
+        for field in Field::ALL {
+            assert!(families_of(field).iter().all(|family| field_in(family) == Some(*field)));
+        }
+        for level in Level::ALL {
+            assert_eq!(level_in(&level_of(level)), Some(*level));
+        }
+        assert_eq!(field_in(&RoleFamily::Other), None);
     }
 
     #[test]

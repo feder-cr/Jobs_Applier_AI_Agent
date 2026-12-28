@@ -39,6 +39,7 @@ impl Site {
                     outside: outside::client().unwrap(),
                     service,
                     later: Arc::new(AtOnce::default()),
+                    underway: Arc::default(),
                 };
                 timeout(after, work(server.api_for(person))).await.is_ok()
             })

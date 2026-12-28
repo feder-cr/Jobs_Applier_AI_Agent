@@ -1,25 +1,34 @@
 //! The file itself. Everything that sets it or reads it comes through here.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use contract::{
-    ApiError, DetailsPatch, File, MAX_RESUME_BYTES, ProfilePatch, ResumeDocument, ResumeFile, ResumeUploaded,
-    SearchPatch, Suggestions,
+    ApiError, DetailsPatch, File, MAX_RESUME_BYTES, ProfilePatch, ResumeDocument, ResumeFacts, ResumeFile,
+    ResumeUploaded, SearchPatch, Suggestions, Visitor,
 };
-use resume::read::facts_of;
+use matching::facts_from;
+use resume::read::{PdfText, facts_of};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 use store::limits::{Limit, count_against};
+use store::log::log_failure;
 use store::seal::Purpose;
 use store::text::clean_line;
 use store::{PersonId, Tx, hold_person};
+use tokio::time::timeout;
 use uuid::Uuid;
 
-use super::reading::pdf_text;
+use super::facts::{facts_in, fitting, keep_facts, this_year};
+use super::reading::{Whose, pdf_text};
 use super::{aside, erase_resumes};
+use crate::counts::{Counted, note};
 use crate::people::{Known, Person, change_profile, patched};
 use crate::{Result, Server};
+
+/// For what jobs are compared with. An installed terminal waits a minute for all of its answer.
+const PATIENCE: Duration = Duration::from_secs(10);
 
 pub async fn put_resume(server: &Server, person: &Person, file: File) -> Result<ResumeUploaded> {
     put(server, person, file, None).await
@@ -32,27 +41,16 @@ pub(super) async fn put(
     file: File,
     built_from: Option<&ResumeDocument>,
 ) -> Result<ResumeUploaded> {
-    if file.bytes.len() > MAX_RESUME_BYTES {
-        return Err(too_large().into());
-    }
+    refuse_too_large(&file)?;
     count_against(&server.db, Limit::Upload, person.id).await?;
     let pdf = Arc::new(file.bytes);
-    let read = if starts_as_pdf(&pdf) {
-        pdf_text(person.id, pdf.clone()).await?
-    } else {
-        None
-    };
-    let read = read.ok_or_else(|| {
-        let words = "This is not a PDF that can be opened. Save your resume as a PDF without a password and try again.";
-        ApiError::new(422, "resume_not_pdf", words)
-    })?;
-    if read.text.chars().filter(|one| !one.is_whitespace()).count() < 100 {
-        let words = "This PDF is a picture, with no text a company can read. Save your resume from the program it was \
-                     written in.";
-        return Err(ApiError::new(422, "resume_no_text", words).into());
-    }
+    let read = readable(person.id, pdf.clone()).await?;
     // A text made for it keeps this busy for a while.
-    let suggestions = aside(move || facts_of(&read)).await;
+    let (suggestions, read) = aside(move || (facts_of(&read), read)).await;
+    let facts = match built_from {
+        Some(document) => Some(facts_from(document, this_year())),
+        None => made_in_time(person, pdf.clone(), &read, &suggestions).await,
+    };
 
     // All in one, so that a deletion in the middle leaves nothing of it.
     let mut tx = server.db.begin().await?;
@@ -67,6 +65,9 @@ pub(super) async fn put(
     .execute(&mut tx)
     .await?;
     drop_unused(&mut tx, person.id).await?;
+    if let Some(facts) = &facts {
+        keep_facts(server, &mut tx, person.id, kept.id, facts).await?;
+    }
     if let Some(document) = built_from {
         let secret = &server.settings.secret;
         sqlx::query(
@@ -89,6 +90,58 @@ pub(super) async fn put(
         },
         suggestions,
     })
+}
+
+/// The resume goes in without them as well, and then the first search reads it again.
+async fn made_in_time(person: &Person, pdf: Arc<Vec<u8>>, read: &PdfText, said: &Suggestions) -> Option<ResumeFacts> {
+    match timeout(PATIENCE, facts_in(person.id, pdf, read, said)).await.ok()? {
+        Ok(facts) => Some(facts),
+        Err(error) => {
+            log_failure("facts_not_made", &error, json!({ "person": person.id }));
+            None
+        }
+    }
+}
+
+/// What the resume of someone without an account says that jobs can be compared with. The file is gone with the answer:
+/// nothing of it goes to the database or the log.
+pub(crate) async fn read_visitors_resume(server: &Server, file: File, visitor: &Visitor) -> Result<ResumeFacts> {
+    refuse_too_large(&file)?;
+    for limit in [Limit::VisitorResume, Limit::VisitorResumeToday] {
+        count_against(&server.db, limit, &visitor.ip).await?;
+    }
+    let pdf = Arc::new(file.bytes);
+    let read = readable(visitor, pdf.clone()).await?;
+    let (said, read) = aside(move || (facts_of(&read), read)).await;
+    let facts = facts_in(visitor, pdf, &read, &said).await?;
+    note(server, Counted::ResumeRead);
+    Ok(fitting(facts).unwrap_or_default())
+}
+
+fn refuse_too_large(file: &File) -> Result<(), ApiError> {
+    if file.bytes.len() > MAX_RESUME_BYTES {
+        return Err(too_large());
+    }
+    Ok(())
+}
+
+/// What a file says that is good enough to send to a company, or in words why it is not.
+async fn readable(whose: impl Into<Whose>, pdf: Arc<Vec<u8>>) -> Result<PdfText> {
+    let read = if starts_as_pdf(&pdf) {
+        pdf_text(whose, pdf).await?
+    } else {
+        None
+    };
+    let read = read.ok_or_else(|| {
+        let words = "This is not a PDF that can be opened. Save your resume as a PDF without a password and try again.";
+        ApiError::new(422, "resume_not_pdf", words)
+    })?;
+    if read.text.chars().filter(|one| !one.is_whitespace()).count() < 100 {
+        let words = "This PDF is a picture, with no text a company can read. Save your resume from the program it was \
+                     written in.";
+        return Err(ApiError::new(422, "resume_no_text", words).into());
+    }
+    Ok(read)
 }
 
 pub fn too_large() -> ApiError {

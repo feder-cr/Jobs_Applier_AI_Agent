@@ -58,6 +58,10 @@ pub trait PublicApi: Send + Sync {
     async fn read_resume(&self, _: File, _: &Visitor) -> Reply<ResumeFacts> {
         Err(only_on_the_site())
     }
+    /// Counts for the day that this happened, and not to whom. Never a reason for a page to wait or to fail.
+    async fn noted(&self, _: FromAJob, _: &Visitor) -> Reply<()> {
+        Ok(())
+    }
 }
 
 /// What only the pages of the site ask for. It has no address in the API.

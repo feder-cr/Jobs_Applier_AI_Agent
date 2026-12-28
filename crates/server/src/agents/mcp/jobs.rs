@@ -47,8 +47,9 @@ impl Tool for FindJobs {
     const NAME: &str = "find_jobs";
     const TITLE: &str = "Find jobs";
     const DESCRIPTION: &str = "Lists open jobs. With no title, place or filter at all it uses the search the person \
-        saved. Each job says whether they applied already and how well it was scored. To go on in the same list, call \
-        it again with nextCursor as cursor.";
+        saved. Each job says whether they applied already and how well it was scored. Its fit is a first guess from 1 to \
+        5 by plain rules, which compare titles, skills, years and place with their resume. To go on in the same list, \
+        call it again with nextCursor as cursor.";
     const EFFECT: Effect = Effect::Read;
     const FROM_COMPANIES: bool = true;
     const TYPED: bool = true;
@@ -86,7 +87,7 @@ pub struct Read(JobDetail);
 impl Tool for GetJob {
     const NAME: &str = "get_job";
     const TITLE: &str = "Read a job";
-    const DESCRIPTION: &str = "Reads one job with its description.";
+    const DESCRIPTION: &str = "Reads one job with its description, and by plain rules how well it fits their resume.";
     const EFFECT: Effect = Effect::Read;
     const FROM_COMPANIES: bool = true;
     type Gives = Read;

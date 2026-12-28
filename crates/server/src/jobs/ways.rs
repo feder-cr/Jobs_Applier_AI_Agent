@@ -1,13 +1,13 @@
 //! When a search finds nothing: which of its filters to let go of, so that jobs come back.
 
-use contract::{Employment, Filter, JobSearch, Level, Search, WayOut, Workplace};
-use serde_json::json;
+use contract::{Employment, Filter, JobSearch, Level, Search, Visitor, WayOut, Workplace};
 use store::log::log_failure;
 
+use super::asker::Asker;
 use super::catalog::page_of_jobs;
 use super::plan::{Wish, plan_of, some};
 use super::progress::Seen;
-use super::search::{fresh, in_words, wish_of};
+use super::search::{fresh, in_words, wish_in, wish_of};
 use crate::people::Person;
 use crate::service::CatalogJobsQuery;
 use crate::{Error, Result, Server};
@@ -57,16 +57,26 @@ fn let_go(filter: Filter, search: &Search) -> Option<Search> {
     in_use.then_some(less)
 }
 
-/// For a search that found nothing. The way that brings back the most comes first.
+/// For a search that found nothing.
 pub async fn ways_out(server: &Server, person: &Person, search: JobSearch) -> Result<Vec<WayOut>> {
-    let Wish { search, sort } = wish_of(server, person, search).await?;
+    let wish = wish_of(server, person, search).await?;
+    ways_from(server, &Asker::from(person), wish).await
+}
+
+/// The same for someone without an account.
+pub async fn look_elsewhere(server: &Server, search: JobSearch, visitor: &Visitor) -> Result<Vec<WayOut>> {
+    ways_from(server, &Asker::from(visitor), wish_in(search)).await
+}
+
+/// The way that brings back the most comes first.
+async fn ways_from(server: &Server, asker: &Asker, Wish { search, sort }: Wish) -> Result<Vec<WayOut>> {
     let ways = TRIED_IN_TURN.into_iter().filter_map(|without| {
         let search = let_go(without, &search)?;
         Some((without, Wish { search, sort }))
     });
     let tries = ways
         .take(MOST_WAYS)
-        .map(async |(without, wish)| try_way(server, person, without, &wish).await);
+        .map(async |(without, wish)| try_way(server, asker, without, &wish).await);
     let mut found = Vec::new();
     let mut failure = None;
     let mut answered = false;
@@ -84,21 +94,21 @@ pub async fn ways_out(server: &Server, person: &Person, search: JobSearch) -> Re
         if !answered {
             return Err(in_words(error));
         }
-        log_failure("search_incomplete", &error, json!({ "person": person.id }));
+        log_failure("search_incomplete", &error, asker.in_log());
     }
     found.sort_by_key(|way| std::cmp::Reverse((way.jobs, way.more)));
     Ok(found)
 }
 
 /// Makes the first search of its plan, which is the most telling one.
-async fn try_way(server: &Server, person: &Person, without: Filter, wish: &Wish) -> Result<Option<WayOut>> {
+async fn try_way(server: &Server, asker: &Asker, without: Filter, wish: &Wish) -> Result<Option<WayOut>> {
     let plan = plan_of(wish);
     let Some(step) = plan.first() else { return Ok(None) };
     let query = CatalogJobsQuery {
         limit: Some(A_PAGE),
         ..step.query.clone()
     };
-    let page = page_of_jobs(server, person.id, &query).await?;
+    let page = page_of_jobs(server, asker, &query).await?;
     let more = page.pagination.next_cursor.is_some() || plan.len() > 1;
     let jobs = fresh(vec![page.jobs], wish, &mut Seen::default()).len();
     Ok((jobs > 0).then_some(WayOut { without, jobs, more }))

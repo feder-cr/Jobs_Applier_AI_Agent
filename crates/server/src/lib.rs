@@ -8,6 +8,7 @@ pub mod agents;
 pub mod ai;
 mod api;
 pub mod applications;
+mod counts;
 mod error;
 pub mod jobs;
 pub mod mail;
@@ -38,6 +39,7 @@ pub struct Server {
     pub(crate) outside: reqwest::Client,
     pub(crate) service: Arc<dyn service::Connections>,
     pub(crate) later: Arc<dyn Later>,
+    pub(crate) underway: Arc<jobs::Underway>,
 }
 
 /// Why the server cannot start.
@@ -61,6 +63,7 @@ impl Server {
             settings: Arc::new(settings),
             outside,
             later,
+            underway: Arc::default(),
         })
     }
 }
