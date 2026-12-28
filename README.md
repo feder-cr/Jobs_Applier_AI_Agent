@@ -2,7 +2,7 @@
 
 <h1>AIHawk</h1>
 
-<h3>The AI job application bot. It finds jobs that fit your resume and fills in the applications. You check them and press send.</h3>
+<h3>The AI job application bot. It finds matching jobs for you and auto-applies to them. You check them and then press send.</h3>
 
 <b><a href="https://aihawk.app">Try it at aihawk.app</a></b><br>
 You can look at jobs without an account, and your first 25 applications are free.
