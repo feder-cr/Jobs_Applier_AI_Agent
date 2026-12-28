@@ -12,7 +12,7 @@ pub struct Found {
     /// Which words of the title it is made of.
     pub places: Vec<usize>,
     pub kinds: Vec<Kind>,
-    head: Head,
+    pub head: Head,
 }
 
 impl Found {

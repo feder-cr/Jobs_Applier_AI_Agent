@@ -19,6 +19,8 @@ pub struct Compared {
     /// How sure it is which work the title of the job means.
     pub sure: Sure,
     pub title: Words,
+    /// False when its title says little without the subject, as "researcher" does, and nothing says that this one is theirs.
+    pub is_of_their_subject: bool,
     pub level: Fit,
     pub skills: Vec<Asked>,
     pub distance: Distance,
@@ -115,6 +117,7 @@ impl Compared {
             (Work::Other, _) => 1,
             (Work::Line, _) => 2,
             (Work::Unknown, _) | (_, Sure::Torn) => 3,
+            _ if !self.is_of_their_subject => 3,
             (Work::Close | Work::Earlier | Work::Left | Work::CloseToLeft, _) | (_, Sure::Guessed | Sure::Unknown) => 4,
             (Work::Same, Sure::Named) => 5,
         };
@@ -150,6 +153,7 @@ impl Compared {
         const MOST_SKILLS: f32 = 0.7;
         const FEW_SKILLS: f32 = 0.3;
         let work = match (self.close.work, self.level) {
+            (Work::Same | Work::Earlier | Work::Left, _) if !self.is_of_their_subject => "Close to your work",
             (Work::Same, Fit::Right) => "The same work and level as in your resume",
             (Work::Same, _) => "The same work as in your resume",
             (Work::Earlier | Work::Left, _) => "Work you did before",
@@ -168,12 +172,13 @@ impl Compared {
             Fit::NotToLead => Some("without a team to lead"),
             Fit::Right | Fit::Unknown => None,
         };
+        let subject = (!self.is_of_their_subject).then_some("in a subject that may not be yours");
         let share = self.share_of_skills();
         let is_new = self.title == Words::NewTool || share.is_some_and(|share| share < FEW_SKILLS);
         let is_new = is_new && !self.skills_with(Answer::Lacks).is_empty();
         let skills = is_new.then_some("with skills your resume does not show");
         let distance = (self.distance == Distance::Abroad).then_some("in another country");
-        let buts: Vec<&str> = [level, skills, distance].into_iter().flatten().collect();
+        let buts: Vec<&str> = [level, subject, skills, distance].into_iter().flatten().collect();
         match buts[..] {
             [] if share.is_some_and(|share| share >= MOST_SKILLS) => {
                 format!("{work}, and you have most of the skills it names.")

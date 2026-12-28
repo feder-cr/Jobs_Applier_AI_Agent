@@ -26,6 +26,8 @@ The name is looked up in `src/words/work`, where the kinds of work stand with th
 
 **A title with several meanings** has the one that the rest of the resume speaks of. An "architect" builds houses or software, and a "planner" plans cities or production. The other titles say it first. Then all that goes with a kind of work speaks for it and for those near to it: the words of its `about` line, what everyone in it `knows`, and the skills in its names, as in "CAD designer". What stands among the skills counts twice as much as what a sentence says. A meaning that has half as much for it as the best one, or less, is dropped, and jobs for it are another kind of work. When the resume says too little, all meanings stay, and no job is more than a 4.
 
+**A "scientist" or a "researcher"** can be one of anything. A job for one is the same work only when the resume shows its subject: half of the other words in the title, a skill that the lists know, or two that they do not. Else it is a 3 at most.
+
 A job is compared with every title of the resume, and the one that comes closest counts. Older titles count less. The newest title counts in full, and each step back takes 3 percent when it is the same work. Other work in the same group starts at 90 percent and loses 4 with each step. Work of a group they left starts at 80 percent and loses 5. No title counts less than 40 percent.
 
 "HVAC service technician" is an HVAC technician, because a trade says more than "service technician" does. "Owner" says nothing of the work, so there the name of the business is read: the owner of a bakery bakes.
@@ -59,7 +61,7 @@ A job gets from 0 to 100 points.
 | --- | --- | --- |
 | 5 | 84 points | its title names the same work, the level is right or one step away, and it is not in another country |
 | 4 | 68 points | its work is near, or what they did before, or most likely the same |
-| 3 | 46 points | nobody can tell what its work is, or the level is two steps away, or only one of the two leads others |
+| 3 | 46 points | nobody can tell what its work is, or whether its subject is theirs, or the level is two steps away, or only one of the two leads others |
 | 2 | 26 points | its work is in the same group, or the level is more than two steps away |
 | 1 | 0 points | always |
 
@@ -119,6 +121,7 @@ barista
 - All names of one kind are the same work: whoever does one could do any other tomorrow, and gets a 5 for it. A paramedic and a lifeguard could not, so each has a line of its own, and `near` or the group says how close they are. When in doubt, take two lines.
 - `part of` names the wider work it belongs to, and `near` the kinds that someone could do next month. It is enough to say it on one side.
 - `leads: yes` says that this work is to lead others.
+- `of any subject: yes` says that its names mean little without the subject, as "researcher" does.
 - `knows` has the skills that everyone who does this work has, so a resume need not say them. Its own craft is one: nobody should read that a baker lacks baking. They have to stand in `skills.txt`.
 - `en`, `de`, `fr`, `es`, `pt`, `it` and `nl` have its names in a language. Between their words others may stand: "registered nurse" is found in "Registered Night Nurse". A name that begins with a dash is the end of longer words: `-fahrer`. In English, German and Dutch the last name of a title counts, and in the others the first: a "nurse recruiter" recruits, and an "infirmier coordinateur" is a nurse.
 - `about` has words that say the line of work and are no name for it. They count when a title has no name in it, or only one of `heads.txt`, and then it is a guess. In the text of a resume they say which of several meanings its title has.

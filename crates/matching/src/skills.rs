@@ -345,6 +345,19 @@ pub struct Asked {
     pub in_passing: bool,
 }
 
+impl Asked {
+    /// How much it tells that the work is about the same: nothing when the resume does not show it, or when it is a language,
+    /// Excel, or something that running text names.
+    pub fn tells_of_the_subject(&self) -> f32 {
+        let is_told = self.answer == Answer::Has && !self.in_passing && self.weight > weight::LITTLE;
+        match Skill::called(&self.name) {
+            Some(skill) if skill.is_spoken() => 0.0,
+            _ if is_told => self.weight,
+            _ => 0.0,
+        }
+    }
+}
+
 impl Shown {
     /// What a resume says itself.
     pub fn new(facts: &ResumeFacts) -> Self {

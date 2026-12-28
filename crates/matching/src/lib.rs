@@ -80,10 +80,12 @@ impl Matcher {
     fn compared(&self, job: &Opening) -> Compared {
         let title = Title::read(job.title).meant_in(job.field);
         let close = self.career.work(&title, job.field);
+        let skills = self.skills(&title, job);
         Compared {
             level: self.career.level(&title, job, close.work),
             title: self.words(&title, job.title),
-            skills: self.skills(&title, job),
+            is_of_their_subject: !title.is_of_any_subject() || self.has_the_subject(&title, &skills),
+            skills,
             distance: self.home.distance(job.workplace, job.places, job.countries),
             sure: self.career.sure(&title, close),
             close,
@@ -100,6 +102,15 @@ impl Matcher {
         let mut seen = HashSet::new();
         asked.retain(|asked| seen.insert(words::plain(&asked.name)));
         asked
+    }
+
+    /// Whether anything says that a job for a "researcher" is in a subject of theirs: most words of its title, a skill that a
+    /// list knows, or two that none does.
+    fn has_the_subject(&self, title: &Title, skills: &[Asked]) -> bool {
+        const ENOUGH: f32 = 0.8;
+        let known = title.telling.iter().filter(|word| self.shown.has_word(word)).count();
+        let told: f32 = skills.iter().map(Asked::tells_of_the_subject).sum();
+        known > 0 && known * 2 >= title.telling.len() || told >= ENOUGH
     }
 
     fn words(&self, title: &Title, written: &str) -> Words {

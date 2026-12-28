@@ -24,6 +24,8 @@ struct About {
     part_of: Option<Kind>,
     near: Vec<Kind>,
     leads: bool,
+    /// Its names say little without the subject: a "researcher" can be one in law, or in biology.
+    of_any_subject: bool,
     /// Skills of the list that everyone who does this work has.
     knows: Vec<&'static str>,
 }
@@ -162,6 +164,7 @@ impl Lexicon {
                     "part of" => about.part_of = Some(named(said.trim())),
                     "near" => about.near.extend(entries(said).map(named)),
                     "leads" => about.leads = said.trim() == "yes",
+                    "of any subject" => about.of_any_subject = said.trim() == "yes",
                     "knows" => about.knows.extend(entries(said)),
                     "about" => entries(said).for_each(|clue| add(&mut lexicon.clues, clue, kind, Head::Last)),
                     "en" | "de" | "nl" => lexicon.add_names(said, kind, Head::Last),
@@ -177,6 +180,7 @@ impl Lexicon {
                     part_of: None,
                     near: Vec::new(),
                     leads: false,
+                    of_any_subject: false,
                     knows: Vec::new(),
                 });
                 lexicon.add_names(line, kind, Head::Last);
@@ -231,6 +235,11 @@ impl Lexicon {
     /// Whether this work is to lead others.
     pub fn leads(&self, kind: Kind) -> bool {
         self.about(kind).leads
+    }
+
+    /// Whether its names say little without the subject: "researcher".
+    pub fn is_of_any_subject(&self, kind: Kind) -> bool {
+        self.about(kind).of_any_subject
     }
 
     /// The kind itself, and all that it is a part of.

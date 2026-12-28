@@ -6,7 +6,7 @@ use super::parts::Placed;
 use super::{HEADS, Parsed, Sure, Title};
 use crate::skills::names_a_skill;
 use crate::studies::work_after;
-use crate::work::{LEXICON, is_small};
+use crate::work::{Head, LEXICON, is_small};
 use std::ops::Range;
 
 /// The works that one title names: "Barista / Shift Supervisor" is two, and someone with both is right for either. "Senior /
@@ -45,7 +45,12 @@ pub fn searched(title: &str) -> String {
         .map(|other| other.first())
         .find(|first| *first > name.first())
         .unwrap_or(end);
-    parsed.written(parsed.wanted(Some(name), parsed.start_of_work(name)..end))
+    let wanted = parsed.wanted(Some(name), parsed.start_of_work(name)..end);
+    match parsed.subject_of(name, &wanted) {
+        Some(subject) if name.head == Head::Last => parsed.written(subject) + " " + &parsed.written(wanted),
+        Some(subject) => parsed.written(wanted) + " " + &parsed.written(subject),
+        None => parsed.written(wanted),
+    }
 }
 
 /// Words that only the one people work for stands behind.
@@ -186,6 +191,18 @@ impl Parsed<'_> {
         let is_subject =
             is_known || work_after(&text).is_some() || names_a_skill(&text) || words.iter().any(is_science);
         is_subject && !words.iter().any(is_company)
+    }
+
+    /// What a "scientist" is one in, when it stands behind the name: "Senior Scientist, Molecular Biology".
+    fn subject_of(&self, name: &Found, wanted: &[usize]) -> Option<Vec<usize>> {
+        const MOST_WORDS: usize = 4;
+        let is_open = name.kinds.iter().all(|kind| LEXICON.is_of_any_subject(*kind));
+        if !is_open || wanted.iter().any(|at| self.is_telling(*at)) {
+            return None;
+        }
+        let from = (name.last() + 1..self.words.len()).find(|at| !self.is_quiet(*at) && !self.is_level(*at))?;
+        let subject: Vec<usize> = (from..self.end_of_part(from)).collect();
+        (subject.len() <= MOST_WORDS && self.says_a_subject(from..self.end_of_part(from))).then_some(subject)
     }
 
     /// The places of the words to search for, out of these.

@@ -700,6 +700,7 @@ ndt technician
 == science: research
 research scientist
   near: chemist, biologist, research assistant, professor
+  of any subject: yes
   en: researcher, scientist, research fellow, postdoc, postdoctoral fellow, principal investigator, research engineer, research associate, physicist, phd student, phd candidate, r&d specialist
   de: wissenschaftler, wissenschaftlicher mitarbeiter, forscher, doktorand, physiker, wissenschaftlicher referent
   fr: chercheur, ingénieur de recherche, doctorant, post doctorant, ingénieur r&d, ingénieur recherche et développement, physicien

@@ -78,6 +78,23 @@ fn a_search_ends_where_a_title_stops_to_say_what_the_work_is() {
     }
 }
 
+/// "Scientist" finds all sciences, so their own goes with it.
+#[test]
+fn a_researcher_is_looked_for_with_the_subject() {
+    for (title, searched) in [
+        ("Senior Scientist, Molecular Biology", "Molecular Biology Scientist"),
+        ("Research Associate - Immunology", "Immunology Research Associate"),
+        ("Researcher of Ancient History", "Researcher of Ancient History"),
+        ("Legal Researcher", "Legal Researcher"),
+        ("Chercheur, biologie moléculaire", "Chercheur biologie moléculaire"),
+        // A city and a company are no subject.
+        ("Scientist, Boston", "Scientist"),
+        ("Scientist, Northwind Labs", "Scientist"),
+    ] {
+        assert_eq!(looked_for(&[title]), [searched], "{title}");
+    }
+}
+
 #[test]
 fn each_half_of_a_title_with_two_works_is_a_search() {
     for (title, searched) in [

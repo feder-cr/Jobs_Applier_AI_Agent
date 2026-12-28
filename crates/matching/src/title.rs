@@ -248,6 +248,11 @@ impl Title {
         self.says_to_lead || !self.kinds.is_empty() && self.kinds.iter().all(|kind| LEXICON.leads(*kind))
     }
 
+    /// Whether it says little without the subject, as "researcher" does.
+    pub fn is_of_any_subject(&self) -> bool {
+        !self.kinds.is_empty() && self.kinds.iter().all(|kind| LEXICON.is_of_any_subject(*kind))
+    }
+
     /// Whether this is work with software, data or computers, where "Spring" and "Chef" are tools.
     pub fn is_technical(&self) -> bool {
         let fields = [Field::Software, Field::Data, Field::It].map(Some);

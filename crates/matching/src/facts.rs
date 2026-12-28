@@ -106,6 +106,7 @@ fn plainest(one: &(String, Own), titles: &[(String, Own)]) -> String {
         more.is_some_and(|more| more.starts_with(' ')) && own.title.closeness(&other.1.title) >= closeness::SAME
     };
     let plainer = titles.iter().filter(is_plainer).map(|(title, _)| title);
+    let plainer = plainer.filter(|_| !own.title.is_of_any_subject());
     plainer.min_by_key(|title| title.len()).unwrap_or(title).clone()
 }
 

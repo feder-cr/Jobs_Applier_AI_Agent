@@ -785,6 +785,52 @@ fn a_title_with_two_professions_means_the_one_the_resume_speaks_of() {
     }
 }
 
+/// A "researcher" can be one in law, in shares or in biology.
+#[test]
+fn research_is_the_same_work_only_in_the_same_subject() {
+    let skills = ["CRISPR", "qPCR", "Cell culture"];
+    let biologist = facts(
+        &["Senior Scientist, Molecular Biology", "Postdoctoral Research Associate"],
+        7,
+        &skills,
+    );
+    let shared = texts(&["CRISPR", "qPCR"]);
+    let other = texts(&["Westlaw"]);
+    let judged = |title, skills| {
+        let job = Opening {
+            title,
+            skills,
+            ..Opening::default()
+        };
+        fit(&biologist, &job)
+    };
+    for title in [
+        "Senior Legal Researcher",
+        "Equity Research Associate",
+        "Research Scientist, Machine Learning",
+        "Research Scientist",
+    ] {
+        let fit = judged(title, &other);
+        assert!(fit.value <= 3, "{title}: {fit:?}");
+        assert!(
+            fit.reason.starts_with("Close to your work, but")
+                && fit.reason.contains("in a subject that may not be yours"),
+            "{title}: {fit:?}"
+        );
+    }
+    for (title, skills) in [
+        ("Senior Scientist, Molecular Biology", &other),
+        ("Scientist, Cell Biology", &[][..].to_vec()),
+        ("Research Scientist", &shared),
+    ] {
+        let fit = judged(title, skills);
+        assert!(
+            fit.value >= 4 && fit.reason.starts_with("The same work"),
+            "{title}: {fit:?}"
+        );
+    }
+}
+
 #[test]
 fn a_service_technician_is_one_of_a_trade() {
     assert_values(&[
