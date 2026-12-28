@@ -239,7 +239,7 @@ pub fn job(number: usize) -> Value {
         "listingId": format!("lst_{number}"), "title": title, "company": company, "logo": null,
         "locations": ["Berlin, Germany"], "workplace": "hybrid", "employment": "full_time", "salary": null,
         "postedAt": "2026-12-20T08:00:00.000Z", "url": format!("https://jobs.example.com/{number}"),
-        "application": null, "score": null,
+        "application": null, "score": null, "fit": null,
     })
 }
 

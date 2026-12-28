@@ -76,7 +76,7 @@ Nothing is sent to a company until you say so: with `aihawk review ID --send` fo
 
 | Command | What it does | With `--json` |
 |---|---|---|
-| `aihawk jobs` | The jobs for what your profile looks for. | `jobs`: a list of [Job](#job); `nextCursor`; `unknownPlaces` |
+| `aihawk jobs` | The jobs for what your profile looks for. While it looks for nothing, the newest of many kinds in your country. | `jobs`: a list of [Job](#job); `nextCursor`; `unknownPlaces` |
 | `aihawk jobs TITLE... --where PLACE` | The jobs for other titles and places. `--where` can be given more than once. Also `--remote`, `--days N` (up to 30), `--exclude WORD`, `--limit N` (up to 100). | The same |
 | `aihawk jobs --cursor CURSOR` | The next jobs of the same search: give the same options again, and the `nextCursor` of the last answer. | The same |
 | `aihawk job ID` | One job, with what its posting says. | [Job](#job), with `description` |
@@ -174,11 +174,21 @@ At your plan's limit it waits a quarter of an hour before it tries again. Only y
   "postedAt": "2026-12-20T09:00:00.000Z",
   "url": "https://jobs.example.com/0",
   "application": { "applicationId": "app_1", "status": "sent" },
-  "score": null
+  "score": null,
+  "fit": {
+    "value": 4,
+    "reason": "Close to your work, at the same level.",
+    "has": ["Go", "PostgreSQL"],
+    "lacks": ["Kafka"]
+  }
 }
 ```
 
-`application` is `null` when you have not applied, and `logo` when the web address of the company is not known. `aihawk job ID` also has `tailoredResume`: `proposed` or `approved` when there is a resume made for this job, else `null`.
+`application` is `null` when you have not applied, and `logo` when the web address of the company is not known.
+
+Two things say how well the job fits you, from 1 to 5. `score` is what your own AI said once it had read the job, with a `reason`. `fit` compares the job with your resume by plain rules, without an AI: the title, the skills it names, the level and the place. `has` is what it asks for that your resume says, and `lacks` what your resume does not say. `fit` is `null` without a resume. `aihawk jobs` shows the score, or else the fit.
+
+`aihawk job ID` also has `tailoredResume`: `proposed` or `approved` when there is a resume made for this job, else `null`.
 
 ### Results
 

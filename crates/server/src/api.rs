@@ -9,7 +9,7 @@ use store::limits::{Limit, count_against};
 
 use crate::error::told;
 use crate::people::{Person, Scope, find_key};
-use crate::{Result, Server, ai, applications, jobs, mail, money, people, resumes};
+use crate::{Result, Server, ai, applications, counts, jobs, mail, money, people, resumes};
 
 #[async_trait]
 impl PublicApi for Server {
@@ -31,6 +31,27 @@ impl PublicApi for Server {
             Result::Ok(Some(Arc::new(self.api_for(person)) as Arc<dyn PersonApi>))
         };
         told("signed_in", me.await)
+    }
+
+    async fn look_for_jobs(&self, search: JobSearch, facts: Option<ResumeFacts>, visitor: &Visitor) -> Reply<JobPage> {
+        told("look_for_jobs", jobs::look_for_jobs(self, search, facts, visitor).await)
+    }
+    async fn look_at_job(
+        &self,
+        listing: &ListingId,
+        facts: Option<ResumeFacts>,
+        visitor: &Visitor,
+    ) -> Reply<JobDetail> {
+        told("look_at_job", jobs::look_at_job(self, listing, facts, visitor).await)
+    }
+    async fn look_elsewhere(&self, search: JobSearch, visitor: &Visitor) -> Reply<Vec<WayOut>> {
+        told("look_elsewhere", jobs::look_elsewhere(self, search, visitor).await)
+    }
+    async fn read_resume(&self, file: File, visitor: &Visitor) -> Reply<ResumeFacts> {
+        told("read_resume", resumes::read_visitors_resume(self, file, visitor).await)
+    }
+    async fn noted(&self, how_far: FromAJob, visitor: &Visitor) -> Reply<()> {
+        told("noted", counts::noted(self, how_far, visitor).await)
     }
 }
 

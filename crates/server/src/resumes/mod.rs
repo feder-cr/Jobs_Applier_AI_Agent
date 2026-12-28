@@ -2,6 +2,7 @@
 
 mod draft;
 mod drawing;
+mod facts;
 mod fields;
 mod file;
 mod reading;
@@ -13,18 +14,21 @@ use store::{PersonId, Tx};
 
 pub use draft::draft_pictures;
 pub(crate) use draft::{read_draft, read_upload, render, save_draft, use_draft};
+pub(crate) use facts::{facts_for, fitting};
 pub use fields::structured_for;
+pub(crate) use file::read_visitors_resume;
 pub use file::{delete_resume, drop_unused, get_resume, keep_resume, put_resume, resume_version, too_large};
 pub use reading::{child, pdf_text, read_pdf};
 pub use resume::read::PdfText;
 pub(crate) use tailored::{approve_tailored, delete_tailored, list_tailored, propose, render_tailored};
 pub use tailored::{approved_resume_for, not_there, tailored_pictures, tailored_state_for};
 
-/// Deletes the draft and every tailored version, in the transaction that deletes the resume or all of the data.
+/// Deletes the draft, every tailored version and what jobs are compared with, in the transaction that deletes the resume or all of the data.
 pub async fn erase_resumes(tx: &mut Tx, person: PersonId) -> Result<(), sqlx::Error> {
     for erase in [
         "DELETE FROM resume_drafts WHERE person_id = $1",
         "DELETE FROM built_resumes WHERE person_id = $1",
+        "DELETE FROM resume_facts WHERE person_id = $1",
         "DELETE FROM tailored_resumes WHERE person_id = $1",
     ] {
         sqlx::query(erase).bind(person).execute(&mut *tx).await?;

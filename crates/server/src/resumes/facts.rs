@@ -1,0 +1,238 @@
+//! What a resume says that jobs are compared with. It is made when a resume is put in and kept sealed beside it, so that
+//! a search only has to look it up.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use chrono::{Datelike, Utc};
+use contract::{ResumeFacts, Suggestions};
+use matching::facts_from;
+use resume::read::{PdfText, facts_of};
+use serde_json::json;
+use store::later::later;
+use store::limits::{Limit, wait_for};
+use store::log::log_failure;
+use store::seal::Purpose;
+use store::{PersonId, Tx, hold_person};
+use tokio::sync::oneshot;
+use tokio::time::timeout;
+use uuid::Uuid;
+
+use super::draft::document_in_use;
+use super::reading::{Whose, pdf_resume, pdf_text};
+use super::{aside, resume_version};
+use crate::people::Person;
+use crate::{Error, Result, Server};
+
+/// How long a search waits for them, when they were never made. It can also go without.
+const PATIENCE: Duration = Duration::from_millis(1500);
+
+/// None without a resume, and when it says nothing or cannot be read right now. It is never a reason to show no jobs.
+pub(crate) async fn facts_for(server: &Server, person: &Person) -> Option<ResumeFacts> {
+    let facts = match kept(server, person).await {
+        Ok(Kept::Facts(facts)) => Some(facts),
+        Ok(Kept::NotMade(version)) => made_soon(server, person, version).await,
+        Ok(Kept::NoResume) => None,
+        Err(error) => {
+            log_failure("facts_not_read", &error, json!({ "person": person.id }));
+            None
+        }
+    };
+    facts.and_then(fitting)
+}
+
+enum Kept {
+    NoResume,
+    /// The resume is from before jobs were compared with it, or could not be read when it came.
+    NotMade(Uuid),
+    Facts(ResumeFacts),
+}
+
+async fn kept(server: &Server, person: &Person) -> Result<Kept> {
+    let row: Option<(Option<Uuid>, Option<Vec<u8>>)> = sqlx::query_as(
+        "SELECT profiles.resume_version_id, resume_facts.content FROM profiles
+         LEFT JOIN resume_facts USING (person_id, resume_version_id)
+         WHERE profiles.person_id = $1",
+    )
+    .bind(person.id)
+    .fetch_optional(&server.db)
+    .await?;
+    let secret = &server.settings.secret;
+    Ok(match row {
+        Some((Some(_), Some(sealed))) => Kept::Facts(secret.open_json(Purpose::ResumeFacts, person.id, &sealed)?),
+        Some((Some(version), None)) => Kept::NotMade(version),
+        Some((None, _)) | None => Kept::NoResume,
+    })
+}
+
+/// Reads them from the resume again. When that takes long it goes on behind the answer, for the next search.
+async fn made_soon(server: &Server, person: &Person, version: Uuid) -> Option<ResumeFacts> {
+    let (tell, told) = oneshot::channel();
+    let (here, person) = (server.clone(), person.clone());
+    later(&*server.later, "facts_not_made", async move {
+        // One that cannot be read right now is not tried again with each search.
+        if wait_for(&here.db, Limit::FactsRead, person.id).await? > 0 {
+            return Ok(());
+        }
+        if let Some(facts) = make(&here, &person, version).await? {
+            let mut tx = here.db.begin().await?;
+            hold_person(&mut tx, person.id).await?;
+            keep_facts(&here, &mut tx, person.id, version, &facts).await?;
+            tx.commit().await?;
+            // Nobody listens any more when it took too long.
+            drop(tell.send(facts));
+        }
+        Ok::<_, Error>(())
+    });
+    timeout(PATIENCE, told).await.ok()?.ok()
+}
+
+async fn make(server: &Server, person: &Person, version: Uuid) -> Result<Option<ResumeFacts>> {
+    if let Some(document) = document_in_use(server, &server.db, person).await? {
+        return Ok(Some(facts_from(&document, this_year())));
+    }
+    let Some(pdf) = resume_version(server, person.id, version).await? else {
+        return Ok(None);
+    };
+    let pdf = Arc::new(pdf);
+    let Some(read) = pdf_text(person.id, pdf.clone()).await? else {
+        // It will not read any better the next time.
+        return Ok(Some(ResumeFacts::default()));
+    };
+    let said = aside(move || (facts_of(&read), read)).await;
+    Ok(Some(facts_in(person.id, pdf, &said.1, &said.0).await?))
+}
+
+/// Only while that version is the one in use. Whoever calls this holds the person, so nothing comes back after they
+/// erased it.
+pub(super) async fn keep_facts(
+    server: &Server,
+    tx: &mut Tx,
+    person: PersonId,
+    version: Uuid,
+    facts: &ResumeFacts,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO resume_facts (person_id, resume_version_id, content)
+         SELECT person_id, resume_version_id, $3 FROM profiles WHERE person_id = $1 AND resume_version_id = $2
+         ON CONFLICT (person_id) DO UPDATE
+         SET resume_version_id = excluded.resume_version_id, content = excluded.content",
+    )
+    .bind(person)
+    .bind(version)
+    .bind(server.settings.secret.seal_json(Purpose::ResumeFacts, person, facts))
+    .execute(tx)
+    .await
+    .map(drop)
+}
+
+/// From a PDF of which the text was read already: its parts say more, when they can be told apart.
+pub(super) async fn facts_in(
+    whose: impl Into<Whose>,
+    pdf: Arc<Vec<u8>>,
+    read: &PdfText,
+    said: &Suggestions,
+) -> Result<ResumeFacts> {
+    let parts = pdf_resume(whose, pdf).await?;
+    let mut facts = parts.map_or_else(ResumeFacts::default, |parts| facts_from(&parts.document, this_year()));
+    if facts.titles.is_empty() {
+        facts.titles = said.titles.clone().unwrap_or_default();
+    }
+    // Or everything a job asks for would be missing in it.
+    if facts.text.trim().is_empty() {
+        facts.text = without_contacts(&read.text, said);
+    }
+    Ok(facts)
+}
+
+/// The lines that neither name whoever it is about nor say how to reach them.
+fn without_contacts(text: &str, said: &Suggestions) -> String {
+    let digits = |of: &str| of.chars().filter(char::is_ascii_digit).collect::<String>();
+    let phone = said.phone.as_deref().map(digits).filter(|phone| !phone.is_empty());
+    let name = [&said.first_name, &said.last_name].map(|name| name.as_deref().unwrap_or_default().to_lowercase());
+    let is_contact = |line: &str| {
+        let lower = line.to_lowercase();
+        ["@", "://", "www.", "linkedin.com", "github.com"]
+            .iter()
+            .any(|sign| lower.contains(sign))
+            || phone
+                .as_ref()
+                .is_some_and(|phone| digits(line).contains(phone.as_str()))
+            || name.iter().any(|name| !name.is_empty()) && name.iter().all(|name| lower.contains(name.as_str()))
+    };
+    let lines: Vec<_> = text.lines().filter(|line| !is_contact(line)).collect();
+    lines.join("\n")
+}
+
+pub(super) fn this_year() -> i32 {
+    Utc::now().year()
+}
+
+/// Within what the contract holds, whoever they come from. None when they say nothing a job can be compared with.
+pub(crate) fn fitting(facts: ResumeFacts) -> Option<ResumeFacts> {
+    let cut = |text: &str, most| text.trim().chars().take(most).collect::<String>();
+    let each = |texts: Vec<String>, count, most| -> Vec<String> {
+        let texts = texts.iter().map(|text| cut(text, most));
+        texts.filter(|text| !text.is_empty()).take(count).collect()
+    };
+    let is_code = |code: &String| code.len() == 2 && code.bytes().all(|one| one.is_ascii_uppercase());
+    let facts = ResumeFacts {
+        titles: each(facts.titles, 12, 120),
+        skills: each(facts.skills, 100, 80),
+        text: cut(&facts.text, 20_000),
+        years: facts.years.filter(|years| (0..=60).contains(years)),
+        place: facts
+            .place
+            .map(|place| cut(&place, 120))
+            .filter(|place| !place.is_empty()),
+        country: facts.country.filter(is_code),
+    };
+    let says_nothing = facts.titles.is_empty() && facts.skills.is_empty() && facts.text.is_empty();
+    (!says_nothing).then_some(facts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn words_that_nobody_could_tell_apart_are_kept_without_whom_they_are_about() {
+        let text = "JANE DOE\njane.doe@example.com | Austin\n(312) 555-0123\nlinkedin.com/in/jane-doe-example\n\
+                    Baker\nBaked 400 loaves a day, 2019 to 2024";
+        let read = PdfText {
+            text: text.into(),
+            links: Vec::new(),
+        };
+        let said = facts_of(&read);
+        assert_eq!(said.first_name.as_deref(), Some("Jane"));
+        assert_eq!(
+            without_contacts(text, &said),
+            "Baker\nBaked 400 loaves a day, 2019 to 2024"
+        );
+        // When nobody found a name, the words are all the same without an address.
+        let words = without_contacts("Baker\nbaker@example.com", &Suggestions::default());
+        assert_eq!(words, "Baker");
+    }
+
+    #[test]
+    fn what_a_page_sends_back_is_cut_to_what_the_contract_holds() {
+        let facts = ResumeFacts {
+            titles: vec!["Baker ".repeat(40); 20],
+            skills: vec![" ".into(), "Bread".into()],
+            text: "ß".repeat(30_000),
+            years: Some(-1),
+            place: Some("  ".into()),
+            country: Some("de".into()),
+        };
+        let fits = fitting(facts).unwrap();
+        assert_eq!((fits.titles.len(), fits.titles[0].len()), (12, 120));
+        assert_eq!((fits.skills, fits.text.chars().count()), (vec!["Bread".into()], 20_000));
+        assert_eq!((fits.years, fits.place, fits.country), (None, None, None));
+        let says_nothing = ResumeFacts {
+            years: Some(4),
+            country: Some("DE".into()),
+            ..ResumeFacts::default()
+        };
+        assert_eq!(fitting(says_nothing), None);
+    }
+}

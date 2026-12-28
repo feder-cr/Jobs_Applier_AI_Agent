@@ -14,12 +14,13 @@ use crate::service::twin::{Call, Mishap, refusal};
 use crate::testing::{SignedIn, TestServer};
 use crate::{Error, Result};
 
-const TABLES: [&str; 8] = [
+const TABLES: [&str; 9] = [
     "applications",
     "inbox_messages",
     "profiles",
     "resume_versions",
     "resume_drafts",
+    "resume_facts",
     "job_scores",
     "link_codes",
     "device_keys",
@@ -91,6 +92,8 @@ impl TestServer {
             "UPDATE people SET spent = 1 WHERE id = $1",
             "INSERT INTO inbox_messages VALUES ($1, 'a letter', now(), '', false)",
             "INSERT INTO resume_drafts (person_id, document, look) VALUES ($1, '', '{}')",
+            "INSERT INTO resume_facts (person_id, resume_version_id, content)
+             SELECT person_id, id, '' FROM resume_versions WHERE person_id = $1",
             "INSERT INTO job_scores (person_id, listing_id, content) VALUES ($1, 'job_austin', '')",
             "INSERT INTO link_codes (secret, code, device, person_id)
              VALUES (convert_to($1::text, 'UTF8'), $1::text, 'A computer', $1)",
@@ -123,7 +126,7 @@ impl TestServer {
 }
 
 /// Only the account's keys are left.
-const ERASED: [i64; TABLES.len()] = [0, 0, 0, 0, 0, 0, 0, 1];
+const ERASED: [i64; TABLES.len()] = [0, 0, 0, 0, 0, 0, 0, 0, 1];
 
 async fn open(who: &SignedIn, limit: i64) -> MessagePage {
     let page = PageInput {

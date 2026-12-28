@@ -37,7 +37,7 @@ This is AIHawk inside your other apps. For an AI that scores, tailors and drafts
 
 | Tool | What it does |
 | --- | --- |
-| `find_jobs`, `get_job` | Lists jobs, with your saved search or another one, and reads one |
+| `find_jobs`, `get_job` | Lists jobs, with your saved search or another one, and reads one. Each says how well it fits your resume by plain rules, which is a first guess: your AI's own score replaces it on the website |
 | `update_search` | Changes the search you saved |
 | `get_profile`, `get_resume_text` | Reads your details and your resume |
 | `save_job_scores` | Keeps a score from 1 to 5 and a reason, shown beside the job |

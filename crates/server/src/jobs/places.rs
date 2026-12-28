@@ -238,6 +238,16 @@ pub fn country_name(code: &str) -> Option<&'static str> {
     ATLAS.countries.get(code).copied()
 }
 
+/// What to look for to find all of a country: its name, or its code when a state has that name too, as Georgia does.
+pub fn words_for(country: &'static str) -> Option<&'static str> {
+    let all_of_it = Where {
+        country: Some(country),
+        ..Where::default()
+    };
+    let mut words = country_name(country).into_iter().chain([country]);
+    words.find(|words| find_place(words).place == all_of_it)
+}
+
 /// The country of "GB" or "GBR". "CA" and "DE" are also states, and [`is_state_code`] says so.
 pub fn country_of_code(code: &str) -> Option<&'static str> {
     let two = ATLAS.countries.get_key_value(code).map(|(code, _)| *code);
@@ -385,6 +395,14 @@ mod tests {
         assert_eq!(names, [Some("Germany"), Some("United States"), None, None]);
         assert_eq!(country_of_code("GBR"), Some("GB"));
         assert!(is_state_code("DE") && !is_state_code("ON"));
+    }
+
+    #[test]
+    fn every_country_can_be_looked_for_and_finds_itself() {
+        for country in ATLAS.countries.keys() {
+            assert!(words_for(country).is_some(), "{country}");
+        }
+        assert_eq!(["DE", "GE"].map(words_for), [Some("Germany"), Some("GE")]);
     }
 
     #[test]

@@ -31,6 +31,8 @@ names! {
     }
     #[derive(Default)]
     Sort { #[default] Relevance = "relevance", Newest = "newest" }
+    /// How far someone without an account came who pressed "Prepare application" on a job.
+    FromAJob { SignUpAsked = "sign_up_asked", SignedUp = "signed_up" }
     /// What a salary is counted in.
     #[derive(Default)]
     Currency {

@@ -126,8 +126,8 @@ impl Page {
         }
     }
 
-    /// Rows in columns, as wide as the terminal at most. To a file or another program they go whole, with a tab between the
-    /// cells and no heads.
+    /// Rows in columns, as wide as the terminal at most, without a column in which nothing stands. To a file or another
+    /// program they go whole, with a tab between the cells and no heads.
     pub fn table<const N: usize>(self, heads: [&str; N], rows: Vec<[String; N]>) -> Vec<String> {
         let in_one_line = |cell: String| cell.split_whitespace().collect::<Vec<_>>().join(" ");
         let rows: Vec<[String; N]> = rows.into_iter().map(|row| row.map(in_one_line)).collect();
@@ -136,10 +136,13 @@ impl Page {
         };
         let heads = heads.map(str::to_owned);
         let mut widths: [usize; N] = std::array::from_fn(|at| {
-            let cells = rows.iter().chain([&heads]).map(|row| length(&row[at]));
-            cells.max().unwrap_or_default()
+            let longest = rows.iter().map(|row| length(&row[at])).max();
+            longest
+                .filter(|cell| *cell > 0)
+                .map_or(0, |cell| cell.max(length(&heads[at])))
         });
-        let mut over = (widths.iter().sum::<usize>() + 2 * (N - 1)).saturating_sub(width);
+        let gaps = widths.iter().filter(|width| **width > 0).count().saturating_sub(1);
+        let mut over = (widths.iter().sum::<usize>() + 2 * gaps).saturating_sub(width);
         // The widest columns give way; the first is the id, which is typed again and is never cut.
         while over > 0 {
             let widest = widths[1..].iter().copied().max().unwrap_or_default();
@@ -150,14 +153,18 @@ impl Page {
             over -= 1;
         }
         let line = |row: &[String; N]| {
-            let cells = row.iter().zip(widths).map(|(cell, width)| {
-                let cut = if length(cell) <= width {
-                    cell.clone()
-                } else {
-                    cell.chars().take(width - 1).chain(['…']).collect()
-                };
-                format!("{cut:<width$}")
-            });
+            let cells = row
+                .iter()
+                .zip(widths)
+                .filter(|(_, width)| *width > 0)
+                .map(|(cell, width)| {
+                    let cut = if length(cell) <= width {
+                        cell.clone()
+                    } else {
+                        cell.chars().take(width - 1).chain(['…']).collect()
+                    };
+                    format!("{cut:<width$}")
+                });
             cells.collect::<Vec<_>>().join("  ").trim_end().to_owned()
         };
         let mut lines = vec![self.dim(&line(&heads))];
@@ -189,4 +196,32 @@ pub fn width() -> usize {
     };
     let positive = |width: &usize| *width > 0;
     said.filter(positive).or_else(seen).filter(positive).unwrap_or(80)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_table_is_as_wide_as_the_terminal_and_has_no_empty_column() {
+        let page = |width| Page {
+            width,
+            has_colors: false,
+        };
+        let row = |id: &str, title: &str, fit: &str| [id.into(), title.into(), String::new(), fit.into()];
+        let rows = vec![
+            row("lst_0", "Backend Engineer, Payments", "4/5"),
+            row("lst_1", "Nurse", ""),
+        ];
+        let heads = ["ID", "Title", "Application", "Fit"];
+        assert_eq!(
+            page(Some(30)).table(heads, rows.clone()),
+            [
+                "ID     Title               Fit",
+                "lst_0  Backend Engineer,…  4/5",
+                "lst_1  Nurse"
+            ]
+        );
+        assert_eq!(page(None).table(heads, rows)[1], "lst_1\tNurse\t\t");
+    }
 }
