@@ -125,7 +125,7 @@ There is no subscription, and nothing renews by itself. You pay on the payment c
 
 ## What goes where
 
-- Without an account, the website reads your resume to compare jobs with it, and does not keep it. The file and what was read from it stay in that tab of your browser, until you close it or press Remove.
+- Without an account, the website reads your resume to compare jobs with it, and does not keep it. The file and what was read from it stay in that tab of your browser, until you close it or press Remove. The titles and the place in it become your search, which is in the address of the page and so in your browser's history.
 - With an account, your resume, your details and your applications are kept by AIHawk, which fills in the companies' forms for you. The company gets its own form, as you read it, with the resume you chose. AIHawk's [terms](https://aihawk.app/terms) and [privacy policy](https://aihawk.app/privacy) say who runs it and who else handles your data.
 - Companies write to an AIHawk address of your own, which goes into the forms in place of your private one. You read their mail in AIHawk, and get an email when one of them wrote. AIHawk never asks for access to your mailbox.
 - Your own AI, if you connect one, gets your resume with the jobs it scores, and your details too with the questions it answers. It starts when you ask.

@@ -1,10 +1,12 @@
 //! The resume that goes with applications: dropped here, read again, replaced or taken away.
 use crate::data::person::{Pdf, delete_resume, upload_resume};
+use crate::pages::given::{Given, forget};
 use crate::when::use_now;
-use contract::{Profile, ResumeFile};
+use contract::{ApiError, Profile, ResumeFile};
 use dioxus::html::{FileData, HasFileData};
 use dioxus::prelude::*;
 use rules::words::file_size;
+use ui::device::Later;
 use ui::{Button, ButtonLink, Dialog, Drop, Icon, Look, Sign, Size, Trouble, say, use_act, use_device};
 
 #[component]
@@ -26,15 +28,19 @@ pub fn ResumeCard(
     let mut trouble = use_signal(|| None::<String>);
     let mut asks = use_signal(|| false);
     let is_new = resume.is_none();
-    let take = use_callback(move |file: FileData| {
+    let tab = device.clone();
+    // With the name of the file when nobody chose it here.
+    let send = use_callback(move |(pdf, kept): (Later<Result<Pdf, ApiError>>, Option<String>)| {
+        let tab = tab.clone();
         spawn(async move {
             if sending.is_busy() {
                 return;
             }
             trouble.set(None);
-            let sent = sending.run(async { upload_resume(Pdf::from_file(file).await?).await.map_err(Into::into) });
+            let sent = sending.run(async { upload_resume(pdf.await?).await.map_err(Into::into) });
             match sent.await {
                 Ok(profile) => {
+                    forget(&*tab);
                     match is_new {
                         true if goes_on => {}
                         true => say("Resume read. What it says is filled in for you."),
@@ -42,9 +48,22 @@ pub fn ResumeCard(
                     }
                     onprofile.call(profile);
                 }
-                Err(refusal) => trouble.set(Some(refusal.message)),
+                Err(refusal) => {
+                    let which = kept.map(|name| format!("{name} is not in your account yet. "));
+                    trouble.set(Some(which.unwrap_or_default() + &refusal.message));
+                }
             }
         });
+    });
+    let take = use_callback(move |file: FileData| send.call((Box::pin(Pdf::from_file(file)), None)));
+    let tab = device.clone();
+    use_effect(move || {
+        // They compared jobs with it before they signed in, and it did not get into the account then.
+        let left = Given::kept(&*tab).filter(|_| is_new && goes_on);
+        if let Some(pdf) = left.and_then(|given| given.file(&*tab)) {
+            let name = pdf.name.clone();
+            send.call((Box::pin(async { Ok(pdf) }), Some(name)));
+        }
     });
     let choose = move |_| {
         let chosen = device.choose_file(Pdf::KINDS);

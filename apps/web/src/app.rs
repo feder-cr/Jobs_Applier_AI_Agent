@@ -1,4 +1,6 @@
 //! The app itself: what stands around every page, and how the browser takes over what the server drew.
+#[cfg(all(feature = "web", not(feature = "server")))]
+use crate::address::moved;
 use crate::address::twice;
 use crate::answer::{nonce, sign_in_here};
 use crate::data;
@@ -42,6 +44,9 @@ fn right() -> Option<NavigationTarget<Route>> {
 /// Starts the program on the page that the server drew.
 #[cfg(all(feature = "web", not(feature = "server")))]
 pub fn take_over() {
+    if leaves().is_some() {
+        return;
+    }
     let address = here();
     #[cfg(not(feature = "split"))]
     {
@@ -56,6 +61,14 @@ pub fn take_over() {
         }
         dioxus::launch(App);
     });
+}
+
+/// Goes on to where a part of the old start page is now, which is a page without the program.
+#[cfg(all(feature = "web", not(feature = "server")))]
+fn leaves() -> Option<()> {
+    let at = web_sys::window()?.location();
+    let now = moved(&at.pathname().ok()?, &at.hash().ok()?)?;
+    at.replace(&now).ok()
 }
 
 /// The address of the window, put right for the router before it looks at it.

@@ -578,6 +578,15 @@ async fn how_it_works_says_what_it_costs_and_leads_to_the_jobs() {
     ] {
         assert!(page.contains(words), "{words}");
     }
+    // The app in the picture says of a job what the real one says, and nothing of an AI.
+    for words in [
+        "The same work and level as in your resume.",
+        "Not in your resume",
+        "Compared by plain rules, no AI.",
+    ] {
+        assert!(page.contains(words), "{words}");
+    }
+    assert!(!page.contains("Judged by"));
     browser.sign_in("ada@example.com").await;
     let page = browser.open("/about").await.text;
     assert!(page.contains("Open AIHawk") && !page.contains("Sign in<"));

@@ -54,7 +54,7 @@ A copy of the site needs the first four rows. Without the others it works, and l
 ## Add a page
 
 1. Write it in `src/pages`, out of the parts in `crates/ui`, and give it an address in `src/route.rs`. Under `Frame` it has the menu around it and is for someone signed in. Jobs is the one page there that is for everyone: `/` opens it, and it leaves out what needs an account.
-2. What it reads and changes goes in `src/data`: a function of the server that calls the contract. Its address stays and its types only grow, because an app on a phone is older than the site. What a visitor's resume says goes in the body of a `POST`, and never in an address, a log or a cookie.
+2. What it reads and changes goes in `src/data`: a function of the server that calls the contract. Its address stays and its types only grow, because an app on a phone is older than the site. What a visitor's resume says goes in the body of a `POST`, and never in an address, a log or a cookie. Only the search made of its titles and its place is in an address, as every search is.
 3. A page that loads several things at once begins all of them, and waits for each with `waited` or `come` of `src/load.rs`. Otherwise the server can wait for ever.
 4. Work of the person's own AI goes on after the page is left. It is started and followed as in `src/data/ai.rs`.
 

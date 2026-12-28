@@ -109,9 +109,34 @@ impl Wanted {
         }
     }
 
-    /// Whether nobody has said yet what to look for. Then there is a little of everything, the newest first.
+    /// Whether nobody has said yet what to look for. Then there is a little of everything, the newest first. To look
+    /// further back asks for nothing either, and to look at the last days alone does.
     pub fn is_for_nothing(&self) -> bool {
-        *self == Self::saved(empty_search())
+        let nothing = Self::saved(empty_search());
+        let is_recent = self.posted_within_days < nothing.posted_within_days;
+        let as_far_back = Self {
+            posted_within_days: self.posted_within_days,
+            ..nothing
+        };
+        !is_recent && *self == as_far_back
+    }
+
+    /// The search in the query of an address, or else the one that the page `opens` with, with this part of it changed.
+    /// None when that changes nothing. The days that the page opens with are nobody's choice, so the first thing someone
+    /// asks for is looked for as far back as a search looks. The days in an address stay.
+    pub fn changed(query: &str, opens: &Self, part: impl FnOnce(&mut Self)) -> Option<Self> {
+        let asked = Self::read(query);
+        let is_first = asked.is_none() && opens.is_for_nothing();
+        let mut wanted = asked.unwrap_or_else(|| opens.clone());
+        let (days, before) = (wanted.posted_within_days, wanted.write());
+        part(&mut wanted);
+        if wanted.write() == before {
+            return None;
+        }
+        if is_first && wanted.posted_within_days == days {
+            wanted.posted_within_days = ALL_DAYS;
+        }
+        Some(wanted)
     }
 
     pub fn saved(search: Search) -> Self {
@@ -440,11 +465,12 @@ mod tests {
     #[test]
     fn a_search_is_for_nothing_until_something_is_said_or_taken_away() {
         let nothing = Wanted::saved(empty_search());
-        assert!(nothing.is_for_nothing());
-        assert!(
-            !Wanted::from_resume(vec![], None).is_for_nothing(),
-            "it looks further back"
-        );
+        let since = |posted_within_days| Wanted {
+            posted_within_days,
+            ..nothing.clone()
+        };
+        assert!(nothing.is_for_nothing() && since(30).is_for_nothing());
+        assert!(!since(7).is_for_nothing(), "that is a choice");
         assert!(
             !Wanted::saved(Search {
                 titles: strings(&["Baker"]),
@@ -459,6 +485,28 @@ mod tests {
             }
             .is_for_nothing()
         );
+    }
+
+    #[test]
+    fn the_days_that_nobody_chose_do_not_narrow_the_first_search() {
+        let opens = Wanted::saved(empty_search());
+        let after =
+            |query: &str, part: fn(&mut Wanted)| Wanted::changed(query, &opens, part).map(|search| search.write());
+        let title = after("", |wanted| wanted.title = strings(&["Baker"]));
+        assert_eq!(title.as_deref(), Some("title=Baker&postedWithinDays=30"));
+        let days = after("utm_source=mail", |wanted| wanted.posted_within_days = 7);
+        assert_eq!(days.as_deref(), Some("postedWithinDays=7"));
+        assert_eq!(after("", |wanted| wanted.posted_within_days = 14), None);
+
+        // From here on the days are a choice of their own, also while there is no title beside them.
+        let place = after("title=Baker&postedWithinDays=14", |wanted| {
+            wanted.place = strings(&["Lyon"]);
+        });
+        assert_eq!(place.as_deref(), Some("title=Baker&place=Lyon&postedWithinDays=14"));
+        let none = after("title=Baker&postedWithinDays=14", |wanted| wanted.title.clear());
+        assert_eq!(none.as_deref(), Some("postedWithinDays=14"));
+        let other = after("postedWithinDays=14", |wanted| wanted.title = strings(&["Cook"]));
+        assert_eq!(other.as_deref(), Some("title=Cook&postedWithinDays=14"));
     }
 
     fn wanted() -> Wanted {

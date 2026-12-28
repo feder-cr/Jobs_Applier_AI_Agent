@@ -114,12 +114,14 @@ async fn arrive(device: &dyn Device, next: &str, created: bool) -> String {
     let file = given.and_then(|given| given.file(device));
     if let (Some(file), Some(has)) = (file, &mut mine)
         && !has.ready.resume
-        // Refused now, it is asked for where they set things up.
         && let Ok(with_it) = upload_resume(file).await
     {
         *has = with_it;
     }
-    given::forget(device);
+    // Refused now, it stays in the tab, and the page to set things up tries once more.
+    if mine.as_ref().is_some_and(|mine| mine.ready.resume) {
+        given::forget(device);
+    }
     let search = next.split_once('?').and_then(|(_, query)| Wanted::read(query));
     if let Some(search) = search.filter(|_| created) {
         // Without it the page opens with what the resume says.

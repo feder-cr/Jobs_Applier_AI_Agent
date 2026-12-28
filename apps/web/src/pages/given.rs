@@ -1,5 +1,6 @@
 //! The resume of someone who is not signed in. It stays in this tab: what was read from it goes along with each search, and
-//! the file goes into their account when they make one. Both are gone with the tab, or as soon as they say so.
+//! the file goes into their account when they make one. Both are gone with the tab, or as soon as they say so. Only the
+//! search that it makes stands in the address, as every search does.
 use crate::data::jobs::Read;
 use crate::data::person::Pdf;
 use rules::search::Wanted;
@@ -7,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use ui::Device;
 use ui::device::Keeping;
 
-const READ: &str = "aihawk-resume";
-const FILE: &str = "aihawk-resume-file";
+const READ: &str = "aihawk-given";
+const FILE: &str = "aihawk-given-file";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Given {
@@ -17,16 +18,17 @@ pub struct Given {
 }
 
 impl Given {
-    /// The titles that were found in it, as they are looked for.
-    pub fn titles(&self) -> Vec<String> {
-        Wanted::read(&self.read.search)
-            .map(|search| search.title)
-            .unwrap_or_default()
-    }
-
     /// The search that it makes. None without a title: that would find every job there is.
     pub fn search(&self) -> Option<String> {
-        (!self.titles().is_empty()).then(|| self.read.search.clone())
+        let search = Wanted::read(&self.read.search)?;
+        (!search.title.is_empty()).then(|| search.write())
+    }
+
+    /// Whether an address asks for just that search, in whatever order, and nobody has changed it since.
+    pub fn made(&self, query: &str) -> bool {
+        let made = self.search().and_then(|search| Wanted::read(&search));
+        made.zip(Wanted::read(query))
+            .is_some_and(|(made, now)| now.finds_the_same(&made))
     }
 
     pub fn kept(device: &dyn Device) -> Option<Self> {
@@ -67,6 +69,32 @@ fn as_bytes(text: &str) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    fn given(search: &str) -> Given {
+        let given = json!({ "file_name": "Ada-Rossi.pdf", "read": { "facts": "{}", "search": search } });
+        serde_json::from_value(given).expect("it is what a tab keeps")
+    }
+
+    #[test]
+    fn the_search_it_made_goes_with_it_and_one_that_was_changed_stays() {
+        let resume = given("title=Baker&place=France&postedWithinDays=30");
+        assert!(resume.made("title=Baker&place=France&postedWithinDays=30&job=lst_1"));
+        let sorted = "title=Baker&place=France&postedWithinDays=30&sort=newest";
+        assert!(resume.made(sorted), "the order is no other search");
+        for theirs in [
+            "",
+            "job=lst_1",
+            "title=Baker&postedWithinDays=30",
+            "title=Baker&title=Cook&place=France&postedWithinDays=30",
+            "title=Baker&place=France&postedWithinDays=7",
+        ] {
+            assert!(!resume.made(theirs), "{theirs}");
+        }
+        let without_title = given("place=France&postedWithinDays=30");
+        assert_eq!(without_title.search(), None);
+        assert!(!without_title.made("place=France&postedWithinDays=30"));
+    }
 
     #[test]
     fn a_file_comes_back_as_it_was_given() {

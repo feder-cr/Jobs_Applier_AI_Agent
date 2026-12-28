@@ -2,6 +2,7 @@
 //! the job it is about.
 use super::asked::{Search, to_prepare};
 use crate::data::jobs::noted;
+use crate::data::signed_in;
 use crate::pages::sign_in::{FOR_A_JOB, Steps, Where, is_code_sent};
 use contract::{FromAJob, Job};
 use dioxus::prelude::*;
@@ -33,8 +34,16 @@ pub fn SignUp(
             }
         }
         device.keep(FOR_A_JOB, next.as_deref(), Keeping::Visit);
-        if next.is_some() {
-            spawn(async { _ = noted(FromAJob::SignUpAsked).await });
+        if let Some(next) = next {
+            let device = device.clone();
+            spawn(async move {
+                // In another tab, since this page was drawn. It asks the person then, as after signing in here.
+                if signed_in().await.unwrap_or(false) {
+                    device.open(&next);
+                } else {
+                    _ = noted(FromAJob::SignUpAsked).await;
+                }
+            });
         }
     }));
     let onclose = use_callback(move |()| job.set(None));

@@ -154,7 +154,12 @@ pub fn Privacy() -> Element {
                     Line { about: "Your resume",
                         "is read to compare jobs with it, and is not kept by us. The file, and what was read from it, stay in that \
                          tab of your browser. What was read goes along when you search or open a job, and is not kept then either. \
-                         Close the tab or press Remove, and both are gone. If you sign up, the file goes into your account, unless there is a resume in it already."
+                         Close the tab or press Remove, and both are gone. If you sign up, the file goes into your account, unless \
+                         there is a resume in it already."
+                    }
+                    Line { about: "The titles and the place in it",
+                        "become your search. A search is in the address of the page, so it stays in the history of your browser \
+                         until you delete that."
                     }
                     Line { about: "Your country",
                         "comes from your network address, so that you see jobs near you first."

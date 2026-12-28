@@ -371,21 +371,26 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .list { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
 .list-head { display: flex; align-items: center; gap: 2px; height: 52px; flex: none; padding: 4px var(--s3) 0 var(--gutter); }
 .list-head h1 { margin-right: auto; font-size: var(--t-h1); line-height: 1.75rem; white-space: nowrap; }
+/* "New jobs in the United Arab Emirates" takes two lines. */
+.jobs .list-head h1 { white-space: normal; line-height: 1.5rem; }
 .list-body { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--s2) var(--s4); }
 .list-body, .pane, .one, .editor, .sheet-side { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .list-note { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 0 var(--s3) var(--s3) var(--gutter); font-size: var(--t-sm); color: var(--soft); }
 .list-note b { color: var(--ink); font-weight: 400; }
 .list-note > span { min-width: 0; overflow-wrap: anywhere; }
-/* The resume that the jobs are compared with: the place to drop it, and then one line that says what was found in it. */
+/* The resume that the jobs are compared with: the place to drop it, and then one line that says which one it is. */
 .add-resume { padding: 3px var(--s3) var(--s4); }
 .add-resume .drop { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--s3) var(--s3) var(--s4); border: 1px solid var(--line); font-size: var(--t-md); line-height: 1.25rem; }
 .add-resume :is(b, .soft) { display: block; }
 .add-resume .soft { margin-top: 2px; font-size: var(--t-sm); line-height: 1.1875rem; text-wrap: pretty; }
 .add-resume .drop .btn { flex: none; margin: 0; }
 .add-resume .drop:hover .btn { background: var(--fill-hover); }
+.add-resume .fine { display: flex; gap: var(--s4); margin-top: var(--s2); padding-left: var(--s4); font-size: var(--t-sm); color: var(--soft); }
 .given { display: flex; align-items: center; gap: var(--s1); margin: 0 var(--s3) var(--s3); padding: 3px 3px 3px var(--s3); border-radius: var(--r-md); background: var(--side); color: var(--soft); font-size: var(--t-sm); }
 .given > p { flex: 1; min-width: 0; margin-left: 2px; line-height: 1.1875rem; color: var(--ink); }
 .given > .cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty .given { max-width: 32em; margin: var(--s8) 0 0; }
+.empty .given p { margin-top: 0; font-size: inherit; line-height: 1.1875rem; color: var(--ink); }
 /* What scrolls with the rows begins where they do. */
 .list-body .list-note { padding-inline: var(--s3); }
 .judged { min-height: 30px; padding-bottom: var(--s1); }
@@ -1023,6 +1028,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
   .one-in h1, .empty :is(h1, h2) { font-size: 1.5rem; line-height: 1.875rem; }
   .empty { padding: var(--s12) var(--gutter); }
   .empty .btn { width: 100%; }
+  .given .btn { width: auto; }
   .form { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
   .form > .half { grid-column: auto; }
   .field { height: 48px; padding-block: 11px; }

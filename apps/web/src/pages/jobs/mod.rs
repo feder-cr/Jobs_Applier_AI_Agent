@@ -14,6 +14,8 @@ mod sign_up;
 mod words;
 mod yes;
 
+#[cfg(feature = "server")]
+pub use open::Why;
 pub use prepare::Named;
 pub use yes::new_request;
 
@@ -24,17 +26,15 @@ use crate::frame::Person;
 use crate::load::come;
 use crate::pages::ai::work::{AiTrouble, Going, use_ai_work, use_when_done};
 use crate::pages::applications::use_said;
-use crate::route::Route;
 use crate::when::use_now;
-use asked::{Asked, Found, Search, at, job_in, prepares, search_in, to_prepare};
+use asked::{Asked, Found, Search, at, job_in, prepares, query_now, search_in, to_prepare};
 use compare::{ResumeBox, use_compare};
 use contract::{AiTaskInput, AiTaskKind, ApiError, ApplyResult, Job, ListingId, MissingPart, Profile, Sort};
 use dioxus::core::Task;
 use dioxus::prelude::*;
-use dioxus::router::router;
 use filters::{Change, JobFilters};
 use follow::use_follow;
-use known::Learned;
+use known::{Begins, Learned};
 use list::{List, Picks};
 use more::{LookFurther, use_more};
 use nothing::{NotSearched, Nothing};
@@ -47,7 +47,7 @@ use rules::search::{Wanted, empty_search};
 use rules::words::plural;
 use scores::{Judged, ScoreElsewhere};
 use sign_up::SignUp;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 use ui::device::Moment;
@@ -80,15 +80,13 @@ pub fn Jobs(query: Query) -> Element {
     let compare_anew = use_callback(move |search: Search| {
         learned.write().read.clear();
         turn += 1;
-        let Route::Jobs { query } = router().current() else {
-            return;
-        };
-        match search {
-            None => None,
-            // The page would open with it from now on, so there is nothing to go back to.
-            Some(_) if query.0.is_empty() => navigator().replace(at(&search, None)),
-            Some(_) => navigator().push(at(&search, None)),
-        };
+        if let (Some(_), Some(now)) = (&search, query_now()) {
+            match search_in(&now) {
+                // The page would open with it from now on, so there is nothing to go back to.
+                None => navigator().replace(at(&search, None)),
+                Some(_) => navigator().push(at(&search, None)),
+            };
+        }
     });
     let mut known_around = around.as_ref().ok().copied();
     let has_resume = use_callback(move |profile: Profile| {
@@ -123,7 +121,7 @@ pub fn Jobs(query: Query) -> Element {
         let named = named.clone();
         async move {
             Ok::<_, Refusal>(match named {
-                Some(id) => Some((id.clone(), data::jobs::job(id).await)),
+                Some(id) => Some((id.clone(), data::jobs::job(id, compare.mine).await)),
                 None => None,
             })
         }
@@ -186,10 +184,11 @@ pub fn Jobs(query: Query) -> Element {
     let is_compared = groups.iter().any(|(fit, _)| fit.is_some());
     let in_order: Vec<Job> = groups.iter().flat_map(|(_, jobs)| jobs).cloned().collect();
 
-    // The one in the address, or else the first, which stands beside the list where there is room.
+    // The one in the address, or else the one the search began with, which stands beside the list where there is room.
     let named = job_in(&query.0);
     let is_open = named.is_some();
-    let open_id = named.or_else(|| Some(in_order.first()?.listing_id.clone()));
+    let begins = use_hook(|| Rc::new(RefCell::new(Begins::default())));
+    let open_id = named.or_else(|| begins.borrow_mut().with(&asked(), &in_order));
     let detail = open_id.as_ref().and_then(|id| known.read.get(id)).cloned();
     let open = open_id.as_ref().and_then(|id| {
         let listed = in_order.iter().find(|job| job.listing_id == *id).cloned();
@@ -226,7 +225,7 @@ pub fn Jobs(query: Query) -> Element {
         spawn(async move {
             landing += 1;
             for id in ids {
-                let read = async || data::jobs::job(id.clone()).await.map_err(ApiError::from);
+                let read = async || compare.job(id.clone()).await.map_err(ApiError::from);
                 let wait = async |ms: u32| dioxus_timers::sleep(Duration::from_millis(ms.into())).await;
                 if let Ok(job) = patiently(read, wait).await {
                     learned.write().read.insert(id.clone(), Ok(job));
@@ -256,14 +255,8 @@ pub fn Jobs(query: Query) -> Element {
 
     let without_address = wanted.clone();
     let change: Change = use_callback(move |part: Box<dyn FnOnce(&mut Wanted)>| {
-        // The search as it is in the address, which can be ahead of what is drawn.
-        let Route::Jobs { query } = router().current() else {
-            return;
-        };
-        let mut next = Wanted::read(&query.0).unwrap_or_else(|| without_address.clone());
-        let before = next.write();
-        part(&mut next);
-        if next.write() != before {
+        let Some(now) = query_now() else { return };
+        if let Some(next) = Wanted::changed(&now, &without_address, part) {
             navigator().replace(at(&Some(next.write()), None));
         }
     });
@@ -389,8 +382,15 @@ pub fn Jobs(query: Query) -> Element {
             });
         }
     };
+    let resume = (is_visitor || no_resume).then(|| {
+        let has_titles = !wanted.title.is_empty();
+        rsx! { ResumeBox { compare, is_visitor, has_titles, ontitles: to_titles } }
+    });
+    let given = resume.clone().filter(|_| is_compared_here);
+    // What else a link brings along, such as where it was found, is still the page that the site opens with.
+    let is_front = is_visitor && !is_open && search_in(&query.0).is_none();
     rsx! {
-        if is_visitor && query.0.is_empty() {
+        if is_front {
             PublicHead {
                 title: "AIHawk: open jobs, and which ones fit your resume",
                 path: "/",
@@ -413,7 +413,14 @@ pub fn Jobs(query: Query) -> Element {
                 keeping: keeps.is_busy(),
             }
             if let Some(refusal) = refused {
-                NotSearched { sign_in: is_visitor.then(sign_in_here), words: refusal.message, filters: in_use, onfilters: move |()| filtering.set(true), onagain: move |()| turn += 1 }
+                NotSearched {
+                    sign_in: (is_visitor || refusal.code == "signed_out").then(sign_in_here),
+                    words: refusal.message,
+                    filters: in_use,
+                    onfilters: move |()| filtering.set(true),
+                    onagain: move |()| turn += 1,
+                    given,
+                }
             } else if is_none {
                 Nothing {
                     search: search.clone(),
@@ -428,6 +435,7 @@ pub fn Jobs(query: Query) -> Element {
                             Button { size: Size::Big, onclick: move |_| ask_picked(), "Prepare {plural(picked as i64, \"application\")}" }
                         }
                     }),
+                    given,
                 }
             } else {
                 List {
@@ -448,9 +456,7 @@ pub fn Jobs(query: Query) -> Element {
                         if is_visitor && is_opening {
                             p { class: "list-note", "Pick a job, and AIHawk fills in the company’s form for you. You press send." }
                         }
-                        if is_visitor || no_resume {
-                            ResumeBox { compare, is_visitor, ontitles: to_titles }
-                        }
+                        {resume}
                         if let Some(words) = unknown_words(&unknown) {
                             p { class: "list-note", role: "alert", "{words}" }
                         }

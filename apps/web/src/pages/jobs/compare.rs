@@ -1,6 +1,6 @@
 //! What the jobs are compared with: the resume in the account, or for a visitor the one in this tab. Who has none sees the
 //! place to add it over the list.
-use super::asked::Search;
+use super::asked::{Search, at, query_now};
 use crate::data::Refusal;
 use crate::data::jobs::{Facts, find, find_compared, job, job_compared, read_resume};
 use crate::data::person::{Pdf, upload_resume};
@@ -8,6 +8,7 @@ use crate::pages::given::{Given, forget};
 use contract::{ApiError, JobDetail, JobPage, ListingId, Profile};
 use dioxus::html::FileData;
 use dioxus::prelude::*;
+use rules::links::REPOSITORY_URL;
 use ui::{Act, Button, Drop, Icon, Look, News, Sign, Size, Trouble, say, tell_hawk, use_act, use_device};
 
 /// How this page asks for jobs, so that each comes with how it fits.
@@ -15,6 +16,8 @@ use ui::{Act, Button, Drop, Icon, Look, News, Sign, Size, Trouble, say, tell_haw
 pub struct Compare {
     /// What a visitor gave this tab. Always None for who is signed in: the server knows theirs.
     pub given: Signal<Option<Given>>,
+    /// The page is somebody's own, so it is never answered as a visitor's.
+    pub mine: Option<bool>,
     reading: Act,
     trouble: Signal<Option<String>>,
     take: Callback<FileData>,
@@ -56,6 +59,7 @@ pub fn use_compare(is_visitor: bool, onsearch: Callback<Search>, onprofile: Call
                 let pdf = Pdf::from_file(file).await?;
                 if !is_visitor {
                     let profile = upload_resume(pdf).await.map_err(ApiError::from)?;
+                    forget(&*tab);
                     return Ok(Added::InAccount(profile.into()));
                 }
                 let (file_name, bytes) = (pdf.name.clone(), pdf.bytes.clone());
@@ -84,13 +88,18 @@ pub fn use_compare(is_visitor: bool, onsearch: Callback<Search>, onprofile: Call
     });
     let tab = device.clone();
     let remove = use_callback(move |()| {
+        let removed = given.take();
         forget(&*tab);
-        given.set(None);
         trouble.set(None);
         onsearch.call(None);
+        // The search that it made goes with it. One that was changed since then is their own.
+        if removed.is_some_and(|given| query_now().is_some_and(|now| given.made(&now))) {
+            navigator().replace(at(&None, None));
+        }
     });
     Compare {
         given,
+        mine: (!is_visitor).then_some(true),
         reading,
         trouble,
         take,
@@ -106,14 +115,14 @@ impl Compare {
     pub async fn find(self, search: Search, cursor: Option<String>) -> Result<JobPage, Refusal> {
         match self.facts() {
             Some(resume) => find_compared(search, cursor, resume).await,
-            None => find(search, cursor).await,
+            None => find(search, cursor, self.mine).await,
         }
     }
 
     pub async fn job(self, id: ListingId) -> Result<JobDetail, Refusal> {
         match self.facts() {
             Some(resume) => job_compared(id, resume).await,
-            None => job(id).await,
+            None => job(id, self.mine).await,
         }
     }
 }
@@ -123,29 +132,20 @@ impl Compare {
 pub fn ResumeBox(
     compare: Compare,
     is_visitor: bool,
+    /// Titles are looked for, from the resume or from the person.
+    has_titles: bool,
     /// To the titles that are looked for.
     ontitles: EventHandler<()>,
 ) -> Element {
     if let Some(given) = (compare.given)() {
-        let titles = given.titles().join(", ");
         return rsx! {
             div { class: "given",
                 Icon { sign: Sign::File, small: true }
-                if titles.is_empty() {
-                    p { "Your resume names no job title." }
+                if has_titles || given.search().is_some() {
+                    p { class: "cut", "Compared with {given.file_name}" }
                 } else {
-                    p { class: "cut",
-                        span { class: "sr", "Titles in your resume: " }
-                        "{titles}"
-                    }
-                }
-                Button { look: Look::Bare, size: Size::Small, onclick: move |_| ontitles.call(()),
-                    if titles.is_empty() {
-                        "Add a title"
-                    } else {
-                        "Change"
-                        span { class: "sr", " the titles" }
-                    }
+                    p { "Your resume names no job title." }
+                    Button { look: Look::Bare, size: Size::Small, onclick: move |_| ontitles.call(()), "Add a title" }
                 }
                 Button { look: Look::Bare, size: Size::Small, onclick: move |_| compare.remove.call(()),
                     "Remove"
@@ -171,6 +171,13 @@ pub fn ResumeBox(
                 span { class: "btn", "Add resume" }
             }
             Trouble { words: (compare.trouble)() }
+            if is_visitor {
+                p { class: "fine",
+                    a { class: "link", href: "/privacy", "Privacy" }
+                    a { class: "link", href: "/terms", "Terms" }
+                    a { class: "link", href: REPOSITORY_URL, "GitHub" }
+                }
+            }
         }
     }
 }

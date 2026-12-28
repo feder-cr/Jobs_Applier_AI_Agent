@@ -15,7 +15,7 @@ use crate::server::{Session, call, fit, invalid, search_for};
 #[cfg(feature = "server")]
 use contract::{JobSearch, PersonApi, ProfilePatch, Reply, ResumeFacts, SearchPatch, Typed};
 #[cfg(feature = "server")]
-use rules::countries::country_name;
+use rules::countries::country_in_words;
 #[cfg(feature = "server")]
 use rules::search::{Wanted, empty_search};
 #[cfg(feature = "server")]
@@ -30,7 +30,7 @@ pub struct Around {
     pub missing: Vec<MissingPart>,
     /// None when it cannot be read, which keeps nobody from looking, and for who is not signed in.
     pub account: Option<Account>,
-    /// The country that a visitor sees the jobs of who has not said where to look.
+    /// The country that a visitor sees the jobs of who has not said where to look, as in a sentence: "the Netherlands".
     #[serde(default)]
     pub country: Option<String>,
 }
@@ -39,12 +39,11 @@ pub struct Around {
 pub async fn around() -> Result<Around, Refusal> {
     call(|session| async move {
         let Some(me) = session.someone().await? else {
-            let country = session.visitor().country.as_deref().and_then(country_name);
             return Ok(Around {
                 saved: empty_search(),
                 missing: vec![],
                 account: None,
-                country: country.map(str::to_owned),
+                country: session.visitor().country.as_deref().and_then(country_in_words),
             });
         };
         let (profile, account) = tokio::join!(me.profile(), me.account());
@@ -71,6 +70,16 @@ async fn asked_for(me: Option<&Arc<dyn PersonApi>>, search: Option<String>) -> R
     Ok(wanted.ask_for())
 }
 
+/// Who asks, if anyone is signed in. `mine`: the page was drawn for somebody. Signed out meanwhile, they are told so,
+/// because what a visitor sees would look as if their applications were gone.
+#[cfg(feature = "server")]
+async fn asker(session: &Session, mine: Option<bool>) -> Reply<Option<Arc<dyn PersonApi>>> {
+    match mine {
+        Some(true) => session.person().await.map(Some),
+        _ => session.someone().await,
+    }
+}
+
 /// For anyone. Who is signed in has a resume of their own, and `resume` is what somebody else's says.
 #[cfg(feature = "server")]
 async fn look_for(
@@ -78,8 +87,9 @@ async fn look_for(
     search: Option<String>,
     cursor: Option<String>,
     resume: Option<ResumeFacts>,
+    mine: Option<bool>,
 ) -> Reply<JobPage> {
-    let me = session.someone().await?;
+    let me = asker(&session, mine).await?;
     let search = asked_for(me.as_ref(), search).await?;
     let search = fit(JobSearch { cursor, ..search })?;
     match me {
@@ -89,19 +99,24 @@ async fn look_for(
 }
 
 #[cfg(feature = "server")]
-async fn look_at(session: Session, listing: ListingId, resume: Option<ResumeFacts>) -> Reply<JobDetail> {
+async fn look_at(
+    session: Session,
+    listing: ListingId,
+    resume: Option<ResumeFacts>,
+    mine: Option<bool>,
+) -> Reply<JobDetail> {
     let listing = Typed::<1, 128>::new(listing.as_str()).ok_or_else(invalid)?;
     let listing = ListingId::new(listing.into_string());
-    match session.someone().await? {
+    match asker(&session, mine).await? {
         Some(me) => me.job(&listing).await,
         None => session.api().look_at_job(&listing, resume, session.visitor()).await,
     }
 }
 
 /// One page of jobs. `cursor` is what the page before it ended with.
-#[get("/data/jobs?search&cursor")]
-pub async fn find(search: Option<String>, cursor: Option<String>) -> Result<JobPage, Refusal> {
-    call(|session| look_for(session, search, cursor, None)).await
+#[get("/data/jobs?search&cursor&mine")]
+pub async fn find(search: Option<String>, cursor: Option<String>, mine: Option<bool>) -> Result<JobPage, Refusal> {
+    call(|session| look_for(session, search, cursor, None, mine)).await
 }
 
 /// For a search that found nothing: what to let go of. It costs a few searches, so it is asked for once.
@@ -118,9 +133,9 @@ pub async fn ways_out(search: Option<String>) -> Result<Vec<WayOut>, Refusal> {
     .await
 }
 
-#[get("/data/jobs/one?listing")]
-pub async fn job(listing: ListingId) -> Result<JobDetail, Refusal> {
-    call(|session| look_at(session, listing, None)).await
+#[get("/data/jobs/one?listing&mine")]
+pub async fn job(listing: ListingId, mine: Option<bool>) -> Result<JobDetail, Refusal> {
+    call(|session| look_at(session, listing, None, mine)).await
 }
 
 /// What a resume says that jobs can be compared with, as the server wrote it down. A page only keeps it and sends it along,
@@ -164,12 +179,12 @@ pub async fn read_resume(pdf: Pdf) -> Result<Read, Refusal> {
 /// The jobs beside what the resume of a visitor says. It comes in the body, so that it is in no address and no log.
 #[post("/data/jobs/compared")]
 pub async fn find_compared(search: Option<String>, cursor: Option<String>, resume: Facts) -> Result<JobPage, Refusal> {
-    call(|session| async move { look_for(session, search, cursor, Some(resume.open()?)).await }).await
+    call(|session| async move { look_for(session, search, cursor, Some(resume.open()?), None).await }).await
 }
 
 #[post("/data/jobs/compared/one")]
 pub async fn job_compared(listing: ListingId, resume: Facts) -> Result<JobDetail, Refusal> {
-    call(|session| async move { look_at(session, listing, Some(resume.open()?)).await }).await
+    call(|session| async move { look_at(session, listing, Some(resume.open()?), None).await }).await
 }
 
 /// How far a visitor came who wants to apply. It is counted, without who it was.
