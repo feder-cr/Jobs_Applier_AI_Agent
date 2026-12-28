@@ -101,6 +101,18 @@ fn titles_stand_beside_today_in_every_language_and_can_be_any_trade() {
     assert_eq!(facts(&["Jane Doe", "Bachelor of Arts, 2013 - 2017"]).titles, None);
 }
 
+/// The words of trades stand in streets, addresses and degrees too.
+#[test]
+fn a_street_an_address_and_a_degree_are_no_title() {
+    for line in ["Baker Street 12, London", "Berlin | janedoe.dev"] {
+        assert_eq!(facts(&["Jane Doe", line]).titles, None, "{line}");
+    }
+    let degree = "B.Tech Mechanical Engineering, 2013 - 2017";
+    assert_eq!(facts(&["Jane Doe", degree]).titles, None);
+    let work = "Line Cook, 2017 - 2019";
+    assert_eq!(facts(&["Jane Doe", degree, work]).titles.unwrap(), ["Line Cook"]);
+}
+
 #[test]
 fn a_line_made_to_be_slow_costs_no_time() {
     for piece in ["a", "a-", "a.", "jan", "2020 ", "+1 ", ".,"] {

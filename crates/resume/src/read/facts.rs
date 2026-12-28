@@ -212,7 +212,11 @@ fn titles_in(lines: &[String]) -> Vec<String> {
         }
     }
     if titles.is_empty() {
-        titles.extend(lines.iter().skip(1).take(3).find_map(|line| title_of(line)));
+        // "Baker Street 12" is where they live.
+        let is_number = |one: char| one.is_ascii_digit();
+        let is_street = |title: &String| title.starts_with(is_number) || title.ends_with(is_number);
+        let mut under_the_name = lines.iter().skip(1).take(3).filter_map(|line| title_of(line));
+        titles.extend(under_the_name.find(|title| !is_street(title)));
     }
     titles
 }
@@ -220,7 +224,11 @@ fn titles_in(lines: &[String]) -> Vec<String> {
 fn title_of(line: &str) -> Option<String> {
     let ends = |one: char| one.is_whitespace() || "|–—·•:-".contains(one);
     let mut parts = BESIDE_TITLE.split(line).map(|part| part.trim().trim_end_matches(ends));
-    let title = parts.find(|part| is_role(part)).filter(|_| !is_listed(line))?;
+    // "example.dev" is no developer.
+    let is_address = |part: &str| !part.contains(' ') && part.contains(['.', '@']);
+    let title = parts
+        .find(|part| is_role(part) && !is_address(part))
+        .filter(|_| !is_listed(line))?;
     let fits = (4..=60).contains(&length(title)) && title.split(' ').count() <= 6 && !title.ends_with(['.', '!', '?']);
     fits.then(|| title.to_owned())
 }

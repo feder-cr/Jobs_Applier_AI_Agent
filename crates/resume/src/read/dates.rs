@@ -44,18 +44,25 @@ const SINCE: &str = r"(?:since|seit|depuis|desde|dal?|sinds|vanaf)(?:\s+(?:dem|l
 /// How long it was, as profiles print it behind the dates: "4 yrs 11 mos", "5 ans 4 mois", "less than a year".
 pub(super) const SPAN: &str = r"(?:(?:less than a|weniger als ein|moins d.un|menos de una?|menos de um|meno di un|minder dan een) \p{L}+|\d+\s*(?:yrs?|years?|jahre?|ans?|años?|anos?|ann[oi]|jaar)(?:\s*\d+\s*(?:mos?|months?|monate?|mois|mes(?:es)?|m[eê]s|mes[ei]|maand(?:en)?))?|\d+\s*(?:mos?|months?|monate?|mois|mes(?:es)?|m[eê]s|mes[ei]|maand(?:en)?))";
 
-/// "15 March 2019", "March 15, 2019", "marzo de 2019", "Jan '21": what stands around the names of months.
+/// What can stand before a year in the place of a month: "Fall 2019 – Spring 2021", "Q1 2019 – Q3 2021".
+const PART_OF_YEAR: &str = "(?:spring|summer|autumn|fall|winter|sommer|été|verano|verão|estate|zomer|q[1-4])";
+
+/// "15 March 2019", "March 15, 2019", "marzo de 2019", "Jan '21", "Jun-2019", "mar/2019": what stands around the names of months.
 fn named(months: &str) -> String {
     let day = r"\d{1,2}(?:st|nd|rd|th|er|º|\.)?,?\s+(?:de\s+)?";
-    format!(r"(?:{day})?(?:{months})\.?,?(?:\s+(?:{day})?(?:del?\s+)?{DAY_AND_YEAR}|\s*['’‘`´]\d{{2}})")
+    format!(r"(?:{day})?(?:{months})\.?,?(?:(?:[/-]|\s+(?:{day})?(?:del?\s+)?){DAY_AND_YEAR}|\s*['’‘`´]\d{{2}})")
 }
 
 /// A date on its own or in a range.
 static WHEN: LazyLock<String> =
     LazyLock::new(|| format!("(?:{}|{DAY_AND_YEAR})", named(&format!("{ENGLISH}|{}", *SPELLED))));
 /// Years of two digits, which only a range makes a date: "Jan 19 – Mar 21", "01/19 – 03/21".
-static SHORT: LazyLock<String> =
-    LazyLock::new(|| format!(r"(?:(?:{ENGLISH}|{})\.?\s+|(?:0[1-9]|1[0-2])/)\d{{2}}\b", *SPELLED));
+static SHORT: LazyLock<String> = LazyLock::new(|| {
+    format!(
+        r"(?:(?:{ENGLISH}|{})(?:[/-]|\.?\s+)|(?:0[1-9]|1[0-2])/)\d{{2}}\b",
+        *SPELLED
+    )
+});
 static MONTH_YEAR: LazyLock<String> = LazyLock::new(|| {
     format!(
         r"(?:{}|\d{{1,2}}/{YEAR_OF_FOUR}|{YEAR_OF_FOUR}-\d{{2}})",
@@ -69,13 +76,13 @@ patterns! {
     ENGLISH_LIKE = r"(?i)^(?:set|out|gen)$";
     YEAR_ALONE = r"^[12]\d{3}$";
     EASTERN = r"^(\d{4})\s*[年년]\s*(\d{1,2})\s*[月월]$";
-    MONTH_NAMED = r"(?i)^(?:\d{1,2}[^ \d]{0,3} (?:de )?)?(\p{L}+)\.?,?(?: \d{1,2}[^ \d]{0,3})?(?: del?)? ?['’‘`´]?([12]\d{3}|\d{2})$";
+    MONTH_NAMED = r"(?i)^(?:\d{1,2}[^ \d]{0,3} (?:de )?)?(\p{L}+)\.?,?(?: \d{1,2}[^ \d]{0,3})?(?: del?)?[ /-]?['’‘`´]?([12]\d{3}|\d{2})$";
     WITH_DAY = r"^(\d{1,2})[/.-](\d{1,2})[/.-]([12]\d{3})$";
     MONTH_FIRST = r"^(\d{1,2})[/.-]([12]\d{3}|\d{2})$";
     YEAR_FIRST = r"^([12]\d{3})[/.-](\d{1,2})(?:-\d{1,2})?$";
     /// The names of months in other languages count only as whole words: "gen" is none in "Kaugen 2019".
     RANGE = format!(
-        r"(?i)(?:(?:^|[^a-zà-ÿ])(?<start>{}|{})|(?<english>{}|{DAY_AND_YEAR})){UNTIL}(?<end>{}|{}|{OPEN})",
+        r"(?i)(?:(?:^|[^a-zà-ÿ])(?<start>{}|{})|(?<english>{}|{DAY_AND_YEAR})){UNTIL}(?:{PART_OF_YEAR}\s+)?(?<end>{}|{}|{OPEN})",
         named(&SPELLED), *SHORT, named(ENGLISH), *WHEN, *SHORT
     );
     /// "June – August 2023", "avril à juin 2023".
@@ -85,13 +92,13 @@ patterns! {
     );
     /// "2018–21".
     SHORT_RANGE = format!(r"(?:^|\D)(?<start>{YEAR_OF_FOUR})\s*[–-]\s*(?<end>\d{{2}})(?:\D|$)");
-    ONE_YEAR = format!(r"(?i)^(?<rest>.+?)\s*[|(]\s*(?:(?:spring|summer|autumn|fall|winter|sommer|été|verano|verão|estate|zomer)\s+)?(?<year>{YEAR_OF_FOUR})\)?$");
+    ONE_YEAR = format!(r"(?i)^(?<rest>.+?)\s*[|(]\s*(?:{PART_OF_YEAR}\s+)?(?<year>{YEAR_OF_FOUR})\)?$");
     STILL = format!("(?i)^(?:{OPEN})$");
     FROM_NOW_ON = format!(r"(?i)(?:^|[\s(|,]){SINCE}\s+(?<when>{})(?:\P{{L}}|$)", *WHEN);
     /// "03/2021 –" and no more, or a title behind it: the end is left open.
     LEFT_OPEN = format!(r"(?i)(?:^|[\s(|,])(?<when>{})\s*[–—-]\s*\)?$|^(?<month>{})\s*[–—-]\s+\p{{L}}", *WHEN, *MONTH_YEAR);
     /// What stands before a range and belongs to it: "From", "Dal", "Duration:".
-    FROM = format!(r"(?i)(?:^|\s)(?:{SINCE}|from|between|von|vom|de|du|del|van|entre)$|^(?:duration|period|tenure|dates?|zeitraum|dauer|p[eé]riode|durée|per[ií]odo|duraci[oó]n|duração|fechas?|datas?|durata|looptijd)$");
+    FROM = format!(r"(?i)(?:^|\s)(?:{SINCE}|from|between|von|vom|de|du|del|van|entre|{PART_OF_YEAR})$|^(?:duration|period|tenure|dates?|zeitraum|dauer|p[eé]riode|durée|per[ií]odo|duraci[oó]n|duração|fechas?|datas?|durata|looptijd)$");
     LENGTH = format!(r"(?i)^[·•(]?\s*{SPAN}\)?$");
     FIRST_WORD = r"^(\p{L}+)[.,]?\s+";
     YEAR = r"(?i)\s*(?:until\s+|to\s+|class of\s+)?((?:1[89]|20)\d{2})(?:[^\d]|$)";

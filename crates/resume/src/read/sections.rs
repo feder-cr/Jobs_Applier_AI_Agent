@@ -45,7 +45,7 @@ static HEADINGS: LazyLock<Vec<(Section, Regex)>> = LazyLock::new(|| {
         ),
         (
             Section::Education,
-            r"(education( history)?|(academic|educational) (background|qualifications?)|academics|qualifications|education and training)|((schul|hochschul|akademische |schulische )?(aus)?bildung|bildungsweg|(akademischer|schulischer) werdegang|aus und weiterbildung|studium|(educaci[óo]n|formaci[óo]n|estudios)( acad[ée]mic[ao]s?| universitari[ao]s?| reglada| realizados)?|(formations?|[ée]ducation|études|dipl[ôo]mes?|cursus|scolarité)( acad[ée]miques?| universitaires?| scolaires?| initiale| obtenus)?|parcours (scolaire|universitaire|acad[ée]mique)|(forma[çc][ãa]o|educa[çc][ãa]o|habilita[çc][õo]es)( acad[êeé]micas?| escolar| superior| liter[áa]rias)?|escolaridade|(istruzione|formazione|studi)( scolastica| accademica| universitaria)?|titoli di studio|opleiding(en)?|onderwijs|scholing|학력|学歴|教育背景|教育经历)",
+            r"(education( history)?|(academic|educational) (background|qualifications?)|educational experience|academics|qualifications|education and training)|((schul|hochschul|akademische |schulische )?(aus)?bildung|bildungsweg|(akademischer|schulischer) werdegang|aus und weiterbildung|studium|(educaci[óo]n|formaci[óo]n|estudios)( acad[ée]mic[ao]s?| universitari[ao]s?| reglada| realizados)?|(formations?|[ée]ducation|études|dipl[ôo]mes?|cursus|scolarité)( acad[ée]miques?| universitaires?| scolaires?| initiale| obtenus)?|parcours (scolaire|universitaire|acad[ée]mique)|(forma[çc][ãa]o|educa[çc][ãa]o|habilita[çc][õo]es)( acad[êeé]micas?| escolar| superior| liter[áa]rias)?|escolaridade|(istruzione|formazione|studi)( scolastica| accademica| universitaria)?|titoli di studio|opleiding(en)?|onderwijs|scholing|학력|学歴|教育背景|教育经历)",
         ),
         (
             Section::Skills,
@@ -65,7 +65,7 @@ static HEADINGS: LazyLock<Vec<(Section, Regex)>> = LazyLock::new(|| {
         ),
         (
             Section::Other,
-            r"(awards|achievements|honou?rs|volunteer( experience|ing|work)?|interests|hobbies|publications|references|referees|activities|courses|training|extracurricular activities)|(interessen|hobbys|ehrenamt|referenzen|auszeichnungen|publikationen|(fort|weiter)bildung(en)?|centres d.int[ée]r[êe]t|loisirs|bénévolat|r[ée]f[ée]rences|intereses|aficiones|voluntariado|referencias|cursos|interesses|interessi|volontariato|referenze|corsi|vrijwilligerswerk|referenties|cursussen)",
+            r"(awards|achievements|honou?rs|volunteer(ing)?( experience| ?work)?|voluntary (experience|work)|interests|hobbies|publications|references|referees|activities|courses|training|extracurricular activities)|(interessen|hobbys|ehrenamt|referenzen|auszeichnungen|publikationen|(fort|weiter)bildung(en)?|centres d.int[ée]r[êe]t|loisirs|bénévolat|r[ée]f[ée]rences|intereses|aficiones|voluntariado|referencias|cursos|interesses|interessi|volontariato|referenze|corsi|vrijwilligerswerk|referenties|cursussen)",
         ),
     ]
     .map(|(section, names)| (section, pattern(&format!("(?i)^(?:{names})$"))))
@@ -96,7 +96,7 @@ patterns! {
     QUALIFIER = r"^(WORK|PROFESSIONAL|RELEVANT|CAREER|TECHNICAL|KEY|CORE)(\p{Lu})";
     BOTH = r"(?i)\s*(?:&|/)\s*|\s+(?:and|und|et|y|e|en)\s+";
     KIND_OF_EXPERIENCE = r"(?i)^(\P{L}*([\p{L}&]+ ){1,4}(experiences?|(berufs)?erfahrung(en)?|ervaring)|(experiences?|exp[ée]riences?|experi[êe]n?cias?|esperienz[ae]|erfahrung(en)?|ervaring)( [\p{L}&]+){1,3})\P{L}*$";
-    OTHER_EXPERIENCE = r"(?i)\b(user|customer|guest|client|candidate|employee|volunteer|years?|of)\b|^experience(d)? with\b";
+    OTHER_EXPERIENCE = r"(?i)\b(user|customer|guest|client|candidate|employee|volunteer(ing)?|voluntary|years?|of)\b|^experience(d)? with\b";
     SELECTED = r"(?i)\b(selected|recent|featured|client|creative)$";
 }
 

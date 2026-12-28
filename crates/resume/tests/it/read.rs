@@ -644,6 +644,8 @@ fn the_job_they_have_now_is_known_by_every_word_for_today_and_since() {
         "maart 2021 tot nu",
         "mrt 2021 t/m heden",
         "Sinds maart 2021",
+        "Mar-2021 to Till Date",
+        "mar/2021 - atual",
     ] {
         let read = jobs_in(&format!(
             "Robin Beispiel\nExperience\nLine Cook\nThe Copper Ladle\n{range}\n- Grill."
@@ -670,6 +672,10 @@ fn a_time_that_is_over_is_known_however_it_is_written() {
         ("[2019 - 2021]", "2019 - 2021"),
         ("Period: 03/2019 - 06/2021", "2019-03 - 2021-06"),
         ("March – June 2019", "2019-03 - 2019-06"),
+        ("Mar-19 to Jun-21", "2019-03 - 2021-06"),
+        ("mar/2019 - jun/2021", "2019-03 - 2021-06"),
+        ("Fall 2019 – Spring 2021", "2019 - 2021"),
+        ("Q1 2019 – Q2 2021", "2019 - 2021"),
     ] {
         let read = jobs_in(&format!(
             "Robin Beispiel\nExperience\nLine Cook\nThe Copper Ladle\n{range}\n- Grill."
@@ -732,7 +738,13 @@ fn jobs_stand_under_many_headings_and_not_under_every_kind_of_experience() {
             "{heading}"
         );
     }
-    for heading in ["User Experience", "Volunteer Experience", "10 years of experience"] {
+    for heading in [
+        "User Experience",
+        "Volunteer Experience",
+        "Volunteering Experience",
+        "Educational Experience",
+        "10 years of experience",
+    ] {
         assert_eq!(under(heading), "", "{heading}");
     }
 }
@@ -809,6 +821,181 @@ fn title_company_and_dates_are_told_apart_in_the_layouts_people_use() {
         let read = read.replace("| 2021 - now", "| 2021-03 - now");
         assert_eq!(read.to_lowercase(), two_jobs.to_lowercase(), "{layout}");
     }
+}
+
+/// Many write only the first word with a capital, some words begin with a small letter, and "HR" has the form of a state.
+#[test]
+fn a_title_is_known_however_it_is_written() {
+    for title in [
+        "Lead developer",
+        "Embedded software engineer",
+        "Unskilled worker",
+        "Health and safety officer",
+        "iOS Developer",
+        "eCommerce Manager",
+        "Manager, HR",
+        "Registered Nurse, OR",
+        "Praktikum in der Buchhaltung",
+        "Marketing - Internship",
+    ] {
+        for layout in [
+            "{title}\nLakeside Example Hospital\n03/2019 - present",
+            "Lakeside Example Hospital, Dallas, TX\n{title}\n03/2019 - present",
+            "{title} 03/2019 - present\nLakeside Example Hospital",
+        ] {
+            let job = layout.replace("{title}", title);
+            let read = jobs_in(&format!("Robin Beispiel\nExperience\n{job}\n- Tasks of every day."));
+            assert_eq!(
+                read,
+                format!("{title} | Lakeside Example Hospital | 2019-03 - now"),
+                "{layout}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_company_can_have_any_name() {
+    for company in [
+        "ladle.com",
+        "eLadle",
+        "Ladle!",
+        "Smith Bros.",
+        "Finch and Harbor plc",
+        "Comercial Ejemplo S.A. de C.V.",
+        "ab-drogerie markt GmbH + Co. KG",
+        "Zahnarztpraxis Dr. med. Beispiel",
+        "Volksbank Beispielhausen eG",
+        "Self-employed",
+    ] {
+        for layout in [
+            "Line Cook\n{company}\n03/2019 - present",
+            "Line Cook\n{company} | 03/2019 - present",
+            "Line Cook 03/2019 - present\n{company}",
+        ] {
+            let job = layout.replace("{company}", company);
+            let read = jobs_in(&format!("Robin Beispiel\nExperience\n{job}\n- Tasks of every day."));
+            assert_eq!(read, format!("Line Cook | {company} | 2019-03 - now"), "{layout}");
+        }
+    }
+    let in_small_letters = "Robin Beispiel\nExperience\nLine Cook\nSucrerie nationale du Nord\n03/2019 - present";
+    assert_eq!(
+        jobs_in(in_small_letters),
+        "Line Cook | Sucrerie nationale du Nord | 2019-03 - now"
+    );
+}
+
+#[test]
+fn a_town_behind_a_company_is_no_part_of_its_name() {
+    for (company, place) in [
+        ("The Copper Ladle, 83022 Rosenheim", "83022 Rosenheim"),
+        ("The Copper Ladle - Austin, TX", "Austin, TX"),
+        ("The Copper Ladle, Lyon (69)", "Lyon (69)"),
+        ("The Copper Ladle – Curitiba/PR", "Curitiba/PR"),
+    ] {
+        let work = of_lines(&["Experience", "Line Cook", company, "03/2019 - present"])
+            .document
+            .work;
+        assert_eq!(work[0].name, "The Copper Ladle");
+        assert_eq!(work[0].location, some(place));
+    }
+    assert_eq!(
+        jobs_in("Robin Beispiel\nExperience\nKellnerin bei der Stadt Beispielhausen\nseit 03/2019"),
+        "Kellnerin | Stadt Beispielhausen | 2019-03 - now"
+    );
+}
+
+/// What is wrong here ends up in an application, so a company that nobody can read is left for the person to fill in.
+#[test]
+fn no_job_gets_the_company_or_the_dates_of_another_one() {
+    let with_a_break = "Robin Beispiel
+        Experience
+        Barista
+        Copper Kettle
+        01/2022 - Present
+        - Coffee.
+        Career break
+        01/2021 - 12/2021
+        Waiter
+        Marlow's Diner
+        01/2018 - 12/2020
+        - Tables.";
+    assert_eq!(
+        jobs_in(with_a_break),
+        "Barista | Copper Kettle | 2022-01 - now\nCareer break |  | 2021-01 - 2021-12\nWaiter | Marlow's Diner | 2018-01 - 2020-12"
+    );
+    let on_their_own = "Robin Beispiel
+        Experience
+        Acme Corp
+        Senior Designer
+        03/2020 - Present
+        - Drew.
+        Designer
+        01/2018 - 02/2020
+        - Drew.
+        Freelance Photographer
+        01/2015 - 12/2017
+        - Took pictures.";
+    assert_eq!(
+        jobs_in(on_their_own),
+        "Senior Designer | Acme Corp | 2020-03 - now\nDesigner | Acme Corp | 2018-01 - 2020-02\nFreelance Photographer |  | 2015-01 - 2017-12"
+    );
+    let under_a_name_no_rule_knows = "Robin Beispiel
+        Experience
+        Marlowe Bus Lines
+        Driver
+        02/2020 - Present
+        - Drove.
+        Sucrerie nationale du Nord
+        Line Cook
+        01/2017 - 01/2020
+        - Cooked.";
+    let read = jobs_in(under_a_name_no_rule_knows);
+    assert!(
+        read.starts_with("Driver | Marlowe Bus Lines | 2020-02 - now\nLine Cook | "),
+        "{read}"
+    );
+    assert_eq!(read.matches("Marlowe").count(), 1, "{read}");
+}
+
+/// "Telemetry" is no company, least of all under a hospital. Without a company over it, "Line Cook, Oakline" has one.
+#[test]
+fn a_branch_behind_a_title_is_no_company() {
+    let nurse = "Robin Beispiel
+        Experience
+        Lakeside Example Hospital, Dallas, TX
+        Registered Nurse, ICU 06/2021 - Present
+        - Cared.
+        Registered Nurse, Telemetry 05/2019 - 05/2021
+        - Cared.";
+    assert_eq!(
+        jobs_in(nurse),
+        "Registered Nurse, ICU | Lakeside Example Hospital | 2021-06 - now\nRegistered Nurse, Telemetry | Lakeside Example Hospital | 2019-05 - 2021-05"
+    );
+    let cook = "Robin Beispiel\nExperience\nLine Cook, Oakline\n03/2019 - present";
+    assert_eq!(jobs_in(cook), "Line Cook | Oakline | 2019-03 - now");
+}
+
+#[test]
+fn a_prize_a_task_and_a_project_under_a_job_are_none() {
+    for line in [
+        "Voted Best Barista (2019)",
+        "Top Sales Manager in the Region (2019)",
+        "- Team lead for six people since 2020",
+        "- Seit 2020 stellvertretender Schichtleiter",
+        "- New till system (Jan 2020 – Mar 2021)",
+    ] {
+        let resume = format!("Robin Beispiel\nExperience\nBarista\nCopper Kettle\n2018 - present\n- Coffee.\n{line}");
+        assert_eq!(jobs_in(&resume), "Barista | Copper Kettle | 2018 - now", "{line}");
+    }
+    let listed = "Robin Beispiel
+        Experience
+        - Line Cook, The Copper Ladle, since 2019
+        - Waiter, Marlow's Diner, 2017 - 2019";
+    assert_eq!(
+        jobs_in(listed),
+        "Line Cook | The Copper Ladle | 2019 - now\nWaiter | Marlow's Diner | 2017 - 2019"
+    );
 }
 
 /// The first form of Europass prints the names of the fields on the left, some of them on two lines.

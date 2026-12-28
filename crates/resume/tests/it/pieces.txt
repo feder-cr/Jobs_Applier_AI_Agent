@@ -16,8 +16,8 @@ work.0.name?: Example State University 1991
 work.0.position?: MBA
 work.0.startDate: 2026-07
 work.0.endDate: 2026-08
-work.1.name?: Grade
-work.1.position?: BSc Nursing june, 2008
+work.1.name?: BSc Nursing june, 2008
+work.1.position?: Grade
 work.1.startDate: 2010
 work.1.endDate: 2012
 
@@ -386,7 +386,6 @@ education.2.institution?: University of St. Gallen
 firstName: Nguyễn Thị Hồng
 lastName: Đào
 phone: 2006-09 - 6/12/2012
-titles.0: example.dev
 
 Native English
 Study
@@ -601,7 +600,6 @@ work.0.startDate: 2002-10
 work.0.highlights.0: I am fluent in French, Spanish
 firstName: Dana
 lastName: Whitlock
-titles.0: 2002 Küchenleiter
 
 Muster GmbH, Köln
 Registered Nurse, Emergency
@@ -780,10 +778,10 @@ PostgreSQL
 Go
 =
 basics.name?: Tom Head
-work.0.name?: Einkaufsleiterin / Initech
-work.0.position?: VP SALES
+work.0.position?: Einkaufsleiterin / Initech
 work.0.location?: Austin, TX
 work.0.startDate: 2002-09
+work.1.position?: VP SALES
 work.1.startDate: 2019-01
 work.1.highlights.0: Verantwortlich für Käse, Öle und Gewür
 work.1.highlights.1: Skills Node.js PostgreSQL Go
