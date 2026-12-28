@@ -105,7 +105,10 @@ const MANY: [(&str, &str, usize); 7] = [
 ];
 
 /// "Entwicklerin", "vendeuse" and "enfermera" become the words for a man, as most titles give them.
-const WOMEN: [(&str, &str, usize); 36] = [
+const WOMEN: [(&str, &str, usize); 56] = [
+    ("ttrice", "ttore", 8),
+    ("enditrice", "enditore", 10),
+    ("ercatrice", "ercatore", 10),
     ("euse", "eur", 6),
     ("eure", "eur", 8),
     ("trice", "teur", 7),
@@ -142,6 +145,23 @@ const WOMEN: [(&str, &str, usize); 36] = [
     ("ica", "ico", 6),
     ("ada", "ado", 6),
     ("aria", "ario", 7),
+    ("iale", "ial", 7),
+    ("icale", "ical", 7),
+    ("erale", "eral", 7),
+    ("nelle", "nel", 8),
+    ("avocate", "avocat", 7),
+    ("ologa", "ologo", 7),
+    ("ografa", "ografo", 8),
+    ("estra", "estro", 7),
+    ("itecta", "itecto", 9),
+    ("iteta", "iteto", 8),
+    ("itetta", "itetto", 9),
+    ("vvocata", "vvocato", 8),
+    ("iegata", "iegato", 9),
+    ("mmessa", "mmesso", 8),
+    ("ddetta", "ddetto", 7),
+    ("cuoca", "cuoco", 5),
+    ("ienta", "ient", 9),
 ];
 
 /// The form in which a word of a title is compared. It need not be a word, as long as it is the same for all its forms.
@@ -292,6 +312,15 @@ mod tests {
             ["enfermero", "enfermera"],
             ["vendedor", "vendedora"],
             ["directeur", "directrice"],
+            ["architekt", "architektin"],
+            ["psychologe", "psychologin"],
+            ["sekretar", "sekretarin"],
+            ["avocat", "avocate"],
+            ["medical", "medicale"],
+            ["psicologo", "psicologa"],
+            ["arquitecto", "arquitecta"],
+            ["direttore", "direttrice"],
+            ["impiegato", "impiegata"],
         ] {
             assert_eq!(root(forms[0]), root(forms[1]), "{forms:?}");
         }

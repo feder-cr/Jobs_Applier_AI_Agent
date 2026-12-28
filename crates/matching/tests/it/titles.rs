@@ -290,6 +290,28 @@ fn a_usual_title_is_the_work_it_says() {
     }
 }
 
+#[test]
+fn the_same_work_has_one_name_for_women_and_men() {
+    for (man, woman) in [
+        ("Architekt", "Architektin"),
+        ("Physiotherapeut", "Physiotherapeutin"),
+        ("Fotograf", "Fotografin"),
+        ("Assistant social", "Assistante sociale"),
+        ("Secrétaire médical", "Secrétaire médicale"),
+        ("Directeur général", "Directrice générale"),
+        ("Avocat", "Avocate"),
+        ("Psicólogo", "Psicóloga"),
+        ("Maestro", "Maestra"),
+        ("Dependiente", "Dependienta"),
+        ("Impiegato amministrativo", "Impiegata amministrativa"),
+        ("Direttore commerciale", "Direttrice commerciale"),
+        ("Arquiteto", "Arquiteta"),
+    ] {
+        let values = [value(man, woman, None), value(woman, man, None)];
+        assert!(values.iter().all(|value| *value >= 4), "{man}, {woman}: {values:?}");
+    }
+}
+
 /// Words that two professions share do not make them one.
 #[test]
 fn a_title_with_words_of_another_work_is_not_that_work() {
