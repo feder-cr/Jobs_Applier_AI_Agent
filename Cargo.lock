@@ -3329,6 +3329,8 @@ name = "matching"
 version = "0.1.0"
 dependencies = [
  "contract",
+ "garde",
+ "unicode-normalization",
 ]
 
 [[package]]

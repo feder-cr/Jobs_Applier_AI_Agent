@@ -1,0 +1,287 @@
+# Factories, warehouses, driving, logistics, offices, and running it all.
+
+== factories and warehouses: operations, any years
+warehouse worker
+  near: production worker, delivery driver, store stocker, material planner
+  knows: Shipping and receiving, Order picking
+  en: warehouse associate, warehouse operative, warehouse operator, picker, packer, forklift operator, forklift driver, warehouse clerk, material handler, storekeeper, store keeper, loader, package handler, shipping and receiving clerk, shipping clerk, receiving clerk, storeperson, inventory specialist, inventory associate, inventory clerk, inventory controller, order selector, sorter, lumper, dock worker, order filler, fulfillment associate, inventory coordinator, baggage handler, stores executive, store executive
+  de: lagerist, lagermitarbeiter, fachkraft für lagerlogistik, fachlagerist, kommissionierer, staplerfahrer, gabelstaplerfahrer, lagerhelfer, versandmitarbeiter, lagerarbeiter, lagerlogistik, lagerfachkraft
+  fr: magasinier, préparateur de commandes, cariste, manutentionnaire, agent logistique, agent de quai, logisticien, opérateur logistique
+  es: mozo de almacén, almacenero, almacenista, carretillero, preparador de pedidos, operario de almacén, auxiliar de almacén, auxiliar de bodega, bodeguero, montacarguista
+  pt: auxiliar de armazém, operador de empilhadeira, auxiliar de logística, almoxarife, estoquista, operador de armazém, auxiliar de estoque, separador
+  it: magazziniere, addetto al magazzino, carrellista, mulettista, facchino
+  nl: magazijnmedewerker, orderpicker, heftruckchauffeur, logistiek medewerker, reachtruckchauffeur
+  about: warehouse, lager, entrepôt, almacén, stores, inventory, forklift
+production worker
+  near: packaging worker
+  en: production operator, machine operator, assembler, factory worker, assembly worker, production associate, manufacturing associate, manufacturing operator, manufacturing technician, production technician, assembly technician, process operator, plant operator, line operator, production assistant, production helper, assembly operator, operator, equipment operator, process technician, chemical operator, press operator, mold operator, extrusion operator, composite technician, plant worker, sewing machine operator, print operator, tailor
+  de: produktionsmitarbeiter, produktionshelfer, maschinenbediener, maschinenführer, anlagenführer, fertigungsmitarbeiter, montagemitarbeiter, anlagenbediener, chemikant, montagehelfer, produktionsfachkraft
+  fr: opérateur de production, agent de production, agent de fabrication, conducteur de ligne, ouvrier de production, opérateur de fabrication, monteur, assembleur, opérateur, ouvrier, conducteur de machine, couturier, technicien de production, opérateur montage
+  es: operario de producción, operario, operador de máquina, ensamblador, operador, obrero, costurero
+  pt: operador de produção, operador de máquinas, auxiliar de produção, montador, operário
+  it: operaio, addetto alla produzione, operatore di produzione, assemblatore, montatore meccanico
+  nl: productiemedewerker, machinebediener, assemblagemedewerker
+  about: production, assembly, fertigung, montage
+warehouse manager
+  near: warehouse worker, production manager, logistics coordinator, store manager
+  leads: yes
+  en: warehouse supervisor, warehouse lead, distribution manager, distribution supervisor, inventory manager, inventory supervisor, warehouse incharge, store incharge, receiving supervisor
+  de: lagerleiter, logistikleiter
+  fr: responsable d'entrepôt, responsable logistique, responsable de quai, chef de quai, chef d'équipe logistique
+  es: jefe de almacén, encargado de almacén, responsable de almacén
+  pt: encarregado de almoxarifado, supervisor de logística
+  it: responsabile di magazzino, capo magazzino
+  nl: magazijnchef, teamleider logistiek
+packaging worker
+  en: packaging operator, packaging associate, packaging technician, hand packer
+  de: verpacker, verpackungsmitarbeiter
+  fr: conditionneur, agent de conditionnement
+  es: empaquetador, envasador
+  pt: embalador
+  it: addetto al confezionamento
+  nl: inpakker
+  about: packaging
+production manager
+  near: operations manager, production worker, material planner
+  leads: yes
+  en: plant manager, production supervisor, manufacturing manager, manufacturing supervisor, factory manager, assembly supervisor, plant supervisor, plant superintendent, value stream manager
+  de: produktionsleiter, werkleiter, schichtleiter, fertigungsleiter, industriemeister
+  fr: responsable de production, chef d'équipe production, directeur d'usine, responsable d'atelier, chef d'atelier, superviseur de production, manager de production
+  es: jefe de producción, encargado de producción, supervisor de producción, jefe de planta, jefe de turno
+  pt: gerente de produção, supervisor de produção, encarregado de produção
+  it: responsabile di produzione, capo reparto, capoturno, direttore di stabilimento
+  nl: productieleider, ploegleider
+
+== driving: operations, any years
+delivery driver
+  near: truck driver, bus driver
+  knows: Driver's license
+  en: courier, driver, delivery associate, delivery helper, delivery executive, delivery person, delivery boy, delivery partner, delivery rider
+  de: kurierfahrer, zusteller, auslieferungsfahrer, fahrer, lieferfahrer, postbote, -zusteller
+  fr: chauffeur livreur, livreur, coursier, facteur
+  es: repartidor, conductor, mensajero, chofer, cartero
+  pt: entregador, motorista, estafeta, motoboy, carteiro
+  it: corriere, autista, fattorino, postino
+  nl: bezorger, koerier, chauffeur, postbezorger, pakketbezorger
+truck driver
+  near: bus driver
+  knows: Driver's license, CDL Class A, Pre-trip inspection
+  en: cdl driver, owner operator, class a driver, otr driver, long haul driver, lorry driver, hgv driver, tanker driver, flatbed driver, class b driver, hazmat driver, tractor trailer driver, heavy vehicle driver, trucker
+  de: lkw fahrer, berufskraftfahrer, kraftfahrer, fernfahrer
+  fr: chauffeur poids lourd, chauffeur routier, conducteur poids lourd, conducteur routier, chauffeur pl, chauffeur spl, conducteur spl
+  es: camionero, conductor de camión, chofer de camión, conductor de tráiler
+  pt: motorista de caminhão, caminhoneiro, motorista carreteiro, motorista de pesados
+  it: camionista, autista patente c, autista patente ce, autista camion
+  nl: vrachtwagenchauffeur, chauffeur ce
+  about: cdl, trucking
+bus driver
+  en: taxi driver, chauffeur, shuttle driver, transit operator, bus operator, tram driver, train driver, locomotive engineer, rideshare driver, personal driver, cab driver, conductor
+  de: busfahrer, taxifahrer, lokführer, triebfahrzeugführer, straßenbahnfahrer
+  fr: conducteur de bus, chauffeur de bus, conducteur de car, chauffeur de taxi, conducteur de train, conducteur receveur
+  es: conductor de autobús, taxista, chofer de autobús
+  pt: motorista de ônibus, taxista
+  it: autista di autobus, conducente di autobus, tassista, macchinista
+  nl: buschauffeur, taxichauffeur, machinist
+
+== logistics and purchasing: operations
+logistics coordinator
+  near: supply chain planner, warehouse worker, administrative assistant
+  en: dispatcher, freight broker, transport planner, transportation coordinator, shipping coordinator, import export specialist, freight forwarder, transportation manager, customs specialist, customs broker, fleet manager, documentation executive, traffic coordinator, load planner, distribution manager, export executive
+  de: disponent, speditionskaufmann, kaufmann für spedition und logistikdienstleistung, logistiker, zolldeklarant
+  fr: exploitant transport, affréteur, agent de transit, déclarant en douane, gestionnaire transport
+  es: jefe de tráfico, agente de tráfico, agente de aduanas, despachador
+  pt: despachante
+  it: spedizioniere, addetto spedizioni
+  nl: transportplanner, expediteur, declarant
+  about: logistics, logistik, logistique, logística, logistica, freight, dispatch, transport, shipping, customs
+supply chain planner
+  near: buyer, material planner, operations analyst
+  knows: Supply chain management
+  en: supply chain analyst, supply chain manager, demand planner, supply planner, inventory planner, inventory analyst
+  de: bedarfsplaner
+  fr: approvisionneur, gestionnaire des approvisionnements, planificateur, prévisionniste, gestionnaire de stocks, chargé d'approvisionnement
+  es: planificador de la demanda, planificador, analista de cadena de suministro
+  pt: analista de suprimentos, planejador de demanda, analista de pcp
+  it: pianificatore
+  about: supply chain
+material planner
+  near: logistics coordinator
+  en: materials planner, materials manager, material coordinator, production planner, production scheduler, master scheduler, planner, scheduler, ppc executive, production planning
+  de: arbeitsvorbereiter, produktionsplaner, fertigungsplaner
+  fr: ordonnanceur, planificateur de production, gestionnaire de production, agent de planning
+  es: planificador de producción, programador de producción
+  pt: planejador de produção, programador de produção
+  it: pianificatore della produzione, programmatore di produzione
+buyer
+  near: logistics coordinator
+  knows: Procurement
+  en: purchaser, category manager, commodity manager, procurement engineer, purchase engineer, contract manager, contracts manager, vendor manager, contract administrator, contract specialist
+  de: einkäufer, einkaufsleiter
+  fr: acheteur
+  es: comprador
+  nl: inkoper
+  about: procurement, purchasing, purchase, sourcing, einkauf, achats, compras, acquisti, inkoop
+
+== offices: operations
+administrative assistant
+  near: receptionist, executive assistant, data entry clerk, office manager, customer service representative
+  knows: Office administration
+  en: office assistant, secretary, office clerk, admin assistant, office administrator, administrator, clerk, administrative officer, back office, office coordinator, office executive, clerical assistant, document controller, records clerk, office staff, program assistant, billing clerk
+  de: sekretär, bürokauffrau, bürokaufmann, kaufmann für büromanagement, kauffrau für büromanagement, bürokraft, verwaltungsfachangestellter, sachbearbeiter, assistenz, büroassistent, teamassistent, teamassistenz, verwaltungsmitarbeiter, industriekaufmann, industriekauffrau, kaufmännischer mitarbeiter, kaufmännischer angestellter, sachbearbeitung
+  fr: assistant administratif, secrétaire, assistant de gestion, agent administratif, employé administratif, gestionnaire administratif, assistant polyvalent, assistant administration
+  es: auxiliar administrativo, administrativo, asistente administrativo, secretario, auxiliar de oficina, asistente de oficina
+  pt: auxiliar administrativo, assistente administrativo, secretário, técnico administrativo, auxiliar de escritório, analista administrativo
+  it: impiegato, impiegato amministrativo, segretario, assistente amministrativo, addetto amministrativo, segreteria
+  nl: administratief medewerker, secretaresse, administratief bediende, secretarieel medewerker
+  about: administration, admin, administrative, verwaltung, administratif
+executive assistant
+  near: office manager
+  en: personal assistant, executive secretary, virtual assistant, chief of staff, assistant to ceo, assistant to managing director, founders office
+  de: assistent der geschäftsführung, assistenz der geschäftsleitung, assistenz der geschäftsführung, chefsekretär, vorstandsassistent
+  fr: assistant de direction, secrétaire de direction
+  es: asistente de dirección, secretario de dirección, asistente ejecutivo, asistente personal, asistente virtual
+  pt: assistente executivo, secretário executivo, assistente de direção
+  it: assistente di direzione, segretario di direzione
+  nl: directiesecretaresse, managementassistent
+office manager
+  near: facility manager
+  de: büroleiter
+  fr: responsable administratif
+  es: responsable de oficina, jefe de oficina, jefe de administración
+  pt: gerente administrativo
+  it: responsabile ufficio, responsabile amministrativo
+data entry clerk
+  near: data annotator
+  en: data entry operator, data entry specialist, data entry, computer operator, typist, transcriptionist, data processor, transcriber
+  de: datenerfasser
+  fr: opérateur de saisie, agent de saisie
+  es: capturista de datos, digitador, grabador de datos
+  it: inserimento dati
+data annotator
+  en: ai data contributor, data labeler, data labeller, data annotation, ai trainer, search evaluator, ai evaluator, annotator, data collection, content moderator, ai training
+receptionist
+  near: hotel receptionist, customer service representative, medical receptionist
+  knows: Reception, Customer service
+  en: front desk, front office, switchboard operator
+  de: empfangsmitarbeiter, rezeptionist, empfangskraft
+  fr: réceptionniste, hôte d'accueil, hôtesse d'accueil, agent d'accueil, chargé d'accueil, standardiste
+  es: recepcionista
+  pt: rececionista
+  it: addetto alla reception, centralinista
+  nl: baliemedewerker
+  about: reception, empfang, accueil
+customer service representative
+  near: call center manager, sales associate, customer success manager, telesales representative, bank teller
+  knows: Customer service
+  en: customer service, customer support, customer care, customer experience, call center agent, call center representative, call centre executive, client service representative, client services associate, client support specialist, customer relations officer, customer relationship executive, contact center agent, contact center representative, voice process, process associate, member services representative, bpo executive, chat support, client relations specialist, client relations associate, client services coordinator, customer associate
+  de: kundenberater, kundenservice, kundenbetreuer, kundenbetreuung, servicemitarbeiter, kaufmann für dialogmarketing
+  fr: conseiller clientèle, téléconseiller, chargé de relation client, conseiller client, conseiller relation client, conseiller service client, gestionnaire relation client, support client
+  es: atención al cliente, teleoperador, asesor telefónico, agente de call center, servicio al cliente, agente telefónico
+  pt: atendente, operador de telemarketing, atendimento ao cliente, assistente de atendimento, analista de atendimento, operador de call center, apoio ao cliente
+  it: servizio clienti, assistenza clienti, operatore call center
+  nl: klantenservice medewerker, klantenservicemedewerker, klantadviseur, callcentermedewerker, klantenservice
+  about: customer, bpo, call center, client services, member services
+call center manager
+  leads: yes
+  en: customer service manager, call center supervisor, customer service supervisor, customer support manager, customer service team leader, customer care manager, customer service lead, customer support lead, contact center manager, customer experience manager
+  fr: responsable service client, superviseur centre d'appels
+  es: supervisor de call center, coordinador de atención al cliente, responsable de atención al cliente
+  pt: supervisor de atendimento, coordenador de atendimento
+facility manager
+  near: maintenance technician, property manager
+  leads: yes
+  en: facilities manager, building manager, building superintendent, facilities supervisor, facilities coordinator, maintenance manager, maintenance supervisor
+  de: objektleiter, gebäudemanager, instandhaltungsleiter
+  fr: responsable services généraux, responsable maintenance
+  es: jefe de mantenimiento, responsable de mantenimiento, encargado de mantenimiento, supervisor de mantenimiento
+  pt: supervisor de manutenção, gerente de manutenção, coordenador de manutenção
+  it: responsabile manutenzione
+  about: facilities, facility
+
+== running things: operations
+operations manager
+  near: project manager, general manager, operations analyst
+  leads: yes
+  en: operations supervisor, director of operations, head of operations, coo, chief operating officer, operations lead, operation manager, area manager, district manager, regional manager, branch manager, business operations manager, area supervisor, operations head
+  de: betriebsleiter, niederlassungsleiter, regionalleiter
+  fr: responsable des opérations, directeur des opérations, responsable d'exploitation, directeur d'agence, responsable d'agence, chef d'agence, directeur d'exploitation
+  es: jefe de operaciones, gerente de operaciones, director de operaciones, responsable de operaciones, supervisor de operaciones
+  pt: gerente de operações, coordenador de operações, supervisor de operações, gerente de filial
+  it: responsabile operativo, direttore operativo, responsabile di filiale
+  nl: operationeel manager, vestigingsmanager
+operations analyst
+  near: business analyst, administrative assistant, project coordinator
+  en: operations specialist, operations coordinator, operations associate, operations executive, operations assistant, operations officer, revenue operations, sales operations, operations administrator
+  fr: chargé des opérations, assistant opérations
+  es: analista de operaciones, asistente de operaciones
+  pt: analista de operações, assistente de operações
+  about: operations
+general manager
+  near: executive director
+  leads: yes
+  en: managing director, business unit manager, country manager, center manager, business manager, unit manager, unit head, branch head
+  de: geschäftsführer, geschäftsleiter, bereichsleiter
+  fr: directeur général, gérant, directeur de site, directeur de centre, directeur adjoint
+  es: director general, gerente general, gerente
+  pt: diretor geral, gerente geral
+  it: direttore generale, amministratore delegato
+  nl: algemeen directeur, bedrijfsleider
+executive director
+  leads: yes
+  en: ceo, chief executive officer, president, founder, co founder, cofounder, business owner, entrepreneur, owner, venture partner, entrepreneur in residence
+  de: gründer, vorstand, unternehmer
+  fr: président, fondateur, pdg, dirigeant, cofondateur
+  es: fundador, presidente, cofundador
+  it: fondatore, titolare
+project manager
+  near: project coordinator, scrum master
+  knows: Project management
+  en: program manager, programme manager, client delivery, client delivery executive, service delivery executive, content delivery associate, service delivery, project delivery, global delivery, agile delivery, content delivery, project lead, delivery manager, pmo, project leader, engagement manager, implementation manager, implementation consultant, implementation specialist, transformation manager, project engineer, project management, change manager, project controls specialist, delivery lead, project controller, project planner
+  de: projektleiter, projektmanager, projektingenieur, projektmanagement, teilprojektleiter
+  fr: chef de projet, responsable de projet, directeur de projet, pilote de projet, chef de programme, chargé de projet, manager de projet, responsable programme, ingénieur projet
+  es: jefe de proyecto, gestor de proyectos, director de proyectos, gerente de proyectos, responsable de proyectos
+  pt: gerente de projetos, gestor de projetos, líder de projeto
+  it: responsabile di progetto, capo progetto, responsabile di commessa
+  nl: projectmanager, projectleider
+  about: project, projet, projekt, program, programme
+project coordinator
+  near: administrative assistant, event manager
+  en: program coordinator, project administrator, project assistant, project associate, project officer, program officer, project specialist, program associate, program specialist
+  de: projektassistent, projektkoordinator, projektassistenz, projektmitarbeiter
+  fr: assistant chef de projet, coordinateur de projet, chargé de mission, assistant de projet
+  es: coordinador de proyectos, asistente de proyectos, técnico de proyectos
+  pt: coordenador de projetos, assistente de projetos, analista de projetos
+  it: coordinatore di progetto, assistente di progetto
+  nl: projectcoördinator, projectmedewerker, projectassistent
+scrum master
+  near: product owner
+  en: agile coach, agile project manager, release train engineer, agile delivery manager
+event manager
+  near: hotel manager, marketing specialist
+  en: event coordinator, event planner, wedding planner, event specialist, conference manager, event producer, banquet manager
+  de: eventmanager, veranstaltungskaufmann, eventkoordinator
+  fr: chef de projet événementiel, chargé d'événementiel, responsable événementiel
+  es: organizador de eventos, coordinador de eventos
+  pt: produtor de eventos, coordenador de eventos
+  it: organizzatore di eventi
+  nl: evenementenmanager
+  about: event, événementiel, eventos, eventi
+property manager
+  near: real estate agent
+  en: leasing agent, leasing consultant, property administrator, community association manager, apartment manager, leasing manager, property coordinator, estate manager, leasing specialist
+  de: hausverwalter, immobilienverwalter, immobilienkaufmann, immobilienmanager
+  fr: gestionnaire de copropriété, gestionnaire immobilier, gestionnaire locatif, syndic
+  es: administrador de fincas, gestor inmobiliario
+  pt: administrador de condomínios
+  it: amministratore di condominio
+  nl: vastgoedbeheerder
+travel agent
+  near: customer service representative, hotel receptionist
+  en: travel consultant, travel advisor, tour guide, tour operator, holiday expert, travel coordinator, reservation agent, travel specialist, ticketing executive
+  de: reiseberater, reiseverkehrskaufmann, reiseleiter
+  fr: agent de voyages, conseiller voyages, guide touristique, conseiller en voyages
+  es: agente de viajes, guía turístico
+  pt: agente de viagens, guia turístico
+  it: agente di viaggio, guida turistica
+  nl: reisadviseur
+  about: travel, tourism

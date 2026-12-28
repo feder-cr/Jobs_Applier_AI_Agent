@@ -1,0 +1,404 @@
+//! Skills: which ones a resume shows, and which of those a job asks for are among them.
+
+use crate::title::{Sure, Title};
+use crate::words::{Phrases, Word, entries, lines, root, stem, words};
+use crate::work::{LEXICON, is_small};
+use contract::ResumeFacts;
+use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
+
+/// A skill of the list, by its place in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Skill(u16);
+
+/// What a section of the list says of all its skills.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Kind {
+    /// A thing with a name of its own: a title that names it means it.
+    tool: bool,
+    /// A language people speak.
+    spoken: bool,
+    /// An everyday word too, which counts in a sentence only with a capital.
+    capital: bool,
+    /// So many people say it of themselves that it tells little.
+    little: bool,
+}
+
+#[derive(Debug, Default)]
+struct Known {
+    names: Vec<&'static str>,
+    kinds: Vec<Kind>,
+    /// What someone with this skill can do as well.
+    with: Vec<Vec<Skill>>,
+    phrases: Phrases<Skill>,
+}
+
+static KNOWN: LazyLock<Known> = LazyLock::new(|| {
+    let mut known = Known::default();
+    let mut section = Kind::default();
+    let mut with = Vec::new();
+    for line in lines(include_str!("words/skills.txt")) {
+        if let Some(heading) = line.strip_prefix("== ") {
+            let said: Vec<&str> = heading
+                .split_once(": ")
+                .map_or(vec![], |(_, said)| entries(said).collect());
+            section = Kind {
+                tool: said.contains(&"tool"),
+                spoken: said.contains(&"spoken"),
+                capital: said.contains(&"capital"),
+                little: said.contains(&"little"),
+            };
+            continue;
+        }
+        let (names, as_well) = line.split_once(" > ").unwrap_or((line, ""));
+        let skill = Skill(known.names.len() as u16);
+        known.names.push(entries(names).next().expect("the name of a skill"));
+        known.kinds.push(section);
+        with.push(as_well);
+        for name in entries(names) {
+            let roots = roots_of(&words(name));
+            if known
+                .phrases
+                .at_start_of(&roots)
+                .is_none_or(|(count, _)| count < roots.len())
+            {
+                known.phrases.add(roots, skill);
+            }
+        }
+    }
+    let named = |name: &str| {
+        let place = known.names.iter().position(|other| *other == name);
+        Skill(place.unwrap_or_else(|| panic!("no skill is called {name:?}")) as u16)
+    };
+    known.with = with
+        .into_iter()
+        .map(|names| entries(names).map(named).collect())
+        .collect();
+    known
+});
+
+impl Skill {
+    fn kind(self) -> Kind {
+        KNOWN.kinds[usize::from(self.0)]
+    }
+
+    pub fn is_tool(self) -> bool {
+        self.kind().tool
+    }
+
+    pub fn is_spoken(self) -> bool {
+        self.kind().spoken
+    }
+
+    pub fn called(name: &str) -> Option<Self> {
+        let roots = roots_of(&words(name));
+        KNOWN
+            .phrases
+            .at_start_of(&roots)
+            .filter(|(count, _)| *count == roots.len())
+            .map(|(_, skill)| *skill)
+    }
+
+    /// How much it tells that someone has it, from 0 to 1.
+    fn weight(self) -> f32 {
+        let kind = self.kind();
+        match kind {
+            Kind { little: true, .. } => weight::LITTLE,
+            Kind { tool: true, .. } | Kind { spoken: true, .. } => weight::TOOL,
+            _ => weight::CRAFT,
+        }
+    }
+}
+
+/// How much a skill counts among the others of a job.
+mod weight {
+    pub const TOOL: f32 = 1.0;
+    pub const CRAFT: f32 = 0.8;
+    /// Words that no list knows: they may say a lot or nothing.
+    pub const OTHER: f32 = 0.4;
+    pub const LITTLE: f32 = 0.25;
+}
+
+/// Words that say how someone is, as they are compared.
+static SOFT: LazyLock<HashSet<String>> = LazyLock::new(|| {
+    let words = lines(include_str!("words/soft.txt")).flat_map(entries);
+    words
+        .flat_map(crate::words::words)
+        .map(|word| root(&word.plain))
+        .collect()
+});
+
+fn roots_of(words: &[Word]) -> Vec<String> {
+    words.iter().map(|word| root(&word.plain)).collect()
+}
+
+/// A skill of the list where it stands in a text.
+struct Mention {
+    skill: Skill,
+    first: usize,
+    count: usize,
+}
+
+/// The skills of the list that a text names, in its order.
+fn mentions(words: &[Word], roots: &[String]) -> Vec<Mention> {
+    let mut mentions = Vec::new();
+    let mut at = 0;
+    while at < words.len() {
+        let found = KNOWN.phrases.at_start_of(&roots[at..]);
+        let found = found.filter(|(count, skill)| !skill.kind().capital || is_meant(words, at, *count));
+        if let Some((count, skill)) = found {
+            mentions.push(Mention {
+                skill: *skill,
+                first: at,
+                count,
+            });
+        }
+        at += found.map_or(1, |(count, _)| count);
+    }
+    mentions
+}
+
+/// Whether an everyday word is meant as a name here: "Go" and "R", but not "go", "Go-to-market" or "R & D".
+fn is_meant(words: &[Word], at: usize, count: usize) -> bool {
+    let is_all = count == words.len();
+    let joined = |gap: &str| gap.starts_with('-') || gap.contains('&') || gap.starts_with(['\'', '’']);
+    let stands_alone =
+        !words.get(at + count).is_some_and(|next| joined(next.gap)) && !(at > 0 && joined(words[at].gap));
+    is_all || words[at].has_capital() && stands_alone
+}
+
+/// The skills of the list that a text names.
+pub fn named_in(text: &str) -> Vec<Skill> {
+    let words = words(text);
+    let mut skills: Vec<_> = mentions(&words, &roots_of(&words))
+        .into_iter()
+        .map(|mention| mention.skill)
+        .collect();
+    let mut seen = HashSet::new();
+    skills.retain(|skill| seen.insert(*skill));
+    skills
+}
+
+/// What a resume shows of skills, made ready to be asked.
+#[derive(Debug, Clone, Default)]
+pub struct Shown {
+    skills: HashSet<Skill>,
+    /// In which of its sentences a word stands, in their order.
+    sentences: HashMap<String, Vec<u32>>,
+}
+
+/// Whether a resume shows a skill a job asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Answer {
+    Has,
+    /// It shows a part of it: "SQL" for "SQL in Teradata".
+    Partly,
+    Lacks,
+}
+
+/// A skill a job asks for, and what the resume says to it.
+#[derive(Debug, Clone)]
+pub struct Asked {
+    /// In the words of the job.
+    pub name: String,
+    pub weight: f32,
+    pub answer: Answer,
+}
+
+impl Shown {
+    pub fn new(facts: &ResumeFacts) -> Self {
+        let titles = facts
+            .titles
+            .iter()
+            .map(|title| Title::read(title))
+            .filter(|title| title.sure == Sure::Named);
+        let kinds = titles.flat_map(|title| title.kinds);
+        // An accountant need not say that they know accounting.
+        let known = kinds.flat_map(|kind| LEXICON.knows(kind)).filter_map(Skill::called);
+        let mut shown = Self {
+            skills: known.collect(),
+            ..Self::default()
+        };
+        let listed = facts.titles.iter().chain(&facts.skills).map(String::as_str);
+        let sentences = facts.text.split(['\n', ';', '•']).flat_map(|line| line.split(". "));
+        for (number, sentence) in listed.chain(sentences).enumerate() {
+            let words = words(sentence);
+            let roots = roots_of(&words);
+            shown
+                .skills
+                .extend(mentions(&words, &roots).into_iter().map(|mention| mention.skill));
+            for word in &words {
+                let of_word = shown.sentences.entry(stem(&word.plain)).or_default();
+                if of_word.last() != Some(&(number as u32)) {
+                    of_word.push(number as u32);
+                }
+            }
+        }
+        let mut left: Vec<Skill> = shown.skills.iter().copied().collect();
+        while let Some(skill) = left.pop() {
+            let with = &KNOWN.with[usize::from(skill.0)];
+            left.extend(with.iter().copied().filter(|other| shown.skills.insert(*other)));
+        }
+        shown
+    }
+
+    pub fn has(&self, skill: Skill) -> bool {
+        self.skills.contains(&skill)
+    }
+
+    pub fn has_word(&self, plain: &str) -> bool {
+        self.sentences.contains_key(&stem(plain))
+    }
+
+    /// Whether these words stand together in one of its sentences.
+    fn says(&self, stems: &[String]) -> bool {
+        let Some(places) = stems
+            .iter()
+            .map(|stem| self.sentences.get(stem))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return false;
+        };
+        let Some((first, others)) = places.split_first() else {
+            return false;
+        };
+        first
+            .iter()
+            .any(|sentence| others.iter().all(|places| places.binary_search(sentence).is_ok()))
+    }
+
+    /// What the resume says to something a job asks for. Nothing when it asks for how someone is, as everybody says that
+    /// of themselves, or for so many things at once that it is no skill.
+    pub fn answer(&self, asked: &str) -> Option<Asked> {
+        const MOST_WORDS: usize = 9;
+        let asked = asked.trim();
+        let words = words(asked);
+        if words.len() > MOST_WORDS {
+            return None;
+        }
+        let roots = roots_of(&words);
+        let mentions = mentions(&words, &roots);
+        let is_named = |at: usize| {
+            mentions
+                .iter()
+                .any(|mention| (mention.first..mention.first + mention.count).contains(&at))
+        };
+        let others = words.iter().zip(&roots).enumerate().filter(|(at, (word, root))| {
+            !is_named(*at)
+                && !is_small(&word.plain)
+                && !SOFT.contains(*root)
+                && !word.plain.starts_with(char::is_numeric)
+        });
+        let others: Vec<String> = others.map(|(_, (word, _))| stem(&word.plain)).collect();
+        if mentions.is_empty() && others.is_empty() {
+            return None;
+        }
+        let had = mentions.iter().filter(|mention| self.has(mention.skill)).count();
+        let any_will_do = words
+            .iter()
+            .any(|word| word.gap.contains('/') || ["or", "oder", "ou", "o"].contains(&word.plain.as_str()));
+        let has_named = had == mentions.len() || had > 0 && any_will_do;
+        let has_others = others.is_empty() || self.says(&others);
+        let answer = match (has_named && has_others, had > 0) {
+            (true, _) => Answer::Has,
+            (false, true) => Answer::Partly,
+            (false, false) => Answer::Lacks,
+        };
+        let weight = mentions
+            .iter()
+            .map(|mention| mention.skill.weight())
+            .reduce(f32::max)
+            .unwrap_or(weight::OTHER);
+        Some(Asked {
+            name: asked.to_owned(),
+            weight,
+            answer,
+        })
+    }
+
+    /// What the resume says to the skills of the list that a text names, for a job whose skills nobody wrote down.
+    pub fn answers_to(&self, text: &str) -> Vec<Asked> {
+        let worth_it = named_in(text).into_iter().filter(|skill| !skill.kind().little);
+        let answer = |skill: Skill| Asked {
+            name: KNOWN.names[usize::from(skill.0)].to_owned(),
+            weight: skill.weight(),
+            answer: if self.has(skill) { Answer::Has } else { Answer::Lacks },
+        };
+        worth_it.map(answer).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shown(text: &str) -> Shown {
+        Shown::new(&ResumeFacts {
+            text: text.into(),
+            ..ResumeFacts::default()
+        })
+    }
+
+    fn answer(text: &str, asked: &str) -> Option<Answer> {
+        shown(text).answer(asked).map(|asked| asked.answer)
+    }
+
+    #[test]
+    fn only_whole_words_count() {
+        assert_eq!(answer("A good team with good results", "Go"), Some(Answer::Lacks));
+        assert_eq!(answer("Ready to go anywhere", "Go"), Some(Answer::Lacks));
+        assert_eq!(answer("Go-to-market plans", "Go"), Some(Answer::Lacks));
+        assert_eq!(answer("Services in Go and Python", "Go"), Some(Answer::Has));
+        assert_eq!(answer("Led R&D for new paints", "R"), Some(Answer::Lacks));
+        assert_eq!(answer("Statistics in R", "R"), Some(Answer::Has));
+        assert_eq!(answer("Wrote JavaScript", "Java"), Some(Answer::Lacks));
+        assert_eq!(answer("Wrote C++", "C"), Some(Answer::Lacks));
+    }
+
+    #[test]
+    fn a_skill_goes_by_many_names() {
+        assert_eq!(answer("Ran k8s in production", "Kubernetes"), Some(Answer::Has));
+        assert_eq!(answer("Postgres", "PostgreSQL"), Some(Answer::Has));
+        assert_eq!(answer("JS", "JavaScript"), Some(Answer::Has));
+        assert_eq!(answer("PostgreSQL", "SQL"), Some(Answer::Has));
+        assert_eq!(answer("SQL", "PostgreSQL"), Some(Answer::Lacks));
+    }
+
+    #[test]
+    fn how_someone_is_does_not_count() {
+        for soft in [
+            "Strong communication skills",
+            "Teamwork",
+            "Ability to work under pressure",
+            "Teamfähigkeit",
+            "Rigueur",
+        ] {
+            assert_eq!(answer("Painted walls", soft), None, "{soft}");
+        }
+    }
+
+    #[test]
+    fn words_no_list_knows_must_stand_in_one_sentence() {
+        assert_eq!(
+            answer("Watered the orchids each morning", "watering orchids"),
+            Some(Answer::Has)
+        );
+        assert_eq!(
+            answer("Sold orchids\nWatering cans", "watering orchids"),
+            Some(Answer::Lacks)
+        );
+    }
+
+    #[test]
+    fn one_of_two_is_enough_when_either_will_do() {
+        assert_eq!(answer("AWS", "AWS or Azure"), Some(Answer::Has));
+        assert_eq!(answer("AWS", "AWS and Azure"), Some(Answer::Partly));
+    }
+
+    #[test]
+    fn everyday_words_need_their_capital_in_the_list_too() {
+        assert!(Skill::called("Go").is_some_and(Skill::is_tool));
+        assert!(Skill::called("Welding").is_some_and(|skill| !skill.is_tool()));
+        assert!(Skill::called("Spanish").is_some_and(Skill::is_spoken));
+    }
+}

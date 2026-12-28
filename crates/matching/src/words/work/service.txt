@@ -1,0 +1,339 @@
+# Restaurants, hotels, shops, safety, and work with people, plants and animals.
+
+== restaurants and hotels: operations, any years
+barista
+  near: waiter, bartender, fast food worker, cashier
+  knows: Espresso, Beverage preparation, Customer service
+  en: coffee maker, coffee shop worker, coffee shop team member, coffee shop attendant, cafe attendant, coffee shop assistant, cafe worker, cafe assistant, cafe team member
+  about: coffee, espresso
+waiter
+  near: bartender, host, fast food worker, restaurant manager
+  knows: Food and beverage service, Customer service
+  en: waitress, server, busser, food runner, runner, wait staff, food and beverage attendant, f&b attendant, f&b service, f&b associate, banquet staff, dining room attendant, busperson, catering assistant, service expert
+  de: kellner, servicekraft, restaurantfachmann, restaurantfachfrau, serviceaushilfe, chef de rang, commis de rang
+  fr: serveur, commis de salle, employé de restaurant, runner
+  es: camarero, mesero, ayudante de camarero, garzón
+  pt: garçom, garçonete, empregado de mesa
+  it: cameriere, addetto alla sala, commis di sala
+  nl: ober, bediening, serveerster, horecamedewerker
+host
+  near: hotel receptionist
+  en: hostess, greeter
+  fr: hôte de salle
+bartender
+  knows: Beverage preparation, Customer service
+  en: barback, mixologist, barmaid, barman, bar staff, bar attendant, bar manager
+  de: barkeeper
+  es: coctelero, camarero de barra
+  nl: barmedewerker
+  about: bar, beverage
+cook
+  near: kitchen helper, baker, fast food worker, restaurant manager
+  knows: Cooking, Food preparation
+  en: chef, sous chef, chef de partie, commis chef, commis, commi, demi chef de partie, cdp, dcdp, pizza maker, kitchen lead, kitchen manager
+  de: koch, -koch, souschef, küchenchef, pizzabäcker
+  fr: cuisinier, commis de cuisine, chef de cuisine, second de cuisine, pizzaiolo
+  es: cocinero, jefe de cocina, ayudante de cocina, pizzero, jefe de partida
+  pt: cozinheiro, ajudante de cozinha, chefe de cozinha
+  it: cuoco, aiuto cuoco, capo partita
+  nl: kok, hulpkok
+  about: culinary, kitchen, cuisine, küche, cocina
+kitchen helper
+  near: cleaner
+  en: dishwasher, kitchen porter, kitchen assistant, kitchen steward, food prep worker, food prep, utility worker, kitchen staff, kitchen hand, kitchen crew, kitchen team member, stewarding
+  de: küchenhilfe, spülkraft, tellerwäscher, spüler, küchenhelfer
+  fr: plongeur, aide de cuisine, agent de restauration, employé polyvalent de restauration, aide cuisinier
+  es: friegaplatos, pinche, auxiliar de cocina, lavaplatos
+  pt: auxiliar de cozinha, copeiro
+  it: lavapiatti, aiuto cucina, addetto mensa
+  nl: afwasser, keukenhulp, keukenmedewerker
+baker
+  near: fast food worker
+  en: pastry chef, pastry cook, cake decorator, bakery associate, bakery clerk, bakery worker, froster, donut maker
+  de: bäcker, konditor
+  fr: boulanger, pâtissier, tourier
+  es: panadero, pastelero, repostero
+  pt: padeiro, confeiteiro, pasteleiro
+  it: panettiere, pasticcere, fornaio, pasticciere
+  nl: bakker
+  about: bakery, pastry, pâtisserie
+butcher
+  near: cook
+  en: meat cutter, meat clerk, meat manager, fishmonger
+  de: metzger, fleischer
+  fr: boucher, charcutier, poissonnier
+  es: carnicero, pescadero
+  pt: açougueiro, talhante
+  it: macellaio
+  nl: slager
+fast food worker
+  near: cashier, sales associate, kitchen helper
+  en: crew member, restaurant team member, restaurant crew, food service worker, food service, sandwich artist, counter attendant, drive thru, deli clerk, cafeteria worker, ice cream scooper, deli associate, food team member, deli team member, concession worker
+  de: systemgastronomie, restaurantmitarbeiter, fachkraft im gastgewerbe
+  fr: équipier polyvalent, employé de restauration, équipier
+  es: personal de restaurante, auxiliar de restaurante
+  pt: atendente de lanchonete, atendente de restaurante
+  it: addetto ristorazione, addetto fast food
+  nl: cateringmedewerker, medewerker restaurant
+  about: fast food, food
+restaurant manager
+  near: hotel manager, store manager, event manager
+  leads: yes
+  en: food and beverage manager, f&b manager, shift manager, restaurant supervisor, shift leader, cafe manager, food service manager, shift lead, coffee shop manager, food service director, food service supervisor, catering manager, dining manager, outlet manager, f&b supervisor
+  de: restaurantleiter, restaurantmanager
+  fr: responsable de restaurant, directeur de restaurant, manager de restaurant, adjoint de restaurant, responsable restauration, maître d'hôtel
+  es: encargado de restaurante, gerente de restaurante, jefe de sala
+  pt: gerente de restaurante, supervisor de restaurante
+  it: responsabile di sala, direttore di ristorante, responsabile ristorante
+  about: restaurant, restauration, food and beverage, f&b, gastronomie
+hotel receptionist
+  near: hotel manager, waiter
+  en: front desk agent, guest service agent, guest services representative, guest service associate, night auditor, concierge, guest service representative, guest experience expert, guest relations officer, guest relations executive, guest relations, bellman, porter, guest service, bell attendant, bellhop, valet, doorman, hotel front desk
+  de: hotelfachmann, hotelfachfrau, hotelkaufmann, nachtportier
+  fr: réceptionniste d'hôtel, réceptionniste hôtel, réceptionniste de nuit, veilleur de nuit, bagagiste
+  es: recepcionista de hotel, botones
+  pt: recepcionista de hotel, mensageiro
+  it: addetto al ricevimento, portiere notturno, portiere d'albergo
+  nl: hotelreceptionist
+  about: guest, hotel, hospitality
+hotel manager
+  near: general manager
+  leads: yes
+  en: front office manager, hotel general manager, front desk manager, front desk supervisor, front office supervisor, rooms division manager, resort manager, guest service manager, duty manager, guest experience manager, lodging manager
+  de: hoteldirektor, empfangschef, hotelmanager
+  fr: directeur d'hôtel, chef de réception, responsable d'hébergement
+  es: director de hotel, jefe de recepción, gerente de hotel
+  pt: gerente de hotel, chefe de recepção
+  it: direttore d'albergo, capo ricevimento
+cleaner
+  near: janitor
+  knows: Housekeeping
+  en: housekeeper, room attendant, housekeeping, maid, laundry attendant, laundry worker, public area attendant, environmental services technician, evs technician, evs attendant, houseman
+  de: reinigungskraft, zimmermädchen, gebäudereiniger, hauswirtschafter, putzkraft, raumpfleger, unterhaltsreiniger, glasreiniger
+  fr: agent d'entretien, agent de propreté, femme de chambre, valet de chambre, femme de ménage, agent de service, employé d'étage, gouvernant, employé de ménage, technicien de surface, agent de nettoyage, aide ménager
+  es: limpiador, camarero de pisos, personal de limpieza, auxiliar de limpieza, gobernanta, empleado de hogar
+  pt: auxiliar de limpeza, faxineiro, camareiro, empregado de limpeza, empregado doméstico
+  it: addetto alle pulizie, cameriere ai piani, governante, colf
+  nl: schoonmaker, kamermeisje, huishoudelijk medewerker, interieurverzorger, huishoudelijke hulp
+  about: cleaning, laundry, reinigung, nettoyage, limpieza
+janitor
+  near: maintenance technician
+  en: custodian, caretaker, janitorial, day porter, floor technician, custodial worker
+  de: hausmeister, hauswart
+  fr: gardien d'immeuble, gardien
+  es: conserje
+  pt: zelador, porteiro
+  it: custode, bidello, collaboratore scolastico
+  nl: conciërge, huismeester
+
+== shops: sales, any years
+sales associate
+  near: cashier, store stocker, store manager, sales representative
+  knows: Retail sales, Customer service
+  en: shop assistant, sales assistant, retail assistant, retail associate, retail salesperson, store associate, sales advisor, store assistant, showroom sales, brand ambassador, sales clerk, retail sales, store team member, fashion consultant, retail worker, beauty advisor, beauty consultant, optician, optical consultant, key holder, keyholder, client advisor, counter sales
+  de: verkäufer, einzelhandelskaufmann, verkaufsberater, kaufmann im einzelhandel, kauffrau im einzelhandel, fachverkäufer, filialmitarbeiter, verkaufsmitarbeiter, -verkäufer, verkaufshilfe, augenoptiker
+  fr: vendeur, conseiller de vente, hôte de vente, employé de magasin, opticien, employé commercial
+  es: dependiente, vendedor de tienda, vendedor, asistente de tienda, óptico
+  pt: vendedor de loja, atendente de loja, balconista, operador de loja, assistente de loja
+  it: commesso, addetto alle vendite, addetto vendita, assistente alle vendite, ottico
+  nl: verkoopmedewerker, winkelmedewerker, verkoper, verkoopadviseur
+  about: retail, showroom, store, shop, tienda, magasin, einzelhandel, boutique
+cashier
+  near: bank teller, fast food worker
+  knows: Cash handling, POS, Customer service
+  en: front end associate, checkout operator, checkout assistant, till operator
+  de: kassierer, kassenmitarbeiter
+  fr: caissier, hôte de caisse, agent de caisse
+  es: cajero
+  pt: operador de caixa, atendente de caixa
+  it: cassiere, addetto alla cassa
+  nl: kassamedewerker
+  about: checkout
+store stocker
+  near: cashier
+  en: stocker, stock associate, shelf stacker, stock clerk, grocery clerk, stock assistant, merchandiser, produce clerk, grocery associate, stock handler, replenishment associate, produce associate
+  de: regalauffüller, warenverräumer
+  fr: employé libre service, employé de rayon, merchandiseur
+  es: reponedor
+  pt: repositor
+  it: addetto rifornimento scaffali, scaffalista
+  nl: vakkenvuller
+  about: grocery, merchandising
+store manager
+  near: operations manager, sales manager
+  leads: yes
+  en: assistant store manager, retail manager, shop manager, store supervisor, department manager, retail supervisor, store lead, department supervisor, store director, showroom manager, floor manager, store leader
+  de: filialleiter, marktleiter, storemanager
+  fr: responsable de magasin, directeur de magasin, responsable de boutique, chef de rayon, responsable de rayon, gérant de magasin
+  es: encargado de tienda, gerente de tienda, responsable de tienda, jefe de tienda
+  pt: gerente de loja, supervisor de loja, encarregado de loja
+  it: responsabile punto vendita, responsabile di negozio
+  nl: filiaalmanager, winkelmanager
+
+== safety and order: operations, any years
+security guard
+  near: loss prevention officer, janitor, police officer
+  knows: Security patrols
+  en: security officer, security supervisor, security agent, bouncer, patrol officer, security manager, gate guard, security personnel, armed guard, surveillance officer, protection officer, screening officer, door supervisor, cctv operator, bodyguard, executive protection agent, watchman
+  de: sicherheitsmitarbeiter, wachmann, fachkraft für schutz und sicherheit, sicherheitskraft, türsteher, werkschutz, luftsicherheitsassistent
+  fr: agent de sécurité, agent de surveillance, agent de prévention, agent de sûreté, agent cynophile, agent de protection, ssiap
+  es: vigilante de seguridad, guardia de seguridad, controlador de accesos, escolta, vigilante
+  pt: agente de segurança, controlador de acesso
+  it: guardia giurata, addetto alla sicurezza, addetto alla vigilanza
+  nl: beveiliger, bewaker, portier
+  about: security, sicherheit, sécurité, seguridad, surveillance
+loss prevention officer
+  near: police officer
+  en: loss prevention, asset protection, store detective
+  de: ladendetektiv, kaufhausdetektiv
+police officer
+  near: security guard
+  en: law enforcement officer, sheriff, correctional officer, detective, detention officer, corrections officer, probation officer, investigator, police dispatcher, parole officer, emergency dispatcher, parking enforcement officer, code enforcement officer
+  de: polizist, polizeibeamter, justizvollzugsbeamter
+  fr: policier, gendarme, surveillant pénitentiaire, agent de police
+  es: policía, agente de policía, guardia civil, funcionario de prisiones
+  pt: policial, agente penitenciário, guarda municipal
+  it: poliziotto, agente di polizia, agente penitenziario, investigatore privato
+  nl: politieagent, rechercheur, handhaver
+firefighter
+  en: fire fighter, fire officer, fireman, fire inspector, fire marshal
+  de: feuerwehrmann
+  fr: pompier
+  es: bombero
+  pt: bombeiro
+  it: vigile del fuoco
+  nl: brandweerman
+
+== work with people, plants and animals: -, any years
+hairdresser
+  near: beautician
+  en: hair stylist, barber, hairstylist, colorist, cosmetologist, stylist
+  de: friseur, barbier
+  fr: coiffeur
+  es: peluquero, barbero
+  pt: cabeleireiro, barbeiro
+  it: parrucchiere, barbiere
+  nl: kapper
+  about: salon, hair
+beautician
+  near: sales associate
+  en: esthetician, makeup artist, nail technician, aesthetician, beauty therapist, cosmetologist, lash artist, skin therapist, laser technician
+  de: kosmetiker, visagist
+  fr: esthéticien, maquilleur, prothésiste ongulaire
+  es: esteticista, maquillador, manicurista
+  pt: maquiador, manicure
+  it: estetista, truccatore
+  nl: schoonheidsspecialist, nagelstylist
+  about: beauty, spa
+fitness trainer
+  near: youth worker, massage therapist
+  en: personal trainer, gym instructor, yoga instructor, fitness instructor, fitness coach, gym trainer, sports coach, pilates instructor, coach, fitness manager, yoga teacher, swim instructor, swimming instructor, gym manager
+  de: fitnesstrainer, sportlehrer, yogalehrer
+  fr: coach sportif, éducateur sportif, professeur de sport, professeur de yoga, maître nageur
+  es: entrenador personal, monitor de gimnasio, monitor deportivo, entrenador
+  pt: instrutor de academia, professor de educação física, treinador
+  it: istruttore di fitness, istruttore di palestra, allenatore, istruttore sportivo
+  nl: fitnessinstructeur, sportinstructeur
+  about: fitness, gym
+landscaper
+  near: farm worker
+  en: gardener, groundskeeper, landscape technician, lawn care technician, landscape foreman, grounds maintenance worker, arborist, horticulturist, irrigation technician, lawn technician, pest control technician
+  de: gärtner, landschaftsgärtner, garten und landschaftsbauer, baumpfleger, schädlingsbekämpfer
+  fr: jardinier, paysagiste, agent des espaces verts, élagueur
+  es: jardinero, paisajista
+  pt: jardineiro, paisagista
+  it: giardiniere, manutentore del verde
+  nl: hovenier, tuinman
+  about: landscaping, landscape, grounds, gardening
+farm worker
+  near: animal caretaker, warehouse worker
+  en: farmworker, farm hand, ranch hand, agricultural worker, harvest worker, farm manager, farmer, greenhouse worker, milker, fisherman, forestry worker, logger
+  de: landwirt, erntehelfer, forstwirt, tierwirt, winzer
+  fr: ouvrier agricole, agriculteur, vendangeur, ouvrier viticole, éleveur, bûcheron, maraîcher
+  es: peón agrícola, agricultor, jornalero, tractorista, ganadero
+  pt: trabalhador rural, tratorista, vaqueiro
+  it: bracciante agricolo, operaio agricolo, agricoltore, trattorista
+  nl: agrarisch medewerker, landarbeider, boer
+  about: farm, agriculture
+animal caretaker
+  near: veterinary technician
+  en: dog groomer, pet groomer, kennel technician, animal care, dog walker, pet sitter, kennel attendant, dog trainer, dog bather, zookeeper, pet care, pet stylist, groomer, dog handler
+  de: tierpfleger, hundefriseur, hundetrainer
+  fr: soigneur animalier, toiletteur, éducateur canin
+  es: cuidador de animales, peluquero canino, adiestrador canino
+  pt: tratador de animais, tosador
+  it: toelettatore
+  nl: dierenverzorger, hondentrimmer
+  about: dog, pet, animal
+flight attendant
+  near: waiter, airport agent
+  en: cabin crew, air hostess, train attendant
+  de: flugbegleiter, zugbegleiter
+  fr: hôtesse de l'air, steward, personnel navigant commercial, agent de bord
+  es: tripulante de cabina, auxiliar de vuelo, azafata
+  pt: comissário de bordo, assistente de bordo
+  it: assistente di volo
+  nl: stewardess, cabinepersoneel
+airport agent
+  near: customer service representative, hotel receptionist, warehouse worker
+  en: gate agent, ramp agent, passenger service agent, ground staff, ticket agent, ground handling agent, check in agent, aircraft fueler, wheelchair attendant, airport operations agent
+  de: bodenpersonal
+  fr: agent d'escale, agent de piste, agent d'embarquement
+  es: agente de handling, agente de rampa
+  pt: agente de aeroporto, agente de rampa
+  it: addetto di scalo
+  nl: grondsteward
+  about: airport, ramp
+pilot
+  near: flight attendant
+  en: first officer, drone operator, ship captain, deck officer, able seaman, deckhand, marine engineer, chief officer, sailor
+  de: matrose, schiffsführer
+  fr: pilote de ligne, pilote d'avion, matelot, marin
+  es: piloto, marinero, patrón de barco
+  pt: marinheiro
+  it: pilota, marinaio
+  nl: piloot, matroos, schipper
+musician
+  near: actor, instructor
+  en: singer, sound engineer, audio engineer, composer, dj, music producer, sound designer, lighting technician, stage technician, av technician, audio visual technician, stagehand, audio technician, music director
+  de: musiker, tontechniker, veranstaltungstechniker, fachkraft für veranstaltungstechnik
+  fr: musicien, ingénieur du son, technicien son, régisseur, technicien lumière, technicien audiovisuel
+  es: músico, técnico de sonido, técnico audiovisual
+  pt: técnico de som, produtor musical
+  it: musicista, tecnico del suono, fonico
+  nl: muzikant, geluidstechnicus, podiumtechnicus
+actor
+  near: photographer
+  en: actress, model, voice actor, performer, voice over artist, dancer, presenter, tv host, streamer, influencer, choreographer, live host, entertainer
+  de: schauspieler, moderator, tänzer, sprecher
+  fr: comédien, acteur, mannequin, danseur, présentateur, voix off
+  es: actriz, modelo, locutor, presentador, bailarín
+  pt: ator, atriz, apresentador
+  it: attore, attrice, doppiatore, presentatore, ballerino
+  nl: acteur, presentator, danser
+clergy
+  near: counselor, social worker
+  en: pastor, chaplain, priest, minister, imam, rabbi
+  de: pfarrer, seelsorger
+  fr: aumônier, prêtre, pasteur
+  es: capellán, sacerdote
+  pt: capelão, padre
+  it: cappellano, pastore
+  nl: predikant
+car washer
+  near: delivery driver, mechanic
+  en: car detailer, auto detailer, detailer, lot attendant, parking attendant, car wash attendant, gas station attendant, lot porter, fuel attendant, service porter
+  de: fahrzeugaufbereiter, tankwart, parkwächter
+  fr: préparateur automobile, laveur de voitures, agent de parking, pompiste
+  es: lavacoches, empleado de gasolinera
+  pt: lavador de carros, frentista, manobrista
+  it: autolavaggista, benzinaio, parcheggiatore
+  nl: autopoetser, pompbediende
+car service advisor
+  near: mechanic, customer service representative, sales associate
+  en: service advisor, parts advisor, parts specialist, parts manager, service writer, parts associate, parts counter
+  de: serviceberater kfz, teiledienst
+  fr: conseiller service automobile, réceptionnaire après vente, magasinier pièces de rechange
+  es: asesor de servicio taller, vendedor de recambios
+  pt: consultor técnico automotivo, vendedor de autopeças
+  it: accettatore officina, addetto ricambi

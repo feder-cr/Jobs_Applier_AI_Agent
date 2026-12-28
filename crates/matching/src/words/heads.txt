@@ -1,0 +1,11 @@
+# Words of a title that say what someone is and go with any work: a "specialist" can be one in anything. On their own they do
+# not say which work it is, and with other words they say little of it.
+
+administrator, analyst, architect, agent, aide, assistant, associate, attendant, clerk, consultant, contributor,
+coordinator, designer, developer, engineer, executive, expert, generalist, head, helper, lead, leader, manager,
+member, officer, operator, partner, professional, representative, specialist, staff, supervisor, team, technician,
+trainee, worker, mitarbeiter, fachkraft, kraft, kaufmann, kauffrau, sachbearbeiter, referent, berater, techniker,
+helfer, assistent, spezialist, chargé, responsable, conseiller, gestionnaire, technicien, ingénieur, employé,
+coordinateur, adjoint, auxiliaire, técnico, auxiliar, asistente, especialista, encargado, gestor, ingeniero, analista,
+consultor, asesor, operario, assistente, coordenador, engenheiro, addetto, impiegato, responsabile, tecnico,
+operatore, specialista, ingegnere, medewerker, adviseur

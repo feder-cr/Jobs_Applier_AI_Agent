@@ -1,0 +1,62 @@
+# Words that say how someone is, and not what they can do. A skill made of nothing else, such as "strong communication
+# skills", "teamwork" or "ability to work under pressure", is left out: everybody says it of themselves, and that a resume
+# does not say it means nothing.
+
+# English
+ability, able, accountability, accountable, accuracy, accurate, active, adaptability, adaptable, advanced, agility,
+aptitude, ambition, ambitious, analytical, arithmetic, articulate, assertive, assertiveness, attention, attentive,
+attentiveness, attitude, autonomous, autonomy, basic, behavior, boundaries, bold, boldness, calm, calmness, can, capable, care,
+charisma, clear, client, coachability, coachable, cognitive, collaborate, collaboration, collaborative, comfort,
+comfortable, commercial, commitment, committed, common, communicate, communicating, communication, communications,
+communicative, communicator, compassion, compassionate, competitive, competitiveness, composure, computer, concentration,
+confidence, confident, confidentiality, conflict, conscientious, consensus, consistency, contact, convincing, cooperation,
+cooperative, coordination, courteous, courtesy, creative, creativity, critical, cross, cultural, curiosity, curious,
+customer, dealing, decision, decisiveness, dedicated, dedication, delegation, demeanor, dependability, dependable, desire,
+detail, detailed, determination, determined, dexterity, diligence, diligent, diplomacy, discipline, disciplined,
+discretion, drive, driven, dynamic, eager, eagerness, effective, efficiency, efficient, email, emotional, empathetic, empathy,
+energetic, energy, engagement, english, enthusiasm, enthusiastic, entrepreneurial, entrepreneurship, environment, etiquette, ethic, ethical,
+ethics, excellence, excellent, experience, exceptional, fast, feedback, fitness, flexibility, flexible, fluency, fluent, focus, focused,
+follow, friendliness, friendly, functional, goal, good, great, growth, hands, hard, hardworking, helpful, high, honest,
+honesty, humble, humility, humor, hygiene, independence, independent, independently, individual, influence, influencing,
+initiative, innovation, innovative, inquisitive, instructions, integrity, intelligence, interacting, intercultural,
+internet, interpersonal, intuition, judgement, judgment, kindness, knowledge, language, lead, leadership, leading, learn, learner, learning,
+level, lifting, listening, literacy, logical, loyalty, maintain, making, management, managing, manual, math, mathematical,
+mathematics, maturity, mental, mentality, methodical, mindset, mobility, moderate, motivated, motivation, motivational, motivating, multi,
+multitask, multitasking, negotiation, numeracy, numerical, objectivity, observation, open, openness, optimism, oral, organisation,
+organisational, organised, organization, organizational, organized, orientated, orientation, oriented, outgoing, ownership,
+paced, passion, passionate, patience, patient, people, perseverance, persistence, person, personable, personal,
+persuasion, persuasive, phone, physical, planning, player, pleasant, polite, politeness, positive, positivity, practical, precision, presence,
+presentation, presentations, presenting, pressure, priorities, prioritisation, prioritization, prioritizing, proactive, proactivity,
+problem, problems, problemsolving, productivity, professional, professionalism, proficiency, proven, punctual, punctuality, quick, quickly,
+rapport, reading, relational, relations, relationship, relationships, reliability, reliable, reliably, resilience, resilient, resolution, resourceful,
+resourcefulness, respect, respectful, respectfulness, responsibility, responsible, responsiveness, result, results, role,
+rigor, self, sense, sensitivity, service, situational, skill, skilled, skills, sociable, social, solid, solve, solver, solving,
+sound, speaking, spoken, stamina, starter, strategic, strength, stress, strong, style, supportive, tact, tactful, talking,
+task, tasks, team, teams, teamwork, teambuilding, tenacity, thinker, thinking, thoroughness, time, tolerance, trust,
+trustworthiness, trustworthy, typing, under, understanding, up, verbal, versatility, warm, well, willing, willingness, work,
+working, write, writing, written, enjoy, love, keen, eye, quality, integrity, builder, building, abilities, capacity, deadline, deadlines, meet, meeting, minded, thrive, setting, setter, professionally, basics, usage, use, general, operating, operation
+
+# German
+analytisch, analytische, analytisches, anpassungsfähigkeit, arbeitsweise, auftreten, ausdauer, auffassungsgabe, belastbarkeit, belastbar, bereitschaft, deutsch,
+deutschkenntnisse, deutsche, denken, dienstleistungsorientierung, durchsetzungsvermögen, einfühlungsvermögen, eigeninitiative, eigenverantwortung, einsatzbereitschaft,
+empathie, engagement, englisch, englischkenntnisse, flexibilität, freude, freundlichkeit, führungsstärke, genauigkeit, geschick,
+gewissenhaftigkeit, gute, hohe, kommunikation, kommunikationsfähigkeit, kommunikationsstärke, konfliktfähigkeit, kontaktfreude, kreativität, kundenorientierung,
+leistungsbereitschaft, lernbereitschaft, motivation, organisationsfähigkeit, organisationstalent, problemlösung, problemlösungsfähigkeit,
+problemlösungsstrategien, proaktive, pünktlichkeit, reisebereitschaft, schrift, selbständige, selbständigkeit, selbstorganisation, selbstständige, selbstständigkeit, serviceorientierung, sorgfalt, soziale, strukturierte, team, teamarbeit, teamfähigkeit,
+teamgeist, umgangsformen, verantwortungsbewusstsein, verhandlungsgeschick, verlässlichkeit, verständnis, wort, zielorientierung, zuverlässige, zuverlässigkeit
+
+# French
+accueil, adaptabilité, adaptation, aisance, ambition, analyse, anglais, assiduité, attitude, autonome, autonomie, bienveillance, bon, bonne, calme, capacité, capacités, challenge,
+collaboration, communication, communiquer, concentration, confidentialité, contact, convaincre, courtoisie, créativité, curieux, curiosité, disponibilité, discrétion, dynamique, dynamisme, efficacité, engagement, enthousiasme,
+équipe, esprit, écoute, empathie, excellent, excellente, flexibilité, force, fiabilité, français, goût, honnêteté, humanité, humain, humour, implication, initiative, initiatives, intégrité,
+leadership, motivation, négocier, organisation, organisé, orale, orientation, patience, pédagogie, persévérance, polyvalence, ponctualité, proactivité, professionnalisme, proposition,
+prise, qualités, réactivité, relationnel, relationnelle, relationnelles, relations, résultats, résilience, respect, responsabilités, responsabilité, rigoureuse, rigoureux, rigueur, savoir, sens, sérieux, service, sociabilité, sourire, stress,
+synthèse, tact, ténacité, travail, travailler, volonté
+
+# Spanish, Portuguese and Italian
+actitud, adaptabilidad, analítica, analítico, aprendizaje, atención, autonomia, autonomía, buena, buenas, capacidad, capacidade, capacità, colaboración, comprometimento, compromiso, comunicação, comunicación, comunicazione, creatividad, criatividade,
+detalle, dinamismo, disponibilidad, disponibilidade, disponibilità, empatía, empatia, entusiasmo, español, equipe, equipo, español, flexibilidad, flexibilidade, flessibilità, gruppo, habilidades, honestidad, iniciativa, iniziativa, inglés, inglês, inglese, interpersonales, lavorare, lavoro, liderança, liderazgo, motivación, organização, organización, organizzazione, organizzative, orientación, orientamento, paciencia,
+persuasión, precisione, presión, proactividad, proatividade, problemas, problemi, puntualidad, puntualità, relacionamento, relacionales, relazionali, resolución, resolução, resultados, responsabilidad, responsabilidade, responsabilità, servicio, servizio, spirito, tiempo, trabajar, trabajo, trabalho, vocación
+
+# Small words
+a, an, the, and, or, of, for, in, at, to, with, by, on, off, as, be, is, de, du, des, d, l, et, la, le, les, en, à, au, aux, un, une, avec, y, e, el, los, las, del, con, al, und, mit, für, der, die, das, im, in, zu, sehr, do, da, em, di, il, lo, per, ed, bajo

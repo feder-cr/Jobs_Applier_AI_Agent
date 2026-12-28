@@ -1,7 +1,25 @@
-//! Which jobs fit a resume, by plain rules: titles, skills, years and place. No AI has a part in it, so it costs nothing,
-//! answers in no time, says the same each time it is asked, and says why.
+//! Which jobs fit a resume, by plain rules: titles, level, skills and place. No AI has a part in it, so it costs nothing,
+//! answers in no time, says the same each time it is asked, and says why. The README has the rules and their weights.
 
-use contract::{Field, JobMatch, Level, ResumeDocument, ResumeFacts, Workplace};
+mod career;
+mod facts;
+mod level;
+mod place;
+mod score;
+mod skills;
+mod title;
+mod words;
+mod work;
+
+pub use facts::{facts_from, titles_to_look_for};
+
+use career::Career;
+use contract::{Field, JobMatch, Level, ResumeFacts, Workplace};
+use place::Home;
+use score::{Compared, Words};
+use skills::{Asked, Shown};
+use std::collections::HashSet;
+use title::Title;
 
 /// What is known of a job. What nobody knows is left empty, and counts neither for it nor against it.
 #[derive(Debug, Clone, Copy, Default)]
@@ -16,69 +34,76 @@ pub struct Opening<'a> {
     pub countries: &'a [String],
     /// The skills it names, as it names them.
     pub skills: &'a [String],
-    /// What it asks for, in whole sentences.
+    /// What it asks for, in whole sentences. Its years of work are read from here, and its skills when `skills` is empty.
     pub asks: &'a str,
 }
 
 /// A resume, made ready once to be compared with many jobs.
 #[derive(Debug, Clone)]
 pub struct Matcher {
-    words: Vec<String>,
-    text: String,
-}
-
-fn words_of(text: &str) -> Vec<String> {
-    let text = text.to_lowercase();
-    let words = text.split(|one: char| !one.is_alphanumeric() && !"+#".contains(one));
-    words.filter(|word| !word.is_empty()).map(str::to_owned).collect()
+    career: Career,
+    shown: Shown,
+    home: Home,
 }
 
 impl Matcher {
     pub fn new(facts: &ResumeFacts) -> Self {
-        let text = [facts.skills.join(" "), facts.text.clone()].join(" ");
         Self {
-            words: facts.titles.iter().flat_map(|title| words_of(title)).collect(),
-            text: format!(" {} ", words_of(&text).join(" ")),
+            career: Career::new(facts),
+            shown: Shown::new(facts),
+            home: Home::new(facts.place.as_deref(), facts.country.as_deref()),
         }
     }
 
+    /// How well a job fits, why, and which of its skills the resume shows.
     pub fn compare(&self, job: &Opening) -> JobMatch {
-        let title = words_of(job.title);
-        let same = title.iter().filter(|word| self.words.contains(word)).count();
-        let (has, lacks) = job
-            .skills
-            .iter()
-            .cloned()
-            .partition(|skill| self.text.contains(&format!(" {} ", words_of(skill).join(" "))));
-        JobMatch {
-            value: (1 + same.min(4)) as u8,
-            reason: "By the words of its title.".into(),
-            has,
-            lacks,
+        self.compared(job).judged()
+    }
+
+    /// How well a job fits, from 0 to 100: finer than the five values, to put many jobs in an order.
+    pub fn points(&self, job: &Opening) -> u8 {
+        self.compared(job).points() as u8
+    }
+
+    fn compared(&self, job: &Opening) -> Compared {
+        let title = Title::read(job.title).meant_in(job.field);
+        let close = self.career.work(&title, job.field);
+        Compared {
+            level: self.career.level(&title, job, close.work),
+            title: self.words(&title, job.title),
+            skills: self.skills(job),
+            distance: self.home.distance(job.workplace, job.places, job.countries),
+            sure: title.sure,
+            close,
         }
     }
-}
 
-/// What a resume says that jobs can be compared with. `this_year` is where a job goes that has no end.
-pub fn facts_from(document: &ResumeDocument, _this_year: i32) -> ResumeFacts {
-    let work = &document.work;
-    ResumeFacts {
-        titles: work.iter().take(12).map(|work| work.position.clone()).collect(),
-        skills: document
-            .skills
-            .iter()
-            .flat_map(|group| group.keywords.clone())
-            .collect(),
-        text: work
-            .iter()
-            .flat_map(|work| work.highlights.clone())
-            .collect::<Vec<_>>()
-            .join("\n"),
-        ..ResumeFacts::default()
+    fn skills(&self, job: &Opening) -> Vec<Asked> {
+        let mut asked: Vec<Asked> = job.skills.iter().filter_map(|skill| self.shown.answer(skill)).collect();
+        if asked.is_empty() {
+            asked = self.shown.answers_to(job.asks);
+        }
+        let mut seen = HashSet::new();
+        asked.retain(|asked| seen.insert(words::plain(&asked.name)));
+        asked
     }
-}
 
-/// The titles worth looking for: at most three, without the words for a level, which narrow a search and say little.
-pub fn titles_to_look_for(facts: &ResumeFacts) -> Vec<String> {
-    facts.titles.iter().take(3).cloned().collect()
+    fn words(&self, title: &Title, written: &str) -> Words {
+        let mut tools = skills::named_in(written)
+            .into_iter()
+            .filter(|skill| skill.is_tool() || skill.is_spoken())
+            .peekable();
+        if tools.peek().is_some() {
+            return if tools.any(|tool| self.shown.has(tool)) {
+                Words::KnownTool
+            } else {
+                Words::NewTool
+            };
+        }
+        if title.telling.is_empty() {
+            return Words::None;
+        }
+        let is_known = title.telling.iter().any(|word| self.shown.has_word(word));
+        if is_known { Words::Known } else { Words::New }
+    }
 }

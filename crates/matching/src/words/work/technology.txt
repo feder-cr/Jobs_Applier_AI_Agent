@@ -1,0 +1,269 @@
+# Software, data, products, design and computers. The README of this crate says how these files are read.
+
+== software development: software
+software engineer
+  knows: Software development
+  en: engineer, developer, programmer, sde, swe, software, member of technical staff, tech lead, technical lead, computer engineer
+  de: softwareentwickler, anwendungsentwickler, programmierer, entwickler, -entwickler, softwareingenieur, softwareentwicklung, anwendungsentwicklung
+  fr: développeur, ingénieur logiciel, ingénieur développement, ingénieur informatique, ingénieur études et développement, concepteur développeur
+  es: desarrollador, programador, ingeniero de software, ingeniero informático
+  pt: desenvolvedor, programador, engenheiro de software, engenheiro informático, analista desenvolvedor
+  it: sviluppatore, programmatore, ingegnere software, ingegnere informatico
+  nl: ontwikkelaar, softwareontwikkelaar, programmeur
+  about: software, logiciel, software development, softwareentwicklung
+backend engineer
+  part of: software engineer
+  near: data engineer, devops engineer
+  en: back end engineer, api engineer, java engineer, j2ee engineer, spring boot engineer, python engineer, django engineer, golang engineer, go engineer, php engineer, laravel engineer, ruby engineer, rails engineer, .net engineer, dot net engineer, c# engineer, node engineer, nodejs engineer, scala engineer, kotlin engineer, microservices engineer, distributed systems engineer, integration engineer
+  de: java entwickler, python entwickler, php entwickler, .net entwickler, c# entwickler
+  fr: développeur java, développeur python, développeur php, développeur .net, ingénieur java
+  es: desarrollador java, desarrollador python, desarrollador php, desarrollador .net, programador java
+  it: sviluppatore java, sviluppatore python, sviluppatore php, sviluppatore .net, sviluppatore c#
+  about: java, backend, golang, .net
+frontend engineer
+  part of: software engineer
+  near: web developer
+  en: front end engineer, ui engineer, react engineer, reactjs engineer, angular engineer, vue engineer, javascript engineer, typescript engineer
+  fr: intégrateur web
+  es: maquetador web
+  about: frontend, react, reactjs, angular
+full stack engineer
+  part of: software engineer
+  near: backend engineer, frontend engineer, web developer
+  en: fullstack engineer, mern engineer, mean stack engineer
+  about: full stack, fullstack, mern
+web developer
+  part of: software engineer
+  knows: Web development, HTML
+  en: wordpress developer, shopify developer, magento developer, drupal developer, website developer
+  de: webentwickler, web entwickler
+  nl: webontwikkelaar
+  about: wordpress
+mobile engineer
+  part of: software engineer
+  near: frontend engineer
+  en: ios engineer, android engineer, flutter engineer, react native engineer, swift engineer, app developer
+  de: app entwickler
+  about: flutter, android, ios
+embedded engineer
+  part of: software engineer
+  near: electronics engineer
+  en: embedded software engineer, firmware engineer, embedded linux engineer, embedded systems engineer, c++ engineer, autosar engineer, device driver engineer
+  fr: ingénieur logiciel embarqué, développeur logiciel embarqué, ingénieur systèmes embarqués
+  es: ingeniero de sistemas embebidos
+  about: embedded, firmware, embarqué
+game developer
+  part of: software engineer
+  en: unity developer, unreal developer, game programmer, gameplay engineer
+  de: spieleentwickler
+  fr: développeur de jeux
+  es: desarrollador de videojuegos
+devops engineer
+  near: software engineer, systems administrator, network engineer
+  knows: DevOps
+  en: site reliability engineer, sre, platform engineer, cloud engineer, infrastructure engineer, release engineer, build engineer, aws engineer, azure engineer, gcp engineer, kubernetes engineer, devsecops engineer
+  fr: ingénieur infrastructure
+  about: devops, devsecops, cloud, site reliability
+qa engineer
+  near: software engineer
+  knows: Software testing
+  en: test engineer, test automation engineer, automation test engineer, automation tester, sdet, software test engineer, tester, qa analyst, qa, quality assurance engineer, quality assurance analyst, quality assurance, quality analyst, test analyst, test lead
+  de: softwaretester, testingenieur, testautomatisierer
+  fr: testeur, ingénieur test, ingénieur validation logiciel
+  es: ingeniero de pruebas, analista de pruebas
+  pt: testador, analista de testes
+  it: collaudatore software
+software architect
+  near: software engineer, devops engineer
+  en: solution architect, technical architect, cloud architect, enterprise architect, application architect, java architect, system architect, integration architect, architect, aws architect, azure architect, platform architect, it architect
+  de: softwarearchitekt, software architekt, it architekt, lösungsarchitekt, cloud architekt
+  fr: architecte logiciel, architecte solution, architecte technique, architecte cloud, architecte applicatif, architecte si
+  es: arquitecto de software, arquitecto de soluciones, arquitecto cloud
+  pt: arquiteto de software, arquiteto de soluções
+  it: architetto software, architetto cloud
+engineering manager
+  near: software engineer, software architect, it manager
+  leads: yes
+  en: software development manager, software engineering manager, software manager, head of software, cto, vp engineering, chief technology officer, head of engineering, director of engineering
+  de: leiter softwareentwicklung, entwicklungsleiter
+  fr: responsable développement logiciel, directeur technique
+
+== data and machine learning: data
+data scientist
+  near: machine learning engineer, data analyst
+  en: applied scientist, decision scientist, quantitative researcher, statistician
+  de: datenwissenschaftler, statistiker
+  fr: ingénieur data science, statisticien
+  es: científico de datos, estadístico
+  pt: cientista de dados, estatístico
+  it: scienziato dei dati, statistico
+  about: data science
+machine learning engineer
+  near: software engineer, data engineer, research scientist
+  en: ml engineer, ai engineer, deep learning engineer, nlp engineer, computer vision engineer, mlops engineer, generative ai engineer, genai engineer, artificial intelligence engineer, llm engineer, machine learning scientist, ai researcher, machine learning researcher, ai scientist, deep learning researcher, ai architect
+  de: ki entwickler, ki ingenieur
+  fr: ingénieur ia, ingénieur intelligence artificielle, développeur ia, ingénieur machine learning
+  es: ingeniero de inteligencia artificial, ingeniero ia
+  pt: engenheiro de ia
+  about: machine learning, deep learning
+data engineer
+  near: database administrator, data analyst
+  en: big data engineer, etl engineer, analytics engineer, data warehouse engineer, database engineer, sql engineer, databricks engineer, snowflake engineer, data architect, data migration consultant
+  de: dateningenieur, datenbankentwickler
+  fr: ingénieur data, ingénieur données, architecte data
+  es: ingeniero de datos, arquitecto de datos
+  pt: engenheiro de dados
+  it: ingegnere dei dati
+data analyst
+  near: business analyst, financial analyst
+  knows: Data analysis
+  en: bi analyst, bi developer, business intelligence analyst, business intelligence developer, power bi developer, tableau developer, reporting analyst, analytics consultant, insights analyst, product analyst, mis analyst, mis executive, data manager, web analyst, analyst, analytics manager
+  de: datenanalyst, bi entwickler
+  fr: analyste de données, analyste data, analyste bi, consultant bi, consultant data, chargé d'études statistiques
+  es: analista de datos, analista bi, analista de inteligencia de negocio
+  pt: analista de dados
+  it: analista dati
+  nl: data analist, gegevensanalist
+  about: analytics, business intelligence, power bi, data
+
+== products: product
+product manager
+  near: product owner, project manager, business analyst, product marketing manager
+  knows: Product management
+  en: product lead, head of product, cpo, chief product officer, product management
+  de: produktmanager, produkt manager, produktverantwortlicher
+  fr: chef de produit, responsable produit
+  es: jefe de producto, gerente de producto, responsable de producto
+  pt: gerente de produto, gestor de produto
+  it: responsabile di prodotto
+  nl: productmanager
+product owner
+  near: business analyst, scrum master
+
+== design: design
+graphic designer
+  near: ux designer, video editor, illustrator, web designer
+  knows: Graphic design
+  en: visual designer, communication designer, brand designer, layout designer, packaging designer, graphic artist, designer, creative artist, multimedia designer, art director, creative director, dtp operator, digital designer
+  de: grafikdesigner, grafiker, mediengestalter, kommunikationsdesigner
+  fr: graphiste, infographiste, designer graphique, directeur artistique, maquettiste
+  es: diseñador gráfico, diseñador, director de arte
+  pt: designer gráfico, diretor de arte
+  it: grafico, grafico pubblicitario
+  nl: grafisch ontwerper, grafisch vormgever, vormgever
+  about: graphic design, creative
+ux designer
+  near: product manager, web designer, frontend engineer
+  knows: UX design
+  en: designer, ui designer, ui ux designer, product designer, interaction designer, experience designer, user interface designer, ux researcher, user researcher, ux writer, service designer
+  es: diseñador ux, diseñador ui, diseñador de producto
+  about: ux, ui ux
+web designer
+  near: web developer, frontend engineer
+  de: webdesigner
+  es: diseñador web
+video editor
+  near: photographer, content writer, social media manager
+  en: videographer, motion designer, motion graphics designer, animator, 3d artist, vfx artist, film editor, video producer, content creator, photo editor, multimedia specialist, cinematographer, youtube editor
+  de: videograf, cutter, videoeditor
+  fr: monteur vidéo, vidéaste, animateur 3d, créateur de contenu
+  es: editor de vídeo, editor audiovisual, creador de contenido
+  pt: editor de vídeo, videomaker, criador de conteúdo
+  it: montatore video, videomaker
+  about: video, animation
+photographer
+  de: fotograf
+  fr: photographe
+  es: fotógrafo
+  nl: fotograaf
+illustrator
+  fr: illustrateur
+  es: ilustrador
+interior designer
+  near: architect, drafter
+  en: interior architect, kitchen designer, set designer, exhibit designer, space planner
+  de: innenarchitekt, raumausstatter
+  fr: architecte d'intérieur, décorateur
+  es: interiorista, diseñador de interiores, decorador
+  pt: designer de interiores
+  it: arredatore
+fashion designer
+  en: textile designer, apparel designer, garment designer, jewellery designer, jewelry designer, footwear designer
+  de: modedesigner
+  fr: styliste, modéliste
+  es: diseñador de moda
+  pt: estilista
+industrial designer
+  near: mechanical engineer
+  en: furniture designer
+  de: industriedesigner
+  fr: designer industriel
+  es: diseñador industrial
+
+== computers and networks: it
+it support specialist
+  near: systems administrator, network engineer, customer service representative
+  knows: Help desk
+  en: it support, help desk, helpdesk, service desk, desktop support, desktop engineer, it technician, it specialist, technical support, support engineer, it assistant, computer technician, field technician, computer hardware engineer, application support, l1 support, l2 support, end user computing, it coordinator, it analyst, workplace engineer, support specialist, support technician, it officer, it executive
+  de: fachinformatiker, it systemelektroniker, it servicetechniker, anwendungsbetreuer, it mitarbeiter
+  fr: technicien support, technicien informatique, support informatique, technicien de proximité, technicien helpdesk
+  es: técnico de soporte, técnico informático, soporte técnico, soporte informático, técnico de sistemas
+  pt: técnico de suporte, técnico de informática, suporte técnico, analista de suporte
+  it: tecnico informatico, supporto tecnico, assistenza tecnica
+  nl: it medewerker, helpdeskmedewerker
+  about: it, informatique
+systems administrator
+  near: network engineer, security engineer, database administrator
+  en: administrator, system administrator, system operator, sysadmin, linux administrator, windows administrator, server administrator, it administrator, systems engineer, system engineer, it infrastructure engineer, it engineer, vmware administrator, infrastructure administrator, cloud administrator, unix administrator, storage administrator, backup administrator, office 365 administrator, active directory administrator, infrastructure specialist, middleware administrator, data center technician, data center operator, it operations engineer, server engineer
+  de: systemadministrator, it administrator, systemingenieur, it systemadministrator
+  fr: administrateur système, administrateur réseau, ingénieur systèmes et réseaux, technicien systèmes et réseaux, ingénieur système
+  es: administrador de sistemas, ingeniero de sistemas
+  pt: administrador de redes, analista de infraestrutura
+  it: sistemista, amministratore di sistema
+  nl: systeembeheerder
+network engineer
+  near: telecom engineer, security engineer
+  knows: Networking
+  en: network administrator, noc engineer, network technician, network security engineer, networking engineer, network architect, network specialist, noc analyst, firewall engineer
+  de: netzwerkadministrator, netzwerktechniker, netzwerkingenieur
+  fr: ingénieur réseau, technicien réseau
+  es: ingeniero de redes, técnico de redes
+  pt: engenheiro de redes, analista de redes
+  it: tecnico di rete, ingegnere di rete
+  nl: netwerkbeheerder
+  about: networking, network
+security engineer
+  near: compliance officer
+  knows: Cybersecurity
+  en: cybersecurity engineer, cyber security engineer, cybersecurity analyst, cyber security analyst, information security analyst, information security engineer, information security officer, soc analyst, security analyst, penetration tester, ethical hacker, security architect, iam engineer, iam consultant, secops analyst, ciso, security consultant, incident response analyst, vulnerability analyst, threat analyst, cyberark engineer
+  de: it sicherheitsbeauftragter, informationssicherheitsbeauftragter
+  fr: analyste soc, ingénieur sécurité informatique, rssi, ingénieur cybersécurité
+  es: ingeniero de ciberseguridad, analista de ciberseguridad
+  pt: analista de segurança da informação
+  it: analista di sicurezza informatica
+  about: cybersecurity, cyber security, it security, network security, réseau et sécurité, information security, cybersécurité, ciberseguridad, iam, cloud security
+database administrator
+  near: systems administrator
+  en: dba, oracle dba, database specialist
+  de: datenbankadministrator
+  fr: administrateur de bases de données
+  es: administrador de base de datos, administrador de bases de datos
+  pt: administrador de banco de dados
+business systems consultant
+  near: business analyst, it support specialist, software engineer
+  en: sap consultant, sap engineer, sap abap developer, sap analyst, abap developer, erp consultant, salesforce administrator, salesforce developer, salesforce consultant, salesforce architect, oracle consultant, workday consultant, servicenow developer, servicenow administrator, dynamics 365 developer, dynamics 365 consultant, netsuite administrator, crm administrator, crm developer, zoho developer, sap architect, sap project manager, erp specialist, application consultant, application specialist, plm consultant, power platform developer, functional consultant
+  de: sap berater, sap entwickler, erp berater, sap modulbetreuer
+  fr: chef de projet sap, consultant erp
+  es: consultor sap, consultor erp
+  it: consulente sap, consulente erp
+  about: sap, salesforce, erp, servicenow, netsuite
+it manager
+  near: systems administrator, project manager
+  leads: yes
+  en: head of it, it director, cio, chief information officer, it operations manager, it infrastructure manager, it service manager, service delivery manager, information technology manager
+  de: it leiter, leiter it
+  fr: dsi, responsable informatique, responsable si, directeur des systèmes d'information
+  es: responsable de sistemas, jefe de sistemas
+  pt: gerente de ti, coordenador de ti
+  it: responsabile it, responsabile sistemi informativi
+  nl: ict manager

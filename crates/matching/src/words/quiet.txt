@@ -1,0 +1,27 @@
+# Words of a title that do not say which work it is. They are left out when two titles are compared word by word, and when
+# a title is made short for a search. Words for a level are in levels.txt, and the ones for what someone is, such as
+# "specialist", in heads.txt.
+
+# When, how long, how much, where
+full, part, time, fulltime, parttime, vollzeit, teilzeit, temps, plein, partiel, shift, shifts, day, days, night, nights,
+evening, evenings, morning, weekend, weekends, weekly, daily, monthly, hourly, hour, hours, hrs, year, years, week, month,
+am, pm, 1st, 2nd, 3rd, first, second, third, summer, winter, seasonal, saison, temporary, temp, permanent, contract,
+contractor, freelance, freelancer, cdi, cdd, intérim, interim, prn, per, diem, casual, flex, flexible, remote, remotely,
+hybrid, onsite, on, site, home, office, wfh, work, from, fully, homeoffice, télétravail, remoto, location, based,
+relocation, travel, local, national, regional, global, international, region, area, district, zone, north, south, east,
+west, central, city, county, state, office, branch, multiple, locations, usa, uk, us, eu, emea, apac, india, germany,
+deutschlandweit, france, europe
+
+# Offers and calls to apply
+hiring, urgent, urgently, immediate, start, starting, now, needed, wanted, required, requirement, opening, openings,
+vacancy, job, jobs, role, position, opportunity, career, careers, apply, join, welcome, bonus, sign, signing, salary, pay,
+paid, commission, base, uncapped, benefits, training, provided, experience, experienced, level, required, preferred, new,
+open, pool, talent, unspecified, general, various, multiple, all, any, genders, gender, male, female, mwd, fmd, fmx, hf,
+fh, gesucht, gn, sofort, ab, stelle, bereich, recrute, poste, offre, puesto, vaga, vagas, busca, cerca, cercasi, required,
+i, ii, iii, iv, v, a, b, c, one, two, plus, high, top, best, great, good, fast, growing, leading
+
+# Small words of the seven languages
+the, an, and, or, of, for, in, at, to, with, by, our, your, my, we, you, who, cum, der, die, das, den, dem, des, ein, eine,
+einen, und, oder, für, im, am, mit, bei, von, vom, zu, zum, zur, als, auf, aus, le, la, les, un, une, du, de, et, ou, au,
+aux, en, sur, pour, par, avec, chez, sous, dans, el, los, las, y, o, del, al, con, para, por, se, da, do, dos, das, e, em,
+na, no, nos, com, il, lo, gli, di, della, delle, dei, per, presso, het, een, van, voor, met, te, op

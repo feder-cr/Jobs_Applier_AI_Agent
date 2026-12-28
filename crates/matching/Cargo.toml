@@ -11,3 +11,7 @@ workspace = true
 
 [dependencies]
 contract.workspace = true
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+garde.workspace = true

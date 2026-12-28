@@ -1,0 +1,232 @@
+//! What is taken from a resume, and what is left where it is.
+
+use contract::{Certificate, Project, ResumeDocument, School, Skill, Work};
+use garde::Validate;
+use matching::facts_from;
+
+const THIS_YEAR: i32 = 2026;
+
+fn job(position: &str, name: &str, start: &str, end: &str) -> Work {
+    let date = |date: &str| Some(date.to_owned()).filter(|date| !date.is_empty());
+    Work {
+        position: position.into(),
+        name: name.into(),
+        start_date: date(start),
+        end_date: date(end),
+        ..Work::default()
+    }
+}
+
+fn studies(study_type: &str, area: &str, end: &str) -> School {
+    School {
+        study_type: Some(study_type.into()),
+        area: Some(area.into()),
+        end_date: Some(end.into()),
+        ..School::default()
+    }
+}
+
+fn resume(work: &[Work]) -> ResumeDocument {
+    ResumeDocument {
+        work: work.to_vec(),
+        ..ResumeDocument::default()
+    }
+}
+
+fn titles(document: &ResumeDocument) -> Vec<String> {
+    facts_from(document, THIS_YEAR).titles
+}
+
+fn years(work: &[Work]) -> Option<i64> {
+    facts_from(&resume(work), THIS_YEAR).years
+}
+
+#[test]
+fn nothing_in_the_facts_says_who_it_is() {
+    let mut document = resume(&[Work {
+        location: Some("4 Orchard Lane, Dayton".into()),
+        highlights: vec![
+            "Mirela Vantongeren trained nine nurses.".into(),
+            "Wrote the ward's guide, see https://vantongeren.example/guide or mirela@vantongeren.example".into(),
+            "On call at +1 (937) 555-0164.".into(),
+        ],
+        ..job("Registered Nurse", "Lakeside Clinic", "2019-03", "")
+    }]);
+    document.basics.name = "Mirela Vantongeren".into();
+    document.basics.email = Some("mirela@vantongeren.example".into());
+    document.basics.phone = Some("+1 937 555 0164".into());
+    document.basics.url = Some("https://vantongeren.example".into());
+    document.basics.summary =
+        Some("I am Mirela, a nurse since 2019.\nReferences: Dr. Odalys Brankovic, 937 555 0111".into());
+    document.basics.location.city = Some("Dayton".into());
+    document.basics.location.region = Some("OH".into());
+    document.basics.location.country_code = Some("us".into());
+    document.projects = vec![Project {
+        name: "Vantongeren's handbook".into(),
+        ..Project::default()
+    }];
+    let facts = facts_from(&document, THIS_YEAR);
+    let all = format!("{facts:?}").to_lowercase();
+    for private in [
+        "mirela",
+        "vantongeren",
+        "@",
+        "example",
+        "0164",
+        "0111",
+        "odalys",
+        "brankovic",
+        "orchard",
+    ] {
+        assert!(!all.contains(private), "{private} is in {all}");
+    }
+    assert!(facts.text.contains("trained nine nurses"), "{}", facts.text);
+    assert_eq!(
+        (facts.place.as_deref(), facts.country.as_deref()),
+        (Some("Dayton, OH"), Some("US"))
+    );
+}
+
+#[test]
+fn titles_go_from_the_newest_to_the_oldest_and_stand_there_once() {
+    let document = resume(&[
+        job("Waiter", "Blue Door", "2012-05", "2014-02"),
+        job("Software Engineer", "Tidewater", "2021-01", ""),
+        job("Junior Developer", "Pinemark", "2016-06", "2018-12"),
+        job("software engineer", "Quarry", "2019-01", "2020-12"),
+    ]);
+    assert_eq!(titles(&document), ["Software Engineer", "Junior Developer", "Waiter"]);
+}
+
+#[test]
+fn what_they_call_themselves_comes_first_when_it_is_a_title() {
+    let labelled = |label: &str| {
+        let mut document = resume(&[job("Barista", "Blue Door", "2020-01", "")]);
+        document.basics.label = Some(label.into());
+        titles(&document)
+    };
+    assert_eq!(labelled("Web Developer"), ["Web Developer", "Barista"]);
+    assert_eq!(labelled("Curious, kind and always on time"), ["Barista"]);
+}
+
+#[test]
+fn titles_in_capitals_are_written_like_the_others() {
+    let title = |title: &str| titles(&resume(&[job(title, "Quarry", "2020-01", "")])).remove(0);
+    assert_eq!(title("SENIOR ACCOUNTANT (AP & AR)"), "Senior Accountant (AP & AR)");
+    assert_eq!(title("HEAD OF HR"), "Head of HR");
+    assert_eq!(title("RN"), "RN");
+    assert_eq!(title("iOS Developer"), "iOS Developer");
+}
+
+/// Many resumes put the company where others put the title, and a reader of files cannot always tell.
+#[test]
+fn a_company_and_a_title_that_changed_places_change_back() {
+    let document = resume(&[job("Harbor & Finch", "Warehouse Associate", "2020-01", "")]);
+    assert_eq!(titles(&document), ["Warehouse Associate"]);
+}
+
+#[test]
+fn studies_say_what_someone_starts_as() {
+    let student = |work: &[Work], area, end| {
+        let document = ResumeDocument {
+            education: vec![studies("B.S.", area, end)],
+            ..resume(work)
+        };
+        titles(&document)
+    };
+    let barista = [job("Barista", "Blue Door", "2024-01", "")];
+    assert_eq!(
+        student(&barista, "Computer Science", "2027-05"),
+        ["Junior Software Engineer", "Barista"]
+    );
+    assert_eq!(student(&[], "Accounting", "2015-05"), ["Junior Accountant"]);
+    // They work in what they studied, or left it long ago.
+    let developer = [job("Web Developer", "Tidewater", "2024-01", "")];
+    assert_eq!(student(&developer, "Computer Science", "2027-05"), ["Web Developer"]);
+    assert_eq!(student(&barista, "Computer Science", "2014-05"), ["Barista"]);
+}
+
+#[test]
+fn years_at_the_same_time_count_once() {
+    let first = job("Cook", "Blue Door", "2016-01", "2020-01");
+    let within = job("Baker", "Quarry", "2017-01", "2018-01");
+    let longer = job("Baker", "Quarry", "2019-01", "2022-01");
+    let later = job("Cook", "Tidewater", "2024-07", "");
+    assert_eq!(years(std::slice::from_ref(&first)), Some(4));
+    assert_eq!(years(&[first.clone(), within]), Some(4));
+    assert_eq!(years(&[first.clone(), longer.clone()]), Some(6));
+    // The years between two jobs are not years of work, and a job without an end goes on.
+    assert_eq!(years(&[later, longer, first]), Some(8));
+    assert_eq!(years(&[job("Cook", "Blue Door", "2016", "2019")]), Some(3));
+    assert_eq!(years(&[job("Cook", "Blue Door", "", "")]), None);
+    assert_eq!(years(&[job("Cook", "Blue Door", "2020-01", "2016-01")]), None);
+    assert_eq!(years(&[]), None);
+}
+
+#[test]
+fn skills_and_the_text_hold_what_a_job_can_ask_for() {
+    let mut document = resume(&[Work {
+        highlights: vec!["Baked for 200 guests a day.".into()],
+        ..job("Baker", "Quarry", "2020-01", "")
+    }]);
+    document.skills = vec![
+        Skill {
+            name: "Baking".into(),
+            keywords: vec!["Sourdough".into(), "Pastry".into(), "sourdough".into()],
+        },
+        Skill {
+            name: "Food safety".into(),
+            keywords: vec![],
+        },
+    ];
+    document.education = vec![studies("Diploma", "Hospitality", "2019-06")];
+    document.certificates = vec![Certificate {
+        name: "Food handler card".into(),
+        ..Certificate::default()
+    }];
+    let facts = facts_from(&document, THIS_YEAR);
+    assert_eq!(facts.skills, ["Sourdough", "Pastry", "Food safety"]);
+    for said in [
+        "Baker",
+        "200 guests",
+        "Baking",
+        "Diploma Hospitality",
+        "Food handler card",
+    ] {
+        assert!(facts.text.contains(said), "{said} is not in {:?}", facts.text);
+    }
+}
+
+/// The biggest resume there can be.
+#[test]
+fn facts_stay_within_their_limits() {
+    let long = "Überprüfung ".repeat(30);
+    let mut work = job(&long, "Quarry", "1950-01", "");
+    work.highlights = vec![long.repeat(2); 20];
+    let mut document = resume(
+        &(0..30)
+            .map(|nth| Work {
+                position: format!("{nth} {long}"),
+                ..work.clone()
+            })
+            .collect::<Vec<_>>(),
+    );
+    let skills = (0..20).map(|group| Skill {
+        name: long.clone(),
+        keywords: (0..60)
+            .map(|nth| format!("Skill {group} {nth}"))
+            .chain([long.clone()])
+            .collect(),
+    });
+    document.skills = skills.collect();
+    document.basics.location.city = Some(long.clone());
+    document.basics.location.country_code = Some("D".into());
+    let facts = facts_from(&document, THIS_YEAR);
+    facts.validate().unwrap();
+    assert_eq!(
+        (facts.titles.len(), facts.skills.len(), facts.years),
+        (12, 100, Some(60))
+    );
+    assert_eq!(facts.country, None);
+    facts_from(&ResumeDocument::default(), THIS_YEAR).validate().unwrap();
+}

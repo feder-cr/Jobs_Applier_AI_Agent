@@ -1,0 +1,75 @@
+# What someone can start as after their studies, for a resume with no job in that field yet. Before the equals sign stand
+# the names of the studies, behind it a title in the same language. The first line with a name that fits counts.
+
+computer science, software engineering, software development, computer engineering, computing, computer programming, web development, coding bootcamp, full stack development = Software Engineer
+data science, data analytics, statistics, machine learning, artificial intelligence = Data Analyst
+cybersecurity, information security, network security = Security Analyst
+information technology, information systems, network administration, computer networks = IT Support Specialist
+graphic design, visual communication, communication design = Graphic Designer
+interaction design, user experience, ux design = UX Designer
+mechanical engineering, mechatronics = Mechanical Engineer
+electrical engineering, electronics engineering, electronics = Electrical Engineer
+civil engineering, structural engineering = Civil Engineer
+chemical engineering = Chemical Engineer
+industrial engineering = Industrial Engineer
+architecture = Architect
+biology, chemistry, biochemistry, biotechnology, microbiology = Laboratory Technician
+pharmacy = Pharmacist
+nursing = Registered Nurse
+medical assisting = Medical Assistant
+physiotherapy, physical therapy = Physical Therapist
+psychology, social work, sociology = Social Worker
+early childhood education = Early Childhood Educator
+elementary education, secondary education, education, teaching = Teacher
+accounting, accountancy = Accountant
+finance, economics = Financial Analyst
+marketing, advertising, communications = Marketing Specialist
+journalism, creative writing = Content Writer
+human resources, human resource management = HR Assistant
+law, paralegal studies, legal studies = Paralegal
+supply chain, logistics = Logistics Coordinator
+hospitality, hotel management, tourism = Front Desk Agent
+culinary arts = Cook
+business administration, business management, management, business = Business Analyst
+
+informatik, wirtschaftsinformatik, softwaretechnik, anwendungsentwicklung = Softwareentwickler
+maschinenbau, mechatronik = Maschinenbauingenieur
+elektrotechnik = Elektroingenieur
+bauingenieurwesen = Bauingenieur
+pflege, krankenpflege, pflegefachfrau, pflegefachmann = Pflegefachkraft
+soziale arbeit, sozialpädagogik, psychologie = Sozialarbeiter
+lehramt = Lehrer
+rechtswissenschaften, jura = Jurist
+betriebswirtschaft, betriebswirtschaftslehre, bwl, wirtschaftswissenschaften = Kaufmännischer Mitarbeiter
+
+informatique, développement web, génie logiciel = Développeur
+génie mécanique, mécanique = Ingénieur mécanique
+génie civil = Ingénieur génie civil
+soins infirmiers = Infirmier
+comptabilité, comptabilité et gestion = Comptable
+marketing digital, commerce, négociation = Commercial
+ressources humaines = Assistant RH
+droit = Juriste
+
+ingeniería informática, informática, desarrollo web, desarrollo de aplicaciones, ingeniería de sistemas = Desarrollador
+ingeniería mecánica = Ingeniero mecánico
+ingeniería civil = Ingeniero civil
+enfermería = Enfermero
+contabilidad, contaduría = Contable
+administración de empresas, administración y finanzas = Administrativo
+derecho = Abogado
+educación infantil, magisterio = Maestro
+
+engenharia de software, ciência da computação, análise e desenvolvimento de sistemas = Desenvolvedor
+enfermagem = Enfermeiro
+ciências contábeis = Contador
+administração = Assistente administrativo
+direito = Advogado
+
+ingegneria informatica, scienze informatiche = Sviluppatore
+ingegneria meccanica = Ingegnere meccanico
+scienze infermieristiche, infermieristica = Infermiere
+economia aziendale, ragioneria = Contabile
+giurisprudenza = Avvocato
+
+verpleegkunde = Verpleegkundige
