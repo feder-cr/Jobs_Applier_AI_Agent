@@ -176,16 +176,17 @@ pub fn Shell(
     let places = rsx! {
         for place in SIDE {
             li { key: "{place.path()}",
-                NavLink { place, is_here: here == Some(place), count: counts(place), {place.name()} }
+                NavLink { place, is_here: here == Some(place), count: counts(place) }
             }
         }
     };
     let foot = rsx! {
-        NavLink { place: Place::Packs, is_here: here == Some(Place::Packs), {left.map_or(Place::Packs.name().to_owned(), left_words)} }
+        NavLink { place: Place::Packs, is_here: here == Some(Place::Packs), says: left.map(left_words) }
         button {
             class: "nav",
             r#type: "button",
             popovertarget: ME,
+            title: "{name}",
             "aria-current": is_me.then_some("page"),
             Icon { sign: Sign::Me }
             span { class: "nav-word", "{name}" }
@@ -225,17 +226,17 @@ pub fn OpenShell(
             },
             places: rsx! {
                 li {
-                    NavLink { place: Place::Jobs, is_here, {Place::Jobs.name()} }
+                    NavLink { place: Place::Jobs, is_here }
                 }
                 li {
-                    a { class: "nav", href: how,
+                    a { class: "nav", href: how, title: how_words,
                         Icon { sign: Sign::How }
                         span { class: "nav-word", "{how_words}" }
                     }
                 }
             },
             foot: rsx! {
-                Anchor { class: "nav", to: sign_in.clone(), current: None,
+                Anchor { class: "nav", to: sign_in.clone(), current: None, title: sign_in_words,
                     Icon { sign: Sign::Me }
                     span { class: "nav-word", "{sign_in_words}" }
                 }
@@ -340,11 +341,19 @@ fn Tab(place: Place, is_here: bool, #[props(default)] count: u32) -> Element {
 }
 
 #[component]
-fn NavLink(place: Place, is_here: bool, #[props(default)] count: u32, children: Element) -> Element {
+fn NavLink(
+    place: Place,
+    is_here: bool,
+    #[props(default)] count: u32,
+    /// In the place of its name: "15 applications left".
+    says: Option<String>,
+) -> Element {
+    let says = says.unwrap_or_else(|| place.name().to_owned());
     rsx! {
-        Anchor { class: "nav", to: place.path(), current: is_here.then_some("page"),
+        // Folded to the icons, only the title says where each one leads.
+        Anchor { class: "nav", to: place.path(), current: is_here.then_some("page"), title: says.clone(),
             Icon { sign: place.sign() }
-            span { class: "nav-word", {children} }
+            span { class: "nav-word", "{says}" }
             Count { n: count }
         }
     }
@@ -497,6 +506,9 @@ mod tests {
     async fn the_place_one_is_in_is_marked_and_what_waits_is_read_out() {
         let mut page = Page::open(app).await;
         assert!(page.has("1 application left"));
+        for name in ["1 application left", "Inbox", "Ada Rossi"] {
+            assert_eq!(page.attribute(name, "title"), Some(name), "folded, it has no words");
+        }
         assert_eq!(page.attribute("Inbox", "aria-current"), None);
         page.press("Inbox").await;
         assert_eq!(page.attribute("Inbox", "aria-current"), Some("page"));
@@ -530,6 +542,9 @@ mod tests {
         let mut page = Page::open(app).await;
         assert_eq!(page.attribute("Jobs", "aria-current"), Some("page"));
         assert_eq!(page.attribute("How it works", "href"), Some("/about"));
+        for link in ["Jobs", "How it works", "Sign in"] {
+            assert_eq!(page.attribute(link, "title"), Some(link), "folded, it has no words");
+        }
         for of_a_person in ["Applications", "Inbox", "Resume", "Packs", "Dark mode"] {
             assert!(!page.has(of_a_person), "{of_a_person}");
         }

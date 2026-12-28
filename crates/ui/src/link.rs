@@ -11,6 +11,8 @@ pub(crate) fn Anchor(
     class: &'static str,
     /// `aria-current`
     current: Option<&'static str>,
+    /// Its name for who rests on it, where its words can be folded away.
+    title: Option<String>,
     /// What a press does. Without it, it goes there.
     go: Option<EventHandler<()>>,
     children: Element,
@@ -32,6 +34,6 @@ pub(crate) fn Anchor(
         }
     };
     rsx! {
-        a { class, href, "aria-current": current, onclick: press, {children} }
+        a { class, href, title, "aria-current": current, onclick: press, {children} }
     }
 }
