@@ -4,8 +4,8 @@ use crate::pages::ai::work::{Ai, AiTrouble, Going};
 use crate::pages::applications::is_going;
 use crate::when::Now;
 use contract::{
-    AiTaskInput, AiTaskKind, ApiError, ApplicationId, ApplicationStatus, Job, JobDetail, ListingId, TailoredState,
-    Workplace,
+    AiTaskInput, AiTaskKind, ApiError, ApplicationId, ApplicationStatus, Job, JobDetail, JobMatch, ListingId,
+    TailoredState, Workplace,
 };
 use dioxus::prelude::*;
 use rules::links::encoded;
@@ -73,6 +73,8 @@ pub fn OpenJob(
     back: NavigationTarget,
     /// Some are picked, so the yellow button is the one under the list.
     any_picked: bool,
+    /// Someone who is not signed in has no AI here, and no resume to tailor.
+    is_visitor: bool,
     ai: Option<Ai>,
     no_resume: bool,
     onprepare: EventHandler<()>,
@@ -83,6 +85,12 @@ pub fn OpenJob(
     let tailored = detail.as_ref().and_then(|detail| detail.as_ref().ok()?.tailored_resume);
     let applied = job.application.as_ref();
     let waits = applied.is_none_or(|application| application.status == ApplicationStatus::NeedsReview);
+    // Compared with all of its text it is known better than from its line in the list.
+    let read = detail.as_ref().and_then(|detail| detail.as_ref().ok()?.job.fit.clone());
+    let whole = Job {
+        fit: read.or_else(|| job.fit.clone()),
+        ..job.clone()
+    };
     rsx! {
         article { class: if is_open { "pane is-open" } else { "pane" }, "aria-labelledby": "job-title",
             Back { to: back, "Jobs" }
@@ -102,23 +110,16 @@ pub fn OpenJob(
                         Button { look, size: Size::Big, onclick: move |_| onprepare.call(()),
                             if any_picked { "Prepare only this" } else { "Prepare application" }
                         }
-                        if tailored.is_none() {
+                        if tailored.is_none() && !is_visitor {
                             TailorButton { listing: job.listing_id.clone(), ai, is_known: detail.is_some() }
                         }
                         p { class: "do-note", "Nothing is sent before your yes." }
                     }
                 }
-                Tailored { listing: job.listing_id.clone(), state: tailored, waits, ai, no_resume }
-                if let (Some(fit), Some(score)) = (fit(&job), &job.score) {
-                    section { class: "why",
-                        h3 {
-                            FitMark { fit }
-                            {fit.words()}
-                        }
-                        p { class: "why-says", "{score.reason}" }
-                        p { class: "by", "Judged by your AI, from your resume." }
-                    }
+                if !is_visitor {
+                    Tailored { listing: job.listing_id.clone(), state: tailored, waits, ai, no_resume }
                 }
+                Why { job: whole }
                 div { class: "prose",
                     match &detail {
                         None => rsx! { p { class: "soft", role: "status", "Reading the job" } },
@@ -133,6 +134,41 @@ pub fn OpenJob(
                     }
                 }
             }
+        }
+    }
+}
+
+/// How well the job fits, why, and who says so.
+#[component]
+fn Why(job: Job) -> Element {
+    let Some(fit) = fit(&job) else { return rsx! {} };
+    let (reason, skills, by) = match (job.score, job.fit) {
+        (None, Some(JobMatch { reason, has, lacks, .. })) => {
+            let mut skills = vec![("In your resume", has), ("Not in your resume", lacks)];
+            skills.retain(|(_, skills)| !skills.is_empty());
+            (reason, skills, "Compared by plain rules, no AI.")
+        }
+        (Some(score), _) => (score.reason, vec![], "Judged by your AI, from your resume."),
+        (None, None) => return rsx! {},
+    };
+    rsx! {
+        section { class: "why",
+            h3 {
+                FitMark { fit }
+                {fit.words()}
+            }
+            p { class: "why-says", "{reason}" }
+            if !skills.is_empty() {
+                dl { class: "skills",
+                    for (name , skills) in skills {
+                        div { key: "{name}",
+                            dt { "{name}" }
+                            dd { {skills.join(", ")} }
+                        }
+                    }
+                }
+            }
+            p { class: "by", {by} }
         }
     }
 }

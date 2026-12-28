@@ -53,7 +53,7 @@ fn pages() -> Vec<(String, String)> {
     assert!(
         pages
             .iter()
-            .any(|(file, _)| file == "apps/web/src/pages/still/start.rs")
+            .any(|(file, _)| file == "apps/web/src/pages/still/about.rs")
     );
     assert!(pages.len() > 40, "it reads only {} files", pages.len());
     for (_, text) in &mut pages {
@@ -81,7 +81,7 @@ fn no_promises_nobody_can_keep_and_no_counts_that_go_stale() {
     let pages = pages();
     assert_eq!(found(&pages, "(?i)guarant"), NONE);
     let counts = r"(?i)\b(thousands|millions|billions) of\b|\b\d[\d,.]*\+? ?(k|m|million|thousand)?\+? (jobs|postings|companies)\b";
-    // The invented search on the start page finds as many as it shows.
+    // The invented search on "How it works" finds as many as it shows.
     let stale = found(&pages, counts)
         .into_iter()
         .filter(|line| !line.contains("18 jobs") && !line.contains(" /// "));

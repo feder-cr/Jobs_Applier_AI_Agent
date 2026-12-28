@@ -15,7 +15,7 @@ default = ["server"]
 web = ["dioxus/web", "dep:chrono", "dep:js-sys", "dep:web-sys"]
 server = [
     "dioxus/server", "dep:axum", "dep:base64", "dep:bytes", "dep:chrono", "dep:garde", "dep:http-body", "dep:http-body-util",
-    "dep:rand", "dep:schemars", "dep:server", "dep:store", "dep:tokio", "dep:tokio-util", "dep:tower-http",
+    "dep:matching", "dep:rand", "dep:schemars", "dep:server", "dep:store", "dep:tokio", "dep:tokio-util", "dep:tower-http",
     "dep:tower-service", "dep:url", "dep:vercel_runtime",
 ]
 # The site in memory, with invented people: `AIHAWK_FAKE=1`. Never part of a build that is optimised.
@@ -53,6 +53,7 @@ garde = { workspace = true, optional = true }
 http-body = { workspace = true, optional = true }
 http-body-util = { workspace = true, optional = true }
 invented = { workspace = true, optional = true }
+matching = { workspace = true, optional = true }
 paper = { workspace = true, optional = true }
 rand = { workspace = true, optional = true }
 schemars = { workspace = true, optional = true }

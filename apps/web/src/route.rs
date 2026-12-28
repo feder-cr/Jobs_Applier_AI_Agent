@@ -13,8 +13,8 @@ use dioxus::prelude::*;
 #[rustfmt::skip]
 pub enum Route {
     #[layout(Whole)]
-        #[route("/")]
-        Start {},
+        #[route("/about")]
+        About {},
         #[route("/terms")]
         Terms {},
         #[route("/privacy")]
@@ -28,8 +28,9 @@ pub enum Route {
         LinkComputer { query: Query },
 
         #[layout(Frame)]
-            #[route("/start?:step")]
-            Setup { step: Option<Said> },
+            #[route("/start?:step&:next")]
+            Setup { step: Option<Said>, next: Option<Said> },
+            // The site opens on this one: see `address::twice`.
             #[route("/jobs?:..query")]
             Jobs { query: Query },
             #[layout(Beside)]
@@ -71,14 +72,15 @@ impl Route {
     /// there from the app is to load them.
     #[cfg(feature = "server")]
     pub fn is_still(&self) -> bool {
-        matches!(self, Self::Start {} | Self::Terms {} | Self::Privacy {})
+        matches!(self, Self::About {} | Self::Terms {} | Self::Privacy {})
     }
 
     /// Whether someone who is signed out sees this page too. From every other one they are sent to sign in.
     pub fn is_for_anyone(&self) -> bool {
         matches!(
             self,
-            Self::Start {}
+            Self::About {}
+                | Self::Jobs { .. }
                 | Self::Terms {}
                 | Self::Privacy {}
                 | Self::SignIn { .. }
@@ -96,7 +98,7 @@ mod tests {
     #[test]
     fn each_address_of_today_has_its_page() {
         for address in [
-            "/",
+            "/about",
             "/terms",
             "/privacy",
             "/sign-in",
@@ -106,6 +108,8 @@ mod tests {
             "/link?code=BCDFGHJ",
             "/start",
             "/start?step=details",
+            "/start?next=/jobs",
+            "/start?step=details&next=/jobs",
             "/jobs",
             "/jobs?title=Nurse&place=Lyon",
             "/applications",
@@ -128,7 +132,8 @@ mod tests {
             let written = route.to_string();
             assert_eq!(written.parse::<Route>().ok(), Some(route), "{address} and {written}");
         }
-        for nowhere in ["/nowhere", "/jobs/x/y", "/applications/a/b/c", "/Jobs"] {
+        // The site itself is put right for the router before it sees it.
+        for nowhere in ["/", "/nowhere", "/jobs/x/y", "/applications/a/b/c", "/Jobs"] {
             assert!(matches!(nowhere.parse(), Ok(Route::NotFound { .. })), "{nowhere}");
         }
     }
@@ -136,7 +141,7 @@ mod tests {
     #[test]
     fn a_page_with_something_of_a_person_on_it_is_not_for_anyone() {
         for address in [
-            "/jobs",
+            "/start",
             "/applications/app_1",
             "/oauth/authorize?x=1",
             "/link",
@@ -148,7 +153,15 @@ mod tests {
                 "{address}"
             );
         }
-        for address in ["/", "/sign-in", "/connect", "/packs/done", "/nowhere"] {
+        for address in [
+            "/jobs",
+            "/jobs?title=Baker&job=lst_1",
+            "/about",
+            "/sign-in",
+            "/connect",
+            "/packs/done",
+            "/nowhere",
+        ] {
             assert!(
                 address.parse::<Route>().expect("an address").is_for_anyone(),
                 "{address}"

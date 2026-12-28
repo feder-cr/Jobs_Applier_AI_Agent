@@ -1,4 +1,4 @@
-/* AIHawk. One stylesheet, no framework, for every page of the app. start.css adds the start page and the pages to read.
+/* AIHawk. One stylesheet, no framework, for every page of the app. words.css adds the page that says how it works and the pages to read.
    1 tokens   2 base   3 shell   4 parts   5 screens   6 hawk   7 motion   8 widths
    The faces are in style.rs, because the name of each file is made of what is in it.
    The one idea: the hawk has a yellow eye, and the app has one yellow thing, what waits for you. */
@@ -49,8 +49,8 @@
   --t-h3: 1.125rem;    /* 18: a part of a page */
   --t-h1: 1.25rem;     /* 20: the title of a list */
   --t-h2: 1.5rem;      /* 24: the title of what is open, and of a page */
-  --t-say: 1.875rem;   /* 30: one sentence on the start page */
-  --t-hero: 2.875rem;  /* 46: the start page, once */
+  --t-say: 1.875rem;   /* 30: one sentence on the page that says how it works */
+  --t-hero: 2.875rem;  /* 46: on the same page, once */
 
   /* space, in fours */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px; --s12: 48px; --s14: 56px; --s16: 64px; --s24: 96px;
@@ -135,7 +135,7 @@ b, dt { font-weight: 500; }
 .icon-sm { width: 16px; height: 16px; }
 .count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--turn); box-shadow: inset 0 0 0 1px var(--turn-edge); color: var(--on-turn); font-size: var(--t-xs); line-height: 1.25rem; font-weight: 600; }
 .nav .count { margin-left: auto; }
-.tabs { display: none; }
+.tabs, .phone-top { display: none; }
 
 /* what opens over the page: a menu, the choices of a filter */
 .pop { position: fixed; inset: auto; position-area: bottom span-right; position-try-fallbacks: flip-inline, flip-block; margin: 6px 0; padding: var(--s2); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--page); color: var(--ink); box-shadow: var(--shadow); min-width: 208px; }
@@ -347,6 +347,11 @@ select.field, .pick-one, .tags select { appearance: none; padding-right: 34px; b
 .dialog p { font-size: var(--t-lg); line-height: 1.5rem; }
 .dialog h3 + *, .dialog p + .takes { margin-top: var(--s1); }
 .dialog p + .btns { margin-top: var(--s3); }
+.dialog .takes { margin-bottom: calc(var(--s2) * -1); }
+.dialog .hint { font-size: var(--t-sm); line-height: 1.25rem; }
+.dialog .fine { display: grid; gap: var(--s1); color: var(--soft); }
+.dialog .fine p { font-size: var(--t-sm); line-height: 1.25rem; }
+.dialog .under { margin-top: calc(var(--s2) * -1); }
 .dialog-foot { display: flex; align-items: center; gap: var(--s2); }
 .dialog-foot > .soft { margin-left: auto; font-size: var(--t-md); line-height: 1.25rem; }
 
@@ -371,6 +376,20 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .list-note { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: 0 var(--s3) var(--s3) var(--gutter); font-size: var(--t-sm); color: var(--soft); }
 .list-note b { color: var(--ink); font-weight: 400; }
 .list-note > span { min-width: 0; overflow-wrap: anywhere; }
+/* The resume that the jobs are compared with: the place to drop it, and then one line that says what was found in it. */
+.add-resume { padding: 3px var(--s3) var(--s4); }
+.add-resume .drop { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: var(--s3) var(--s3) var(--s3) var(--s4); border: 1px solid var(--line); font-size: var(--t-md); line-height: 1.25rem; }
+.add-resume :is(b, .soft) { display: block; }
+.add-resume .soft { margin-top: 2px; font-size: var(--t-sm); line-height: 1.1875rem; text-wrap: pretty; }
+.add-resume .drop .btn { flex: none; margin: 0; }
+.add-resume .drop:hover .btn { background: var(--fill-hover); }
+.given { display: flex; align-items: center; gap: var(--s1); margin: 0 var(--s3) var(--s3); padding: 3px 3px 3px var(--s3); border-radius: var(--r-md); background: var(--side); color: var(--soft); font-size: var(--t-sm); }
+.given > p { flex: 1; min-width: 0; margin-left: 2px; line-height: 1.1875rem; color: var(--ink); }
+.given > .cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* What scrolls with the rows begins where they do. */
+.list-body .list-note { padding-inline: var(--s3); }
+.judged { min-height: 30px; padding-bottom: var(--s1); }
+.judged .btn { margin-right: -8px; }
 .list-more { display: grid; justify-items: center; gap: var(--s2); padding: var(--s5) var(--s3); }
 .picked-bar { display: none; align-items: center; justify-content: space-between; gap: var(--s3); padding: 10px var(--s3) 10px var(--gutter); border-top: 1px solid var(--line); }
 .list[data-picking] .picked-bar { display: flex; }
@@ -430,6 +449,10 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .why .tick { margin-top: 5px; }
 .why-says { margin-top: var(--s2); max-width: 38em; font-size: var(--t-lg); line-height: 1.5rem; }
 .why .by { margin-top: var(--s2); color: var(--soft); }
+.skills { display: grid; gap: var(--s1); margin-top: var(--s3); }
+.skills > div { display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: var(--s4); max-width: 42em; font-size: var(--t-lg); line-height: 1.5rem; }
+.skills dt { font-weight: 400; color: var(--soft); }
+.skills:empty { display: none; }
 .made { display: flex; align-items: baseline; gap: 10px; max-width: 42em; }
 .prose { margin-top: var(--s8); max-width: 38em; font-size: var(--t-lg); line-height: 1.5625rem; }
 .prose > * + * { margin-top: var(--s3); }
@@ -587,6 +610,10 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .steps h2 + .soft { margin-top: 0; }
 .step-in { grid-column: 2 / -1; margin-top: var(--s3); }
 .step-in > .btns, .step-in > form > .btns { margin-top: var(--s6); }
+/* Nobody counts to one. */
+.steps > li:only-child { grid-template-columns: minmax(0, 1fr); }
+.steps > li:only-child > :is(.step-n, span) { display: none; }
+.steps > li:only-child > .step-in { grid-column: 1; }
 
 /* packs */
 .packs { display: grid; gap: var(--s2); }
@@ -690,7 +717,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .alone form { margin-top: var(--s6); }
 .alone .btns { margin-top: var(--s5); }
 .alone form .btn-main { width: 100%; margin-top: var(--s4); }
-.alone .fine { margin-top: var(--s5); color: var(--soft); }
+.alone .fine { display: grid; gap: var(--s3); margin-top: var(--s5); color: var(--soft); }
 .code { height: 56px; font-size: 1.5rem; letter-spacing: 0.34em; font-weight: 500; padding-left: var(--s4); }
 .under { display: flex; justify-content: space-between; gap: var(--s4); margin-top: var(--s4); color: var(--soft); }
 
@@ -864,12 +891,15 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
   :root { --gutter: 16px; --t-h1: 1.375rem; --t-hero: 2.375rem; --t-say: 1.625rem; --s14: 16px; }
   .app { display: block; height: auto; padding-bottom: 62px; }
   .side { display: none; }
-  .tabs { position: fixed; inset: auto 0 0; z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr); padding: 5px 4px max(5px, env(safe-area-inset-bottom)); background: var(--page); border-top: 1px solid var(--line); }
+  .tabs { position: fixed; inset: auto 0 0; z-index: 5; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 5px 4px max(5px, env(safe-area-inset-bottom)); background: var(--page); border-top: 1px solid var(--line); }
   .tab { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 50px; border-radius: var(--r-md); font-size: 0.75rem; line-height: 0.875rem; color: var(--soft); }
   .tab .icon { width: 23px; height: 23px; }
   .tab[aria-current="page"] { color: var(--ink); font-weight: 600; }
   .tab-icon { position: relative; }
   .tab .count { position: absolute; left: 14px; top: -5px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 0.75rem; line-height: 1.125rem; }
+
+  /* who comes for the first time sees where they are */
+  .phone-top { display: flex; height: 52px; margin: 0; padding: 0 var(--gutter); }
 
   /* the list is the page, what is open lies over it */
   .two { display: block; height: auto; }
@@ -877,6 +907,9 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
   .list-head { position: sticky; top: 0; z-index: 4; height: 60px; padding: 0 var(--gutter); gap: var(--s1); background: var(--page); }
   .list-body { overflow: visible; }
   .list-note { padding-inline: var(--gutter); }
+  .list-body .list-note { padding-inline: var(--s2); }
+  .add-resume { padding-inline: var(--s2); }
+  .given { margin-inline: var(--s2); }
   .list-head .order, .list-head + .pop { display: none; }
   .to-filters { display: inline-flex; }
   .group { top: 60px; height: 38px; padding-top: 0; padding-inline: var(--s2); }
@@ -896,7 +929,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
   .pane { display: none; container-type: normal; }
   .pane.is-open { display: flex; position: fixed; inset: 0; z-index: 6; background: var(--page); }
   /* What is under it is not there for the keyboard and for a screen reader either, and keeps its place. */
-  .two:has(> :is(.pane, .filters).is-open) > :not(.is-open), .app:has(> .two > :is(.pane, .filters).is-open) > .tabs { visibility: hidden; }
+  .two:has(> :is(.pane, .filters).is-open) > :not(.is-open), .app:has(> .two > :is(.pane, .filters).is-open) > :is(.tabs, .phone-top) { visibility: hidden; }
   /* But for the name of the page, under which the headings of what is open stand. */
   .two:has(> :is(.pane, .filters).is-open) h1 { visibility: visible; }
   .pane-back { display: flex; align-items: center; gap: 4px; flex: none; position: sticky; top: 0; z-index: 3; min-height: 48px; padding: 0 12px; background: var(--page); font-weight: 500; }
@@ -939,6 +972,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
   .sheet-head .x { width: 48px; height: 48px; }
   .sheet-head .x svg { width: 18px; height: 18px; }
   .sheet-foot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s2); flex: none; padding: 10px var(--gutter) max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+  .sheet-foot .btn:only-child { grid-column: 1 / -1; }
   .filters-in { flex: 1; min-height: 0; overflow: auto; flex-flow: column; align-items: stretch; gap: 0; padding: var(--s1) var(--gutter) var(--s8); }
   .looks-for { flex: none; display: grid; gap: var(--s5); }
   .looks-for .tags > .icon { display: none; }
@@ -1058,7 +1092,7 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
   .row-facts { gap: 10px; margin-left: 0; }
   .row-facts .icon { display: none; }
 }
-@media (min-width: 672px) and (max-width: 859px) { .list, .editor-in, .picked-bar { max-width: 672px; margin-inline: auto; } .empty .btn { width: auto; } }
+@media (min-width: 672px) and (max-width: 859px) { .phone-top, .list, .editor-in, .picked-bar { max-width: 672px; margin-inline: auto; } .empty .btn { width: auto; } }
 /* A phone held sideways has no height to give: what holds the buttons is one line, and no wider than what is read. */
 @media (max-width: 859px) and (max-height: 480px) and (min-width: 600px) {
   .act-in { display: flex; }

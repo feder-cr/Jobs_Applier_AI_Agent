@@ -1,38 +1,57 @@
 //! What the page of jobs asks of the server: what stands around a search, the jobs it finds, one of them, and the one yes
 //! to a set of applications.
 use super::Refusal;
+use super::person::Pdf;
 use contract::{Account, ApplyInput, ApplyResult, JobDetail, JobPage, ListingId, MissingPart, Search, WayOut};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "server")]
-use crate::server::{call, fit, invalid};
+use super::person::as_file;
 #[cfg(feature = "server")]
-use contract::{ApiError, JobSearch, PersonApi, ProfilePatch, SearchPatch, Typed};
+use crate::server::{Session, call, fit, invalid, search_for};
 #[cfg(feature = "server")]
-use rules::search::Wanted;
+use contract::{JobSearch, PersonApi, ProfilePatch, Reply, ResumeFacts, SearchPatch, Typed};
+#[cfg(feature = "server")]
+use rules::countries::country_name;
+#[cfg(feature = "server")]
+use rules::search::{Wanted, empty_search};
+#[cfg(feature = "server")]
+use std::sync::Arc;
 
-/// What is known of the person before anything is looked for.
+/// What is known before anything is looked for.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Around {
     /// The search the page opens with.
     pub saved: Search,
-    /// What has to be there before they can apply.
+    /// What has to be there before they can apply. Nothing is said of it to who is not signed in.
     pub missing: Vec<MissingPart>,
-    /// None when it cannot be read, which keeps nobody from looking.
+    /// None when it cannot be read, which keeps nobody from looking, and for who is not signed in.
     pub account: Option<Account>,
+    /// The country that a visitor sees the jobs of who has not said where to look.
+    #[serde(default)]
+    pub country: Option<String>,
 }
 
 #[get("/data/jobs/around")]
 pub async fn around() -> Result<Around, Refusal> {
     call(|session| async move {
-        let me = session.person().await?;
+        let Some(me) = session.someone().await? else {
+            let country = session.visitor().country.as_deref().and_then(country_name);
+            return Ok(Around {
+                saved: empty_search(),
+                missing: vec![],
+                account: None,
+                country: country.map(str::to_owned),
+            });
+        };
         let (profile, account) = tokio::join!(me.profile(), me.account());
         let profile = profile?;
         Ok(Around {
             saved: profile.search,
             missing: profile.ready.missing,
             account: account.ok(),
+            country: None,
         })
     })
     .await
@@ -41,47 +60,114 @@ pub async fn around() -> Result<Around, Refusal> {
 /// The search in the query of an address, or the one they saved. Nothing in it is refused: what does not fit is left out,
 /// as it is where the address is opened.
 #[cfg(feature = "server")]
-async fn asked_for(me: &dyn PersonApi, search: Option<String>) -> Result<JobSearch, ApiError> {
-    let wanted = match search.as_deref().and_then(Wanted::read) {
-        Some(wanted) => wanted,
-        None => Wanted::saved(me.profile().await?.search),
+async fn asked_for(me: Option<&Arc<dyn PersonApi>>, search: Option<String>) -> Reply<JobSearch> {
+    let wanted = match (search.as_deref().and_then(Wanted::read), me) {
+        (Some(wanted), _) => wanted,
+        (None, Some(me)) => Wanted::saved(me.profile().await?.search),
+        (None, None) => Wanted::saved(empty_search()),
     };
     Ok(wanted.ask_for())
+}
+
+/// For anyone. Who is signed in has a resume of their own, and `resume` is what somebody else's says.
+#[cfg(feature = "server")]
+async fn look_for(
+    session: Session,
+    search: Option<String>,
+    cursor: Option<String>,
+    resume: Option<ResumeFacts>,
+) -> Reply<JobPage> {
+    let me = session.someone().await?;
+    let search = asked_for(me.as_ref(), search).await?;
+    let search = fit(JobSearch { cursor, ..search })?;
+    match me {
+        Some(me) => me.search_jobs(search).await,
+        None => session.api().look_for_jobs(search, resume, session.visitor()).await,
+    }
+}
+
+#[cfg(feature = "server")]
+async fn look_at(session: Session, listing: ListingId, resume: Option<ResumeFacts>) -> Reply<JobDetail> {
+    let listing = Typed::<1, 128>::new(listing.as_str()).ok_or_else(invalid)?;
+    let listing = ListingId::new(listing.into_string());
+    match session.someone().await? {
+        Some(me) => me.job(&listing).await,
+        None => session.api().look_at_job(&listing, resume, session.visitor()).await,
+    }
 }
 
 /// One page of jobs. `cursor` is what the page before it ended with.
 #[get("/data/jobs?search&cursor")]
 pub async fn find(search: Option<String>, cursor: Option<String>) -> Result<JobPage, Refusal> {
-    call(|session| async move {
-        let me = session.person().await?;
-        let search = asked_for(&*me, search).await?;
-        me.search_jobs(fit(JobSearch { cursor, ..search })?).await
-    })
-    .await
+    call(|session| look_for(session, search, cursor, None)).await
 }
 
 /// For a search that found nothing: what to let go of. It costs a few searches, so it is asked for once.
 #[get("/data/jobs/ways?search")]
 pub async fn ways_out(search: Option<String>) -> Result<Vec<WayOut>, Refusal> {
     call(|session| async move {
-        let me = session.person().await?;
-        let search = asked_for(&*me, search).await?;
-        me.ways_out(fit(search)?).await
+        let me = session.someone().await?;
+        let search = fit(asked_for(me.as_ref(), search).await?)?;
+        match me {
+            Some(me) => me.ways_out(search).await,
+            None => session.api().look_elsewhere(search, session.visitor()).await,
+        }
     })
     .await
 }
 
 #[get("/data/jobs/one?listing")]
 pub async fn job(listing: ListingId) -> Result<JobDetail, Refusal> {
+    call(|session| look_at(session, listing, None)).await
+}
+
+/// What a resume says that jobs can be compared with, as the server wrote it down. A page only keeps it and sends it along,
+/// so nothing in the browser has to know what is in it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Facts(String);
+
+#[cfg(feature = "server")]
+impl Facts {
+    fn of(facts: &ResumeFacts) -> Reply<Self> {
+        serde_json::to_string(facts).map(Self).map_err(|_| invalid())
+    }
+
+    /// It was in a browser meanwhile, so it can be anything.
+    fn open(&self) -> Reply<ResumeFacts> {
+        fit(serde_json::from_str(&self.0).map_err(|_| invalid())?)
+    }
+}
+
+/// What was read in a resume, and the search it makes. Both stay with who gave it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Read {
+    pub facts: Facts,
+    /// As in an address.
+    pub search: String,
+}
+
+/// Reads the resume of someone who is not signed in. Nothing of it is kept here.
+#[post("/data/jobs/resume")]
+pub async fn read_resume(pdf: Pdf) -> Result<Read, Refusal> {
     call(|session| async move {
-        let listing = Typed::<1, 128>::new(listing.as_str()).ok_or_else(invalid)?;
-        session
-            .person()
-            .await?
-            .job(&ListingId::new(listing.into_string()))
-            .await
+        let facts = session.api().read_resume(as_file(pdf)?, session.visitor()).await?;
+        Ok(Read {
+            search: search_for(&facts, session.visitor()).write(),
+            facts: Facts::of(&facts)?,
+        })
     })
     .await
+}
+
+/// The jobs beside what the resume of a visitor says. It comes in the body, so that it is in no address and no log.
+#[post("/data/jobs/compared")]
+pub async fn find_compared(search: Option<String>, cursor: Option<String>, resume: Facts) -> Result<JobPage, Refusal> {
+    call(|session| async move { look_for(session, search, cursor, Some(resume.open()?)).await }).await
+}
+
+#[post("/data/jobs/compared/one")]
+pub async fn job_compared(listing: ListingId, resume: Facts) -> Result<JobDetail, Refusal> {
+    call(|session| async move { look_at(session, listing, Some(resume.open()?)).await }).await
 }
 
 /// Keeps a search, so that the page opens with it. The answer is what is kept now.

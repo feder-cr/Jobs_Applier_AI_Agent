@@ -2,13 +2,18 @@
 use super::*;
 use contract::MAX_RESUME_BYTES;
 
-const PDF: &[u8] = b"%PDF-1.7\n%an invented resume\n%%EOF";
+pub(super) const PDF: &[u8] = b"%PDF-1.7\n%an invented resume\n%%EOF";
 
 impl Browser {
     async fn upload(&mut self, name: &str, bytes: Vec<u8>) -> Page {
+        self.send_file("/data/resume", name, bytes).await
+    }
+
+    pub(super) async fn send_file(&mut self, path: &str, name: &str, bytes: Vec<u8>) -> Page {
         let (session, value) = self.jar.first().cloned().unwrap_or_default();
-        let request = Request::post("/data/resume")
+        let request = Request::post(path)
             .header(header::HOST, HOST)
+            .header("x-vercel-ip-country", "DE")
             .header(header::ORIGIN, &self.origin)
             .header(header::COOKIE, format!("{session}={value}"))
             .header(header::CONTENT_TYPE, "application/pdf")
@@ -26,7 +31,7 @@ impl Browser {
     }
 }
 
-async fn signed_in(email: &str) -> Browser {
+pub(super) async fn signed_in(email: &str) -> Browser {
     let mut browser = Browser::new();
     browser.sign_in(email).await;
     browser

@@ -159,7 +159,7 @@ pub fn draws_dark() -> bool {
     })
 }
 
-/// The address that the form of the start page brought.
+/// The address that the form to sign in brought, sent without the program.
 pub fn given_email() -> Option<String> {
     let typed: Typed = FullstackContext::current()?.extension()?;
     Some(typed.email.trim().to_owned())

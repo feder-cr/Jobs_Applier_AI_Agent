@@ -7,7 +7,7 @@ pub const FREE_APPLICATIONS: i64 = 25;
 /// Of one application.
 pub const PRICE_CENTS: i64 = 6;
 /// The date of the terms people accept today. Stored with each person who does.
-pub const TERMS_VERSION: &str = "2026-12-27";
+pub const TERMS_VERSION: &str = "2026-12-28";
 
 pub fn packs() -> Vec<Pack> {
     let sizes = PackSize::ALL.into_iter().map(PackSize::applications);

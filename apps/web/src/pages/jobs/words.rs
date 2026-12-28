@@ -22,7 +22,7 @@ fn whole(count: usize) -> String {
 }
 
 /// The jobs in groups by how well they fit, the best first, and those nobody has judged at the end. In a group they stay
-/// as they came.
+/// as they came. One group without a name when none was judged.
 pub fn by_fit(jobs: Vec<Job>) -> Vec<(Option<Fit>, Vec<Job>)> {
     let mut groups: Vec<(Option<Fit>, Vec<Job>)> = Vec::new();
     for job in jobs {
@@ -37,8 +37,10 @@ pub fn by_fit(jobs: Vec<Job>) -> Vec<(Option<Fit>, Vec<Job>)> {
     groups
 }
 
+/// Their own AI has read both, so its word counts before that of the rules.
 pub fn fit(job: &Job) -> Option<Fit> {
-    job.score.as_ref().map(|score| Fit::of(score.value))
+    let value = job.score.as_ref().map(|score| score.value);
+    value.or_else(|| Some(job.fit.as_ref()?.value)).map(Fit::of)
 }
 
 /// What stands beside a job someone applied to. How many questions are left is known only in the application. `is_going`
@@ -145,6 +147,10 @@ fn is_remote_too(wanted: &Wanted) -> bool {
 
 impl InUse {
     pub fn of(wanted: &Wanted) -> Self {
+        if wanted.is_for_nothing() {
+            // What the page opens with is nobody's filter.
+            return Self::default();
+        }
         let Filters {
             workplace,
             level,
@@ -381,7 +387,8 @@ pub fn blocks(text: &str) -> Vec<Block> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use contract::{ListingId, Score, Sort};
+    use contract::{JobMatch, ListingId, Score, Sort};
+    use rules::search::empty_search;
 
     fn wanted(query: &str) -> Wanted {
         Wanted::read(query).expect("it names a search")
@@ -442,6 +449,22 @@ mod tests {
     }
 
     #[test]
+    fn the_word_of_their_own_ai_counts_before_that_of_the_rules() {
+        let by_rules = |value, score| Job {
+            fit: Some(JobMatch {
+                value,
+                reason: String::new(),
+                has: vec![],
+                lacks: vec![],
+            }),
+            ..job("a", score)
+        };
+        assert_eq!(fit(&by_rules(5, None)), Some(Fit::VeryWell));
+        assert_eq!(fit(&by_rules(5, Some(2))), Some(Fit::Badly));
+        assert_eq!(fit(&job("a", None)), None);
+    }
+
+    #[test]
     fn pay_is_said_in_few_letters() {
         let said = |pay, currency| pay_words(pay, currency);
         assert_eq!(said(120_000, Currency::Usd), "$120k");
@@ -465,6 +488,7 @@ mod tests {
         assert!(in_use.workplace.is_empty() && in_use.employment.is_empty());
 
         assert_eq!(InUse::of(&wanted("title=Baker&place=Lyon")), InUse::default());
+        assert_eq!(InUse::of(&Wanted::saved(empty_search())), InUse::default());
         assert_eq!(InUse::of(&wanted("postedWithinDays=1")).posted, ["Last 24 hours"]);
     }
 

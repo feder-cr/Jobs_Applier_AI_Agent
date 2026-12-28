@@ -1,4 +1,4 @@
-//! What is no page of the app: files for search engines, and the form of the start page.
+//! What is no page of the app: files for search engines, and the address of someone who was faster than the program.
 use axum::body::Body;
 use axum::extract::{Form, FromRequest, Request, State};
 use axum::http::header;
@@ -13,7 +13,8 @@ pub async fn robots() -> impl IntoResponse {
 
 /// The pages that anyone can find.
 pub async fn sitemap() -> impl IntoResponse {
-    let pages = ["", "/connect", "/terms", "/privacy"].map(|path| format!("<url><loc>{SITE_URL}{path}</loc></url>\n"));
+    let pages = ["/", "/about", "/connect", "/terms", "/privacy"]
+        .map(|path| format!("<url><loc>{SITE_URL}{path}</loc></url>\n"));
     let map = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n\
          {}</urlset>\n",
@@ -22,7 +23,7 @@ pub async fn sitemap() -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "application/xml")], map)
 }
 
-/// The address that someone typed on the start page.
+/// The address that someone typed to sign in before the program was there.
 #[derive(Clone, Deserialize)]
 pub struct Typed {
     pub email: String,

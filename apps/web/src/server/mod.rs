@@ -4,13 +4,15 @@ mod apps;
 mod downloads;
 #[cfg(any(feature = "invented", test))]
 mod drawn;
+mod fitting;
 mod headers;
 mod host;
 mod others;
 mod session;
 
+pub use fitting::search_for;
 pub use headers::Nonce;
-pub use session::{call, draws_dark, fit, forget_key, given_email, invalid, keep_dark, keep_key};
+pub use session::{Session, call, draws_dark, fit, forget_key, given_email, invalid, keep_dark, keep_key};
 
 use crate::app::App;
 use crate::route::Route;
@@ -126,7 +128,7 @@ fn router(site: Site) -> Router {
     let pages = others
         .route("/robots.txt", get(others::robots))
         .route("/sitemap.xml", get(others::sitemap))
-        // The start page has no program to keep an address in the tab, so its form brings it.
+        // Who presses the button before the program is there gets the page again, with their address in it.
         .route("/sign-in", get(render_handler).post(others::with_email));
     let pages = pages.register_server_functions();
     // Behind a CDN, and in a test, there are no files beside the program.

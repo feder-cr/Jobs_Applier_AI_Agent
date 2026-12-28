@@ -1,13 +1,11 @@
-/* The start page, and the pages to read. Comes after aihawk.css. */
+/* The page that says how it works, and the pages to read. Comes after aihawk.css. */
 .top { display: flex; align-items: center; gap: var(--s1); height: 72px; }
 .top .brand { margin: 0 auto 0 0; padding: 0; font-size: 1.125rem; gap: 10px; }
 .wrap { width: 100%; max-width: 1160px; margin-inline: auto; padding-inline: var(--s10); }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: var(--s16); align-items: center; padding-block: 64px 24px; }
 .hero h1 { font-size: var(--t-hero); line-height: 1.08; letter-spacing: -0.012em; }
 .hero-words > p { margin-top: var(--s5); max-width: 26em; font-size: var(--t-h3); line-height: 1.75rem; text-wrap: balance; }
-.email { display: flex; gap: var(--s2); max-width: 440px; margin-top: var(--s6); }
-.email .field { flex: 1; min-width: 0; height: 48px; }
-.email .btn { height: 48px; }
+.hero-words > .btns { margin-top: var(--s6); }
 .hero-words > .fine { margin-top: var(--s3); font-size: var(--t-md); line-height: 1.25rem; color: var(--soft); }
 .try { position: relative; }
 .try > .fine { margin-top: var(--s3); font-size: var(--t-sm); color: var(--soft); }
@@ -36,9 +34,9 @@
 .window :is(.list-body, .pane) { overflow: hidden; }
 .window .pane-in { padding: var(--s6) var(--s10); }
 .window .do { position: static; }
-.start section { scroll-margin-top: var(--s6); }
+.words section { scroll-margin-top: var(--s6); }
 .outcomes, .talk, .asked { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s16); }
-.start .wrap > section + section { margin-top: 104px; }
+.words .wrap > section + section { margin-top: 104px; }
 .outcomes ul { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s8) var(--s10); }
 .outcomes .state { color: var(--ink); font-weight: 600; font-size: var(--t-lg); line-height: 1.5rem; gap: var(--s2); }
 .outcomes li p { margin-top: 2px; color: var(--soft); line-height: 1.3125rem; }
@@ -58,7 +56,7 @@
 .asks-list summary .icon { color: var(--soft); transition: transform var(--calm) var(--ease); }
 .asks-list [open] summary .icon { transform: rotate(180deg); }
 .asks-list details p { max-width: 38em; padding-bottom: var(--s3); font-size: var(--t-lg); line-height: 1.5625rem; color: var(--soft); }
-.last .email { margin-top: var(--s5); }
+.last .btns { margin-top: var(--s5); }
 .last h2 { margin-top: var(--s4); }
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s3) var(--s8); margin-top: 96px; padding-block: var(--s6) var(--s10); border-top: 1px solid var(--line); color: var(--soft); }
 .foot p + p { display: flex; gap: var(--s5); }
@@ -89,20 +87,18 @@
   .top nav { margin-right: -10px; }
   .hero { grid-template-columns: minmax(0, 1fr); gap: 92px; padding-block: 28px 0; }
   .hero-words > p { line-height: 1.625rem; }
-  .email { flex-direction: column; }
-  .email .field { flex: none; }
   .try-in { padding: var(--s5) var(--s4); }
   .fitted { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
   .fitted-page { height: 380px; padding: var(--s5) var(--s5) 0; }
   .outcomes, .talk, .asked { grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
   .outcomes ul { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
-  .start .wrap > section + section { margin-top: 76px; }
+  .words .wrap > section + section { margin-top: 76px; }
   .window { height: 560px; margin-top: var(--s6); }
   .window .app { zoom: 1; height: 100%; padding: 0; }
   .window .list-head { position: static; }
   .window .group { position: static; }
   .price p.big { font-size: 1.625rem; }
   .foot p + p { flex-wrap: wrap; gap: var(--s4) var(--s5); }
-  .try, .email { max-width: 440px; }
+  .try { max-width: 440px; }
   .foot { margin-top: 72px; padding-bottom: var(--s8); }
 }

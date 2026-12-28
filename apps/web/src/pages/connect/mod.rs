@@ -13,7 +13,7 @@ use crate::when::use_now;
 use contract::{DeviceKey, Time};
 use dioxus::prelude::*;
 use rules::links::{CLAUDE_CODE, CLAUDE_URL, CODEX, CURSOR_URL, FIRST_WORDS, MCP_URL, POWERSHELL, SITE_URL, TERMINAL};
-use ui::{Back, Brand, CopyButton, Hawk, Icon, Logo, Look, Sign, Size, StartStyle, Tick};
+use ui::{Back, Brand, CopyButton, Hawk, Icon, Logo, Look, Sign, Size, Tick, WordsStyle};
 
 /// What something may do, and what stays with the person.
 #[component]
@@ -166,14 +166,15 @@ pub fn Connect() -> Element {
             }
         } else {
             a { class: "skip", href: "#page", "Skip to the page" }
-            // As the start page has it. Its links are ordinary ones, because that page comes without the program.
-            StartStyle {}
+            // As the pages of words have it. The way to one of them is an ordinary link, because it comes without the program.
+            WordsStyle {}
             header { class: "top wrap",
                 a { class: "brand", href: "/",
                     Hawk { size: 32 }
                     span { "AIHawk" }
                 }
                 nav { "aria-label": "This site",
+                    a { class: "btn btn-bare", href: "/about", "How it works" }
                     a { class: "btn btn-bare sign", href: sign_in_here(), "Sign in" }
                 }
             }

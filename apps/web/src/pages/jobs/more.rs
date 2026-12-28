@@ -1,7 +1,7 @@
 //! The jobs after the first fifty.
 use super::asked::{Asked, at};
+use super::compare::Compare;
 use super::known::Later;
-use crate::data::jobs::find;
 use contract::{ApiError, Job, JobPage};
 use dioxus::core::Task;
 use dioxus::prelude::*;
@@ -27,7 +27,7 @@ pub struct More {
 }
 
 /// `first` is the page the search began with.
-pub fn use_more(asked: Memo<Asked>, first: Option<&JobPage>) -> More {
+pub fn use_more(asked: Memo<Asked>, compare: Compare, first: Option<&JobPage>) -> More {
     let device = use_device();
     let act = use_act();
     let mut later = use_signal(Later::default);
@@ -51,7 +51,7 @@ pub fn use_more(asked: Memo<Asked>, first: Option<&JobPage>) -> More {
         };
         let (of, device) = (asked(), device.clone());
         let load = spawn(async move {
-            let page = find(of.search.clone(), Some(cursor));
+            let page = compare.find(of.search.clone(), Some(cursor));
             let page = act.run(async { page.await.map_err(ApiError::from) }).await;
             match page {
                 Ok(page) => {

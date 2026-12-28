@@ -13,7 +13,7 @@ mod server;
 use contract::ApiError;
 use dioxus::prelude::*;
 use ui::device::Later;
-use ui::{Root, StartStyle};
+use ui::{Root, WordsStyle};
 
 pub use route::Page;
 
@@ -76,7 +76,7 @@ fn App() -> Element {
     let signed_out = use_callback(|()| {});
     rsx! {
         Root { dark, keep_dark: keep, signed_out, nonce,
-            StartStyle {}
+            WordsStyle {}
             Router::<Page> {}
         }
     }

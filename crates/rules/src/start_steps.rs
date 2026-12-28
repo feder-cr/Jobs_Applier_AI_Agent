@@ -48,19 +48,25 @@ impl Step {
         }
     }
 
-    /// Where it goes on once this one is done. What to look for comes last, also when the resume has said it, because that
-    /// is only a guess. None after it: then come the jobs.
-    pub fn next(self, profile: &Profile) -> Option<Self> {
-        let open = |step: &Self| *step != self && !step.is_done(profile);
-        let needed = [Self::Resume, Self::Details].into_iter().find(open);
-        (self != Self::Search).then(|| needed.unwrap_or(Self::Search))
+    /// Where it goes on among `steps` once this one is done. What to look for comes last, also when the resume has said it,
+    /// because that is only a guess. None after it: then come the jobs.
+    pub fn next(self, profile: &Profile, steps: &[Self]) -> Option<Self> {
+        let is_open = |step: &Self| *step != self && (*step == Self::Search || !step.is_done(profile));
+        steps.iter().copied().find(is_open).filter(|_| self != Self::Search)
     }
 }
 
-/// The step to show: the one that was asked for, or the first that is still open. None when nothing is.
-pub fn current_step(profile: &Profile, asked: Option<&str>) -> Option<Step> {
-    let asked = Step::ALL.into_iter().find(|step| Some(step.as_str()) == asked);
-    asked.or_else(|| Step::ALL.into_iter().find(|step| !step.is_done(profile)))
+/// The steps for someone who sets things up. On the way to one job they have found what they look for, so it is only what
+/// an application needs and is not there yet.
+pub fn steps(profile: &Profile, to_a_job: bool) -> Vec<Step> {
+    let is_asked = |step: &Step| !to_a_job || (*step != Step::Search && !step.is_done(profile));
+    Step::ALL.into_iter().filter(is_asked).collect()
+}
+
+/// The one of these steps to show: the one that was asked for, or the first that is still open. None when nothing is.
+pub fn current_step(profile: &Profile, steps: &[Step], asked: Option<&str>) -> Option<Step> {
+    let find = |is_it: &dyn Fn(&Step) -> bool| steps.iter().copied().find(is_it);
+    find(&|step| Some(step.as_str()) == asked).or_else(|| find(&|step| !step.is_done(profile)))
 }
 
 #[cfg(test)]
@@ -92,26 +98,42 @@ mod tests {
 
     #[test]
     fn setting_up_goes_on_at_the_first_thing_missing_or_at_the_one_asked_for() {
+        let current = |profile: &Profile, asked| current_step(profile, &steps(profile, false), asked);
         let half = profile(true, false, &["Baker"]);
-        assert_eq!(current_step(&half, None), Some(Step::Details));
-        assert_eq!(current_step(&half, Some("resume")), Some(Step::Resume));
-        assert_eq!(current_step(&half, Some("payment")), Some(Step::Details));
-        assert_eq!(current_step(&profile(true, true, &[]), None), Some(Step::Search));
+        assert_eq!(current(&half, None), Some(Step::Details));
+        assert_eq!(current(&half, Some("resume")), Some(Step::Resume));
+        assert_eq!(current(&half, Some("payment")), Some(Step::Details));
+        assert_eq!(current(&profile(true, true, &[]), None), Some(Step::Search));
         let done = profile(true, true, &["Baker"]);
-        assert_eq!(current_step(&done, None), None);
-        assert_eq!(current_step(&done, Some("search")), Some(Step::Search));
+        assert_eq!(current(&done, None), None);
+        assert_eq!(current(&done, Some("search")), Some(Step::Search));
+    }
+
+    #[test]
+    fn on_the_way_to_a_job_one_is_asked_only_for_what_is_missing() {
+        let new = profile(false, false, &[]);
+        let asked = steps(&new, true);
+        assert_eq!(asked, [Step::Resume, Step::Details]);
+        assert_eq!(current_step(&new, &asked, None), Some(Step::Resume));
+        let half = profile(true, false, &[]);
+        assert_eq!(steps(&half, true), [Step::Details]);
+        assert_eq!(Step::Resume.next(&half, &asked), Some(Step::Details));
+        let ready = profile(true, true, &[]);
+        assert_eq!(Step::Details.next(&ready, &asked), None, "then comes the job");
+        assert_eq!(steps(&ready, true), []);
+        assert_eq!(current_step(&ready, &[], Some("search")), None);
     }
 
     #[test]
     fn a_step_leads_to_what_applying_still_needs_and_then_to_what_one_looks_for() {
-        let said = &["Baker"];
-        assert_eq!(Step::Resume.next(&profile(true, false, said)), Some(Step::Details));
-        assert_eq!(Step::Details.next(&profile(false, true, said)), Some(Step::Resume));
+        let next = |step: Step, resume, details| step.next(&profile(resume, details, &["Baker"]), &Step::ALL);
+        assert_eq!(next(Step::Resume, true, false), Some(Step::Details));
+        assert_eq!(next(Step::Details, false, true), Some(Step::Resume));
         // The titles of the resume are a guess, so they are shown once.
-        assert_eq!(Step::Details.next(&profile(true, true, said)), Some(Step::Search));
-        assert_eq!(Step::Resume.next(&profile(true, true, said)), Some(Step::Search));
-        assert_eq!(Step::Search.next(&profile(true, true, said)), None);
-        assert_eq!(Step::Search.next(&profile(true, false, said)), None);
+        assert_eq!(next(Step::Details, true, true), Some(Step::Search));
+        assert_eq!(next(Step::Resume, true, true), Some(Step::Search));
+        assert_eq!(next(Step::Search, true, true), None);
+        assert_eq!(next(Step::Search, true, false), None);
     }
 
     #[test]
