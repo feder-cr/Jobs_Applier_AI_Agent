@@ -1,7 +1,7 @@
 //! Skills: which ones a resume shows, and which of those a job asks for are among them.
 
 use crate::title::{Sure, Title};
-use crate::words::{Phrases, Word, entries, lines, root, stem, words};
+use crate::words::{Phrases, Word, entries, lines, plain, root, stem, words};
 use crate::work::{LEXICON, is_small};
 use contract::ResumeFacts;
 use std::collections::{HashMap, HashSet};
@@ -80,6 +80,10 @@ static KNOWN: LazyLock<Known> = LazyLock::new(|| {
 impl Skill {
     fn kind(self) -> Kind {
         KNOWN.kinds[usize::from(self.0)]
+    }
+
+    fn name(self) -> &'static str {
+        KNOWN.names[usize::from(self.0)]
     }
 
     pub fn is_tool(self) -> bool {
@@ -167,16 +171,27 @@ fn is_meant(words: &[Word], at: usize, count: usize) -> bool {
     is_all || words[at].has_capital() && stands_alone
 }
 
-/// The skills of the list that a text names.
-pub fn named_in(text: &str) -> Vec<Skill> {
+/// The skills of the list that a text names. In a title every word has a capital, and so has the first one of a sentence, so
+/// an everyday word is a tool there only when the work is technical: a "Sous Chef" writes no recipes in Chef. "Spring 2027" and
+/// "Chef de projet" are none in any work.
+fn named_in(text: &str, is_technical: bool) -> Vec<Skill> {
     let words = words(text);
-    let mut skills: Vec<_> = mentions(&words, &roots_of(&words))
-        .into_iter()
-        .map(|mention| mention.skill)
-        .collect();
+    let mut mentions = mentions(&words, &roots_of(&words));
+    mentions.retain(|Mention { skill, first, count }| {
+        let is_everyday = skill.kind().capital && words[*first].plain == plain(skill.name()) && *count == 1;
+        let next = words.get(first + count).map_or("", |next| &next.plain);
+        !is_everyday || is_technical && !is_small(next) && !next.starts_with(char::is_numeric)
+    });
     let mut seen = HashSet::new();
-    skills.retain(|skill| seen.insert(*skill));
-    skills
+    let skills = mentions.into_iter().map(|mention| mention.skill);
+    skills.filter(|skill| seen.insert(*skill)).collect()
+}
+
+/// The tools and languages that a title names.
+pub fn tools_in_title(title: &str, is_technical: bool) -> Vec<Skill> {
+    let mut named = named_in(title, is_technical);
+    named.retain(|skill| skill.is_tool() || skill.is_spoken());
+    named
 }
 
 /// What a resume shows of skills, made ready to be asked.
@@ -320,14 +335,13 @@ impl Shown {
         })
     }
 
-    /// The tools and languages that a title names and the resume does not show, unless the job names them anyway. The title
-    /// has its own points, so here they count nothing and are only told.
-    pub fn lacking_in_title(&self, title: &str, asked: &[Asked]) -> Vec<Asked> {
-        let named: Vec<Skill> = asked.iter().flat_map(|asked| named_in(&asked.name)).collect();
-        let is_new =
-            |skill: &Skill| (skill.is_tool() || skill.is_spoken()) && !self.has(*skill) && !named.contains(skill);
-        let lacking = named_in(title).into_iter().filter(is_new).map(|skill| Asked {
-            name: KNOWN.names[usize::from(skill.0)].to_owned(),
+    /// Those of the tools of a title that the resume does not show, unless the job names them anyway. The title has its own
+    /// points, so here they count nothing and are only told.
+    pub fn lacking(&self, in_title: Vec<Skill>, asked: &[Asked]) -> Vec<Asked> {
+        let named: Vec<Skill> = asked.iter().flat_map(|asked| named_in(&asked.name, true)).collect();
+        let is_new = |skill: &Skill| !self.has(*skill) && !named.contains(skill);
+        let lacking = in_title.into_iter().filter(is_new).map(|skill| Asked {
+            name: skill.name().to_owned(),
             weight: 0.0,
             answer: Answer::Lacks,
             in_passing: false,
@@ -336,18 +350,18 @@ impl Shown {
     }
 
     /// What the resume says to the skills of the list that a text names, for a job whose skills nobody wrote down.
-    pub fn answers_to(&self, text: &str) -> Vec<Asked> {
-        let worth_it = named_in(text).into_iter().filter(|skill| !skill.kind().little);
+    pub fn answers_to(&self, text: &str, is_technical: bool) -> Vec<Asked> {
+        let named = named_in(text, is_technical).into_iter();
         let answer = |skill: Skill| {
             let in_passing = !skill.is_tool() && !skill.is_spoken();
             Asked {
-                name: KNOWN.names[usize::from(skill.0)].to_owned(),
+                name: skill.name().to_owned(),
                 weight: if in_passing { weight::LITTLE } else { skill.weight() },
                 answer: if self.has(skill) { Answer::Has } else { Answer::Lacks },
                 in_passing,
             }
         };
-        worth_it.map(answer).collect()
+        named.filter(|skill| !skill.kind().little).map(answer).collect()
     }
 }
 

@@ -324,7 +324,8 @@ fn a_title_with_a_tool_is_for_who_knows_it() {
 #[test]
 fn a_title_no_list_knows_is_compared_by_its_words() {
     let falconer = facts(&["Falconer"], 6, &[]);
-    assert_eq!(value(&falconer, "Senior Falconer"), 4);
+    assert_eq!(value(&falconer, "Senior Falconer"), 5);
+    assert_eq!(value(&falconer, "Royal Falconer"), 3);
     assert_eq!(value(&falconer, "Thatcher"), 2);
     assert_eq!(value(&falconer, "Accountant"), 2);
 }

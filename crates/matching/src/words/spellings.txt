@@ -40,6 +40,7 @@ manager = mgr, mngr, manger
 marketing = mktg, mkt
 operations = ops, operation
 paraeducator = para educator
+parttime = part time
 playstation = play station
 preschool = pre school
 quality assurance = q a

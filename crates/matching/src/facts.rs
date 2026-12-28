@@ -4,8 +4,8 @@ mod person;
 
 use crate::title::{Sure, Title, searched};
 use crate::words::{Phrases, Word, entries, lines, plain, root, words};
-use crate::work::{LEXICON, closeness, is_small};
-use contract::{ResumeDocument, ResumeFacts, School, Skill, Work};
+use crate::work::{Kind, LEXICON, closeness, is_small};
+use contract::{Field, ResumeDocument, ResumeFacts, School, Skill, Work};
 use person::Person;
 use std::cmp::Reverse;
 use std::collections::HashSet;
@@ -108,7 +108,9 @@ fn titles(document: &ResumeDocument, person: &Person, this_year: i32) -> Vec<Str
         .iter()
         .filter(|label| is_known(label) && is_short(label))
         .cloned();
-    let of_jobs = jobs.into_iter().map(|work| title_of(work).to_owned());
+    let of_jobs = jobs
+        .into_iter()
+        .map(|work| title_of_owner(work).unwrap_or_else(|| title_of(work).to_owned()));
     let mut titles: Vec<String> = label.chain(of_jobs).collect();
     if let Some(start) = start_after_studies(document, &titles, this_year) {
         titles.insert(0, start);
@@ -155,6 +157,60 @@ fn title_of(work: &Work) -> &str {
     }
 }
 
+/// What someone works as whose title says no more than that the business is their own. Its name says what they do: at "Lind's
+/// Corner Bakery" they bake. A job for an "owner/operator" is one for a truck driver, and on a resume it is that only when
+/// something else there says so.
+fn title_of_owner(work: &Work) -> Option<String> {
+    const OWNERS: [&str; 14] = [
+        "owner",
+        "co",
+        "coowner",
+        "operator",
+        "proprietor",
+        "self",
+        "employed",
+        "inhaber",
+        "selbstandig",
+        "proprietaire",
+        "propietario",
+        "dueno",
+        "proprietario",
+        "eigenaar",
+    ];
+    const HAULS: [&str; 7] = ["cdl", "trucking", "freight", "haul", "hauled", "hauling", "flatbed"];
+    let says_owner = |text: &str| {
+        let words: Vec<String> = roots(&words(text)).into_iter().filter(|word| !is_small(word)).collect();
+        words
+            .iter()
+            .any(|word| word != "operator" && OWNERS.contains(&word.as_str()))
+            && words.iter().all(|word| OWNERS.contains(&word.as_str()))
+    };
+    if !says_owner(&work.position) {
+        return None;
+    }
+    let mut said = work.highlights.iter().chain([&work.name]).flat_map(|line| words(line));
+    let title = if said.any(|word| HAULS.contains(&word.plain.as_str())) {
+        "truck driver"
+    } else {
+        let business = Title::read(&work.name).kinds.first().copied();
+        business.map_or("owner", |kind| LEXICON.name(who_runs(kind)))
+    };
+    let (first, rest) = title.split_at(1);
+    Some(first.to_uppercase() + rest)
+}
+
+/// Who owns a shop, a restaurant or a farm runs it.
+fn who_runs(kind: Kind) -> Kind {
+    let runs_it = |other: &Kind| {
+        LEXICON.leads(*other) && LEXICON.closeness(kind, *other) == closeness::NEAR && LEXICON.any_years(*other)
+    };
+    if LEXICON.leads(kind) {
+        kind
+    } else {
+        LEXICON.all().find(runs_it).unwrap_or(kind)
+    }
+}
+
 /// Studies by their names, with what someone starts as after them.
 static STUDIES: LazyLock<Phrases<&str>> = LazyLock::new(|| {
     let mut studies = Phrases::default();
@@ -169,37 +225,52 @@ fn roots(words: &[Word]) -> Vec<String> {
     words.iter().map(|word| root(&word.plain)).collect()
 }
 
-/// What someone starts as who still studies, or did until lately, and has no job in that field.
+/// What someone starts as who still studies, or did until lately, and works at something else until then. Many have a
+/// profession that they never studied, or go on learning beside it, and look for work in that.
 fn start_after_studies(document: &ResumeDocument, titles: &[String], this_year: i32) -> Option<String> {
+    const YEARS_OF_SIDE_JOBS: i64 = 3;
+    let titles: Vec<Title> = titles.iter().map(|title| Title::read(title)).collect();
+    let is_side_job = titles.iter().all(needs_no_studies);
+    let goes_on = document.work.iter().any(|work| work.end_date.is_none());
+    if goes_on && !is_side_job {
+        return None;
+    }
     let year = |date: &Option<String>| date.as_deref().and_then(|date| date.get(..4)?.parse::<i32>().ok());
-    let is_recent = |school: &&School| year(&school.end_date).is_none_or(|end| end >= this_year - 1);
+    let is_new_to_work = years(&document.work, this_year).is_none_or(|years| years <= YEARS_OF_SIDE_JOBS);
+    // Many leave the year out. Then it was lately when they did little else since.
+    let is_recent =
+        |school: &&School| year(&school.end_date).map_or(is_side_job && is_new_to_work, |end| end >= this_year - 1);
     let mut schools: Vec<&School> = document.education.iter().collect();
     schools.sort_by_key(|school| Reverse(year(&school.end_date).unwrap_or(i32::MAX)));
-    let started = schools
-        .into_iter()
-        .filter(|school| titles.is_empty() || is_recent(school))
-        .find_map(|school| {
-            let named = [&school.area, &school.study_type]
-                .into_iter()
-                .flatten()
-                .map(|text| roots(&words(text)));
-            named.into_iter().find_map(|roots| {
-                (0..roots.len())
-                    .find_map(|at| STUDIES.at_start_of(&roots[at..]))
-                    .map(|(_, title)| *title)
-            })
-        })?;
-    let start = Title::read(started);
-    let is_in_it = |title: &String| {
-        let fields = Title::read(title)
-            .kinds
-            .into_iter()
-            .map(|kind| LEXICON.field(kind))
-            .collect::<Vec<_>>();
-        start.kinds.iter().any(|kind| fields.contains(&LEXICON.field(*kind)))
+    let started = |school: &School| {
+        let named = [&school.area, &school.study_type].into_iter().flatten();
+        named.map(|text| roots(&words(text))).find_map(|roots| {
+            let studies = (0..roots.len()).find_map(|at| STUDIES.at_start_of(&roots[at..]));
+            studies.map(|(_, title)| *title)
+        })
     };
-    let is_new_to_it = !titles.iter().any(is_in_it);
-    is_new_to_it.then(|| format!("Junior {started}"))
+    let recent = schools
+        .into_iter()
+        .filter(|school| titles.is_empty() || is_recent(school));
+    let starts: Vec<&str> = recent.filter_map(started).collect();
+    let field = |kind: &Kind| LEXICON.field(*kind);
+    let is_in_it = |start: &&str| {
+        let kinds = Title::read(start).kinds;
+        let mut fields = titles.iter().flat_map(|title| &title.kinds).map(field);
+        fields.any(|own| kinds.iter().any(|kind| field(kind) == own))
+    };
+    let has_work_in_one = starts.iter().any(is_in_it);
+    starts
+        .first()
+        .filter(|_| !has_work_in_one)
+        .map(|start| format!("Junior {start}"))
+}
+
+/// Whether students do this work beside their studies: in shops, restaurants and warehouses, and not to lead others there.
+fn needs_no_studies(title: &Title) -> bool {
+    let fields = [Field::Healthcare, Field::Education, Field::Engineering].map(Some);
+    let is_a_profession = title.kinds.iter().any(|kind| fields.contains(&LEXICON.field(*kind)));
+    title.any_years() && !title.leads() && !is_a_profession
 }
 
 /// The years they have worked. Jobs at the same time count once, and gaps do not count.

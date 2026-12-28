@@ -1,6 +1,7 @@
 //! A title in its parts: "Nurse (RN) - Night shift" has three.
 
 use crate::words::{Word, root, spelled_alike};
+use crate::work::is_and;
 
 /// A word of a title, and where it stands.
 pub struct Placed<'a> {
@@ -17,7 +18,6 @@ pub struct Placed<'a> {
 
 /// The words of a title in their parts, without the endings and signs that say it is for women and men.
 pub fn placed(title: &str) -> Vec<Placed<'_>> {
-    const AND: [&str; 9] = ["and", "or", "und", "oder", "et", "ou", "y", "o", "cum"];
     const BEHIND: [&str; 24] = [
         "of", "for", "to", "in", "at", "with", "by", "from", "within", "fur", "im", "am", "mit", "bei", "pour", "chez",
         "para", "con", "sur", "per", "presso", "voor", "met", "bij",
@@ -38,7 +38,7 @@ pub fn placed(title: &str) -> Vec<Placed<'_>> {
         behind |= !is_first && BEHIND.contains(&word.plain.as_str());
         placed.push(Placed {
             root: root(&word.plain),
-            or: word.gap.contains(['/', '&', '+']) || AND.contains(&word.plain.as_str()),
+            or: word.gap.contains(['/', '&', '+']) || is_and(&word.plain),
             word,
             part,
             behind,
@@ -84,10 +84,16 @@ fn without_gender(words: Vec<Word<'_>>) -> Vec<Word<'_>> {
         let with_another = at > 0 && is_joined(at) && is_letter(at - 1) || is_joined(at + 1) && is_letter(at + 1);
         is_letter(at) && with_another || is_ending(at)
     };
-    let kept: Vec<bool> = (0..words.len()).map(|at| !is_gender(at)).collect();
-    words
-        .into_iter()
-        .zip(kept)
-        .filter_map(|(word, keep)| keep.then_some(word))
-        .collect()
+    let left_out: Vec<bool> = (0..words.len()).map(is_gender).collect();
+    let mut kept: Vec<Word> = Vec::with_capacity(words.len());
+    for (at, mut word) in words.into_iter().enumerate() {
+        // Its bracket goes with it: "Chef(fe) de projet" has one part.
+        if at > 0 && left_out[at - 1] {
+            word.gap = word.gap.strip_prefix(')').unwrap_or(word.gap);
+        }
+        if !left_out[at] {
+            kept.push(word);
+        }
+    }
+    kept
 }

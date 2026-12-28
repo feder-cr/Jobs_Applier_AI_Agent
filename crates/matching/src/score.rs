@@ -115,7 +115,7 @@ impl Compared {
             (Work::Other, _) => 1,
             (Work::Line, _) => 2,
             (Work::Unknown, _) | (_, Sure::Torn) => 3,
-            (Work::Close | Work::Earlier | Work::Left, _) | (_, Sure::Guessed | Sure::Unknown) => 4,
+            (Work::Close | Work::Earlier | Work::Left | Work::CloseToLeft, _) | (_, Sure::Guessed | Sure::Unknown) => 4,
             (Work::Same, Sure::Named) => 5,
         };
         let by_level = match self.level {
@@ -154,6 +154,7 @@ impl Compared {
             (Work::Same, _) => "The same work as in your resume",
             (Work::Earlier | Work::Left, _) => "Work you did before",
             (Work::Close, _) => "Close to your work",
+            (Work::CloseToLeft, _) => "Close to work you did before",
             (Work::Line, _) => "Other work in the same line as yours",
             (Work::Other, _) => return "Another kind of work than in your resume.".into(),
             (Work::Unknown, _) => return "The titles say too little to compare the work, so this is a guess.".into(),

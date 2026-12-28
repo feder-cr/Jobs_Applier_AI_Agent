@@ -19,6 +19,7 @@ impl Kind {
 /// What a list says of a kind of work.
 #[derive(Debug)]
 struct About {
+    called: &'static str,
     group: usize,
     part_of: Option<Kind>,
     near: Vec<Kind>,
@@ -48,6 +49,8 @@ pub struct Name {
     pub words: Vec<String>,
     pub kinds: Vec<Kind>,
     pub head: Head,
+    /// It goes over an "and" or a slash itself: "food and beverage manager".
+    pub joins: bool,
 }
 
 /// Names by their first word.
@@ -104,6 +107,11 @@ pub fn together(root: &str) -> &str {
         "developer" | "programmer" | "engineering" => "engineer",
         other => other,
     }
+}
+
+/// Whether a word says that another one stands beside it: "cook and waiter", "Koch oder Köchin".
+pub fn is_and(plain: &str) -> bool {
+    ["and", "or", "und", "oder", "et", "ou", "y", "o", "cum"].contains(&plain)
 }
 
 /// Small words, which stand in a name or are left out of it as people like.
@@ -164,6 +172,7 @@ impl Lexicon {
                 let group = lexicon.groups.len() - 1;
                 let kind = Kind(lexicon.kinds.len() as u16);
                 lexicon.kinds.push(About {
+                    called: line,
                     group,
                     part_of: None,
                     near: Vec::new(),
@@ -192,9 +201,15 @@ impl Lexicon {
                     words,
                     kinds: vec![kind],
                     head,
+                    joins: false,
                 }),
             }
         }
+    }
+
+    /// What a kind of work is called in the lists: "truck driver".
+    pub fn name(&self, kind: Kind) -> &'static str {
+        self.about(kind).called
     }
 
     fn about(&self, kind: Kind) -> &About {
@@ -307,6 +322,9 @@ fn add(names: &mut Names, name: &str, kind: Kind, head: Head) {
             words,
             kinds: vec![kind],
             head,
+            joins: spelled_alike(name)
+                .iter()
+                .any(|word| is_and(&word.plain) || word.gap.contains('/')),
         }),
     }
 }
