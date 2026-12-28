@@ -1,7 +1,7 @@
 //! The titles worth looking for.
 
 use contract::ResumeFacts;
-use matching::titles_to_look_for;
+use matching::{names_work, titles_to_look_for};
 
 fn looked_for(titles: &[&str]) -> Vec<String> {
     titles_to_look_for(&ResumeFacts {
@@ -70,4 +70,29 @@ fn there_are_three_at_most_and_work_of_long_ago_is_left_out() {
         ["Accountant", "Waiter"]
     );
     assert!(looked_for(&[]).is_empty());
+}
+
+/// For the reader of resumes, which has to tell a title from a company.
+#[test]
+fn a_line_names_work_only_where_that_is_sure() {
+    for title in [
+        "Dental Hygienist",
+        "Senior Scrum Master",
+        "Fachkraft für Lagerlogistik",
+        "Infirmière de nuit",
+        "Realtor",
+    ] {
+        assert!(names_work(title), "{title}");
+    }
+    // The last one can sell, or do accounts.
+    for line in [
+        "Bright Smile Dental",
+        "Fernhill Partners",
+        "Bäckerei Schulz",
+        "Dallas, TX",
+        "Account Executive",
+        "",
+    ] {
+        assert!(!names_work(line), "{line}");
+    }
 }
