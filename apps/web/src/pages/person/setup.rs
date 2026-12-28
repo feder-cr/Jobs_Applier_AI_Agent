@@ -70,10 +70,11 @@ fn Steps(
     let go_on = use_callback(move |()| {
         let step = now.and_then(|now| now.next(&saved_now.peek(), &steps));
         tell_hawk(News::Done);
-        // In the place of this step: one step back leads out of here, and not through all of it again.
+        // In the place of this step: one step back leads out of here, and neither through all of it again nor to the same
+        // question about a job.
         _ = match step {
             Some(step) => navigator().replace(address(step, &after)),
-            None => navigator().push(after.clone()),
+            None => navigator().replace(after.clone()),
         };
     });
     let Some(now) = now else {

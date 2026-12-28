@@ -4,6 +4,7 @@ use crate::address::{Query, once};
 use crate::data::Refusal;
 use crate::route::Route;
 use contract::{JobPage, ListingId};
+use dioxus::router::router;
 use percent_encoding::percent_decode_str;
 use rules::links::encoded;
 use rules::next::PREPARE;
@@ -21,6 +22,14 @@ pub fn job_in(query: &str) -> Option<ListingId> {
     let job = query.split('&').find_map(|part| part.strip_prefix("job="))?;
     let job = percent_decode_str(job).decode_utf8_lossy();
     (!job.is_empty()).then(|| ListingId::new(job))
+}
+
+/// What the address asks for now, which can be ahead of what is drawn. None once another page is there.
+pub fn query_now() -> Option<String> {
+    match router().current() {
+        Route::Jobs { query } => Some(query.0),
+        _ => None,
+    }
 }
 
 pub fn at(search: &Search, job: Option<&ListingId>) -> Route {

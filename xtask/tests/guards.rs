@@ -88,6 +88,22 @@ fn no_promises_nobody_can_keep_and_no_counts_that_go_stale() {
     assert_eq!(stale.collect::<Vec<_>>(), NONE);
 }
 
+/// Two things that a browser keeps under one name would erase each other.
+#[test]
+fn what_a_browser_keeps_has_a_name_of_its_own() {
+    let files = texts(&["apps/web/src", "crates/ui/src", "crates/rules/src"]);
+    let name = Regex::new(r#"const \w+: &str = "(aihawk-[a-z-]+)";"#).expect("a pattern");
+    let mut names: Vec<_> = files
+        .iter()
+        .flat_map(|(_, text)| name.captures_iter(text))
+        .map(|found| found[1].to_owned())
+        .collect();
+    assert!(names.len() > 5, "it finds only {names:?}");
+    names.sort();
+    let twice: Vec<_> = names.windows(2).filter(|pair| pair[0] == pair[1]).collect();
+    assert_eq!(twice, [[""; 2]; 0]);
+}
+
 #[test]
 fn nothing_in_the_site_follows_what_the_computer_is_set_to() {
     let mut files = texts(&["apps/web", "crates/ui"]);

@@ -34,6 +34,18 @@ async fn the_site_opens_on_jobs_for_everyone_and_a_search_engine_lists_that_and_
         }
         assert!(!page.text.contains("noindex"), "{path}");
     }
+    // What a link brings along to say where it was found makes it no other page.
+    for path in ["/?utm_source=a", "/jobs?ref=b&prepare=1"] {
+        let page = browser.open(path).await.text;
+        assert!(
+            page.contains("property=\"og:image\"") && !page.contains("noindex"),
+            "{path}"
+        );
+        assert!(
+            page.contains("rel=\"canonical\" href=\"https://aihawk.app/\""),
+            "{path}"
+        );
+    }
     let job = first_job(&mut browser).await;
     for path in [
         "/?title=Nurse".into(),
@@ -63,6 +75,10 @@ async fn a_visitor_sees_the_jobs_and_nothing_that_needs_an_account() {
         ">How it works<",
         ">Sign in<",
         "Workplace",
+        // Who gets the resume is a press away, where it is asked for.
+        "href=\"/privacy\"",
+        "href=\"/terms\"",
+        rules::links::REPOSITORY_URL,
     ] {
         assert!(page.contains(there), "{there}");
     }
@@ -89,6 +105,25 @@ async fn what_stands_around_the_jobs_says_nothing_of_anyone_to_a_visitor() {
     assert_eq!(around["country"], "Germany");
     assert_eq!((&around["account"], &around["missing"]), (&Value::Null, &json!([])));
     assert_eq!(around["saved"]["titles"], json!([]));
+}
+
+#[tokio::test]
+async fn a_page_that_was_drawn_for_someone_is_not_answered_as_a_visitors() {
+    let mut ada = signed_in("ada-elsewhere@example.com").await;
+    let job = first_job(&mut ada).await;
+    let calls = [
+        "/data/jobs?mine=true".to_owned(),
+        format!("/data/jobs/one?listing={job}&mine=true"),
+    ];
+    for call in &calls {
+        assert_eq!(ada.open(call).await.status, 200, "{call}");
+    }
+    // Signed out in another tab.
+    ada.call("/data/sign-out", json!({})).await;
+    for call in &calls {
+        assert_eq!(ada.open(call).await.refusal(), (401, json!("signed_out")), "{call}");
+        assert_eq!(ada.open(&call.replace("mine=true", "")).await.status, 200, "{call}");
+    }
 }
 
 #[tokio::test]

@@ -1,16 +1,16 @@
 //! One job: beside the list, or over it on a phone. What is known from its row is there at once, and its text follows.
-use super::words::{Block, blocks, fit, state_words};
+use super::words::{Block, blocks, state_words};
 use crate::pages::ai::work::{Ai, AiTrouble, Going};
 use crate::pages::applications::is_going;
 use crate::when::Now;
 use contract::{
-    AiTaskInput, AiTaskKind, ApiError, ApplicationId, ApplicationStatus, Job, JobDetail, JobMatch, ListingId,
+    AiTaskInput, AiTaskKind, ApiError, ApplicationId, ApplicationStatus, Job, JobDetail, JobMatch, ListingId, Score,
     TailoredState, Workplace,
 };
 use dioxus::prelude::*;
 use rules::links::encoded;
 use rules::words::{Tone, where_words};
-use ui::{Back, Button, ButtonLink, Fact, FitMark, Go, Look, Mark, PaneHead, Sign, Size, State, Trouble};
+use ui::{Back, Button, ButtonLink, Fact, Fit, FitMark, Go, Look, Mark, PaneHead, Sign, Size, State, Trouble};
 
 pub const fn mark(tone: Tone) -> Mark {
     match tone {
@@ -87,10 +87,7 @@ pub fn OpenJob(
     let waits = applied.is_none_or(|application| application.status == ApplicationStatus::NeedsReview);
     // Compared with all of its text it is known better than from its line in the list.
     let read = detail.as_ref().and_then(|detail| detail.as_ref().ok()?.job.fit.clone());
-    let whole = Job {
-        fit: read.or_else(|| job.fit.clone()),
-        ..job.clone()
-    };
+    let by_rules = read.or_else(|| job.fit.clone());
     rsx! {
         article { class: if is_open { "pane is-open" } else { "pane" }, "aria-labelledby": "job-title",
             Back { to: back, "Jobs" }
@@ -119,7 +116,7 @@ pub fn OpenJob(
                 if !is_visitor {
                     Tailored { listing: job.listing_id.clone(), state: tailored, waits, ai, no_resume }
                 }
-                Why { job: whole }
+                Why { by_ai: job.score.clone(), by_rules }
                 div { class: "prose",
                     match &detail {
                         None => rsx! { p { class: "soft", role: "status", "Reading the job" } },
@@ -138,19 +135,27 @@ pub fn OpenJob(
     }
 }
 
-/// How well the job fits, why, and who says so.
+/// How well a job fits, why, and who says so. The window on "How it works" shows it too.
 #[component]
-fn Why(job: Job) -> Element {
-    let Some(fit) = fit(&job) else { return rsx! {} };
-    let (reason, skills, by) = match (job.score, job.fit) {
-        (None, Some(JobMatch { reason, has, lacks, .. })) => {
+pub fn Why(by_ai: Option<Score>, by_rules: Option<JobMatch>) -> Element {
+    let (value, reason, skills, by) = match (by_ai, by_rules) {
+        (None, None) => return rsx! {},
+        (Some(Score { value, reason }), _) => (value, reason, vec![], "Judged by your AI, from your resume."),
+        (
+            None,
+            Some(JobMatch {
+                value,
+                reason,
+                has,
+                lacks,
+            }),
+        ) => {
             let mut skills = vec![("In your resume", has), ("Not in your resume", lacks)];
             skills.retain(|(_, skills)| !skills.is_empty());
-            (reason, skills, "Compared by plain rules, no AI.")
+            (value, reason, skills, "Compared by plain rules, no AI.")
         }
-        (Some(score), _) => (score.reason, vec![], "Judged by your AI, from your resume."),
-        (None, None) => return rsx! {},
     };
+    let fit = Fit::of(value);
     rsx! {
         section { class: "why",
             h3 {
