@@ -36,8 +36,13 @@ pub struct Title {
     pub sure: Sure,
     /// The level it says, when it says one.
     pub step: Option<Step>,
+    /// One of its words says that this one leads others, whatever the work is: "supervisor".
+    says_to_lead: bool,
     /// The words that say more of the work than its name does, as they are compared: "Java", "pediatric".
     pub telling: Vec<String>,
+    /// All that names it, in one order: the words of its name and the telling ones. Empty when they only say what someone
+    /// is, such as "engineer".
+    pub all: Vec<String>,
     /// All that names the work is one word that goes with many kinds, or a few letters: "analyst", "developer", "RN".
     is_general: bool,
 }
@@ -96,6 +101,20 @@ impl<'a> Parsed<'a> {
         !says_nothing && !word.plain.starts_with(char::is_numeric) && !self.is_of_the_name(at) && !self.is_level(at)
     }
 
+    fn all(&self) -> Vec<String> {
+        let is_said = |at: &usize| self.is_of_the_name(*at) || self.is_telling(*at);
+        let mut all: Vec<String> = (0..self.words.len())
+            .filter(is_said)
+            .map(|at| self.words[at].root.clone())
+            .collect();
+        if all.iter().all(|root| HEADS.contains(root)) {
+            all.clear();
+        }
+        all.sort();
+        all.dedup();
+        all
+    }
+
     fn is_general(&self) -> bool {
         const LETTERS_OF_A_SHORT_NAME: usize = 3;
         let is_general = |name: &Found| {
@@ -105,21 +124,24 @@ impl<'a> Parsed<'a> {
         !self.found.is_empty() && self.found.iter().all(is_general)
     }
 
+    /// The words that say the level of this very job.
+    fn levels(&self) -> impl Iterator<Item = &Said> {
+        // The "manager" of a "product manager" leads nobody, but a "technical lead", a "supervisor", a "founder" and an
+        // "apprentice" are what they say.
+        const ALWAYS: [&str; 3] = ["lead", "supervisor", "foreman"];
+        self.said.iter().filter(|said| {
+            let Placed { word, root, behind, .. } = &self.words[said.first];
+            let is_always = [Step::Learning, Step::OnTop].contains(&said.step) || ALWAYS.contains(&root.as_str());
+            let is_meant = said.is_number || is_always || said.count > 1 || !self.is_of_the_name(said.first);
+            // "Assistant to the managing director", "leads provided".
+            is_meant && !behind && word.plain != "leads"
+        })
+    }
+
     /// The level of a title: what its words say, or what the work is when it is to lead others.
     fn step(&self) -> Option<Step> {
-        // "Assistant to the managing director", "leads provided".
-        let is_of_the_job =
-            |said: &&Said| !self.words[said.first].behind && self.words[said.first].word.plain != "leads";
-        let (numbers, words): (Vec<&Said>, Vec<&Said>) =
-            self.said.iter().filter(is_of_the_job).partition(|said| said.is_number);
-        // The "manager" of a "product manager" leads nobody, but a "technical lead", a "founder" and an "apprentice" are what
-        // they say.
-        let is_meant = |said: &&Said| {
-            let always =
-                [Step::Learning, Step::OnTop].contains(&said.step) || self.words[said.first].word.plain == "lead";
-            always || said.count > 1 || !self.is_of_the_name(said.first)
-        };
-        let steps: Vec<Step> = words.into_iter().filter(is_meant).map(|said| said.step).collect();
+        let (numbers, words): (Vec<&Said>, Vec<&Said>) = self.levels().partition(|said| said.is_number);
+        let steps: Vec<Step> = words.into_iter().map(|said| said.step).collect();
         let lowest = steps.iter().min().copied().filter(|step| *step <= Step::Starting);
         // "Engineer II" says a level, and "driver, 2 days a week" none.
         let is_behind_the_name = |said: &&Said| {
@@ -138,12 +160,17 @@ impl<'a> Parsed<'a> {
 impl Title {
     pub fn read(title: &str) -> Self {
         let parsed = Parsed::new(title);
-        let telling = (0..parsed.words.len()).filter(|at| parsed.is_telling(*at));
+        let root = |at: usize| parsed.words[at].root.clone();
+        let telling = (0..parsed.words.len()).filter(|at| parsed.is_telling(*at)).map(root);
+        let step = parsed.step();
         Self {
             kinds: once(parsed.found.iter().flat_map(|name| name.kinds.iter().copied())),
             sure: parsed.sure,
-            step: parsed.step(),
-            telling: telling.map(|at| parsed.words[at].root.clone()).collect(),
+            step,
+            // A "management trainee" does not lead yet.
+            says_to_lead: step > Some(Step::Starting) && parsed.levels().any(|said| said.leads),
+            telling: telling.collect(),
+            all: parsed.all(),
             is_general: parsed.is_general(),
         }
     }
@@ -194,7 +221,13 @@ impl Title {
 
     /// Whether this work is to lead others.
     pub fn leads(&self) -> bool {
-        !self.kinds.is_empty() && self.kinds.iter().all(|kind| LEXICON.leads(*kind))
+        self.says_to_lead || !self.kinds.is_empty() && self.kinds.iter().all(|kind| LEXICON.leads(*kind))
+    }
+
+    /// Whether this is work with software, data or computers, where "Spring" and "Chef" are tools.
+    pub fn is_technical(&self) -> bool {
+        let fields = [Field::Software, Field::Data, Field::It].map(Some);
+        self.kinds.iter().any(|kind| fields.contains(&LEXICON.field(*kind)))
     }
 
     /// How close the work of another title comes, from 0 to 1.
@@ -239,7 +272,10 @@ pub fn searched(title: &str) -> String {
             true => !is_needed(at),
             false => has_number || is_before_the_name && parsed.is_quiet(at),
         };
-        parsed.is_of_the_name(at) || !is_noise
+        // The "of" of "chief of staff".
+        let joins_the_name =
+            is_small(&words[at].word.plain) && at > 0 && parsed.is_of_the_name(at - 1) && parsed.is_of_the_name(at + 1);
+        parsed.is_of_the_name(at) || joins_the_name || !is_noise
     };
     let mut wanted: Vec<usize> = in_part.into_iter().filter(|at| is_wanted(*at)).collect();
     while wanted.last().is_some_and(|at| is_small(&words[*at].word.plain)) {

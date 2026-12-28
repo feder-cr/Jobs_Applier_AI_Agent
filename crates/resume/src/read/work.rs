@@ -39,7 +39,7 @@ patterns! {
     TITLE_AT = r"(?i)^(.+)\s(?:at|@)\s(.+)$";
     /// More words of titles, which say one where a job stands. In other places they can be a name or a thing: "Emma Cook".
     ROLE = r"(?i)\b(adviser|advisor|agent|apprentice|assembler|attendant|baker|banker|bartender|bookkeeper|broker|caregiver|carer|carpenter|cleaner|coach|cook|counsell?or|courier|dentist|dishwasher|dispatcher|educator|estimator|foreman|gardener|guard|hairdresser|handler|helper|host|hostess|housekeeper|inspector|instructor|janitor|journalist|laborer|labourer|librarian|loader|machinist|merchandiser|midwife|nanny|packer|painter|paramedic|photographer|picker|plumber|porter|principal|psychologist|roofer|salesperson|server|stocker|stylist|superintendent|surveyor|teller|tester|trainee|trainer|translator|tutor|underwriter|volunteer|waiter|waitress|welder|worker)s?\b";
-    ROLE_DE = r"(?i)(^|\s|-)\p{L}*(arbeiter|arzt|ärztin|azubi|auszubildender?|bäcker|berater|buchhalter|elektroniker|elektriker|erzieher|fachkraft|fahrer|friseur|gärtner|helfer|installateur|kellner|koch|köchin|maler|maurer|meister|mechatroniker|monteur|planer|praktikant|referent|schlosser|schweißer|student|tischler|vertreter)(in)?\b";
+    ROLE_DE = r"(?i)(^|\s|-)\p{L}*(arbeiter|arzt|ärztin|azubi|auszubildender?|bäcker|berater|buchhalter|elektroniker|elektriker|erzieher|konstrukteur|fachkraft|fahrer|friseur|gärtner|helfer|installateur|kellner|koch|köchin|maler|maurer|meister|mechatroniker|monteur|planer|praktikant|referent|schlosser|schweißer|student|tischler|vertreter)(in)?\b";
     ROLE_FR = r"(?i)\b(agent|aide-soignante?|alternante?|analyste|apprentie?|assistante?|avocate?|caissi(er|ère)|chargée?|chauffeur|chef|commerciale?|comptable|conduct(eur|rice)|conseill(er|ère)|cuisini(er|ère)|direct(eur|rice)|développeu(r|se)|éducat(eur|rice)|électricien|employée?|enseignante?|gestionnaire|hôte(sse)?|infirmi(er|ère)|ingénieure?|juriste|magasini(er|ère)|maçon|mécanicien|opérat(eur|rice)|plombier|préparat(eur|rice)|professeure?|réceptionniste|responsable|secrétaire|serveu(r|se)|stagiaire|technicien(ne)?|vendeu(r|se))\b";
     ROLE_ES = r"(?i)\b(abogad[oa]|administrativ[oa]|analista|asesora?|auxiliar|becari[oa]|cajer[oa]|camarer[oa]|cociner[oa]|comercial|conductora?|contable|contadora?|coordinadora?|dependient[ae]|desarrolladora?|directora?|diseñadora?|electricista|encargad[oa]|enfermer[oa]|gerente|ingenier[oa]|jef[ea]|limpiadora?|maestr[oa]|mecánic[oa]|moz[oa]|operari[oa]|profesora?|programadora?|recepcionista|repartidora?|secretari[oa]|técnic[oa]|vendedora?)\b";
     ROLE_PT = r"(?i)\b(advogad[oa]|assistente|atendente|cozinheir[oa]|coordenadora?|desenvolvedora?|eletricista|enfermeir[oa]|engenheir[oa]|estagiári[oa]|garçom|garçonete|motorista|operadora?|professora?|técnic[oa])\b";
@@ -138,11 +138,13 @@ fn is_stacked(above: &str, line: &str) -> bool {
         && (placed || is_company(line) || NAMES.is_match(line))
 }
 
-/// A company beside dates, under its title.
+/// A company beside dates, under its title. The company can have its place with it: "Acme, Austin, TX".
 fn is_title_over(title: &str, company: &str) -> bool {
+    let has_its_place = || split_place(company, is_company).is_some() || NAMES.is_match(company);
+    let is_alone = || !company.contains(['|', ',', '@']) || !is_role(company) && has_its_place();
     TITLE_CASE.is_match(title)
         && !is_title(company)
-        && !company.contains(['|', ',', '@'])
+        && is_alone()
         && is_role(title)
         && word_count(title) <= 6
         && !is_marked(title)
@@ -257,10 +259,17 @@ fn head_of<'a>(lines: &[&'a str], at: usize, found: &Dates<'a>, last: Option<&Wo
     if !before.is_empty()
         && after.is_empty()
         && let Some(title) = previous.filter(|line| is_title_over(line, before))
+        && last.is_none_or(|last| last.position != title)
     {
+        // Under a title "Oakline, Manchester" is a company in its town, and no company that is called so.
+        let in_town = before
+            .split_once(", ")
+            .filter(|_| split_place(before, is_company).is_none());
+        let (name, town) = in_town.map_or((before, None), |(name, town)| (name, Some(town)));
         return Head {
             back: Some(title),
-            ..head(title, before)
+            location: town,
+            ..head(title, name)
         };
     }
     if before.is_empty()

@@ -101,8 +101,9 @@ impl Compared {
     fn for_distance(&self) -> i32 {
         match self.distance {
             Distance::SameCity => 5,
-            Distance::SameRegion | Distance::Remote => 3,
-            Distance::SameCountry => 1,
+            Distance::SameRegion => 4,
+            Distance::Remote => 3,
+            Distance::SameCountry | Distance::RemoteElsewhere => 1,
             Distance::Unknown => 0,
             Distance::Abroad => -12,
         }
@@ -114,7 +115,7 @@ impl Compared {
             (Work::Other, _) => 1,
             (Work::Line, _) => 2,
             (Work::Unknown, _) | (_, Sure::Torn) => 3,
-            (Work::Close | Work::Earlier | Work::Left, _) | (_, Sure::Guessed | Sure::Unknown) => 4,
+            (Work::Close | Work::Earlier | Work::Left | Work::CloseToLeft, _) | (_, Sure::Guessed | Sure::Unknown) => 4,
             (Work::Same, Sure::Named) => 5,
         };
         let by_level = match self.level {
@@ -131,15 +132,15 @@ impl Compared {
     fn share_of_skills(&self) -> Option<f32> {
         const USUAL: f32 = 0.45;
         const COUNTED_AS: f32 = 1.5;
-        if self.skills.is_empty() {
-            return None;
-        }
         let had = |asked: &Asked| match asked.answer {
             Answer::Has => asked.weight,
             Answer::Partly => asked.weight / 2.0,
             Answer::Lacks => 0.0,
         };
         let all: f32 = self.skills.iter().map(|asked| asked.weight).sum();
+        if all == 0.0 {
+            return None;
+        }
         let had: f32 = self.skills.iter().map(had).sum();
         Some((had + USUAL * COUNTED_AS) / (all + COUNTED_AS))
     }
@@ -153,6 +154,7 @@ impl Compared {
             (Work::Same, _) => "The same work as in your resume",
             (Work::Earlier | Work::Left, _) => "Work you did before",
             (Work::Close, _) => "Close to your work",
+            (Work::CloseToLeft, _) => "Close to work you did before",
             (Work::Line, _) => "Other work in the same line as yours",
             (Work::Other, _) => return "Another kind of work than in your resume.".into(),
             (Work::Unknown, _) => return "The titles say too little to compare the work, so this is a guess.".into(),
@@ -162,12 +164,13 @@ impl Compared {
             Fit::Above(_) => Some("for someone with more years"),
             Fit::Below(1) => Some("a step below where you are"),
             Fit::Below(_) => Some("for someone with fewer years"),
-            Fit::ToLead => Some("to lead others"),
-            Fit::NotToLead => Some("with nobody to lead"),
+            Fit::ToLead => Some("with a team to lead"),
+            Fit::NotToLead => Some("without a team to lead"),
             Fit::Right | Fit::Unknown => None,
         };
         let share = self.share_of_skills();
         let is_new = self.title == Words::NewTool || share.is_some_and(|share| share < FEW_SKILLS);
+        let is_new = is_new && !self.skills_with(Answer::Lacks).is_empty();
         let skills = is_new.then_some("with skills your resume does not show");
         let distance = (self.distance == Distance::Abroad).then_some("in another country");
         let buts: Vec<&str> = [level, skills, distance].into_iter().flatten().collect();
@@ -193,7 +196,8 @@ impl Compared {
     /// The skills with this answer in the words of the job, the ones that tell most first.
     fn skills_with(&self, answer: Answer) -> Vec<String> {
         const MOST: usize = 8;
-        let mut skills: Vec<&Asked> = self.skills.iter().filter(|asked| asked.answer == answer).collect();
+        let is_told = |asked: &&Asked| asked.answer == answer && (answer == Answer::Has || !asked.in_passing);
+        let mut skills: Vec<&Asked> = self.skills.iter().filter(is_told).collect();
         skills.sort_by(|one, other| other.weight.total_cmp(&one.weight));
         skills.into_iter().take(MOST).map(|asked| asked.name.clone()).collect()
     }

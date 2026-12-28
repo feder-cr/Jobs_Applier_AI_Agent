@@ -2,7 +2,7 @@
 
 use super::parts::Placed;
 use super::{HEADS, QUIET, Sure};
-use crate::work::{Head, Kind, LEXICON, Name, closeness, is_small, together};
+use crate::work::{Head, Kind, LEXICON, Name, closeness, is_and, is_small, together};
 use std::cmp::Reverse;
 use std::collections::HashMap;
 
@@ -39,6 +39,10 @@ impl Found {
     /// It has all the words of the other one, and more.
     fn says_more_than(&self, other: &Self) -> bool {
         self.places.len() > other.places.len() && self.holds(other)
+    }
+
+    fn shares_a_word(&self, other: &Self) -> bool {
+        other.places.iter().any(|place| self.places.contains(place))
     }
 
     fn is_near(&self, other: &Self) -> bool {
@@ -95,14 +99,17 @@ pub fn work_of(words: &[Placed]) -> (Vec<Found>, Sure) {
     let across = across_parts(words);
     let mut sure = Sure::Named;
     for name in &mut found {
-        if name.places.len() == 1 {
-            if let Some(longer) = across.iter().find(|longer| longer.says_more_than(name)) {
-                // "Engineer, Software" is a software engineer, though the first part says less.
-                *name = longer.clone();
-            } else if let Some(more) = with_a_clue(words, name, &clues) {
-                *name = more;
-                sure = Sure::Guessed;
-            }
+        // "Engineer, Software" is a software engineer, though the first part says less. So is a "service technician" with "HVAC"
+        // behind it one of that trade.
+        let says_more = |longer: &&Found| {
+            longer.says_more_than(name)
+                || is_only_what(words, name) && !says_no_trade(words, longer) && longer.shares_a_word(name)
+        };
+        if let Some(longer) = across.iter().find(says_more) {
+            *name = longer.clone();
+        } else if let Some(more) = with_a_clue(words, name, &clues).filter(|_| name.places.len() == 1) {
+            *name = more;
+            sure = Sure::Guessed;
         }
         narrow(words, name, &names, &clues);
         match sure_of(&name.kinds) {
@@ -139,9 +146,27 @@ fn in_first_part(words: &[Placed], found: &[Found]) -> Option<Vec<Found>> {
     (0..parts).map(of_part).find(|here| !here.is_empty())
 }
 
+/// Words that say how or where people work, whatever it is they work at.
+const HOW: [&str; 5] = ["service", "field", "repair", "installation", "site"];
+
+/// What someone makes, which is work of its own beside any other: a "marketing designer" designs.
+const MAKES: [&str; 4] = ["designer", "developer", "engineer", "architect"];
+
+/// Whether a name says what someone is, and not at what: "operator", "foreman", "service technician".
+fn says_no_trade(words: &[Placed], name: &Found) -> bool {
+    let roots = name.places.iter().map(|place| &words[*place].root);
+    let roots: Vec<&String> = roots.filter(|root| !HOW.contains(&root.as_str())).collect();
+    matches!(roots[..], [what] if HEADS.contains(what))
+}
+
+/// Whether a name says no trade, and what they make neither: a "service technician", and not a "service engineer".
+fn is_only_what(words: &[Placed], name: &Found) -> bool {
+    says_no_trade(words, name) && !MAKES.contains(&words[name.last()].root.as_str())
+}
+
 /// "Consultant" and "operator" say little, so what "marketing consultant" says is "marketing".
 fn with_a_clue(words: &[Placed], name: &Found, clues: &[Found]) -> Option<Found> {
-    if !HEADS.contains(&words[name.first()].root) {
+    if !says_no_trade(words, name) {
         return None;
     }
     let beside: Vec<Found> = clues.iter().filter(|clue| !name.holds(clue)).cloned().collect();
@@ -163,9 +188,12 @@ fn narrow(words: &[Placed], name: &mut Found, names: &[Found], clues: &[Found]) 
     }
     // "Nurse (LPN)" says in brackets which one it is.
     if name.places.len() == 1 {
+        let part = |name: &Found| words[name.first()].part;
+        let begins_brackets = |other: &&Found| words[other.first()].word.gap.ends_with('(');
         let in_brackets = names
             .iter()
-            .filter(|other| words[other.first()].word.gap.ends_with('(') && !name.holds(other));
+            .filter(begins_brackets)
+            .filter(|other| part(other) != part(name));
         let in_brackets = in_brackets.flat_map(|other| other.kinds.iter().copied());
         let same_work = once(in_brackets.filter(|kind| nearest(*kind, &name.kinds) >= closeness::NEAR));
         if !same_work.is_empty() {
@@ -186,6 +214,18 @@ fn is_torn(name: &Found, clues: &[Found]) -> bool {
     clues.iter().any(|clue| clue.places.iter().all(is_between))
 }
 
+/// Whether another title begins between these words of a name: the "assistant" of "Sales Executive / Assistant Manager" is no
+/// part of "executive". A "CNC operator / programmer" is a CNC programmer all the same.
+fn begins_another(words: &[Placed], before: usize, at: usize) -> bool {
+    before + 1 == at && words[at].or || before + 2 == at && is_and(&words[at - 1].word.plain)
+}
+
+/// Whether a "chef" is the head of something, as a French "chef de service" is, and no cook.
+fn is_head_of_something(words: &[Placed], at: usize) -> bool {
+    let next = words.get(at + 1).map_or("", |next| &next.word.plain);
+    words[at].root == "chef" && ["de", "d", "des", "du"].contains(&next)
+}
+
 /// Every name whose words stand in one part of the title, in their order. Other words may stand in between.
 fn named(words: &[Placed], names: &HashMap<String, Vec<Name>>) -> Vec<Found> {
     let mut found: Vec<Found> = Vec::new();
@@ -203,13 +243,17 @@ fn named(words: &[Placed], names: &HashMap<String, Vec<Name>>) -> Vec<Found> {
             .get(&placed.root)
             .into_iter()
             .flatten()
-            .filter(|name| name.words.len() == 1);
+            .filter(|name| name.words.len() == 1 && !is_head_of_something(words, at));
         for name in of_several.chain(alone) {
             let mut places = vec![at];
             for word in &name.words[1..] {
-                let rest = words.iter().enumerate().skip(places[places.len() - 1] + 1);
+                let before = places[places.len() - 1];
+                let rest = words.iter().enumerate().skip(before + 1);
                 let mut rest = rest.take_while(|(_, other)| other.part == placed.part);
-                match rest.find(|(_, other)| together(&other.root) == word) {
+                let is_next = |(place, other): &(usize, &Placed)| {
+                    together(&other.root) == word && (name.joins || !begins_another(words, before, *place))
+                };
+                match rest.find(is_next) {
                     Some((place, _)) => places.push(place),
                     None => break,
                 }
@@ -265,13 +309,18 @@ fn meant(words: &[Placed], mut found: Vec<Found>) -> Vec<Found> {
     // "Store manager" says it all where "manager" is found as well.
     let all = found.clone();
     found.retain(|name| !all.iter().any(|other| other.says_more_than(name)));
-    // Words side by side are a name before words with others in between: the "test engineer" of "software test engineer".
-    let is_tight = |name: &Found| {
-        (name.first()..name.last()).all(|place| name.places.contains(&place) || is_small(&words[place].word.plain))
+    let has_between = |name: &Found, is_fine: fn(&Placed) -> bool| {
+        (name.first()..name.last()).all(|place| name.places.contains(&place) || is_fine(&words[place]))
     };
+    // An "HVAC service technician" is an HVAC technician before any service technician.
+    let says_how = |word: &Placed| HOW.contains(&word.root.as_str()) || is_small(&word.word.plain);
+    let of_a_trade = |name: &&Found| !says_no_trade(words, name) && has_between(name, says_how);
+    let trades: Vec<Found> = found.iter().filter(of_a_trade).cloned().collect();
+    found.retain(|name| !says_no_trade(words, name) || !trades.iter().any(|trade| name.shares_a_word(trade)));
+    // Words side by side are a name before words with others in between: the "test engineer" of "software test engineer".
+    let is_tight = |name: &Found| has_between(name, |word| is_small(&word.word.plain));
     let tight: Vec<Found> = found.iter().filter(|name| is_tight(name)).cloned().collect();
-    let shares_a_word = |name: &Found, other: &Found| other.places.iter().any(|place| name.places.contains(place));
-    found.retain(|name| is_tight(name) || !tight.iter().any(|other| shares_a_word(name, other)));
+    found.retain(|name| is_tight(name) || !tight.iter().any(|other| name.shares_a_word(other)));
     if found.iter().any(|name| !words[name.first()].behind) {
         found.retain(|name| !words[name.first()].behind);
     }
@@ -289,8 +338,17 @@ fn meant(words: &[Placed], mut found: Vec<Found>) -> Vec<Found> {
         } else if to < from && name.is_near(before) {
             // "Digital marketing specialist" is one in digital marketing, and not any marketing specialist.
             before.places.extend(name.places);
-        } else if name.head == Head::Last || before.head == Head::Last {
-            *before = name;
+        } else {
+            // An "electrician foreman" is an electrician, and a "welder operator" welds. A French "commercial" sells, and a
+            // "commercial foreman" does not.
+            let counts = match (is_only_what(words, before), is_only_what(words, &name)) {
+                (true, false) => true,
+                (false, true) if before.head == Head::Last => false,
+                _ => name.head == Head::Last || before.head == Head::Last,
+            };
+            if counts {
+                *before = name;
+            }
         }
     }
     meant

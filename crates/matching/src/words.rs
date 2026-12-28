@@ -153,17 +153,21 @@ fn change(word: &mut String, endings: &[(&str, &str, usize)]) {
     }
 }
 
-/// The form in which a word of a sentence is compared, so that "invoicing" finds "invoices" and "patients" "patient".
+/// The form in which a word of a sentence is compared, so that "invoicing" finds "invoices", and "speech therapy" a "speech
+/// therapist". Who is a "backend engineer" does "backend development".
 pub fn stem(plain: &str) -> String {
+    const ENDINGS: [&str; 14] = [
+        "ization", "isation", "ation", "ement", "ment", "ings", "ing", "ers", "er", "ed", "ion", "ist", "e", "y",
+    ];
     let one = root(plain);
-    for ending in [
-        "ization", "isation", "ation", "ments", "ment", "ings", "ing", "ers", "er", "ed", "ion", "e", "y",
-    ] {
-        if let Some(stem) = one.strip_suffix(ending).filter(|stem| stem.len() >= 4) {
-            return stem.to_owned();
-        }
+    let mut stems = ENDINGS.iter().filter_map(|ending| one.strip_suffix(ending));
+    let stem = stems.find(|stem| stem.len() >= 4).unwrap_or(&one);
+    match stem {
+        "develop" | "programm" | "engineer" => "engine".to_owned(),
+        // Who runs a production makes no plans for a product.
+        "product" => one,
+        _ => stem.to_owned(),
     }
-    one
 }
 
 /// The lines of a word list that say something.
@@ -280,6 +284,22 @@ mod tests {
             assert_eq!(root(forms[0]), root(forms[1]), "{forms:?}");
         }
         assert_ne!(root("process"), root("proces"));
+    }
+
+    #[test]
+    fn a_craft_and_who_does_it_have_one_stem() {
+        for forms in [
+            ["invoicing", "invoices"],
+            ["therapy", "therapist"],
+            ["development", "engineer"],
+            ["programming", "developer"],
+            ["engineering", "engineer"],
+            ["management", "manager"],
+        ] {
+            assert_eq!(stem(forms[0]), stem(forms[1]), "{forms:?}");
+        }
+        assert_ne!(stem("list"), stem("lie"));
+        assert_ne!(stem("production"), stem("products"));
     }
 
     #[test]

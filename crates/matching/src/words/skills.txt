@@ -11,10 +11,10 @@
 JavaScript, js, ecmascript, es6, java script
 TypeScript > JavaScript
 Python
-Java, java 8, java 11, java 17, java se, core java
+Java, java 8, java 11, java 17, java se, core java > Object-oriented programming
 Kotlin > Java
-C++, cpp, c plus plus
-C#, csharp, c sharp
+C++, cpp, c plus plus > Object-oriented programming
+C#, csharp, c sharp > Object-oriented programming
 .NET, dotnet, .net core, asp.net, asp.net core, .net framework, dot net
 PHP
 Perl
@@ -41,7 +41,7 @@ NestJS, nest.js > Node.js
 jQuery > JavaScript
 Django > Python
 FastAPI > Python
-Spring Boot, springboot > Java
+Spring Boot, springboot > Java, Spring
 Hibernate, jpa > Java
 Ruby on Rails, rails
 Laravel > PHP
@@ -69,7 +69,7 @@ RTOS, real time operating systems, freertos
 Unreal Engine
 
 == data: tool
-SQL, t sql, pl sql, tsql, plsql, sql queries, structured query language
+SQL, t sql, pl sql, tsql, plsql, sql queries, structured query language > Databases
 MySQL, mariadb > SQL
 PostgreSQL, postgres, postgre sql > SQL
 SQL Server, microsoft sql server, ms sql server, mssql, ms sql > SQL
@@ -83,6 +83,7 @@ Snowflake > SQL
 BigQuery, google bigquery > SQL
 Redshift, amazon redshift > SQL
 Databricks
+Unity Catalog
 Microsoft Fabric
 dbt
 Airflow, apache airflow
@@ -137,12 +138,17 @@ Data structures, data structures and algorithms, algorithms, dsa
 Design patterns
 System design, distributed systems
 Web development, web applications, web application development
+Frontend development, frontend, front end, front end development
+Backend development, backend, back end, back end development
+Full stack development, full stack, fullstack, fullstack development > Frontend development, Backend development, Web development
+Mobile development, mobile app development, app development, mobile applications
 Software development, software engineering, programming, coding, programmierung, programmation, softwareentwicklung, développement logiciel, desarrollo de software
 ETL, elt, data pipelines, data pipeline, data integration, etl development
 Data warehousing, data warehouse
 Data modeling, data modelling
 Data analysis, data analytics, analyse de données, datenanalyse, análisis de datos, análise de dados, analytics, analisi dei dati
 Data visualization, data visualisation, dashboards, dashboarding, dashboard development
+Data science
 Statistics, statistical analysis, statistik, statistical modeling, estadística
 Machine learning, ml, maschinelles lernen, apprentissage automatique
 Deep learning, neural networks > Machine learning
@@ -184,7 +190,8 @@ Embedded systems, embedded software, systèmes embarqués, embedded c, logiciel 
 Accounting software
 CRM, crm software, crm systems, crm tools, customer relationship management, crm system
 ERP, erp systems, erp software, erp system
-NoSQL
+NoSQL > Databases
+Databases, database, relational databases, database management, rdbms, datenbanken, bases de données, bases de datos, bancos de dados
 Test automation, automated testing, automation testing, testautomatisierung
 
 == testing and ways of working
@@ -232,7 +239,7 @@ ISO 9001, quality management system, qms, qualitätsmanagement
 Quality control, qualitätskontrolle, contrôle qualité, control de calidad, quality inspection, quality checks, qualitätssicherung, controllo qualità
 PLC, plc programming, sps, siemens tia portal, tia portal, step 7, automates
 SCADA, hmi
-Electrical systems, electrical engineering, elektrotechnik, électricité, electrical installation, electrical wiring, wiring, elektroinstallation, électrotechnique, electricidad, conduit
+Electrical systems, electrical engineering, elektrotechnik, électricité, electrical installation, electrical work, electrical wiring, wiring, elektroinstallation, électrotechnique, electricidad, conduit
 Electrical troubleshooting
 Electrical schematics, wiring diagrams, schematics, electrical drawings
 National Electrical Code, nec, nec code
@@ -255,6 +262,8 @@ Preventive maintenance, preventative maintenance, maintenance préventive, wartu
 Hand tools, power tools, hand and power tools
 Precision measuring, calipers, micrometers, measuring instruments, precision measuring instruments
 Carpentry, menuiserie, carpintería
+Masonry, bricklaying, brickwork, maçonnerie, albañilería
+Vehicle repair, automotive repair, auto repair, car repair, vehicle maintenance, automotive maintenance
 Lockout/tagout, loto, lockout tagout
 
 == safety and driving
@@ -353,7 +362,7 @@ Sales, selling, vente, verkauf, ventas, vendas, vertrieb, vendite, techniques de
 Retail sales, retail, einzelhandel, store sales
 Cold calling, cold calls, telesales, outbound calls, outbound sales, prospection téléphonique, telefonakquise, telemarketing, phoning, outbound calling, telecalling, cold call
 Prospecting, lead generation, prospection, business development, développement commercial, neukundengewinnung, customer acquisition, client acquisition, akquise, prospección, captación de clientes
-Account management, key account management, client management, gestion de portefeuille, portefeuille clients, key accounts
+Account management, account manager, key account management, client management, gestion de portefeuille, portefeuille clients, key accounts
 Sales negotiation, contract negotiation, contract negotiations, vertragsverhandlungen
 Pipeline management, sales pipeline, sales forecasting, sales forecast
 Closing deals, closing, closing sales
@@ -416,6 +425,7 @@ Translation, übersetzung, traduction, traducción
 
 == health
 Patient care, direct patient care, patientenversorgung, soins aux patients, patient centered care, cuidado de pacientes, nursing care
+Medication dispensing, dispensing medications, dispensing medication, dispensing, filling prescriptions, prescription filling, prescription processing
 Medication administration, administer medications, medication management, medikamentengabe, medications
 Wound care, wundversorgung, wundmanagement, pansements
 IV therapy, iv insertion, intravenous therapy, iv
@@ -439,14 +449,20 @@ HIPAA
 Personal care, activities of daily living, adl, grundpflege, aide à la toilette, personal hygiene assistance, daily living activities
 Dementia care
 Mental health, behavioral health
+Counseling, counselling, psychotherapy
 Applied behavior analysis, aba, aba therapy
 Physical therapy, physiotherapy, physiotherapie, rehabilitation
+Occupational therapy, ergotherapie, ergothérapie, terapia ocupacional
+Speech therapy, speech language pathology, speech and language therapy, logopädie, orthophonie, logopedia
 Case management
 Clinical trials, clinical research, gcp guidelines, good clinical practice
 Laboratory testing, laboratory techniques, lab techniques, pcr, cell culture, hplc
 GMP, cgmp, good manufacturing practice, glp
 Pharmacology, pharmacy operations
-Dental radiography, x rays, chairside assisting
+Dental assisting, chairside assisting
+Dental radiography, x rays
+Nutrition, dietetics, nutrition counseling
+Veterinary medicine, veterinary care
 
 == schools
 Teaching, instruction, unterrichten, enseignement, docencia, teaching experience
@@ -472,7 +488,9 @@ Cash handling, cash management, handling cash, kassieren, encaissement, money ha
 Opening and closing, opening and closing procedures
 Food and beverage service, table service, restaurant service, service en salle, servicio de mesa
 Hotel reservations, reservations, opera pms, booking systems, reservas
-Housekeeping, cleaning, reinigung, nettoyage, limpieza, sanitation, entretien, ménage
+Housekeeping, cleaning, reinigung, nettoyage, limpieza, sanitation, entretien, ménage, janitorial, janitorial services, custodial services
+Meat cutting, butchery
+Hair styling, hairstyling, hair cutting, haircutting, hair coloring
 Stocking, shelf stocking, restocking, replenishment
 Security patrols, patrols, patrolling, regular patrols, access control, surveillance, cctv
 Gardening, landscaping, gartenpflege

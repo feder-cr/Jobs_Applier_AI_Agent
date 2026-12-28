@@ -71,33 +71,31 @@ impl Matcher {
         Compared {
             level: self.career.level(&title, job, close.work),
             title: self.words(&title, job.title),
-            skills: self.skills(job),
+            skills: self.skills(&title, job),
             distance: self.home.distance(job.workplace, job.places, job.countries),
-            sure: title.sure,
+            sure: self.career.sure(&title, close),
             close,
         }
     }
 
-    fn skills(&self, job: &Opening) -> Vec<Asked> {
+    fn skills(&self, title: &Title, job: &Opening) -> Vec<Asked> {
         let mut asked: Vec<Asked> = job.skills.iter().filter_map(|skill| self.shown.answer(skill)).collect();
         if asked.is_empty() {
-            asked = self.shown.answers_to(job.asks);
+            asked = self.shown.answers_to(job.asks, title);
         }
+        let in_title = skills::tools_in_title(job.title, title.is_technical());
+        asked.extend(self.shown.lacking(in_title, &asked));
         let mut seen = HashSet::new();
         asked.retain(|asked| seen.insert(words::plain(&asked.name)));
         asked
     }
 
     fn words(&self, title: &Title, written: &str) -> Words {
-        let mut tools = skills::named_in(written)
-            .into_iter()
-            .filter(|skill| skill.is_tool() || skill.is_spoken())
-            .peekable();
-        if tools.peek().is_some() {
-            return if tools.any(|tool| self.shown.has(tool)) {
-                Words::KnownTool
-            } else {
-                Words::NewTool
+        let tools = skills::tools_in_title(written, title.is_technical());
+        if !tools.is_empty() {
+            return match tools.into_iter().any(|tool| self.shown.has(tool)) {
+                true => Words::KnownTool,
+                false => Words::NewTool,
             };
         }
         if title.telling.is_empty() {

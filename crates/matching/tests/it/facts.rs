@@ -146,6 +146,118 @@ fn studies_say_what_someone_starts_as() {
     assert_eq!(student(&barista, "Computer Science", "2014-05"), ["Barista"]);
 }
 
+/// A degree without a year may be an old one, and many work at something else than they studied.
+#[test]
+fn who_has_a_profession_does_not_start_anew_after_their_studies() {
+    let with = |work: &[Work], area, end: Option<&str>| {
+        let school = School {
+            end_date: end.map(str::to_owned),
+            ..studies("BA", area, "")
+        };
+        titles(&ResumeDocument {
+            education: vec![school],
+            ..resume(work)
+        })
+    };
+    let success = [job("Customer Success Manager", "Tidewater", "2017-03", "")];
+    let store = [job("Store Manager", "Quarry Market", "2014-06", "")];
+    let nurse = [job("Registered Nurse", "Lakeside Clinic", "2016-05", "")];
+    assert_eq!(with(&success, "Communications", None), ["Customer Success Manager"]);
+    assert_eq!(with(&store, "Psychology", None), ["Store Manager"]);
+    // They learn beside the work they have.
+    assert_eq!(
+        with(&nurse, "Business Administration", Some("2026-05")),
+        ["Registered Nurse"]
+    );
+    // Work of a few years that students do beside their studies says that the studies are new.
+    let cashier = [job("Cashier", "Quarry Market", "2024-08", "")];
+    assert_eq!(
+        with(&cashier, "Computer Science", None),
+        ["Junior Software Engineer", "Cashier"]
+    );
+    let for_long = [job("Cashier", "Quarry Market", "2009-08", "")];
+    assert_eq!(with(&for_long, "Computer Science", None), ["Cashier"]);
+    // Who gave up a profession to study starts in the new one.
+    let teacher = [job("High School Teacher", "Pinemark School", "2015-08", "2025-06")];
+    assert_eq!(
+        with(&teacher, "Web Development", Some("2026-05")),
+        ["Junior Software Engineer", "High School Teacher"]
+    );
+    // Who still studies may teach or help in an office until then, and who is done has chosen their work.
+    let with_a_job = |title, end| {
+        with(
+            &[job(title, "Lakeside School", "2024-09", "")],
+            "Computer Science",
+            Some(end),
+        )
+    };
+    for title in ["Math Tutor", "Teaching Assistant", "Shift Supervisor"] {
+        assert_eq!(with_a_job(title, "2027-05"), ["Junior Software Engineer", title]);
+    }
+    assert_eq!(with_a_job("HR Coordinator", "2025-05"), ["HR Coordinator"]);
+}
+
+/// "Owner" says that a business is their own, and not what they do there.
+#[test]
+fn the_name_of_a_business_says_what_its_owner_does() {
+    let owner = |position: &str, business: &str, did: &str| {
+        let work = Work {
+            highlights: vec![did.into()],
+            ..job(position, business, "2014-01", "")
+        };
+        titles(&resume(&[work])).remove(0)
+    };
+    assert_eq!(
+        owner("Owner/Operator", "Lind's Corner Bakery", "Baked 300 loaves a day."),
+        "Baker"
+    );
+    assert_eq!(
+        owner("Owner", "Halvorsen Plumbing & Heating", "Fitted 40 kitchens a year."),
+        "Plumber"
+    );
+    assert_eq!(
+        owner("Co-Owner", "The Blue Door Restaurant", "Ran a team of nine."),
+        "Restaurant manager"
+    );
+    assert_eq!(
+        owner("Owner/Operator", "Halvorsen LLC", "Hauled freight in twelve states."),
+        "Truck driver"
+    );
+    assert_eq!(
+        owner("Owner/Operator", "Halvorsen LLC", "Sold more each year."),
+        "Owner"
+    );
+    assert_eq!(
+        owner("Product Owner", "Tidewater Bakery", "Wrote stories."),
+        "Product Owner"
+    );
+    for (position, business, did, work) in [
+        (
+            "Owner",
+            "Green Acre Landscaping",
+            "Hauled mulch and stone.",
+            "Landscaper",
+        ),
+        ("Owner", "Mira Candles", "Cut freight costs by a third.", "Owner"),
+        ("Small Business Owner", "Lind's Corner Bakery", "Baked bread.", "Baker"),
+        ("Sole Proprietor", "Bakery", "Baked bread.", "Baker"),
+        // The first word can be a name, and a practice is not run by its assistant.
+        ("Owner", "Baker Law Group", "Won 40 cases.", "Lawyer"),
+        ("Owner", "Lakeside Dental", "Saw 30 patients a day.", "Owner"),
+        ("Inhaberin", "Lind GmbH", "Zehn Mitarbeiter.", "Inhaberin"),
+    ] {
+        assert_eq!(owner(position, business, did), work, "{position} of {business}");
+    }
+    let hauler = ResumeDocument {
+        skills: vec![Skill {
+            name: "CDL Class A".into(),
+            ..Default::default()
+        }],
+        ..resume(&[job("Owner Operator", "Halvorsen LLC", "2014-01", "")])
+    };
+    assert_eq!(titles(&hauler), ["Truck driver"]);
+}
+
 #[test]
 fn years_at_the_same_time_count_once() {
     let first = job("Cook", "Blue Door", "2016-01", "2020-01");

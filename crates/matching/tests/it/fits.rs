@@ -264,7 +264,8 @@ fn a_step_up_is_worth_less_and_many_steps_little() {
 fn where_years_do_not_count_the_title_is_enough() {
     let new = facts(&["Registered Nurse"], 1, &[]);
     let old = facts(&["Registered Nurse"], 25, &[]);
-    for level in [Some(Level::Entry), Some(Level::Senior), None] {
+    // Many a hospital and many a shop files all that it offers as internships.
+    for level in [Some(Level::Internship), Some(Level::Entry), Some(Level::Senior), None] {
         let job = Opening {
             title: "Registered Nurse",
             level,
@@ -281,7 +282,7 @@ fn where_years_do_not_count_the_title_is_enough() {
     );
     assert_eq!(
         (director.value, director.reason.as_str()),
-        (2, "Close to your work, but to lead others.")
+        (2, "Close to your work, but with a team to lead.")
     );
 }
 
@@ -323,7 +324,8 @@ fn a_title_with_a_tool_is_for_who_knows_it() {
 #[test]
 fn a_title_no_list_knows_is_compared_by_its_words() {
     let falconer = facts(&["Falconer"], 6, &[]);
-    assert_eq!(value(&falconer, "Senior Falconer"), 4);
+    assert_eq!(value(&falconer, "Senior Falconer"), 5);
+    assert_eq!(value(&falconer, "Royal Falconer"), 3);
     assert_eq!(value(&falconer, "Thatcher"), 2);
     assert_eq!(value(&falconer, "Accountant"), 2);
 }
@@ -453,7 +455,7 @@ fn the_example_of_the_readme() {
         ..emergency
     };
     let matcher = Matcher::new(&resume);
-    assert_eq!([emergency, manager].map(|job| matcher.points(&job)), [97, 38]);
+    assert_eq!([emergency, manager].map(|job| matcher.points(&job)), [98, 39]);
     assert_eq!(
         matcher.compare(&emergency),
         JobMatch {
@@ -466,7 +468,7 @@ fn the_example_of_the_readme() {
     let manager = matcher.compare(&manager);
     assert_eq!(
         (manager.value, manager.reason.as_str()),
-        (2, "Close to your work, but to lead others.")
+        (2, "Close to your work, but with a team to lead.")
     );
 }
 
@@ -483,4 +485,453 @@ fn skills_are_read_from_what_a_job_asks_for_when_it_lists_none() {
         },
     );
     assert_eq!((fit.has, fit.lacks), (texts(&["Go"]), texts(&["Terraform"])));
+}
+
+/// "Go", "R" and "Chef" are tools, and words that any job can have in its text.
+#[test]
+fn everyday_words_are_tools_when_a_job_asks_for_them() {
+    for (title, skills, asks, has) in [
+        ("Backend Engineer", ["Go", "Python"], "You know Go and Python.", "Go"),
+        (
+            "Java Developer",
+            ["Java", "Spring"],
+            "You know Java, Spring and Kafka.",
+            "Spring",
+        ),
+        ("Economist", ["R", "Stata"], "You use R and Stata.", "R"),
+        (
+            "Accountant",
+            ["Oracle", "SAP"],
+            "Closing the month in Oracle or SAP.",
+            "Oracle",
+        ),
+    ] {
+        let job = Opening {
+            title,
+            asks,
+            ..Opening::default()
+        };
+        let found = fit(&facts(&[title], 5, &skills), &job);
+        assert!(found.has.contains(&has.to_owned()), "{title}: {found:?}");
+    }
+    for (title, asks) in [
+        ("Line Cook", "You work with our Chef and love to cook."),
+        (
+            "Marketing Manager",
+            "Go above and beyond at a Series C company. Our Chef cooks for you.",
+        ),
+    ] {
+        let job = Opening {
+            title,
+            asks,
+            ..Opening::default()
+        };
+        assert_eq!(fit(&long_in(title), &job).lacks, texts(&[]), "{title}");
+    }
+}
+
+/// "We offer childcare" asks nobody to look after children.
+#[test]
+fn a_craft_that_running_text_names_is_not_said_to_be_missing() {
+    let asks = "We offer childcare and insurance. Our recruitment is quick. You know Python and Terraform.";
+    let job = Opening {
+        title: "Backend Engineer",
+        asks,
+        ..Opening::default()
+    };
+    let fit = fit(&software(), &job);
+    assert_eq!((fit.has, fit.lacks), (texts(&["Python"]), texts(&["Terraform"])));
+}
+
+#[test]
+fn a_language_in_a_title_is_said_to_be_missing() {
+    let job = Opening {
+        title: "Registered Nurse, Bilingual Spanish",
+        ..Opening::default()
+    };
+    let fit = fit(&nurse(), &job);
+    assert_eq!(fit.lacks, texts(&["Spanish"]));
+    assert_eq!(
+        fit.reason,
+        "The same work and level as in your resume, but with skills your resume does not show."
+    );
+}
+
+/// Between two jobs that fit as well, the one at home comes before one that can be done from home for another place.
+#[test]
+fn what_is_near_comes_first() {
+    let resume = nurse();
+    let points = |workplace, place: &str| {
+        let job = Opening {
+            title: "Registered Nurse",
+            workplace: Some(workplace),
+            places: &texts(&[place]),
+            countries: &texts(&["US"]),
+            ..Opening::default()
+        };
+        Matcher::new(&resume).points(&job)
+    };
+    let here = points(Workplace::Onsite, "Austin, TX");
+    let region = points(Workplace::Onsite, "Dallas, TX");
+    let remote = points(Workplace::Remote, "Remote");
+    let elsewhere = points(Workplace::Remote, "Sacramento, CA");
+    assert!(here > region && region > remote && remote > elsewhere);
+}
+
+/// Someone with six years in the work of this title.
+fn long_in(title: &str) -> ResumeFacts {
+    facts(&[title], 6, &[])
+}
+
+/// Holds jobs to the value they should have for someone with six years in their work.
+fn assert_values(people: &[(&str, &[(&str, u8)])]) {
+    for (own, jobs) in people {
+        let found: Vec<(&str, u8)> = jobs
+            .iter()
+            .map(|(title, _)| (*title, value(&long_in(own), title)))
+            .collect();
+        assert_eq!(found, *jobs, "for a {own}");
+    }
+}
+
+/// Work that has to do with theirs is a 3 when they could do it next month, and a 2 when they could not.
+#[test]
+fn professions_that_nobody_could_swap_tomorrow_are_told_apart() {
+    assert_values(&[
+        ("Paramedic", &[("Paramedic", 5), ("EMT", 3), ("Lifeguard", 1)]),
+        (
+            "Deckhand",
+            &[("Able Seaman", 5), ("Airline Pilot", 2), ("Drone Operator", 2)],
+        ),
+        (
+            "Radiologist",
+            &[("Pediatrician", 2), ("Physician", 2), ("Radiology Technician", 1)],
+        ),
+        (
+            "Flight Instructor",
+            &[("Dance Instructor", 2), ("Driving Instructor", 2), ("Pilot", 3)],
+        ),
+        (
+            "Dental Hygienist",
+            &[("Registered Dental Hygienist", 4), ("Industrial Hygienist", 1)],
+        ),
+        (
+            "Personal Trainer",
+            &[
+                ("Fitness Coach", 5),
+                ("Agile Coach", 1),
+                ("Career Coach", 1),
+                ("Swim Coach", 2),
+            ],
+        ),
+        ("Behavior Technician", &[("RBT", 5), ("BCBA", 3)]),
+        (
+            "Lawyer",
+            &[
+                ("Attorney", 4),
+                ("Developer Advocate", 1),
+                ("Patient Advocate", 1),
+                ("Judge", 3),
+            ],
+        ),
+        (
+            "Social Worker",
+            &[
+                ("Medical Social Worker", 5),
+                ("RN Case Manager", 1),
+                ("Case Manager", 3),
+            ],
+        ),
+        ("Singer", &[("Composer", 5), ("Lighting Technician", 2)]),
+        ("Geologist", &[("Biologist", 2), ("Biostatistician", 1)]),
+        (
+            "SAP FI/CO Consultant",
+            &[
+                ("SAP FICO Consultant", 5),
+                ("SAP MM Consultant", 3),
+                ("SAP Basis Administrator", 2),
+            ],
+        ),
+        (
+            "Mechanic",
+            &[
+                ("Automotive Technician", 5),
+                ("Diesel Mechanic", 3),
+                ("Aircraft Mechanic", 3),
+            ],
+        ),
+        ("Roofer", &[("Bricklayer", 2), ("Crane Operator", 2), ("Laborer", 3)]),
+        ("Taxi Driver", &[("Bus Driver", 3), ("Train Driver", 2)]),
+        (
+            "Physical Therapist",
+            &[("Occupational Therapist", 2), ("Personal Trainer", 1)],
+        ),
+        ("Product Manager", &[("Product Owner", 3)]),
+        ("Business Analyst", &[("Product Owner", 3)]),
+        ("Executive Assistant", &[("Chief of Staff", 3)]),
+    ]);
+}
+
+#[test]
+fn a_service_technician_is_one_of_a_trade() {
+    assert_values(&[
+        (
+            "HVAC Service Technician",
+            &[
+                ("HVAC Technician", 5),
+                ("HVAC Installation Technician", 4),
+                ("Field Service Technician", 3),
+                ("Automotive Service Technician", 2),
+                ("IT Service Technician", 1),
+                // However it is written.
+                ("Service Technician - HVAC", 5),
+                ("HVAC/R Service Technician", 5),
+                ("HVAC Service and Installation Technician", 5),
+                ("Commercial Service Technician", 3),
+            ],
+        ),
+        (
+            "Service Technician",
+            &[("Service Technician", 5), ("HVAC Service Technician", 3)],
+        ),
+        (
+            "Electrical Site Engineer",
+            &[("Electrical Engineer", 4), ("Civil Engineer", 2)],
+        ),
+    ]);
+}
+
+#[test]
+fn who_leads_others_is_told_from_who_does_not() {
+    for (own, title) in [
+        ("Security Guard", "Security Supervisor"),
+        ("Security Guard", "Security Manager"),
+        ("Housekeeper", "Housekeeping Manager"),
+        ("Cook", "Kitchen Manager"),
+        ("Cook", "Executive Chef"),
+        ("Farm Worker", "Farm Manager"),
+        ("Electrician", "Electrical Foreman"),
+        ("Electrician", "Electrician Foreman"),
+        ("Carpenter", "Carpentry Foreman"),
+        ("Roofer", "Roofing Foreman"),
+        ("Pharmacist", "Pharmacy Manager"),
+        ("Painter", "Painting Foreman"),
+        ("Drywall Installer", "Drywall Foreman"),
+        ("Mason", "Concrete Foreman"),
+        ("Mechanic", "Shop Foreman"),
+    ] {
+        let job = Opening {
+            title,
+            ..Opening::default()
+        };
+        let fit = fit(&long_in(own), &job);
+        let said = "The same work as in your resume, but with a team to lead.";
+        assert_eq!((fit.value, fit.reason.as_str()), (3, said), "{title} for a {own}");
+        assert_eq!(value(&long_in(title), title), 5, "{title} for the same");
+    }
+    let intern = facts(&["Pharmacy Intern"], 1, &[]);
+    assert_eq!(
+        ["Pharmacist", "Pharmacy Manager"].map(|title| value(&intern, title)),
+        [4, 2]
+    );
+    // The best of a kitchen or a crew is a step up, and has no team of their own.
+    assert_values(&[
+        ("Cook", &[("Sous Chef", 4), ("Chef de Partie", 5)]),
+        ("Registered Nurse", &[("Charge Nurse", 4)]),
+        ("Charge Nurse", &[("Registered Nurse", 5), ("Charge Nurse", 5)]),
+        (
+            "Electrician",
+            &[
+                ("Lead Electrician", 4),
+                ("Journeyman Electrician", 5),
+                ("Apprentice Electrician", 2),
+            ],
+        ),
+    ]);
+}
+
+/// "Chef" and "Spring" are tools as well, and "labor" is a part of "laboratory" in German.
+#[test]
+fn everyday_words_in_a_title_are_what_they_say() {
+    let intern = facts(&["Junior Software Engineer"], 0, &["Python"]);
+    for (resume, title) in [
+        (&long_in("Line Cook"), "Sous Chef"),
+        (&long_in("Truck Driver"), "Class C Driver"),
+        (&long_in("Medical Receptionist"), "Patient Access Representative"),
+        (&intern, "Software Engineer Intern (Spring 2027)"),
+        (&intern, "Software Engineer Intern - Spring"),
+        (&intern, "Software Engineer Co-op, Winter/Spring"),
+    ] {
+        let job = Opening {
+            title,
+            field: resume.titles[0].contains("Software").then_some(Field::Software),
+            ..Opening::default()
+        };
+        let fit = fit(resume, &job);
+        assert!(fit.value >= 4 && fit.lacks.is_empty(), "{title}: {fit:?}");
+    }
+    assert_values(&[
+        (
+            "General Labor",
+            &[("General Labor", 5), ("Warehouse Associate", 4), ("Lab Technician", 1)],
+        ),
+        ("Waiter", &[("Server", 5), ("Server Technician", 1)]),
+        ("Construction Manager", &[("School Superintendent", 1)]),
+        ("Security Guard", &[("Unarmed Guard", 5)]),
+        (
+            "Construction Worker",
+            &[("Construction Labor", 5), ("Commercial Foreman", 3)],
+        ),
+        (
+            "Sales Representative",
+            &[
+                ("Commercial Foreman", 1),
+                ("Commercial", 4),
+                ("Front End Supervisor", 1),
+            ],
+        ),
+        (
+            "Laboratory Technician",
+            &[("General Labor", 1), ("Mitarbeiter (m/w/d) Labor", 5)],
+        ),
+        (
+            "Cuisinier",
+            &[
+                ("Chef de partie", 5),
+                ("Chef de service éducatif H/F", 1),
+                ("Chef(fe) de projet H/F", 1),
+            ],
+        ),
+        (
+            "Technical Support Specialist",
+            &[("Part-Time Manager", 1), ("Technicien(ne) support H/F", 4)],
+        ),
+    ]);
+}
+
+#[test]
+fn an_analyst_is_told_by_what_they_analyse() {
+    let skills = ["SQL", "Tableau", "Excel"];
+    let analyst = facts(&["Data Analyst"], 4, &skills);
+    let known = texts(&skills);
+    let titles = [
+        "Data Analyst",
+        "Marketing Analyst",
+        "Sales Analyst",
+        "Operations Analyst",
+        "HR Analyst",
+    ];
+    let values = titles.map(|title| {
+        let job = Opening {
+            title,
+            skills: &known,
+            ..Opening::default()
+        };
+        let fit = fit(&analyst, &job);
+        (fit.value, fit.reason.starts_with("Close to your work"))
+    });
+    assert_eq!(values, [(5, false), (4, true), (4, true), (4, true), (4, true)]);
+    assert_values(&[
+        (
+            "Marketing Analyst",
+            &[("Marketing Analyst", 4), ("Social Media Manager", 2)],
+        ),
+        ("Operations Coordinator", &[("Operations Analyst", 3)]),
+    ]);
+}
+
+#[test]
+fn nobody_is_told_to_lack_their_own_trade() {
+    for (own, skills, asked) in [
+        (
+            "Backend Engineer",
+            &["Java", "Spring Boot", "PostgreSQL"][..],
+            &[
+                "backend development",
+                "Spring",
+                "databases",
+                "object-oriented programming",
+            ][..],
+        ),
+        (
+            "Full Stack Developer",
+            &[],
+            &["frontend development", "backend development", "web development"],
+        ),
+        (
+            "Physical Therapist Assistant",
+            &[],
+            &["physical therapy", "patient care"],
+        ),
+        ("Occupational Therapist", &[], &["occupational therapy"]),
+        ("Speech Language Pathologist", &[], &["speech therapy"]),
+        ("Pharmacist", &[], &["dispensing medications"]),
+        ("Electrician", &[], &["electrical work"]),
+        ("Truck Driver", &[], &["truck driving"]),
+        ("Baker", &[], &["baking"]),
+        ("Landscaper", &[], &["landscaping"]),
+        ("Mechanic", &[], &["automotive repair"]),
+        ("Mason", &[], &["masonry"]),
+        ("Civil Engineer", &[], &["civil engineering"]),
+        ("Data Scientist", &[], &["data science"]),
+        ("Counselor", &[], &["counseling"]),
+        ("Account Manager", &[], &["account management"]),
+        ("Janitor", &[], &["cleaning"]),
+    ] {
+        let asked = texts(asked);
+        let job = Opening {
+            title: own,
+            skills: &asked,
+            ..Opening::default()
+        };
+        assert_eq!(fit(&facts(&[own], 5, skills), &job).lacks, texts(&[]), "{own}");
+    }
+}
+
+#[test]
+fn work_that_was_only_close_is_not_said_to_have_been_theirs() {
+    let job = |title| Opening {
+        title,
+        ..Opening::default()
+    };
+    let once_barista = facts(&["Accountant", "Barista"], 8, &[]);
+    assert_eq!(fit(&once_barista, &job("Barista")).reason, "Work you did before.");
+    assert_eq!(
+        fit(&once_barista, &job("Waiter")).reason,
+        "Close to work you did before."
+    );
+    // Who did the work is no intern in it, however long ago that was.
+    let once_accountant = facts(&["Teacher", "Senior Accountant"], 12, &[]);
+    let values = ["Senior Accountant", "Accounting Intern"].map(|title| value(&once_accountant, title));
+    assert_eq!(values, [3, 2]);
+}
+
+/// "Three to five years" are for someone with three as well as for someone with five.
+#[test]
+fn a_range_of_years_is_right_for_all_within_it() {
+    let with = |years, asks| {
+        let job = Opening {
+            title: "Accountant",
+            asks,
+            ..Opening::default()
+        };
+        fit(&facts(&["Accountant"], years, &[]), &job).reason
+    };
+    let right = "The same work and level as in your resume.";
+    for asks in [
+        "3-5 years of experience.",
+        "3 to 5 years of experience.",
+        "Between 3 and 5 years of experience.",
+    ] {
+        assert_eq!([3, 5].map(|years| with(years, asks)), [right, right], "{asks}");
+    }
+}
+
+/// What a "kitchen clerk" does is a guess, but another one does the same.
+#[test]
+fn the_same_words_are_the_same_work() {
+    assert_values(&[(
+        "Kitchen Clerk",
+        &[("Kitchen Clerk", 5), ("Clerk, Kitchen", 5), ("Kitchen Agent", 4)],
+    )]);
 }
