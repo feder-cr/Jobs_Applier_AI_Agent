@@ -66,6 +66,13 @@ pub fn twice(address: &str) -> Option<String> {
     Some([path, &query, place].concat())
 }
 
+/// Where a part of the old start page is now. Links to it are still around, and no server sees the place after the `#`.
+#[cfg(any(test, not(feature = "server")))]
+pub fn moved(path: &str, place: &str) -> Option<String> {
+    let is_moved = path == "/" && ["#how", "#price", "#questions"].contains(&place);
+    is_moved.then(|| format!("/about{place}"))
+}
+
 /// The way back: the address as everyone else writes it.
 pub fn once(address: &str) -> String {
     match address.split_once('?') {
@@ -128,6 +135,16 @@ mod tests {
         for plain in ["/jobs", "/applications/a%20b", "/start?step=details", "/about#price"] {
             assert_eq!(twice(plain), None);
             assert_eq!(once(plain), plain);
+        }
+    }
+
+    #[test]
+    fn an_old_link_to_the_price_still_leads_there() {
+        for place in ["#how", "#price", "#questions"] {
+            assert_eq!(moved("/", place), Some(format!("/about{place}")));
+        }
+        for (path, place) in [("/", ""), ("/", "#page"), ("/jobs", "#price")] {
+            assert_eq!(moved(path, place), None, "{path}{place}");
         }
     }
 
