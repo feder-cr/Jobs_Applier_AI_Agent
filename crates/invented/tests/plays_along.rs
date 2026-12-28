@@ -220,6 +220,42 @@ async fn jobs_are_found_by_what_was_asked_and_two_places_are_not_known() {
 }
 
 #[tokio::test]
+async fn whoever_has_not_signed_in_finds_jobs_and_sees_how_they_fit_the_resume_they_bring() {
+    let (site, _) = site(BOTH);
+    let look = async |search: serde_json::Value, resume| {
+        let search = read(search).unwrap();
+        site.look_for_jobs(search, resume, &visitor()).await
+    };
+    let page = look(json!({}), None).await.unwrap();
+    assert!(!page.jobs.is_empty());
+    for job in &page.jobs {
+        assert_eq!((&job.application, &job.score, &job.fit), (&None, &None, &None));
+    }
+    let pdf = File {
+        bytes: b"%PDF-1.4 a resume".to_vec(),
+        file_name: "mine.pdf".into(),
+    };
+    let word = File {
+        bytes: b"PK a Word file".to_vec(),
+        ..pdf.clone()
+    };
+    assert_eq!(code(site.read_resume(word, &visitor()).await), "resume_not_pdf");
+    let facts = site.read_resume(pdf, &visitor()).await.unwrap();
+    let page = look(json!({ "title": ["backend"] }), Some(facts.clone()))
+        .await
+        .unwrap();
+    assert!(page.jobs.iter().all(|job| job.fit.is_some() && job.score.is_none()));
+    let first = &page.jobs[0];
+    let open = site
+        .look_at_job(&first.listing_id, Some(facts), &visitor())
+        .await
+        .unwrap();
+    assert_eq!((&open.job.fit, open.tailored_resume), (&first.fit, None));
+    assert_eq!(code(look(json!({ "title": ["many"] }), None).await), "rate_limited");
+    site.noted(FromAJob::SignUpAsked, &visitor()).await.unwrap();
+}
+
+#[tokio::test]
 async fn an_application_is_prepared_read_and_sent_only_after_a_yes() {
     let (ada, clock) = person("ada@example.com").await;
     let result = ada.apply(apply_to(&["lst_003", "lst_003"])).await.unwrap();

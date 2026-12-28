@@ -12,6 +12,8 @@
 //! | Use the code `00000000`, or any other                    | It has expired, or it is wrong and one try fewer is left   |
 //! | Sign in as `many@` anything                              | Too many codes were asked for                              |
 //! | Look for jobs in Atlantis or Narnia                      | The place is not known                                     |
+//! | Look for jobs called `many` without signing in           | You searched too much, unless you sign in                  |
+//! | Add any resume without signing in                        | It is read as Ada's, and each job says how it fits         |
 //! | Approve the form of Tessera                              | The company changed its form, once                         |
 //! | Approve the form of Oakline                              | It does not say whether it went, and is looked up          |
 //! | Type letters as a salary                                 | The company's form does not take the answer                |
@@ -199,6 +201,13 @@ impl PublicApi for Invented {
     }
 
     async fn look_for_jobs(&self, search: JobSearch, resume: Option<ResumeFacts>, _: &Visitor) -> Reply<JobPage> {
+        if search.title.iter().flatten().any(|title| **title == *"many") {
+            let words = "You searched a lot in a short time. Try again in 60 seconds, or sign in to go on now.";
+            return Err(refuse(429, "rate_limited", words).with(Extra {
+                retry_after_seconds: Some(60),
+                ..Extra::default()
+            }));
+        }
         let mut page = self.visitor.state().search_jobs(search);
         if let Some(resume) = resume {
             compare(&resume, &mut page.jobs);
