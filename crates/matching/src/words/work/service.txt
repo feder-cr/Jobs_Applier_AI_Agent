@@ -256,7 +256,7 @@ store manager
 security guard
   near: loss prevention officer, janitor, police officer
   knows: Security patrols
-  en: security officer, security supervisor, security agent, bouncer, patrol officer, gate guard, security personnel, armed guard, unarmed guard, surveillance officer, protection officer, screening officer, door supervisor, cctv operator, bodyguard, executive protection agent, watchman
+  en: security officer, security supervisor, security agent, bouncer, patrol officer, gate guard, security personnel, armed guard, unarmed guard, surveillance officer, protection officer, screening officer, door supervisor, cctv operator, bodyguard, executive protection agent, watchman, security specialist
   de: sicherheitsmitarbeiter, wachmann, fachkraft für schutz und sicherheit, sicherheitskraft, türsteher, werkschutz, luftsicherheitsassistent
   fr: agent de sécurité, agent de surveillance, agent de prévention, agent de sûreté, agent cynophile, agent de protection, ssiap
   es: vigilante de seguridad, guardia de seguridad, controlador de accesos, escolta, vigilante

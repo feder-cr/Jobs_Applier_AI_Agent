@@ -104,17 +104,17 @@ energy engineer
   it: ingegnere energetico
 electronics engineer
   near: telecom engineer, electronics technician
-  en: hardware engineer, pcb designer, pcb design engineer, electronic engineer, signal processing engineer, power electronics engineer, hardware test engineer, sensor engineer
-  de: hardwareentwickler, elektronikentwickler
-  fr: ingénieur électronique, ingénieur hardware, concepteur électronique, ingénieur électronicien, ingénieur traitement du signal
+  en: hardware engineer, pcb designer, pcb design engineer, electronic engineer, signal processing engineer, power electronics engineer, hardware test engineer, sensor engineer, hardware architect
+  de: hardwareentwickler, elektronikentwickler, hardwarearchitekt
+  fr: ingénieur électronique, ingénieur hardware, concepteur électronique, ingénieur électronicien, ingénieur traitement du signal, architecte hardware, architecte matériel, architecte électronique
   es: ingeniero electrónico
   pt: engenheiro eletrônico, engenheiro eletrónico
   it: ingegnere elettronico, progettista elettronico
   about: hardware, electronics, électronique
 chip design engineer
   near: electronics engineer, embedded engineer
-  en: fpga engineer, vlsi engineer, asic engineer, ic design engineer, rtl design engineer, physical design engineer, design verification engineer, digital design engineer, analog design engineer, analog layout engineer, semiconductor engineer
-  fr: ingénieur fpga
+  en: fpga engineer, vlsi engineer, asic engineer, ic design engineer, rtl design engineer, physical design engineer, design verification engineer, digital design engineer, analog design engineer, analog layout engineer, semiconductor engineer, soc architect, foundry architect
+  fr: ingénieur fpga, architecte soc
   about: fpga, vlsi, asic, rtl
 rf engineer
   near: electronics engineer, telecom engineer
@@ -134,7 +134,7 @@ automation engineer
   es: ingeniero de automatización, ingeniero mecatrónico, programador plc
   pt: engenheiro de automação, engenheiro mecatrônico, técnico de automação
   it: ingegnere dell'automazione, programmatore plc, ingegnere meccatronico
-  about: automation, instrumentation
+  about: automation, instrumentation, plc, scada
 robotics engineer
   near: automation engineer, embedded engineer
   en: robotics software engineer, autonomous systems engineer
@@ -194,14 +194,14 @@ gis analyst
   about: gis, geospatial
 architect
   near: drafter, urban planner
-  en: architectural designer, architectural technologist
+  en: architectural designer, architectural technologist, project architect, design architect, registered architect, licensed architect
   de: architekt
   fr: architecte
   es: arquitecto, aparejador
   pt: arquiteto
   it: architetto
   nl: bouwkundige
-  about: architectural, architecture
+  about: architectural, architecture, building codes, building design, construction documents, floor plans
 landscape architect
   near: architect, urban planner
   de: landschaftsarchitekt
@@ -217,10 +217,11 @@ bim specialist
   about: bim, revit
 urban planner
   near: civil engineer
-  en: town planner, city planner, transportation planner, land use planner
+  en: planner, community planner, town planner, city planner, transportation planner, land use planner
   de: stadtplaner, raumplaner
   fr: urbaniste
   es: urbanista
+  about: zoning, land use, urban planning, city planning
 drafter
   en: designer, draftsman, draughtsman, cad designer, cad technician, cad operator, autocad designer, 3d modeler
   de: technischer zeichner, technischer produktdesigner, bauzeichner, cad zeichner
@@ -261,7 +262,7 @@ materials engineer
 aerospace engineer
   near: aircraft mechanic, systems integration engineer
   en: aeronautical engineer, aircraft engineer, flight test engineer, propulsion engineer, spacecraft engineer, avionics engineer, aerodynamics engineer, satellite engineer
-  fr: ingénieur aéronautique, ingénieur navigabilité, ingénieur propulsion, ingénieur avionique, ingénieur essais
+  fr: ingénieur aéronautique, ingénieur navigabilité, ingénieur propulsion, ingénieur avionique, ingénieur essais, architecte moteur, architecte avionique
   es: ingeniero aeronáutico, ingeniero aeroespacial
   pt: engenheiro aeronáutico, engenheiro aeroespacial
   it: ingegnere aerospaziale, ingegnere aeronautico

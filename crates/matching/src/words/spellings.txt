@@ -7,6 +7,8 @@
 4th = fourth
 5th = fifth
 6th = sixth
+accounting executive = accounts executive
+accounting manager = accounts manager
 assistant = asst, assist
 assistant manager = asstmgr
 associate = assoc
@@ -52,6 +54,7 @@ sales = sale
 schweißer = schweisser
 senior = snr, sr
 software = s w, sw
+software developer = it developer, application developer, applications developer, application software developer, applications software developer
 sous chef = souschef
 superintendent = supt
 supervisor = supv, supvr, sup

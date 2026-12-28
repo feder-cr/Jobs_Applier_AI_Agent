@@ -218,16 +218,21 @@ supply chain manager
   es: jefe de cadena de suministro, gerente de cadena de suministro
 material planner
   near: logistics coordinator
-  en: materials planner, material coordinator, production planner, production scheduler, master scheduler, planner, scheduler, ppc executive, production planning, production planning engineer, material planning engineer
+  en: materials planner, material coordinator, production planner, production scheduler, master scheduler, planner, scheduler, ppc executive, production planning, production planning engineer, material planning engineer, operations planner, manufacturing planner
   de: arbeitsvorbereiter, produktionsplaner, fertigungsplaner
   fr: ordonnanceur, planificateur de production, gestionnaire de production, agent de planning
   es: planificador de producción, programador de producción
   pt: planejador de produção, programador de produção
   it: pianificatore della produzione, programmatore di produzione
+  about: production planning, production scheduling, production plan, mrp, capacity planning
+maintenance planner
+  near: material planner, facility manager, maintenance technician
+  en: maintenance scheduler
+  fr: préparateur maintenance, planificateur maintenance
 buyer
   near: logistics coordinator
   knows: Procurement
-  en: purchaser, category manager, commodity manager, procurement engineer, purchase engineer, vendor manager
+  en: purchaser, category manager, commodity manager, procurement engineer, purchase engineer, vendor manager, sourcing specialist
   de: einkäufer
   fr: acheteur
   es: comprador
@@ -257,7 +262,7 @@ administrative assistant
   near: receptionist, executive assistant, data entry clerk, office manager, customer service representative
   knows: Office administration
   en: office assistant, secretary, office clerk, admin assistant, office administrator, administrator, clerk, administrative officer, back office, office coordinator, office executive, clerical assistant, office staff, program assistant
-  de: sekretär, bürokauffrau, bürokaufmann, kaufmann für büromanagement, kauffrau für büromanagement, bürokraft, verwaltungsfachangestellter, sachbearbeiter, assistenz, büroassistent, teamassistent, teamassistenz, verwaltungsmitarbeiter, industriekaufmann, industriekauffrau, kaufmännischer mitarbeiter, kaufmännischer angestellter, sachbearbeitung
+  de: sekretär, bürokauffrau, bürokaufmann, kaufmann für büromanagement, kauffrau für büromanagement, bürokraft, verwaltungsfachangestellter, sachbearbeiter, assistenz, büroassistent, teamassistent, teamassistenz, verwaltungsmitarbeiter, industriekaufmann, industriekauffrau, kaufmännischer mitarbeiter, kaufmännischer angestellter, sachbearbeitung, verwaltungsfachangestellte, kaufmännische angestellte
   fr: assistant administratif, secrétaire, assistant de gestion, agent administratif, employé administratif, gestionnaire administratif, assistant polyvalent, assistant administration
   es: auxiliar administrativo, administrativo, asistente administrativo, secretario, auxiliar de oficina, asistente de oficina
   pt: auxiliar administrativo, assistente administrativo, secretário, técnico administrativo, auxiliar de escritório, analista administrativo

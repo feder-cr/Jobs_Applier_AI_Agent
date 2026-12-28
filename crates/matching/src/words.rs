@@ -105,7 +105,7 @@ const MANY: [(&str, &str, usize); 7] = [
 ];
 
 /// "Entwicklerin", "vendeuse" and "enfermera" become the words for a man, as most titles give them.
-const WOMEN: [(&str, &str, usize); 24] = [
+const WOMEN: [(&str, &str, usize); 36] = [
     ("euse", "eur", 6),
     ("eure", "eur", 8),
     ("trice", "teur", 7),
@@ -119,6 +119,18 @@ const WOMEN: [(&str, &str, usize); 24] = [
     ("orin", "or", 7),
     ("antin", "ant", 7),
     ("entin", "ent", 7),
+    ("ystin", "yst", 8),
+    ("ektin", "ekt", 8),
+    ("eutin", "eut", 8),
+    ("wirtin", "wirt", 8),
+    ("orandin", "orand", 9),
+    ("ogin", "oge", 7),
+    ("opadin", "opade", 8),
+    ("otin", "ot", 7),
+    ("grafin", "graf", 8),
+    ("onomin", "onom", 7),
+    ("etarin", "etar", 9),
+    ("otarin", "otar", 7),
     ("ante", "ant", 6),
     ("ente", "ent", 6),
     ("ee", "e", 5),
