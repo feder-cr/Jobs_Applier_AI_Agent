@@ -338,6 +338,15 @@ fn words_for_state(country: &'static str, code: &'static str) -> Option<&'static
     words.find(|words| find_place(words).place == all_of_it)
 }
 
+/// "TX" for the "Texas" of the United States. Other countries have no letters for theirs here.
+pub fn state_code(country: &str, name: &str) -> Option<&'static str> {
+    // Alone, "New York" is the city.
+    let named = [name, &format!("{name} State")].into_iter().find_map(region);
+    named
+        .filter(|state| state.country == Some(country))
+        .and_then(|state| state.state)
+}
+
 /// The country of "GB" or "GBR". "CA" and "DE" are also states, and [`is_state_code`] says so.
 pub fn country_of_code(code: &str) -> Option<&'static str> {
     let two = ATLAS.countries.get_key_value(code).map(|(code, _)| *code);

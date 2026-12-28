@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{Datelike, Utc};
-use contract::{ResumeDocument, ResumeFacts, Suggestions};
+use contract::{Details, ResumeDocument, ResumeFacts, Suggestions};
 use matching::facts_from;
 use resume::read::{PdfText, facts_of};
 use serde_json::json;
@@ -21,8 +21,8 @@ use uuid::Uuid;
 use super::draft::document_in_use;
 use super::reading::{Whose, pdf_resume, pdf_text};
 use super::{aside, resume_version};
-use crate::jobs::home_country;
-use crate::people::{Person, read_profile};
+use crate::jobs::{home_country, state_code};
+use crate::people::{Person, details_of_their_own, read_profile};
 use crate::{Error, Result, Server};
 
 /// How long a search waits for them, when they were never made. It can also go without.
@@ -30,16 +30,48 @@ const PATIENCE: Duration = Duration::from_millis(1500);
 
 /// None without a resume, and when it says nothing or cannot be read right now. It is never a reason to show no jobs.
 pub(crate) async fn facts_for(server: &Server, person: &Person) -> Option<ResumeFacts> {
-    let facts = match kept(server, person).await {
-        Ok(Kept::Facts(facts)) => Some(facts),
-        Ok(Kept::NotMade(version)) => made_soon(server, person, version).await,
-        Ok(Kept::NoResume) => None,
+    let (kept, details) = match kept(server, person).await {
+        Ok(kept) => kept,
         Err(error) => {
             log_failure("facts_not_read", &error, json!({ "person": person.id }));
-            None
+            return None;
         }
     };
-    facts.and_then(fitting)
+    let facts = match kept {
+        Kept::Facts(facts) => facts,
+        Kept::NotMade(version) => made_soon(server, person, version).await?,
+        Kept::NoResume => return None,
+    };
+    fitting(match details {
+        Some(details) => at_home(facts, &details),
+        None => facts,
+    })
+}
+
+/// Where someone says that they live goes before what their resume says, which can be from before they moved.
+fn at_home(facts: ResumeFacts, said: &Details) -> ResumeFacts {
+    let country = said.country.as_str();
+    let of_resume = facts.place.filter(|place| {
+        let there = home_country(place, facts.country.as_deref(), Some(country));
+        there.is_none_or(|there| there == country)
+    });
+    // As jobs have it: "Austin, TX".
+    let region = said.state.as_deref();
+    let region = region.map(|region| state_code(country, region).unwrap_or(region));
+    let place = match (said.city.as_deref(), region) {
+        (Some(city), Some(region)) => Some(format!("{city}, {region}")),
+        (Some(city), None) => Some(city.to_owned()),
+        (None, Some(region)) => {
+            let is_there = |place: &String| place.split(',').any(|part| part.trim().eq_ignore_ascii_case(region));
+            of_resume.filter(is_there).or_else(|| Some(region.to_owned()))
+        }
+        (None, None) => of_resume,
+    };
+    ResumeFacts {
+        place,
+        country: Some(country.to_owned()),
+        ..facts
+    }
 }
 
 enum Kept {
@@ -49,21 +81,26 @@ enum Kept {
     Facts(ResumeFacts),
 }
 
-async fn kept(server: &Server, person: &Person) -> Result<Kept> {
-    let row: Option<(Option<Uuid>, Option<Vec<u8>>)> = sqlx::query_as(
-        "SELECT profiles.resume_version_id, resume_facts.content FROM profiles
+/// With the details of someone who said themselves where they live.
+async fn kept(server: &Server, person: &Person) -> Result<(Kept, Option<Details>)> {
+    type Row = (Option<Uuid>, Option<Vec<u8>>, Option<Vec<u8>>);
+    let row: Option<Row> = sqlx::query_as(
+        "SELECT profiles.resume_version_id, resume_facts.content, profiles.details FROM profiles
          LEFT JOIN resume_facts USING (person_id, resume_version_id)
          WHERE profiles.person_id = $1",
     )
     .bind(person.id)
     .fetch_optional(&server.db)
     .await?;
+    let Some((Some(version), facts, details)) = row else {
+        return Ok((Kept::NoResume, None));
+    };
     let secret = &server.settings.secret;
-    Ok(match row {
-        Some((Some(_), Some(sealed))) => Kept::Facts(secret.open_json(Purpose::ResumeFacts, person.id, &sealed)?),
-        Some((Some(version), None)) => Kept::NotMade(version),
-        Some((None, _)) | None => Kept::NoResume,
-    })
+    let facts = match facts {
+        Some(sealed) => Kept::Facts(secret.open_json(Purpose::ResumeFacts, person.id, &sealed)?),
+        None => Kept::NotMade(version),
+    };
+    Ok((facts, details_of_their_own(server, person, details)?))
 }
 
 /// Reads them from the resume again. When that takes long it goes on behind the answer, for the next search.

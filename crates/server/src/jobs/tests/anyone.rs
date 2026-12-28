@@ -833,6 +833,30 @@ async fn whoever_has_a_resume_here_sees_how_jobs_fit_it() {
         None,
         "she opened none that was not read already"
     );
+
+    // She moved, and says so.
+    let in_texas = |job: &mut CatalogJobDetail| {
+        job.countries = vec!["US".into()];
+        job.locations = vec!["Austin, TX, United States".into()];
+    };
+    jane.has_jobs(with(wanting_rust(1), in_texas));
+    let how_near = async |details: Value| {
+        test.run("DELETE FROM rate_limits; TRUNCATE catalog").await;
+        let patch = contract::read(json!({ "details": details })).unwrap();
+        jane.api.update_profile(patch).await.unwrap();
+        let page = jane.finds(asked.clone()).await.unwrap();
+        let open = jane.api.job(&page.jobs[0].listing_id).await.unwrap();
+        assert_eq!(open.job.fit, page.jobs[0].fit);
+        page.jobs[0].fit.clone().unwrap()
+    };
+    let abroad = how_near(json!({ "country": "DE" })).await;
+    let there = how_near(json!({ "country": "US", "city": "Austin", "state": "TX" })).await;
+    assert!(
+        abroad.reason.contains("another country") && abroad.value < there.value,
+        "{abroad:?}"
+    );
+    assert!(!there.reason.contains("country"), "{there:?}");
+
     jane.api.delete_resume().await.unwrap();
     assert_eq!(fits().await, 0);
 }

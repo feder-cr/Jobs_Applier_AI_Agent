@@ -4,6 +4,8 @@ use std::time::Duration;
 
 use contract::{File, JobSearch, MAX_RESUME_BYTES, PersonApi, PublicApi, ResumeFacts, Typed, Visitor};
 use resume::samples::nurse;
+use serde_json::json;
+use store::seal::Purpose;
 use store::testing::heard;
 use tokio::time::timeout;
 use uuid::Uuid;
@@ -153,7 +155,7 @@ async fn two_letters_behind_a_city_are_a_country_when_it_is_there_or_the_person_
 
     // Of someone with an account it is known where they are, also when it is read again later.
     let jane = test.signed_in("jane.doe@example.com").await;
-    let in_germany = serde_json::json!({ "details": { "country": "DE" } });
+    let in_germany = json!({ "details": { "country": "DE" } });
     jane.api
         .update_profile(contract::read(in_germany).unwrap())
         .await
@@ -163,6 +165,103 @@ async fn two_letters_behind_a_city_are_a_country_when_it_is_there_or_the_person_
         assert_eq!(test.facts_of(&jane).await.unwrap().country.as_deref(), Some("DE"));
         test.later.idle().await;
         test.run("DELETE FROM resume_facts").await;
+    }
+}
+
+#[tokio::test]
+async fn where_someone_says_that_they_live_goes_before_what_their_resume_says() {
+    let test = TestServer::new().await;
+    let jane = test.signed_in("jane.doe@example.com").await;
+    let place_and_country = async || {
+        let facts = test.facts_of(&jane).await.unwrap();
+        (facts.place, facts.country)
+    };
+    let some = |text: &str| Some(text.to_owned()).filter(|text| !text.is_empty());
+    let berlin = (some("Berlin"), some("DE"));
+    // The network they signed up from is not what they said.
+    jane.api.put_resume(someone_from("Berlin, Germany")).await.unwrap();
+    assert_eq!(place_and_country().await, berlin);
+    for (resume, details, place, country) in [
+        // They moved. Berlin is in no part of the United States.
+        ("Berlin, Germany", json!({ "country": "US" }), "", "US"),
+        (
+            "Berlin, Germany",
+            json!({ "country": "US", "city": "Austin", "state": "TX" }),
+            "Austin, TX",
+            "US",
+        ),
+        (
+            "Berlin, Germany",
+            json!({ "country": "US", "city": "Austin", "state": "texas" }),
+            "Austin, TX",
+            "US",
+        ),
+        (
+            "Berlin, Germany",
+            json!({ "country": "US", "city": "Albany", "state": "New York" }),
+            "Albany, NY",
+            "US",
+        ),
+        (
+            "Berlin, Germany",
+            json!({ "country": "FR", "city": "Lyon", "state": null }),
+            "Lyon",
+            "FR",
+        ),
+        // What stays right of the resume stays.
+        (
+            "Berlin, Germany",
+            json!({ "country": "DE", "city": null, "state": null }),
+            "Berlin",
+            "DE",
+        ),
+        (
+            "Austin, TX",
+            json!({ "country": "US", "city": null, "state": "Texas" }),
+            "Austin, TX",
+            "US",
+        ),
+        (
+            "Austin, TX",
+            json!({ "country": "US", "city": null, "state": "Ohio" }),
+            "OH",
+            "US",
+        ),
+        // The country says what the resume means by a town that nobody knows.
+        (
+            "Unterdorf, DE",
+            json!({ "country": "DE", "city": null, "state": null }),
+            "Unterdorf, DE",
+            "DE",
+        ),
+        ("Unterdorf", json!({ "country": "CH" }), "Unterdorf", "CH"),
+        ("Dallas, TX", json!({ "country": "CH" }), "", "CH"),
+    ] {
+        test.run("DELETE FROM rate_limits").await;
+        jane.api.put_resume(someone_from(resume)).await.unwrap();
+        let said = json!({ "details": details });
+        jane.api.update_profile(contract::read(said).unwrap()).await.unwrap();
+        // Also when the resume has to be read again.
+        for _ in 0..2 {
+            assert_eq!(
+                place_and_country().await,
+                (some(place), some(country)),
+                "{resume} {details}"
+            );
+            test.later.idle().await;
+            test.run("DELETE FROM resume_facts").await;
+        }
+    }
+
+    // Details from before it was noted who said them: only a person can have filled in all of them.
+    jane.api.put_resume(someone_from("Berlin, Germany")).await.unwrap();
+    let mut old = json!({ "country": "US", "firstName": "Jane", "lastName": "Doe", "phone": "+1 312 555 0123" });
+    for (postal_code, expected) in [("", berlin), ("60616", (None, some("US")))] {
+        old["postalCode"] = postal_code.into();
+        let sealed = (test.server.settings.secret).seal_json(Purpose::Details, jane.person.id, &old);
+        let puts = sqlx::query("UPDATE profiles SET details = $1").bind(sealed);
+        puts.execute(&test.server.db).await.unwrap();
+        assert_eq!(place_and_country().await, expected, "{postal_code}");
     }
 }
 

@@ -23,7 +23,7 @@ pub use catalog::job_now;
 pub(crate) use opening::keep_one_ready;
 pub use places::{
     Found, Where, ZIP_COUNTRIES, countries_in, country_name, country_of_code, find_place, home_country, is_state_code,
-    place_to_look_in,
+    place_to_look_in, state_code,
 };
 pub use search::{look_for_jobs, search_jobs};
 pub use ways::{look_elsewhere, ways_out};
