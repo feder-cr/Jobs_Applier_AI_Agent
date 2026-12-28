@@ -500,9 +500,58 @@ async fn a_page_costs_a_visitor_two_searches_and_fifty_jobs_and_the_next_one_has
 async fn a_page_with_nothing_on_it_looks_for_the_other_titles_at_once() {
     let test = TestServer::new().await;
     test.visitors_have(many(5, "Welder"));
-    let wanted = json!({ "title": ["Nurse", "Teacher", "Welder"] });
-    let page = test.shows(wanted, &from(1, "US")).await.unwrap();
+    let titles = json!(["Nurse", "Teacher", "Welder"]);
+    let me = from(1, "US");
+    let page = test.shows(json!({ "title": titles }), &me).await.unwrap();
     assert_eq!((page.jobs.len(), test.visitors_searches().len()), (5, 3));
+
+    // As a search from a resume has them: near, and in all of the country when it is done from home.
+    let wanted = json!({ "title": titles, "place": ["Texas"], "remote": true });
+    for title in ["Nurse", "Teacher", "Welder"] {
+        test.run("DELETE FROM rate_limits; TRUNCATE catalog").await;
+        test.visitors_have(with(many(5, title), |job| {
+            job.workplace_type = WorkplaceType::Remote;
+            job.countries = vec!["US".into()];
+            (job.states, job.cities) = (vec![], vec![]);
+            job.locations = vec!["Remote, United States".into()];
+        }));
+        let before = test.visitors_searches().len();
+        let page = test.shows(wanted.clone(), &me).await.unwrap();
+        assert_eq!(page.jobs.len(), 5, "{title}");
+        assert!(test.visitors_searches().len() - before <= 6);
+    }
+    // The minute of a network has room for three pages with nothing at all.
+    test.run("DELETE FROM rate_limits; TRUNCATE catalog").await;
+    test.visitors_have(vec![]);
+    for at in 0..3 {
+        let titles = ["a", "b", "c"].map(|title| format!("{title} {at}"));
+        let wanted = json!({ "title": titles, "place": ["Texas"], "remote": true });
+        assert!(test.shows(wanted, &me).await.unwrap().jobs.is_empty());
+    }
+    assert_eq!(test.counted("visitor_search").await, Some(18));
+}
+
+#[tokio::test]
+async fn a_page_goes_on_when_nothing_it_found_is_wanted() {
+    let test = TestServer::new().await;
+    let me = from(1, "US");
+    test.visitors_have([many(60, "Senior Nurse"), many(60, "Senior Teacher"), many(5, "Welder")].concat());
+    let wanted = json!({ "title": ["Nurse", "Teacher", "Welder"], "exclude": ["senior"] });
+    let page = test.shows(wanted, &me).await.unwrap();
+    assert_eq!(page.jobs.len(), 5);
+    assert!(test.visitors_searches().len() <= 6);
+
+    // Not for ever.
+    test.run("DELETE FROM rate_limits").await;
+    test.visitors_have(many(400, "Senior Baker"));
+    let before = test.visitors_searches().len();
+    let page = test
+        .shows(json!({ "title": ["Baker"], "exclude": ["senior"] }), &me)
+        .await
+        .unwrap();
+    assert!(page.jobs.is_empty() && page.next_cursor.is_some());
+    assert_eq!(test.visitors_searches().len() - before, 6);
+    assert_eq!(test.counted("visitor_jobs_found_today").await, Some(300));
 }
 
 #[tokio::test]

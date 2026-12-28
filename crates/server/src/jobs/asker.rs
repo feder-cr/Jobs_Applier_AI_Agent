@@ -59,7 +59,7 @@ impl Asker {
             },
             Self::Visitor(_) => PageCost {
                 searches: 2,
-                more_for_none: 2,
+                more_for_none: 4,
                 jobs,
             },
         }
@@ -136,9 +136,11 @@ const ALL: &str = "all";
 
 pub(super) struct PageCost {
     pub searches: usize,
-    /// When those found nothing, so that nobody hears that there is nothing while their third title was not looked for.
+    /// When those found nothing that is wanted, so that nobody hears that there is nothing while one of their titles was not
+    /// looked for. A resume has up to three, and each is looked for near its owner and as a remote job.
     pub more_for_none: usize,
-    /// How many jobs the service gives for it, whether they are shown or not.
+    /// How many jobs the service gives for it, whether they are shown or not. While there is nothing to show, each round
+    /// of searches has as many.
     pub jobs: usize,
 }
 
