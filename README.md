@@ -1,12 +1,22 @@
 <div align="center">
-<picture>
+
+<h1>AIHawk</h1>
+
+<h3>The AI job application bot. It finds jobs that fit your resume and fills in the applications. You check them and press send.</h3>
+
+<b><a href="https://aihawk.app">Try it at aihawk.app</a></b><br>
+You can look at jobs without an account, and your first 25 applications are free.
+
+<p><picture>
   <source media="(max-width: 767px)" srcset="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-phone-light.gif">
   <img alt="A short film of AIHawk's website. In a list of jobs for Backend Engineer in Berlin and Amsterdam, one is opened, and its application is prepared with one button. The company's form comes back filled in, with one question left, about the notice period. The person picks an answer and presses Send application. The hawk flies off with the form, and the page says that it is sent and confirmed. The person and the companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-light.gif" width="100%">
-</picture>
-<h3 align="center">An AI job application bot: automated job search, then it fills in the applications to the jobs that match your resume. You read each one and press send.</h3>
+</picture></p>
 
-<a href="https://tsenta.com"><img alt="Tsenta, the API behind AIHawk's jobs and applications (sponsored)" src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/sponsor-tsenta.webp" width="300"></a> <a href="https://decodo.com/deals/residential-offer?utm_medium=affiliate&utm_source=Federico+Elia&promoter_id=15854270&fpr=7859773"><img alt="Decodo residential proxies, free trial (sponsored)" src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/decodo-residential-proxies-trial.png" width="300"></a><br>
-<sub>Sponsored by <a href="https://tsenta.com">Tsenta, the AI agent that applies to jobs for you</a>, whose <a href="https://tsenta.com/developers">job application API</a> finds the jobs and sends the applications, and by <a href="https://decodo.com/deals/residential-offer?utm_medium=affiliate&utm_source=Federico+Elia&promoter_id=15854270&fpr=7859773">Decodo</a>.</sub>
+<a href="https://tsenta.com"><img alt="Tsenta, the API behind AIHawk's jobs and applications (sponsored)" src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/sponsor-tsenta.webp" width="560"></a>
+
+<a href="https://decodo.com/deals/residential-offer?utm_medium=affiliate&utm_source=Federico+Elia&promoter_id=15854270&fpr=7859773"><img alt="Decodo residential proxies, free trial (sponsored)" src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/decodo-residential-proxies-trial.png" width="560"></a>
+
+<sub>Sponsored by <a href="https://tsenta.com">Tsenta, the AI agent that applies to jobs for you</a>, and <a href="https://decodo.com/deals/residential-offer?utm_medium=affiliate&utm_source=Federico+Elia&promoter_id=15854270&fpr=7859773">Decodo</a>.<br>AIHawk runs on Tsenta's <a href="https://tsenta.com/developers">job application API</a>.</sub>
 
 <sub>FEATURED IN</sub><br>
 <a href="https://www.businessinsider.com/aihawk-applies-jobs-for-you-linkedin-risks-inaccuracies-mistakes-2024-11"><b>Business Insider</b></a> ·
@@ -16,148 +26,87 @@
 <a href="https://www.theverge.com/2024/10/10/24266898/ai-is-enabling-job-seekers-to-think-like-spammers"><b>The Verge</b></a> ·
 <a href="https://www.vanityfair.it/article/intelligenza-artificiale-candidature-di-lavoro"><b>Vanity Fair</b></a> ·
 <a href="https://www.404media.co/i-applied-to-2-843-roles-the-rise-of-ai-powered-job-application-bots/"><b>404 Media</b></a>
+
 </div>
-
----
-
-## What it is
-
-One account, and three ways to use it. What you start in one shows up in the others.
-
-- **The website**, [aihawk.app](https://aihawk.app). It opens on jobs, and you need an account only to apply. Nothing to install, and it works on a phone.
-- **The terminal**: one small program with [a command for each step](docs/cli.md), for you, for scripts and for coding agents.
-- **The app you already use**: Claude, ChatGPT, Codex or Cursor, through [AIHawk's MCP server](docs/connect.md).
-
-<img alt="The website, on one screen. At the side are the hawk, every place (jobs, applications, inbox, resume, profile and your AI) and how many applications are left. Beside it 11 jobs for Backend Engineer in Berlin and Amsterdam, with filters above them, grouped by how well they fit. At the right the open one: a button to prepare the application, why it fits, and its description. People and companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/website-jobs-light.png" width="100%">
 
 ## How it works
 
-Give it your resume. The job search finds the postings and sorts them by how well they fit, you pick, and it fills in each job application on the company's own form. You read the form, and then it goes.
+1. **Add your resume.** AIHawk shows you open jobs, and how well each one fits you.
+2. **Pick the jobs you like.** AIHawk fills in each company's application form for you. If your resume doesn't answer a question, it asks you.
+3. **Check and send.** Read the form, change what you like, and press send. AIHawk then tells you whether the company's site confirmed it.
 
-| Step | What happens |
-|---|---|
-| **1. Reads your resume** | Takes your job titles, your skills and your years of work from the PDF, to compare jobs with them. For your account also your name and contact details, so that you type less. |
-| **2. Searches** | Finds jobs for the titles and places you want, from the last 30 days or fewer. It shows the ones it can apply to. |
-| **3. Compares** | Says how well each job fits your resume, and why: what it asks for that you have, and what is not in your resume. Plain rules do that, without any AI, and they are [here to read and to improve](crates/matching). [An AI of your own](#connect-your-own-ai) can judge the jobs too. |
-| **4. You pick** | Select the jobs you want. On the website this is where you sign up, with your email and a code. |
-| **5. Fills in the forms** | Writes what your resume and your details say into each company's form. What they do not say, it asks you. |
-| **6. You read, and send** | You see every line, and change the answers that are wrong. Nothing is submitted until you approve. |
-| **7. Keeps the answer** | For every application: what was sent, and whether the company's site confirmed it. One that failed says why. |
+Nothing is submitted until you say yes, though some companies' sites save a draft while you read. In a hurry? You can say yes to a whole list of jobs at once.
 
-Two things to know. Some companies' sites save a draft while you review it. And you can switch the review off for a list of jobs: you then say yes once, to that list, and the forms go without you reading them. A few companies' forms cannot be shown first. AIHawk tells you which, and you choose.
+## Get started
 
----
+### In your browser
 
-## Install
+Go to **[aihawk.app](https://aihawk.app)**. There is nothing to install, and it works on your phone too.
 
-**What you need:** an email address and your resume as a PDF. On [the website](https://aihawk.app) that is all, and to look at jobs there you need neither.
+<a id="install"></a>
 
-For the terminal, on Windows, in PowerShell:
+### In your terminal
 
-```powershell
-irm https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/run.ps1 | iex
-```
-
-On Linux and macOS:
+This line installs AIHawk and starts it. On Linux and macOS:
 
 ```bash
 curl -LsSf https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/run.sh | sh
 ```
 
-Nothing else needs installing first (on Linux, `curl`). It is one program: about 4 MB to download, 8 MB on Windows. No browser opens to fill in the forms. The same line brings the newest version each time.
+On Windows, in PowerShell:
 
-That starts AIHawk without leaving an `aihawk` command behind. To have one, for the lines below and for coding agents, put the folder it is in, `~/.aihawk/bin`, on your PATH: [how, on each system](docs/cli.md#install). You used an AIHawk that opened Firefox? [What changes for you](docs/configuration.md#coming-from-a-version-that-opened-a-browser).
-
-<img alt="AIHawk in a terminal. The command aihawk jobs lists seven jobs for Backend Engineer in Berlin from the last seven days, and three of them have an application that is ready to review. The command aihawk apply starts the application to the first one, says that it is on its way, and names the command that shows the filled form and sends it. The companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/terminal.png" width="100%">
-
-## From a script
-
-```sh
-aihawk login                               # a code comes to your email
-aihawk resume Jane-Doe.pdf
-aihawk jobs "Backend Engineer" --where Berlin --days 7
-aihawk apply LISTING_ID                    # fills in the company's form, and sends nothing
-aihawk review APPLICATION_ID               # read it
-aihawk review APPLICATION_ID --send        # send it
+```powershell
+irm https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/run.ps1 | iex
 ```
 
-Add `--json` and a program can read the answer. `--send` shows the form and asks you first; a program, which cannot be asked, names the form that was read with `--form REVIEW_ID`. An account that is new also needs your details (`aihawk profile`). Everything is in [Commands](docs/cli.md).
+Next: [set up the `aihawk` command and see what it can do](docs/cli.md).
 
-## From Claude, ChatGPT, Codex or Cursor
+Did you use the old AIHawk, which opened a browser? [See what changed](docs/configuration.md#coming-from-a-version-that-opened-a-browser).
 
-```sh
-claude mcp add --transport http --scope user aihawk https://aihawk.app/mcp
-claude mcp login aihawk
-```
+### In Claude, ChatGPT, Codex or Cursor
 
-```sh
-codex mcp add aihawk --url https://aihawk.app/mcp
-```
+[Connect AIHawk](docs/connect.md) as an MCP server, then just ask:
 
-The other apps, step by step: [Connect](docs/connect.md). Then say what you want:
+> Use AIHawk to find backend jobs in Berlin, tell me which five fit me best, and prepare those applications.
 
-> Use AIHawk to find backend jobs in Berlin from the last week, tell me which five fit my resume best and why, and prepare those applications.
-
-They find, compare and prepare. No tool sends an application: you do that, on the form.
-
-## Connect your own AI
-
-Finding jobs, comparing them with your resume and applying need no AI of your own. One of yours adds three things: it reads each job and scores it itself, fits your resume to one job, and proposes answers to a company's questions. You decide on each proposal. AIHawk charges nothing for it.
-
-| You have | How it works |
-|---|---|
-| **A ChatGPT plan** | [Your AI](https://aihawk.app/ai) on the website gives you one line for a terminal, `aihawk link chatgpt`. Your computer then does the website's AI work, with OpenAI's own Sign in with ChatGPT, and the sign-in stays there. ChatGPT and Codex can also use AIHawk [as a tool](docs/connect.md#connect). |
-| **A Claude plan** | The same with `aihawk link claude`: [Claude Code](https://code.claude.com/docs/en/setup) on your computer, signed in by you, does the website's AI work. Claude's own apps can also use AIHawk: [connect it](docs/connect.md#connect), and ask there. |
-
-AIHawk never asks for your Claude or ChatGPT password, or for a token of theirs.
-
-<img alt="Reading a filled form on the website, beside the list of applications. One question waits for an answer, and under it is one that the person's AI suggests, with what it is based on and a button to use it. Below is what was filled in from the resume. At the foot, beside the hawk: Next question, and Don't send. People and companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/website-review-light.png" width="100%">
+It gets the applications ready. You read them and send them on the website.
 
 ## What it costs
 
-| Price | What for |
-|---|---|
-| **$0** to look | Search jobs, read them and see which ones fit your resume. On the website without an account. |
-| **$0** for 25 applications | Once per person, and without a card. They have no end date. |
-| **$0.06** for each one after that | In packs of 100, 250 or 1,000. An application that fails is not charged, and neither is one you decide not to send. |
+- **Looking at jobs:** free.
+- **Your first 25 applications:** free, and no card needed.
+- **After that:** $0.06 each, in packs of 100 ($6), 250 ($15) or 1,000 ($60).
 
-There is no subscription, and nothing renews by itself. You pay on the payment company's own page, and AIHawk never sees your card.
+There is no subscription. You don't pay for an application that fails, or for one you decide not to send.
 
-## What goes where
+**Have a ChatGPT or Claude plan?** It can also judge each job for you, fit your resume to it and suggest answers, through a small program on your computer. We charge nothing for that. [How to link your plan](docs/connect.md#your-plan-on-the-website).
 
-- Without an account, the website reads your resume to compare jobs with it, and does not keep it. The file and what was read from it stay in that tab of your browser, until you close it or press Remove. The titles and the place in it become your search, which is in the address of the page and so in your browser's history.
-- With an account, your resume, your details and your applications are kept by AIHawk, which fills in the companies' forms for you. The company gets its own form, as you read it, with the resume you chose. AIHawk's [terms](https://aihawk.app/terms) and [privacy policy](https://aihawk.app/privacy) say who runs it and who else handles your data.
-- Companies write to an AIHawk address of your own, which goes into the forms in place of your private one. You read their mail in AIHawk, and get an email when one of them wrote. AIHawk never asks for access to your mailbox.
-- Your own AI, if you connect one, gets your resume with the jobs it scores, and your details too with the questions it answers. It starts when you ask.
-- You can erase all of it yourself on the website, under Account. Companies keep what they already received. AIHawk keeps your email address, how many applications you used and what you bought, so that the free ones are given once and your packs stay yours.
-- The terminal program tells nobody how it is used.
+## Your data
 
-This repository is open source, under the MIT license. The service that finds the jobs and sends the forms is not part of it: AIHawk uses it through its API. More in [Security](SECURITY.md).
+- **Without an account,** your resume is read to find jobs that fit, and not kept.
+- **With an account,** we keep your resume, your details and your applications, so that AIHawk can apply for you. You can erase them at any time. Companies keep what they already received.
+- **We never ask for access to your mailbox.** Companies write to an AIHawk address made for you, and you read their mail in AIHawk.
 
-## Run your own copy
+The [terms](https://aihawk.app/terms) and the [privacy policy](https://aihawk.app/privacy) say who runs AIHawk and who handles your data. More in [Security](SECURITY.md).
 
-All of AIHawk is in Rust: the website with its server in [apps/web](apps/web/README.md), made with [Dioxus](https://dioxuslabs.com), and the terminal program in [apps/terminal](apps/terminal). One line starts the website with invented people and jobs, to look around or to work on it:
+## For developers
+
+AIHawk is written in Rust, and it is open source under the [MIT license](LICENSE). The service that finds the jobs and sends the applications is not in this repository: AIHawk uses it through an API.
+
+With [Rust](https://rustup.rs) on Linux, macOS or WSL, this starts the website on your computer, with invented jobs:
 
 ```sh
 AIHAWK_FAKE=1 cargo xtask dev
 ```
 
-For the real thing it needs a Postgres database, a key for the API that finds the jobs and applies, and a key to send email with. `AIHAWK_API` points the terminal at your copy.
+[Contributing](CONTRIBUTING.md) · [How the website is built](apps/web/README.md) · [How jobs are matched to a resume](crates/matching/README.md) · [Changelog](CHANGELOG.md)
 
----
+## Guides from the AIHawk team
 
-## Guides
-
-Written by the AIHawk team:
-
-- [How to auto-apply to jobs](https://autoapplytools.com/how-to-auto-apply-to-jobs/): what auto-apply tools do, and what to check before you let one send applications.
-- [How to apply for jobs, step by step](https://jobhuntlab.com/how-to-apply-for-jobs/): from reading a posting to following up.
-- [ATS-friendly resume template](https://atsresumeguide.com/ats-resume-template/): a plain resume layout that application systems read cleanly.
-- [How to write a cover letter](https://coverletterdesk.com/how-to-write-a-cover-letter/): structure, length and what to include.
-- [How to keep track of job applications](https://trackyourjobsearch.com/how-to-track-job-applications/): what to log for each application, so you know what was sent and when to follow up.
-
----
-
-[Commands](docs/cli.md) · [Configuration](docs/configuration.md) · [Connect an app](docs/connect.md) · [The website's code](apps/web/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+- [How to auto-apply to jobs](https://autoapplytools.com/how-to-auto-apply-to-jobs/)
+- [How to apply for jobs, step by step](https://jobhuntlab.com/how-to-apply-for-jobs/)
+- [ATS-friendly resume template](https://atsresumeguide.com/ats-resume-template/)
+- [How to write a cover letter](https://coverletterdesk.com/how-to-write-a-cover-letter/)
+- [How to keep track of job applications](https://trackyourjobsearch.com/how-to-track-job-applications/)
 
 <img alt="Star history of AIHawk" src="https://api.star-history.com/svg?repos=feder-cr/Jobs_Applier_AI_Agent&type=Date" width="100%">
