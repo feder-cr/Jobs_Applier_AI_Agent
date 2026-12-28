@@ -1,5 +1,6 @@
 //! Where a person or a job is, in the words resumes use.
 
+use super::plain;
 use super::said::is_role;
 use crate::countries::TABLE;
 use crate::pattern::patterns;
@@ -8,9 +9,7 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 const STATES: &str = "AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming";
-const PROVINCES: [&str; 13] = [
-    "AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT",
-];
+const PROVINCES: &str = "AB Alberta|BC British Columbia|MB Manitoba|NB New Brunswick|NL Newfoundland and Labrador|NS Nova Scotia|NT Northwest Territories|NU Nunavut|ON Ontario|PE Prince Edward Island|QC Quebec|SK Saskatchewan|YT Yukon";
 
 /// What people write and the table does not have.
 const OTHER_NAMES: &str = "US|usa|us|u.s|u.s.|u.s.a|u.s.a.|united states of america|america
@@ -34,6 +33,7 @@ static COUNTRIES: LazyLock<HashMap<String, &str>> = LazyLock::new(|| {
 });
 
 patterns! {
+    STATE_OF_AUSTRALIA = r"^(NSW|VIC|QLD|TAS|ACT)$";
     NOWHERE = r"(?i)^(?:remote|hybrid|worldwide)$";
     /// What stands around the name of a town: "83022 Rosenheim", "Curitiba/PR", "Lyon (69)".
     AROUND_A_TOWN = r"^\d{4,5} |/\p{Lu}{2}$| \(.*$";
@@ -41,14 +41,30 @@ patterns! {
     /// "Co.", "LLP", "BV": the company's own, not a city. As the law writes them, so the towns As and Spa stay places.
     LEGAL = r"^(Inc|INC|Ltd|LTD|LLC|LLP|LP|PLC|Plc|Co|CO|Corp|CORP|GmbH|AG|SA|S\.A|SAS|SARL|SRL|SpA|S\.p\.A|BV|B\.V|NV|N\.V|AB|AS|A/S|Oy|Pty|PTY|Pvt|PVT|Pte|PTE|KK|Lda|LDA|Ltda|LTDA|SL|S\.L|S\.A\.S|S\.r\.l|PC|P\.C|PLLC|Limited|LIMITED|Incorporated)\.?$";
     ZIP = r" \d{5}(-\d{4})?$";
+    /// Half a name: "West Jordan" and "Lake Wales" are towns in the United States.
+    HALF_A_NAME = r"^(New|North|South|East|West|Upper|Lower|Little|Big|Old|Fort|Port|Mount|Lake|Cape|Ciudad|Nueva)$";
     DASHED = r"^(.+?)\s+[—–|-]\s+([^—–|]+)$";
 }
 
-fn state(name: &str) -> Option<&'static str> {
-    let mut states = STATES.split('|').filter_map(|state| state.split_once(' '));
-    states
-        .find(|(_, state)| state.eq_ignore_ascii_case(name))
+/// The two letters of a state or a province by its name.
+fn code_of(regions: &'static str, name: &str) -> Option<&'static str> {
+    let mut regions = regions.split('|').filter_map(|region| region.split_once(' '));
+    let name = plain(name);
+    regions
+        .find(|(_, region)| region.eq_ignore_ascii_case(&name))
         .map(|(code, _)| code)
+}
+
+fn state(name: &str) -> Option<&'static str> {
+    code_of(STATES, name)
+}
+
+fn province(name: &str) -> Option<&'static str> {
+    code_of(PROVINCES, name)
+}
+
+fn is_province_code(code: &str) -> bool {
+    PROVINCES.split('|').any(|province| &province[..2] == code)
 }
 
 fn is_state_code(code: &str) -> bool {
@@ -86,7 +102,10 @@ pub(super) fn is_place(text: &str) -> bool {
         return true;
     }
     match text.split(',').map(str::trim).collect::<Vec<_>>()[..] {
-        [city, last] => CITY.is_match(city) && (is_region(last) || state(last).is_some() || country(last).is_some()),
+        [city, last] => {
+            let is_region = is_region(last) || state(last).or(province(last)).is_some();
+            CITY.is_match(city) && (is_region || country(last).is_some())
+        }
         [city, _, last] => CITY.is_match(city) && country(last).is_some(),
         _ => false,
     }
@@ -104,9 +123,26 @@ pub(super) fn is_only_place(text: &str) -> bool {
     is_place(text)
         && !is_title_with_a_branch(text)
         && (parts.clone().count() < 3
-            || parts
-                .nth(1)
-                .is_some_and(|region| is_region(region) || state(region).or(country(region)).is_some()))
+            || parts.nth(1).is_some_and(|region| {
+                is_region(region) || state(region).or(province(region)).or(country(region)).is_some()
+            }))
+}
+
+/// "Tampa Florida" and "Austin TX" with the comma that belongs in them.
+pub(super) fn with_its_comma(text: &str) -> Option<String> {
+    let is_around = |words: &str| {
+        let is_code = is_state_code(words) || is_province_code(words) || STATE_OF_AUSTRALIA.is_match(words);
+        is_code || state(words).or(province(words)).or(country(words)).is_some()
+    };
+    if text.contains(',') || is_around(text) {
+        return None;
+    }
+    // The longest name first: "Charleston West Virginia".
+    text.match_indices(' ').find_map(|(at, _)| {
+        let (town, around) = (&text[..at], &text[at + 1..]);
+        let is_town = CITY.is_match(town) && !HALF_A_NAME.is_match(town);
+        (is_town && is_around(around)).then(|| format!("{town}, {around}"))
+    })
 }
 
 pub(super) struct Placed {
@@ -174,8 +210,8 @@ pub(super) fn location_of(text: &str) -> Location {
     // "Berlin, DE" and "Paris, CA" could be either: a state is the usual meaning, and the person is asked to check.
     let (region, country_code) = if let Some(state) = state(last).or(Some(last).filter(|last| is_state_code(last))) {
         within(Some(state), Some("US"))
-    } else if PROVINCES.contains(&last) {
-        within(Some(last), Some("CA"))
+    } else if let Some(province) = province(last).or(Some(last).filter(|last| is_province_code(last))) {
+        within(Some(province), Some("CA"))
     } else {
         let is_code = |code: &&str| TABLE.lines().any(|row| row.split('|').next() == Some(code));
         let code = country(last).or(Some(last).filter(is_code));
@@ -183,7 +219,9 @@ pub(super) fn location_of(text: &str) -> Location {
             parts.pop();
         }
         let region = if parts.len() > 1 {
-            parts.last().map(|region| state(region).unwrap_or(region))
+            parts
+                .last()
+                .map(|region| state(region).or(province(region)).unwrap_or(region))
         } else {
             None
         };

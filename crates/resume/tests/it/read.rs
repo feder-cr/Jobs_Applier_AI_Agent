@@ -53,6 +53,17 @@ fn document_of(resume: &str) -> ResumeDocument {
     of_lines(&resume.lines().collect::<Vec<_>>()).document
 }
 
+/// "Austin TX US".
+fn where_lives(document: &ResumeDocument) -> String {
+    let location = &document.basics.location;
+    let parts = [&location.city, &location.region, &location.country_code];
+    parts
+        .map(|part| part.as_deref().unwrap_or_default())
+        .join(" ")
+        .trim()
+        .replace("  ", " ")
+}
+
 /// Each job's title, employer, and dates.
 fn heads(document: &ResumeDocument) -> Vec<[&str; 4]> {
     let mut heads = Vec::new();
@@ -1107,6 +1118,99 @@ fn what_else_there_is_to_say_is_no_skill() {
         assert_eq!(keywords, ["Excel", "SAP"], "{heading}");
         assert_eq!(document.languages.len(), 2, "{heading}");
     }
+}
+
+/// The code of the post stands before the town or behind it, and says nothing of either.
+#[test]
+fn a_town_is_read_with_its_postal_code() {
+    for (place, read) in [
+        ("Dallas, Texas 75201", "Dallas TX US"),
+        ("Austin, TX 78701-1234", "Austin TX US"),
+        ("12 Main Street, Austin, Texas", "Austin TX US"),
+        ("1200 Main Street, Austin, TX 78701", "Austin TX US"),
+        ("Toronto, ON M5V 2T6", "Toronto ON CA"),
+        ("Toronto, Ontario M5V 2T6", "Toronto ON CA"),
+        ("Vancouver, BC V6B 1A1, Canada", "Vancouver BC CA"),
+        ("Montréal, Québec", "Montréal QC CA"),
+        ("04107 Leipzig", "Leipzig"),
+        ("04107 Leipzig, Germany", "Leipzig DE"),
+        ("Lindenweg 4, 60311 Frankfurt am Main", "Frankfurt am Main"),
+        ("75011 Paris", "Paris"),
+        ("8001 Zürich, Switzerland", "Zürich CH"),
+        ("3511 AB Utrecht", "Utrecht"),
+        ("London SW1A 1AA", "London"),
+        ("12 Mill Lane, London SW1A 1AA, UK", "London GB"),
+        ("560001 Bengaluru", "Bengaluru"),
+        ("12 Lake Road, Bengaluru, Karnataka 560001", "Bengaluru Karnataka"),
+        ("Bengaluru - 560001, Karnataka, India", "Bengaluru Karnataka IN"),
+        ("Sydney, NSW 2000, Australia", "Sydney NSW AU"),
+    ] {
+        for line in [
+            place.to_owned(),
+            format!("{place} | robin@example.com | (312) 555-0123"),
+        ] {
+            let read_there = of_lines(&["Robin Beispiel", &line, "Experience"]);
+            assert_eq!(where_lives(&read_there.document), read, "{line}");
+        }
+    }
+    for line in ["Nursing License 123456", "2021 Graduate", "12345 Elm Drive"] {
+        assert_eq!(where_lives(&of_lines(&["Robin Beispiel", line]).document), "", "{line}");
+    }
+    // Nor is one with many digits the number of a phone.
+    let lines = ["Robin Beispiel", "Austin, TX 78701-1234", "(312) 555-0123"];
+    assert_eq!(of_lines(&lines).document.basics.phone, some("(312) 555-0123"));
+}
+
+#[test]
+fn a_town_is_read_behind_its_label_and_without_its_comma() {
+    for (line, read) in [
+        ("Location: Austin, TX", "Austin TX US"),
+        ("Location: Berlin", "Berlin"),
+        ("Address: 12 Mill Lane, Leeds LS1 4AB", "Leeds"),
+        ("Woonplaats: Utrecht", "Utrecht"),
+        ("Dirección: Zaragoza, España", "Zaragoza ES"),
+        ("Wohnort: Leipzig", "Leipzig"),
+        ("Adresse : 12 rue de l'Exemple, 69003 Lyon", "Lyon"),
+        ("Cidade: São Paulo", "São Paulo"),
+        ("Città: Torino", "Torino"),
+        (
+            "Email: robin@example.com | Location: Austin, TX | Phone: (312) 555-0123",
+            "Austin TX US",
+        ),
+        ("Location: Berlin   Phone: +49 30 5550123", "Berlin"),
+        ("Email address: robin@example.com | Location: Berlin", "Berlin"),
+        ("Based in Berlin, Germany", "Berlin DE"),
+        ("Product designer based in Rio de Janeiro, Brazil", "Rio de Janeiro BR"),
+        ("Based in London. Available from May.", "London"),
+        ("Based in the Netherlands", "NL"),
+        ("robin@example.com | Based in Berlin", "Berlin"),
+        ("Boston MA  (312) 555-0123", "Boston MA US"),
+        ("Tampa Florida", "Tampa FL US"),
+        ("Tampa Florida  813 555 0166  robin@example.com", "Tampa FL US"),
+        ("Austin TX", "Austin TX US"),
+        ("Charleston West Virginia", "Charleston WV US"),
+        ("Berlin Germany", "Berlin DE"),
+        // No towns, or not said well enough.
+        ("Location: Remote", ""),
+        ("Location: Open to relocation", ""),
+        ("Address: Baker Street", ""),
+        ("Fort Washington", ""),
+        ("Country Manager Germany", ""),
+        ("Data Science MS", ""),
+        ("Baker at a small company based in Berlin", ""),
+    ] {
+        let document = of_lines(&["Robin Beispiel", line, "Experience"]).document;
+        assert_eq!(where_lives(&document), read, "{line}");
+        assert_eq!(document.basics.name, "Robin Beispiel");
+    }
+    // An accountant, who is not in California.
+    let accountant = of_lines(&["Robin Beispiel CA robin@example.com", "Experience"]).document;
+    assert_eq!(accountant.basics.location.country_code, None);
+    let document = of_lines(&["CURRÍCULUM VÍTAE", "Nombre: Robin Beispiel", "Dirección: Zaragoza"]).document;
+    assert_eq!(
+        (&*document.basics.name, &*where_lives(&document)),
+        ("Robin Beispiel", "Zaragoza")
+    );
 }
 
 /// Beside or under the rest they have a heading of their own, and in a table no colon.

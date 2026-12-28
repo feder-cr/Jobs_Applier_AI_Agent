@@ -11,6 +11,7 @@ use tokio::time::timeout;
 use uuid::Uuid;
 
 use super::{better, with_draft, with_upload};
+use crate::jobs::place_to_look_in;
 use crate::resumes::facts_for;
 use crate::testing::{SignedIn, TestServer, invented_resume, pdf_saying};
 
@@ -167,6 +168,31 @@ async fn two_letters_behind_a_city_are_a_country_when_it_is_there_or_the_person_
         assert_eq!(test.facts_of(&jane).await.unwrap().country.as_deref(), Some("DE"));
         test.later.idle().await;
         test.run("DELETE FROM resume_facts").await;
+    }
+}
+
+/// From a file to the place where jobs are looked for.
+#[tokio::test]
+async fn a_postal_code_does_not_hide_the_place_to_look_in() {
+    let test = TestServer::new().await;
+    for (place, network, expected) in [
+        ("Dallas, Texas 75201", "US", "Texas"),
+        ("Brooklyn, New York 11201", "US", "New York State"),
+        ("Toronto, ON M5V 2T6", "US", "Ontario"),
+        ("Toronto, ON, M5V 2T6", "CA", "Ontario"),
+        ("04107 Leipzig", "US", "Germany"),
+        ("London SW1A 1AA", "US", "United Kingdom"),
+        ("560001 Bengaluru", "US", "India"),
+        ("Tampa Florida", "US", "Florida"),
+        ("Woonplaats: Utrecht", "US", "Netherlands"),
+    ] {
+        test.run("DELETE FROM rate_limits").await;
+        let visitor = Visitor {
+            country: Some(network.into()),
+            ..me()
+        };
+        let facts = test.server.read_resume(someone_from(place), &visitor).await.unwrap();
+        assert_eq!(place_to_look_in(&facts, &visitor), Some(expected), "{place}: {facts:?}");
     }
 }
 

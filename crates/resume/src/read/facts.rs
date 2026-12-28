@@ -2,6 +2,7 @@
 //! sure says nothing.
 
 use super::dates::{dates, from_then_on};
+use super::postcodes::is_like_a_phone;
 use super::said::is_role;
 use super::{LONGEST_LINE, MOST_CHARACTERS, PdfText, cut};
 use crate::document::length;
@@ -22,7 +23,7 @@ patterns! {
         format!(r"(?i){date}\s*(?:-|–|—|to|bis)\s*{date}")
     };
     ROLE = r"(?i)\b(engineer|developer|programmer|architect|scientist|analyst|designer|researcher|manager|director|lead|head|officer|administrator|consultant|specialist|coordinator|assistant|associate|accountant|auditor|bookkeeper|controller|recruiter|nurse|physician|therapist|pharmacist|technician|mechanic|electrician|operator|driver|teacher|lecturer|tutor|professor|writer|editor|journalist|translator|marketer|strategist|planner|representative|clerk|cashier|supervisor|chef|cook|barista|intern|paralegal|lawyer|attorney|counsel|entwickler(?:in)?|ingenieur(?:in)?|berater(?:in)?|leiter(?:in)?)\b";
-    HEADING = r"(?i)\b(resume|résumé|curriculum|vitae|cv|lebenslauf|profile|summary|objective|experience|education|skills|contact|projects|about|page)\b";
+    HEADING = r"(?i)\b(resume|résumé|curr[ií]culum|v[ií]tae|cv|lebenslauf|profile|summary|objective|experience|education|skills|contact|projects|about|page)\b";
     ADDRESS = r"(?i)\b(?:https?://)?[\w-]+(?:\.[\w-]+)+/?[^\s|,;()]*";
     EMAIL = r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)+";
     PHONE = r"\+?\(?\d[\d\s().\-/]{6,18}\d";
@@ -137,7 +138,7 @@ fn phone_in(top: &[String], links: &[String]) -> Option<String> {
     let digits = |number: &str| number.bytes().filter(u8::is_ascii_digit).count();
     let mut numbers = written.chain(linked(links, "tel:")).map(str::trim);
     numbers
-        .find(|number| (9..=15).contains(&digits(number)))
+        .find(|number| (9..=15).contains(&digits(number)) && !is_like_a_phone(number))
         .map(str::to_owned)
 }
 
