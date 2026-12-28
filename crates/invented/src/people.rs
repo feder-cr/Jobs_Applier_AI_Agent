@@ -45,6 +45,7 @@ pub(crate) fn ada_rossi(email: &str, now: DateTime<Utc>) -> Profile {
             phone: PHONE.into(),
             country: "DE".into(),
             postal_code: "10999".into(),
+            street: Some("Oranienstraße 25".into()),
             city: Some("Berlin".into()),
             linkedin: Some(LINKEDIN.into()),
             github: Some(GITHUB.into()),

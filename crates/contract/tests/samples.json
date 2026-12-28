@@ -803,7 +803,7 @@
 ["done",null,0],
 ["done","true",0],
 ["done",1,0]]},
-"detailsSchema": {"good": {"firstName":"Nürnberg🦅東京","lastName":"Nürnberg🦅東京","email":"Nürnberg🦅東京","phone":"Nürnberg🦅東京","country":"Nürnberg🦅東京","postalCode":"Nürnberg🦅東京","city":"Nürnberg🦅東京","state":"Nürnberg🦅東京","linkedin":"Nürnberg🦅東京","github":"Nürnberg🦅東京","website":"Nürnberg🦅東京","workAuthorizations":[{"country":"Nü","authorized":true,"needsSponsorship":true}]}, "cases": [
+"detailsSchema": {"good": {"firstName":"Nürnberg🦅東京","lastName":"Nürnberg🦅東京","email":"Nürnberg🦅東京","phone":"Nürnberg🦅東京","country":"Nürnberg🦅東京","postalCode":"Nürnberg🦅東京","street":"Nürnberg🦅東京","city":"Nürnberg🦅東京","state":"Nürnberg🦅東京","linkedin":"Nürnberg🦅東京","github":"Nürnberg🦅東京","website":"Nürnberg🦅東京","workAuthorizations":[{"country":"Nü","authorized":true,"needsSponsorship":true}]}, "cases": [
 ["",[],0],
 ["","a",0],
 ["somethingNew",1,1,{"$gone":1}],
@@ -832,6 +832,9 @@
 ["postalCode",null,0],
 ["postalCode",7,0],
 ["postalCode",[],0],
+["street",null,1],
+["street",7,0],
+["street",[],0],
 ["city",{"$gone":1},0],
 ["city",null,1],
 ["city",7,0],
@@ -1571,11 +1574,11 @@
 ["cursor",{"$times":[400,"é"]},1],
 ["cursor",{"$times":[401,"x"]},0],
 ["cursor",{"$times":[201,"🦅"]},1]]},
-"profilePatchInput": {"good": {"details":{"firstName":"Nürnberg🦅東京","lastName":"Nürnberg🦅東京","email":"Nürnberg🦅東京","phone":"Nürnberg🦅東京","country":"Nürnberg🦅東京","postalCode":"Nürnberg🦅東京","city":"Nürnberg🦅東京","state":"Nürnberg🦅東京","linkedin":"Nürnberg🦅東京","github":"Nürnberg🦅東京","website":"Nürnberg🦅東京","workAuthorizations":[{"country":"Nü","authorized":true,"needsSponsorship":true}]},"search":{"titles":["Nürnberg🦅東京"],"places":["Nürnberg🦅東京"],"remote":true,"exclude":["Nürnberg🦅東京"],"postedWithinDays":3,"workplace":["remote"],"level":["internship"],"employment":["full_time"],"field":["software"],"payFrom":3,"payCurrency":"USD","company":["Nürnberg🦅東京"],"excludeCompany":["Nürnberg🦅東京"],"visa":true,"noClearance":true}}, "cases": [
+"profilePatchInput": {"good": {"details":{"firstName":"Nürnberg🦅東京","lastName":"Nürnberg🦅東京","email":"Nürnberg🦅東京","phone":"Nürnberg🦅東京","country":"Nürnberg🦅東京","postalCode":"Nürnberg🦅東京","street":"Nürnberg🦅東京","city":"Nürnberg🦅東京","state":"Nürnberg🦅東京","linkedin":"Nürnberg🦅東京","github":"Nürnberg🦅東京","website":"Nürnberg🦅東京","workAuthorizations":[{"country":"Nü","authorized":true,"needsSponsorship":true}]},"search":{"titles":["Nürnberg🦅東京"],"places":["Nürnberg🦅東京"],"remote":true,"exclude":["Nürnberg🦅東京"],"postedWithinDays":3,"workplace":["remote"],"level":["internship"],"employment":["full_time"],"field":["software"],"payFrom":3,"payCurrency":"USD","company":["Nürnberg🦅東京"],"excludeCompany":["Nürnberg🦅東京"],"visa":true,"noClearance":true}}, "cases": [
 ["",[],0],
 ["","a",0],
 ["somethingNew",1,1,{"$gone":1}],
-["",[{"firstName":"Nürnberg🦅東京","lastName":"Nürnberg🦅東京","email":"Nürnberg🦅東京","phone":"Nürnberg🦅東京","country":"Nürnberg🦅東京","postalCode":"Nürnberg🦅東京","city":"Nürnberg🦅東京","state":"Nürnberg🦅東京","linkedin":"Nürnberg🦅東京","github":"Nürnberg🦅東京","website":"Nürnberg🦅東京","workAuthorizations":[{"country":"Nü","authorized":true,"needsSponsorship":true}]},{"titles":["Nürnberg🦅東京"],"places":["Nürnberg🦅東京"],"remote":true,"exclude":["Nürnberg🦅東京"],"postedWithinDays":3,"workplace":["remote"],"level":["internship"],"employment":["full_time"],"field":["software"],"payFrom":3,"payCurrency":"USD","company":["Nürnberg🦅東京"],"excludeCompany":["Nürnberg🦅東京"],"visa":true,"noClearance":true}],0],
+["",[{"firstName":"Nürnberg🦅東京","lastName":"Nürnberg🦅東京","email":"Nürnberg🦅東京","phone":"Nürnberg🦅東京","country":"Nürnberg🦅東京","postalCode":"Nürnberg🦅東京","street":"Nürnberg🦅東京","city":"Nürnberg🦅東京","state":"Nürnberg🦅東京","linkedin":"Nürnberg🦅東京","github":"Nürnberg🦅東京","website":"Nürnberg🦅東京","workAuthorizations":[{"country":"Nü","authorized":true,"needsSponsorship":true}]},{"titles":["Nürnberg🦅東京"],"places":["Nürnberg🦅東京"],"remote":true,"exclude":["Nürnberg🦅東京"],"postedWithinDays":3,"workplace":["remote"],"level":["internship"],"employment":["full_time"],"field":["software"],"payFrom":3,"payCurrency":"USD","company":["Nürnberg🦅東京"],"excludeCompany":["Nürnberg🦅東京"],"visa":true,"noClearance":true}],0],
 ["details",{"$gone":1},1],
 ["details",null,0],
 ["details",[],0],
@@ -1605,6 +1608,10 @@
 ["details.postalCode",null,0],
 ["details.postalCode",7,0],
 ["details.postalCode",[],0],
+["details.street",{"$gone":1},1],
+["details.street",null,1],
+["details.street",7,0],
+["details.street",[],0],
 ["details.city",{"$gone":1},1],
 ["details.city",null,1],
 ["details.city",7,0],
@@ -1760,11 +1767,11 @@
 ["search.noClearance",null,0],
 ["search.noClearance","true",0],
 ["search.noClearance",1,0]]},
-"profileSchema": {"good": {"details":{"firstName":"Nürnberg🦅東京","lastName":"Nürnberg🦅東京","email":"Nürnberg🦅東京","phone":"Nürnberg🦅東京","country":"Nürnberg🦅東京","postalCode":"Nürnberg🦅東京","city":"Nürnberg🦅東京","state":"Nürnberg🦅東京","linkedin":"Nürnberg🦅東京","github":"Nürnberg🦅東京","website":"Nürnberg🦅東京","workAuthorizations":[{"country":"Nü","authorized":true,"needsSponsorship":true}]},"resume":{"fileName":"Nürnberg🦅東京","bytes":3,"uploadedAt":"Nürnberg🦅東京"},"search":{"titles":["Nürnberg🦅東京"],"places":["Nürnberg🦅東京"],"remote":true,"exclude":["Nürnberg🦅東京"],"postedWithinDays":3,"workplace":["remote"],"level":["internship"],"employment":["full_time"],"field":["software"],"payFrom":3,"payCurrency":"USD","company":["Nürnberg🦅東京"],"excludeCompany":["Nürnberg🦅東京"],"visa":true,"noClearance":true},"mail":{"address":"Nürnberg🦅東京"},"ready":{"resume":true,"details":true,"missing":["resume"]}}, "cases": [
+"profileSchema": {"good": {"details":{"firstName":"Nürnberg🦅東京","lastName":"Nürnberg🦅東京","email":"Nürnberg🦅東京","phone":"Nürnberg🦅東京","country":"Nürnberg🦅東京","postalCode":"Nürnberg🦅東京","street":"Nürnberg🦅東京","city":"Nürnberg🦅東京","state":"Nürnberg🦅東京","linkedin":"Nürnberg🦅東京","github":"Nürnberg🦅東京","website":"Nürnberg🦅東京","workAuthorizations":[{"country":"Nü","authorized":true,"needsSponsorship":true}]},"resume":{"fileName":"Nürnberg🦅東京","bytes":3,"uploadedAt":"Nürnberg🦅東京"},"search":{"titles":["Nürnberg🦅東京"],"places":["Nürnberg🦅東京"],"remote":true,"exclude":["Nürnberg🦅東京"],"postedWithinDays":3,"workplace":["remote"],"level":["internship"],"employment":["full_time"],"field":["software"],"payFrom":3,"payCurrency":"USD","company":["Nürnberg🦅東京"],"excludeCompany":["Nürnberg🦅東京"],"visa":true,"noClearance":true},"mail":{"address":"Nürnberg🦅東京"},"ready":{"resume":true,"details":true,"missing":["resume"]}}, "cases": [
 ["",[],0],
 ["","a",0],
 ["somethingNew",1,1,{"$gone":1}],
-["",[{"firstName":"Nürnberg🦅東京","lastName":"Nürnberg🦅東京","email":"Nürnberg🦅東京","phone":"Nürnberg🦅東京","country":"Nürnberg🦅東京","postalCode":"Nürnberg🦅東京","city":"Nürnberg🦅東京","state":"Nürnberg🦅東京","linkedin":"Nürnberg🦅東京","github":"Nürnberg🦅東京","website":"Nürnberg🦅東京","workAuthorizations":[{"country":"Nü","authorized":true,"needsSponsorship":true}]},{"fileName":"Nürnberg🦅東京","bytes":3,"uploadedAt":"Nürnberg🦅東京"},{"titles":["Nürnberg🦅東京"],"places":["Nürnberg🦅東京"],"remote":true,"exclude":["Nürnberg🦅東京"],"postedWithinDays":3,"workplace":["remote"],"level":["internship"],"employment":["full_time"],"field":["software"],"payFrom":3,"payCurrency":"USD","company":["Nürnberg🦅東京"],"excludeCompany":["Nürnberg🦅東京"],"visa":true,"noClearance":true},{"address":"Nürnberg🦅東京"},{"resume":true,"details":true,"missing":["resume"]}],0],
+["",[{"firstName":"Nürnberg🦅東京","lastName":"Nürnberg🦅東京","email":"Nürnberg🦅東京","phone":"Nürnberg🦅東京","country":"Nürnberg🦅東京","postalCode":"Nürnberg🦅東京","street":"Nürnberg🦅東京","city":"Nürnberg🦅東京","state":"Nürnberg🦅東京","linkedin":"Nürnberg🦅東京","github":"Nürnberg🦅東京","website":"Nürnberg🦅東京","workAuthorizations":[{"country":"Nü","authorized":true,"needsSponsorship":true}]},{"fileName":"Nürnberg🦅東京","bytes":3,"uploadedAt":"Nürnberg🦅東京"},{"titles":["Nürnberg🦅東京"],"places":["Nürnberg🦅東京"],"remote":true,"exclude":["Nürnberg🦅東京"],"postedWithinDays":3,"workplace":["remote"],"level":["internship"],"employment":["full_time"],"field":["software"],"payFrom":3,"payCurrency":"USD","company":["Nürnberg🦅東京"],"excludeCompany":["Nürnberg🦅東京"],"visa":true,"noClearance":true},{"address":"Nürnberg🦅東京"},{"resume":true,"details":true,"missing":["resume"]}],0],
 ["details",{"$gone":1},0],
 ["details",null,0],
 ["details.somethingNew",1,1,{"$gone":1}],

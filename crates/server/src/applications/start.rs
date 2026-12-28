@@ -468,6 +468,7 @@ pub(super) fn filled_in(resume: Candidate, profile: &Profile) -> Candidate {
         email: profile.mail.address.clone().unwrap_or_default(),
         phone: details.phone,
         postal_code: Some(details.postal_code).filter(|code| !code.is_empty()),
+        street_address: given(&details.street),
         city: given(&details.city),
         state: given(&details.state),
         country: Some(details.country),

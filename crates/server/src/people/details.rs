@@ -81,18 +81,23 @@ fn patch_details(mut next: Details, patch: DetailsPatch, problems: &mut Problems
             *field = clean_line(&typed);
         }
     }
-    for (field, typed) in [(&mut next.city, patch.city), (&mut next.state, patch.state)] {
+    for (field, typed) in [
+        (&mut next.street, patch.street),
+        (&mut next.city, patch.city),
+        (&mut next.state, patch.state),
+    ] {
         if let Some(typed) = typed {
             *field = typed.map(|typed| clean_line(&typed)).filter(|line| !line.is_empty());
         }
     }
-    for (field, value) in [
-        ("details.firstName", Some(&next.first_name)),
-        ("details.lastName", Some(&next.last_name)),
-        ("details.city", next.city.as_ref()),
-        ("details.state", next.state.as_ref()),
+    for (field, most, value) in [
+        ("details.firstName", 100, Some(&next.first_name)),
+        ("details.lastName", 100, Some(&next.last_name)),
+        ("details.street", 200, next.street.as_ref()),
+        ("details.city", 100, next.city.as_ref()),
+        ("details.state", 100, next.state.as_ref()),
     ] {
-        if value.is_some_and(|value| length(value) > 100) {
+        if value.is_some_and(|value| length(value) > most) {
             problems.add(field, "This is too long.");
         }
     }

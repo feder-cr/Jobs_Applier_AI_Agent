@@ -21,6 +21,10 @@ shape! {
         phone: String,
         country: String,
         postal_code: String,
+        /// With the number. Some companies' forms cannot go without it. A server from before there was one says nothing of it.
+        #[serde(default)]
+        #[schemars(!default)]
+        street: String | null,
         city: String | null,
         state: String | null,
         linkedin: String | null,
@@ -39,6 +43,7 @@ shape! {
         phone?: String,
         country?: String,
         postal_code?: String,
+        street?: String | null,
         city?: String | null,
         state?: String | null,
         linkedin?: String | null,

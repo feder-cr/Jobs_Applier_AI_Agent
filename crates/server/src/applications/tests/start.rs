@@ -34,6 +34,7 @@ async fn an_application_says_who_applies_with_what_and_that_the_person_reads_the
         needs_sponsorship: !authorized,
     };
     let details = DetailsPatch {
+        street: Some(Some("1200 S Example Ave, Apt 4".into())),
         city: Some(Some("Chicago".into())),
         linkedin: Some(Some("https://linkedin.com/in/jane-doe-example".into())),
         work_authorizations: Some(vec![may_work("DE", false), may_work("US", true)]),
@@ -90,6 +91,7 @@ async fn an_application_says_who_applies_with_what_and_that_the_person_reads_the
             "phone": "+1 312 555 0123",
             "country": "US",
             "postalCode": "60616",
+            "streetAddress": "1200 S Example Ave, Apt 4",
             "city": "Chicago",
             "links": { "linkedin": "https://linkedin.com/in/jane-doe-example" },
             "workAuthorizations": [

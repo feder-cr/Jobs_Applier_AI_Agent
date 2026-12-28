@@ -195,6 +195,7 @@ mod tests {
             phone: "+49 30 1234567".into(),
             country: "DE".into(),
             postal_code: "10999".into(),
+            street: Some("Oranienstraße 25".into()),
             city: Some("Berlin".into()),
             state: Some("Berlin".into()),
             linkedin: Some("https://linkedin.com/in/bea".into()),

@@ -36,6 +36,7 @@ pub fn DetailsFields(
             Field { id: "email", label: "Email", value: "{is.email}", wrong: wrong("email"), oninput: move |to| details.write().email = to, kind: "email", hint: own, whole: true, autocomplete: "email", autocapitalize: "none", maxlength: "200" }
             Field { id: "phone", label: "Phone, with country code", value: "{is.phone}", wrong: wrong("phone"), oninput: move |to| details.write().phone = to, kind: "tel", autocomplete: "tel", placeholder: "+1 555 0100", maxlength: "200" }
             Select { id: "country", label: "Country you live in", options: everywhere.collect::<Vec<_>>(), value: "{is.country}", wrong: wrong("country"), onchange: move |to| details.write().country = to, autocomplete: "country" }
+            Field { id: "street", label: "Street and number", soft: "optional", value: some(&is.street), wrong: wrong("street"), oninput: move |to| details.write().street = Some(to), hint: "Some companies’ forms cannot go without it.", whole: true, autocomplete: "street-address", maxlength: "200" }
             Field { id: "city", label: "City", soft: "optional", value: some(&is.city), wrong: wrong("city"), oninput: move |to| details.write().city = Some(to), autocomplete: "address-level2", maxlength: "200" }
             if shows(|one| &one.state) {
                 Field { id: "state", label: "State or region", soft: "optional", value: some(&is.state), wrong: wrong("state"), oninput: move |to| details.write().state = Some(to), autocomplete: "address-level1", maxlength: "200" }
