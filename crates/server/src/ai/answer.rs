@@ -180,6 +180,7 @@ fn in_lines(details: &Details) -> Vec<String> {
         ("Name", Some(name.trim())),
         ("Email", Some(details.email.as_str())),
         ("Phone", Some(details.phone.as_str())),
+        ("Street", details.street.as_deref()),
         ("City", details.city.as_deref()),
         ("State or region", details.state.as_deref()),
         ("Postal code", Some(details.postal_code.as_str())),

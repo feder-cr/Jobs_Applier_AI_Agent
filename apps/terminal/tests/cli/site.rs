@@ -282,7 +282,7 @@ impl State {
             on_sale: true,
             details: json!({
                 "firstName": "Jane", "lastName": "Doe", "email": "jane@example.com", "phone": "+13125550142", "country": "US",
-                "postalCode": "60601", "city": "Chicago", "state": "IL", "linkedin": null, "github": null, "website": null,
+                "postalCode": "60601", "street": null, "city": "Chicago", "state": "IL", "linkedin": null, "github": null, "website": null,
                 "workAuthorizations": [{ "country": "US", "authorized": true, "needsSponsorship": false }],
             }),
             search: json!({

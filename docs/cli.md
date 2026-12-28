@@ -153,7 +153,7 @@ At your plan's limit it waits a quarter of an hour before it tries again. Only y
 
 ### Profile
 
-`details` (`firstName`, `lastName`, `email`, `phone`, `country`, `postalCode`, `city`, `state`, `linkedin`, `github`, `website`, `workAuthorizations`), `resume`, `search`, `mail` (`address`) and `ready`.
+`details` (`firstName`, `lastName`, `email`, `phone`, `country`, `postalCode`, `street`, `city`, `state`, `linkedin`, `github`, `website`, `workAuthorizations`), `resume`, `search`, `mail` (`address`) and `ready`.
 
 `workAuthorizations` says for each `country` whether you are `authorized` to work there and whether you `needsSponsorship`.
 

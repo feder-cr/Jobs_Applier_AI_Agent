@@ -119,6 +119,7 @@ pub async fn read_review(server: &Server, person: &Person, id: &ApplicationId) -
         last_name,
         email,
         phone,
+        street_address,
         city,
         state,
         postal_code,
@@ -126,7 +127,9 @@ pub async fn read_review(server: &Server, person: &Person, id: &ApplicationId) -
         ..
     } = body.candidate;
     let country = country.as_deref().and_then(country_name).map(str::to_owned);
-    let place = [city, state, postal_code, country].into_iter().flatten();
+    let place = [street_address, city, state, postal_code, country]
+        .into_iter()
+        .flatten();
     let place: Vec<_> = place.filter(|part| !part.is_empty()).collect();
     let field = |field: ReviewField| {
         let draft = drafts.remove(field.field_id.as_str());

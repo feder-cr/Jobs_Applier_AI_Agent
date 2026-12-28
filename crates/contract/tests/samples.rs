@@ -196,3 +196,14 @@ fn takes_and_refuses_what_zod_does() {
     }
     assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.join("\n"));
 }
+
+/// The program on a computer can be newer than the server it asks.
+#[test]
+fn details_of_a_server_that_does_not_know_the_street_are_read() {
+    let all: BTreeMap<String, Samples> =
+        serde_json::from_str(include_str!("samples.json")).expect("the samples are JSON");
+    let mut said = all["detailsSchema"].good.clone();
+    said.as_object_mut().expect("it is an object").remove("street");
+    let details: Details = serde_json::from_value(said).expect("the street may be missing");
+    assert_eq!((details.street, details.city.is_some()), (None, true));
+}

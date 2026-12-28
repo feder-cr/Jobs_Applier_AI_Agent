@@ -77,6 +77,8 @@ fn one_line_changed_alone_tells_only_that_line() {
     let linkedin = json!({ "details": { "linkedin": "https://linkedin.com/in/jane" } });
     assert_eq!(told(&[("linkedin", "linkedin.com/in/jane")], &jane), linkedin);
     assert_eq!(told(&[("city", "")], &jane), json!({ "details": { "city": null } }));
+    let street = told(&[("street", "1200 S Example Ave, Apt 4")], &jane);
+    assert_eq!(street, json!({ "details": { "street": "1200 S Example Ave, Apt 4" } }));
     assert_eq!(
         told(&[("titles", "Nurse"), ("titles", "Doctor")], &jane),
         json!({ "search": { "titles": ["Doctor"] } })

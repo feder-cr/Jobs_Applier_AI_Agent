@@ -29,6 +29,7 @@ fn details_lines(details: &Details) -> Vec<Line> {
         ("phone", details.phone.clone()),
         ("country", countries::name_of(&details.country).into()),
         ("postalCode", details.postal_code.clone()),
+        ("street", or_empty(&details.street)),
         ("city", or_empty(&details.city)),
         ("state", or_empty(&details.state)),
         // Never guessed from a country.
@@ -87,6 +88,7 @@ fn read_details(given: &[Line], details: &Details, problems: &mut Vec<Line>) -> 
         phone: text("phone"),
         country,
         postal_code: text("postalCode"),
+        street: or_none("street"),
         city: or_none("city"),
         state: or_none("state"),
         linkedin: address("linkedin"),

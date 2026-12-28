@@ -4,6 +4,8 @@ use contract::{
     ApiError, DetailsPatch, MissingPart, PersonApi, ProfilePatch, SearchPatch, WorkAuthorization, Workplace,
 };
 
+use store::seal::Purpose;
+
 use crate::testing::TestServer;
 
 fn jane() -> DetailsPatch {
@@ -65,6 +67,7 @@ async fn a_change_keeps_everything_it_does_not_name_and_the_details_are_sealed()
     let second = ProfilePatch {
         details: Some(DetailsPatch {
             linkedin: Some(Some("linkedin.com/in/jane-doe-example".into())),
+            street: Some(Some(" 1200 S Example Ave,  Apt 4 ".into())),
             city: Some(Some(" Chicago ".into())),
             ..Default::default()
         }),
@@ -79,7 +82,10 @@ async fn a_change_keeps_everything_it_does_not_name_and_the_details_are_sealed()
         (known.first_name.as_str(), known.postal_code.as_str()),
         ("Jane", "60616")
     );
-    assert_eq!(known.city.as_deref(), Some("Chicago"));
+    assert_eq!(
+        (known.street.as_deref(), known.city.as_deref()),
+        (Some("1200 S Example Ave, Apt 4"), Some("Chicago"))
+    );
     assert_eq!(
         known.linkedin.as_deref(),
         Some("https://linkedin.com/in/jane-doe-example")
@@ -91,6 +97,20 @@ async fn a_change_keeps_everything_it_does_not_name_and_the_details_are_sealed()
     assert!(profile.ready.details);
     let sealed: Vec<u8> = test.one("SELECT details FROM profiles").await;
     assert!(!sealed.windows(7).any(|part| part == b"Chicago"));
+}
+
+#[tokio::test]
+async fn details_from_before_there_was_a_street_are_read_as_they_were() {
+    let test = TestServer::new().await;
+    let signed_in = test.signed_in("jane.doe@example.com").await;
+    let me = signed_in.api;
+    let before = me.update_profile(details(jane())).await.unwrap();
+    let mut old = serde_json::to_value(&before.details).unwrap();
+    assert!(old.as_object_mut().unwrap().remove("street").is_some());
+    let sealed = (test.server.settings.secret).seal_json(Purpose::Details, signed_in.person.id, &old);
+    let puts = sqlx::query("UPDATE profiles SET details = $1").bind(sealed);
+    puts.execute(&test.server.db).await.unwrap();
+    assert_eq!(me.profile().await.unwrap(), before);
 }
 
 #[tokio::test]
@@ -236,6 +256,12 @@ async fn a_zip_code_is_checked_where_there_are_zip_codes_and_not_asked_for_where
         postal_code: Some(postal_code.into()),
         ..jane()
     };
+    let long = DetailsPatch {
+        street: Some(Some("x".repeat(201))),
+        ..jane()
+    };
+    let refused = me.update_profile(details(long)).await.unwrap_err();
+    assert_eq!(refused.extra.fields["details.street"], "This is too long.");
     for (country, postal_code, ready) in [("DE", "10115", true), ("DE", "", false), ("AE", "", true)] {
         let now = me.update_profile(details(place(country, postal_code))).await.unwrap();
         assert_eq!(now.ready.details, ready, "{country} {postal_code}");
