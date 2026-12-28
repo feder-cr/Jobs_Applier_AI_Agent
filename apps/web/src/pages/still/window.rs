@@ -1,4 +1,4 @@
-//! The app as it stands in the start page: its own parts with an invented search in them. It is `inert`, so nothing in it
+//! The app as it stands on "How it works": its own parts with an invented search in them. It is `inert`, so nothing in it
 //! can be pressed, and a search for "main" or a screen reader does not find it.
 use crate::pages::files::TRY;
 use dioxus::prelude::*;

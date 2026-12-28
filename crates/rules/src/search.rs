@@ -91,6 +91,29 @@ pub fn empty_search() -> Search {
 }
 
 impl Wanted {
+    /// For someone whose resume says these titles and who lives there: any job in that place and every remote one of its
+    /// country, as far back as a search looks.
+    pub fn from_resume(titles: Vec<String>, place: Option<String>) -> Self {
+        let wanted = Self {
+            title: titles,
+            posted_within_days: ALL_DAYS,
+            ..Self::saved(empty_search())
+        };
+        match place {
+            Some(place) => Self {
+                place: vec![place],
+                ..wanted
+            }
+            .with_remote(),
+            None => wanted,
+        }
+    }
+
+    /// Whether nobody has said yet what to look for. Then there is a little of everything, the newest first.
+    pub fn is_for_nothing(&self) -> bool {
+        *self == Self::saved(empty_search())
+    }
+
     pub fn saved(search: Search) -> Self {
         let words = |words: Vec<Typed<2, 80>>| words.into_iter().map(Typed::into_string).collect();
         let wanted = Self {
@@ -397,6 +420,45 @@ mod tests {
             sort: Sort::Relevance,
             filters: Filters::default(),
         }
+    }
+
+    #[test]
+    fn a_resume_makes_a_search_for_its_titles_where_the_person_lives_and_for_remote_jobs() {
+        let search = Wanted::from_resume(strings(&["Baker", "Cook"]), Some("France".into()));
+        assert_eq!(
+            (&search.title, &search.place),
+            (&strings(&["Baker", "Cook"]), &strings(&["France"]))
+        );
+        assert_eq!(search.filters.workplace, Workplace::ALL);
+        assert_eq!(search.posted_within_days, 30);
+        assert_eq!(Wanted::read(&search.write()), Some(search));
+        // Remote alone would leave out every job that has a place.
+        let anywhere = Wanted::from_resume(strings(&["Baker"]), None);
+        assert_eq!(anywhere.filters, Filters::default());
+    }
+
+    #[test]
+    fn a_search_is_for_nothing_until_something_is_said_or_taken_away() {
+        let nothing = Wanted::saved(empty_search());
+        assert!(nothing.is_for_nothing());
+        assert!(
+            !Wanted::from_resume(vec![], None).is_for_nothing(),
+            "it looks further back"
+        );
+        assert!(
+            !Wanted::saved(Search {
+                titles: strings(&["Baker"]),
+                ..empty_search()
+            })
+            .is_for_nothing()
+        );
+        assert!(
+            !Wanted {
+                sort: Sort::Newest,
+                ..nothing
+            }
+            .is_for_nothing()
+        );
     }
 
     fn wanted() -> Wanted {

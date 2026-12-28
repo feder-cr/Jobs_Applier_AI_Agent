@@ -187,7 +187,7 @@ pub fn Count(n: u32) -> Element {
     }
 }
 
-/// How well a job fits the resume, as an AI judged it.
+/// How well a job fits the resume, as an AI judged it or as the rules do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Fit {
     Badly,

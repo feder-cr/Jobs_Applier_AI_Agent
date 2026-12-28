@@ -4,8 +4,8 @@ use dioxus::prelude::*;
 
 /// All of the app, and signing in.
 const SHEET: Asset = asset!("/assets/aihawk.css");
-/// What only the pages before signing in have.
-const START: Asset = asset!("/assets/start.css");
+/// What only the pages of words have.
+const WORDS: Asset = asset!("/assets/words.css");
 const SANS: Asset = asset!("/assets/fonts/VendSans-latin.woff2");
 const SANS_MORE: Asset = asset!("/assets/fonts/VendSans-latin-ext.woff2");
 /// The paper of a resume, and nothing of the app. It is fetched where one is shown.
@@ -46,10 +46,10 @@ pub(crate) fn Head(nonce: Option<String>, dark: bool) -> Element {
     }
 }
 
-/// For the start page, and the pages of words like the terms.
+/// For the page that says how it works, and other pages of words like the terms.
 #[component]
-pub fn StartStyle() -> Element {
+pub fn WordsStyle() -> Element {
     rsx! {
-        document::Link { rel: "stylesheet", href: START }
+        document::Link { rel: "stylesheet", href: WORDS }
     }
 }

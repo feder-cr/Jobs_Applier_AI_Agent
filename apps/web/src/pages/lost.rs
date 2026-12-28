@@ -36,7 +36,7 @@ pub fn NotFound(path: Vec<String>) -> Element {
                 h1 { {TITLE} }
                 p { class: "lead", {WHY} }
                 div { class: "btns",
-                    a { class: "btn btn-big btn-main", href: "/", "Start page" }
+                    a { class: "btn btn-big btn-main", href: "/", "Look at the jobs" }
                 }
             }
         }
@@ -95,7 +95,7 @@ fn Broken(error: ErrorContext) -> Element {
         div { class: "btns",
             Button { look: Look::Main, size: Size::Big, onclick: move |_| error.clear_errors(), "Try again" }
             // Not a link inside the app, because what failed may be what makes those work.
-            a { class: "btn btn-big btn-bare", href: "/", "Start page" }
+            a { class: "btn btn-big btn-bare", href: "/", "Look at the jobs" }
         }
     };
     rsx! {

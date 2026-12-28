@@ -1,13 +1,11 @@
 //! The resume that goes with applications: dropped here, read again, replaced or taken away.
-use crate::data::person::{Pdf, delete_resume, refuses, upload_resume};
+use crate::data::person::{Pdf, delete_resume, upload_resume};
 use crate::when::use_now;
-use contract::{ApiError, Profile, ResumeFile};
+use contract::{Profile, ResumeFile};
 use dioxus::html::{FileData, HasFileData};
 use dioxus::prelude::*;
 use rules::words::file_size;
 use ui::{Button, ButtonLink, Dialog, Drop, Icon, Look, Sign, Size, Trouble, say, use_act, use_device};
-
-const KINDS: &str = "application/pdf,.pdf";
 
 #[component]
 pub fn ResumeCard(
@@ -33,16 +31,8 @@ pub fn ResumeCard(
             if sending.is_busy() {
                 return;
             }
-            let name = file.name();
-            if let Some(why) = refuses(&name, file.size()) {
-                return trouble.set(Some(why.to_owned()));
-            }
             trouble.set(None);
-            let sent = sending.run(async {
-                let unread = |_| ApiError::new(0, "unread", "This file could not be opened. Choose it once more.");
-                let bytes = file.read_bytes().await.map_err(unread)?.into();
-                upload_resume(Pdf { name, bytes }).await.map_err(Into::into)
-            });
+            let sent = sending.run(async { upload_resume(Pdf::from_file(file).await?).await.map_err(Into::into) });
             match sent.await {
                 Ok(profile) => {
                     match is_new {
@@ -57,7 +47,7 @@ pub fn ResumeCard(
         });
     });
     let choose = move |_| {
-        let chosen = device.choose_file(KINDS);
+        let chosen = device.choose_file(Pdf::KINDS);
         async move {
             if let Some(file) = chosen.await {
                 take.call(file);
@@ -84,7 +74,7 @@ pub fn ResumeCard(
     }) = resume
     else {
         return rsx! {
-            Drop { name: "Your resume, as a PDF", kinds: KINDS, onfile: take,
+            Drop { name: "Your resume, as a PDF", kinds: Pdf::KINDS, onfile: take,
                 b {
                     if sending.is_busy() {
                         span { role: "status", "Reading your resume" }

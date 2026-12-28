@@ -42,6 +42,14 @@ impl Question {
         }
     }
 
+    /// The one job it is about. None for several.
+    pub fn only_job(&self) -> Option<ListingId> {
+        match &self.all[..] {
+            [job] => Some(job.listing_id.clone()),
+            _ => None,
+        }
+    }
+
     /// The question that these were asked in, if it is still open. An answer can come late, and then another may be.
     fn on<'a>(now: &'a mut Option<Self>, all: &[Job]) -> Option<&'a mut Self> {
         now.as_mut().filter(|now| now.all == all)
@@ -57,6 +65,8 @@ pub fn Prepare(
     /// None while nothing is asked.
     question: Signal<Option<Question>>,
     missing: Vec<MissingPart>,
+    /// Where that is set up, and back to this question.
+    setup: String,
     /// None when nobody knows. Then the server says it.
     left: Option<ApplicationsLeft>,
     packs_on_sale: bool,
@@ -181,7 +191,7 @@ pub fn Prepare(
         }
     } else if !missing.is_empty() {
         rsx! {
-            ButtonLink { to: "/start", look: Look::Main, size: Size::Big, "data-start": "true", "Finish setting up" }
+            ButtonLink { to: setup, look: Look::Main, size: Size::Big, "data-start": "true", "Finish setting up" }
             {not_now}
         }
     } else {
@@ -262,9 +272,9 @@ pub fn Prepare(
     }
 }
 
-/// The square, the title, and under it the company and the place.
+/// The square, the title, and under it the company and the place, or what became of it.
 #[component]
-fn Named(job: Job, says: Option<String>) -> Element {
+pub fn Named(job: Job, says: Option<String>) -> Element {
     let place = place_words(&job);
     rsx! {
         CompanyLogo { name: job.company.clone(), logo: job.logo.clone() }

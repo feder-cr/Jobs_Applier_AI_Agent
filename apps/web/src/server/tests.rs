@@ -3,6 +3,7 @@ mod apps;
 mod doors;
 mod person;
 mod resume;
+mod visitor;
 
 use super::*;
 use ::server::testing::TestServer;
@@ -74,7 +75,8 @@ impl Browser {
         let mut request = Request::builder()
             .method(method.clone())
             .uri(path)
-            .header(header::HOST, HOST);
+            .header(header::HOST, HOST)
+            .header("x-vercel-ip-country", "DE");
         if !self.jar.is_empty() {
             let pairs: Vec<String> = self.jar.iter().map(|(name, value)| format!("{name}={value}")).collect();
             request = request.header(header::COOKIE, pairs.join("; "));
@@ -260,7 +262,7 @@ async fn each_page_has_a_nonce_of_its_own_and_every_script_and_style_in_it_has_t
 #[tokio::test]
 async fn a_page_of_words_comes_without_a_script() {
     let mut browser = Browser::new();
-    for path in ["/", "/terms", "/privacy"] {
+    for path in ["/about", "/terms", "/privacy"] {
         let page = browser.open(path).await;
         assert_eq!(page.status, 200, "{path}");
         assert!(!page.text.contains("<script"), "{path}");
@@ -376,12 +378,12 @@ async fn aihawk_is_light_until_someone_who_is_signed_in_switches_dark_mode_on_an
         format!("{DARK}=1; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax")
     );
     assert!(is_dark(&browser.open("/jobs").await));
-    // The switch is in the app, so the pages anyone can open stay light.
+    // The switch is for who is signed in, so what anyone can open stays light.
     browser.call("/data/sign-out", json!({})).await;
     assert!(!is_dark(&browser.open("/").await));
     // This browser still knows it when they come back.
     browser.sign_in("ada@example.com").await;
-    assert!(is_dark(&browser.open("/").await));
+    assert!(is_dark(&browser.open("/").await) && is_dark(&browser.open("/about").await));
     // Signed out from another device: the key is still in this browser, and opens nothing.
     let real = browser.jar.clone();
     browser.jar = vec![(DARK.into(), "1".into()), (SESSION.into(), "ahk_nothing".into())];
@@ -499,7 +501,7 @@ async fn a_page_that_cannot_be_made_says_so_in_words() {
 }
 
 #[tokio::test]
-async fn the_address_typed_on_the_start_page_is_filled_in_and_is_in_no_address() {
+async fn an_address_typed_before_the_program_was_there_is_filled_in_and_is_in_no_address() {
     let mut browser = Browser::new();
     let form = "email=jane%2Bjobs%40example.com".to_owned();
     let page = browser
@@ -509,7 +511,7 @@ async fn the_address_typed_on_the_start_page_is_filled_in_and_is_in_no_address()
     assert!(page.text.contains("value=\"jane+jobs@example.com\""));
     let page = browser.open("/sign-in").await.text;
     assert!(!page.contains("jane"));
-    // The page's own form as well, before the program is there.
+    // This is the form that sends it.
     assert!(page.contains("<form method=\"post\""));
     // Someone who is in goes on with a GET, so that nothing is sent again.
     browser.sign_in("ada@example.com").await;
@@ -531,7 +533,13 @@ async fn search_engines_find_the_pages_that_are_for_everyone() {
     assert!(robots.text.contains("Disallow: /api/") && robots.text.contains("/sitemap.xml"));
     let map = browser.open("/sitemap.xml").await;
     assert_eq!(map.header(header::CONTENT_TYPE), "application/xml");
-    for path in ["</loc>", "/connect</loc>", "/terms</loc>", "/privacy</loc>"] {
+    for path in [
+        "app/</loc>",
+        "/about</loc>",
+        "/connect</loc>",
+        "/terms</loc>",
+        "/privacy</loc>",
+    ] {
         assert!(map.text.contains(path), "{path}");
     }
 }
@@ -557,21 +565,20 @@ async fn the_two_legal_pages_carry_the_date_that_is_stored_with_everyone_who_acc
 }
 
 #[tokio::test]
-async fn the_start_page_says_what_it_costs_and_leads_in() {
+async fn how_it_works_says_what_it_costs_and_leads_to_the_jobs() {
     let mut browser = Browser::new();
-    let page = browser.open("/").await.text;
+    let page = browser.open("/about").await.text;
     for words in [
         "In packs: $6 for 100, $15 for 250 or $60 for 1,000.",
-        "your first 25 applications",
+        "Your first 25 applications are free.",
         "each one is 6 cents",
-        "action=\"/sign-in\" method=\"post\"",
-        "content=\"https://aihawk.app/",
+        "href=\"/\">Look at the jobs<",
         "property=\"og:image\"",
-        "rel=\"canonical\" href=\"https://aihawk.app\"",
+        "rel=\"canonical\" href=\"https://aihawk.app/about\"",
     ] {
         assert!(page.contains(words), "{words}");
     }
     browser.sign_in("ada@example.com").await;
-    let page = browser.open("/").await.text;
-    assert!(page.contains("Open AIHawk") && !page.contains("action=\"/sign-in\"") && !page.contains("Sign in<"));
+    let page = browser.open("/about").await.text;
+    assert!(page.contains("Open AIHawk") && !page.contains("Sign in<"));
 }

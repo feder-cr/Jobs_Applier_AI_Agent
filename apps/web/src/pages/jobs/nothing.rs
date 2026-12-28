@@ -133,7 +133,14 @@ pub fn Nothing(
 
 /// The search was refused, in the words of the server: too many of them, or it is not there right now.
 #[component]
-pub fn NotSearched(words: String, filters: usize, onfilters: EventHandler<()>, onagain: EventHandler<()>) -> Element {
+pub fn NotSearched(
+    /// For a visitor. Who is signed in may look for more.
+    sign_in: Option<String>,
+    words: String,
+    filters: usize,
+    onfilters: EventHandler<()>,
+    onagain: EventHandler<()>,
+) -> Element {
     rsx! {
         section { class: "empty", "aria-label": "Jobs",
             div { role: "alert",
@@ -142,6 +149,9 @@ pub fn NotSearched(words: String, filters: usize, onfilters: EventHandler<()>, o
             }
             div { class: "btns",
                 Button { look: Look::Main, size: Size::Big, onclick: move |_| onagain.call(()), "Try again" }
+                if let Some(sign_in) = sign_in {
+                    ButtonLink { to: sign_in, size: Size::Big, "Sign in" }
+                }
                 ToFilters { count: filters, size: Size::Big, onopen: onfilters }
             }
         }

@@ -24,6 +24,7 @@ use crate::address::once;
 use crate::answer::sign_in_here;
 use crate::data::Refusal;
 use crate::data::ai::{AiNow, ai_now, ai_task, start_ai_task};
+use crate::frame::Person;
 use contract::{
     AiPlan, AiProviderId, AiStatus, AiTask, AiTaskInput, AiTaskKind, AiTaskState, ApiError, PlanState, TaskId,
 };
@@ -402,7 +403,9 @@ impl Ai {
 )]
 pub fn use_ai_work() -> Result<Ai, Loading> {
     let device = use_device();
-    let read = use_loader(|| async { Ok::<_, Refusal>(ai_now().await.ok()) });
+    // A visitor has none, and is on this page for the jobs.
+    let is_person = use_hook(|| try_consume_context::<Person>().is_some());
+    let read = use_loader(move || async move { Ok::<_, Refusal>(if is_person { ai_now().await.ok() } else { None }) });
     let pressed = device.clone();
     let start = use_callback(move |asked| start(asked, pressed.clone()));
 
@@ -423,7 +426,9 @@ pub fn use_ai_work() -> Result<Ai, Loading> {
                 FOLLOWER.write().pace.is_hidden = false;
                 join(&sees);
                 // They may come from the terminal, where they just mended it.
-                spawn(look_again());
+                if is_person {
+                    spawn(look_again());
+                }
             }
             Moment::Leaving => {}
         }

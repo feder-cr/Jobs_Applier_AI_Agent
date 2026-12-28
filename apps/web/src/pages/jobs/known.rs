@@ -96,8 +96,10 @@ impl Learned {
         if let Some(application) = self.applied.get(&job.listing_id) {
             job.application = Some(application.clone());
         }
-        if let (None, Some(Ok(read))) = (&job.score, self.read.get(&job.listing_id)) {
-            job.score = read.job.score.clone();
+        if let Some(Ok(read)) = self.read.get(&job.listing_id) {
+            job.score = job.score.or_else(|| read.job.score.clone());
+            // What was compared stays as it came with the list, or a job would move away from under the finger that opens it.
+            job.fit = job.fit.or_else(|| read.job.fit.clone());
         }
         job
     }
@@ -210,5 +212,27 @@ mod tests {
         };
         learned.read.insert(ListingId::new("c"), Ok(read));
         assert_eq!(learned.now(job("c")).score, scored.score);
+    }
+
+    #[test]
+    fn a_job_stays_in_its_group_when_all_of_it_is_compared() {
+        let fits = |value| Job {
+            fit: Some(contract::JobMatch {
+                value,
+                reason: "Close to your work.".into(),
+                has: vec![],
+                lacks: vec![],
+            }),
+            ..job("a")
+        };
+        let read = JobDetail {
+            job: fits(4),
+            description: None,
+            tailored_resume: None,
+        };
+        let mut learned = Learned::default();
+        learned.read.insert(ListingId::new("a"), Ok(read));
+        assert_eq!(learned.now(fits(3)).fit, fits(3).fit);
+        assert_eq!(learned.now(job("a")).fit, fits(4).fit, "the list had not compared it");
     }
 }

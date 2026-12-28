@@ -1,11 +1,12 @@
 //! What the address asks for: a search, and a job that is open out of it. So both can be shared, loaded again and gone back
 //! to.
-use crate::address::Query;
+use crate::address::{Query, once};
 use crate::data::Refusal;
 use crate::route::Route;
 use contract::{JobPage, ListingId};
 use percent_encoding::percent_decode_str;
 use rules::links::encoded;
+use rules::next::PREPARE;
 use rules::search::Wanted;
 use serde::{Deserialize, Serialize};
 
@@ -30,6 +31,16 @@ pub fn at(search: &Search, job: Option<&ListingId>) -> Route {
     Route::Jobs {
         query: Query(query.join("&")),
     }
+}
+
+/// Whether they come to be asked about the job in the address: from signing up, or from setting up.
+pub fn prepares(query: &str) -> bool {
+    query.split('&').any(|part| part == PREPARE)
+}
+
+/// The way back to this job, with the question about it open, as everyone writes an address.
+pub fn to_prepare(search: &Search, job: &ListingId) -> String {
+    format!("{}&{PREPARE}", once(&at(search, Some(job)).to_string()))
 }
 
 /// One time that something is looked for. The same search can be asked for again.
@@ -93,6 +104,22 @@ mod tests {
         assert_eq!(read("/jobs?job=lst_1"), (None, Some(ListingId::new("lst_1"))));
         assert_eq!(read("/jobs?job=&utm_source=mail"), (None, None));
         assert_eq!(at(&None, None).to_string(), "/jobs");
+    }
+
+    #[test]
+    fn whoever_comes_back_to_a_job_is_asked_about_it_once() {
+        let job = ListingId::new("lst&1");
+        for search in [None, Some("title=R%26D+lead&postedWithinDays=7".to_owned())] {
+            let back = to_prepare(&search, &job);
+            assert!(rules::next::asks_to_prepare(&back), "{back}");
+            assert_eq!(rules::next::safe_next(&back).as_deref(), Some(&*back));
+            assert_eq!(read(&back), (search.clone(), Some(job.clone())));
+            let Route::Jobs { query } = at(&search, Some(&job)) else {
+                panic!("it is the page of jobs")
+            };
+            assert!(!prepares(&query.0), "then the question has left the address");
+        }
+        assert!(prepares("job=lst_1&prepare=1"));
     }
 
     #[test]

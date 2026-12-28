@@ -30,6 +30,8 @@ pub fn Filters(
             id: "filters",
             role: "search",
             "aria-label": "What you look for",
+            // The address says what is ticked. A browser that goes back would tick here what was ticked when it left.
+            autocomplete: "off",
             onsubmit: move |event| event.prevent_default(),
             onkeydown: move |event| {
                 if open && event.key() == Key::Named(NamedKey::Escape) {

@@ -18,7 +18,7 @@ fn load() -> Element {
 }
 
 #[component]
-pub fn Start() -> Element {
+pub fn About() -> Element {
     load()
 }
 

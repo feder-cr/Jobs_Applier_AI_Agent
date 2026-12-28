@@ -3,8 +3,12 @@
 //!
 //! Nobody else has to know: an address from outside is put right by [`twice`] before the router sees it, on the server,
 //! in the browser as the program starts, and after each step inside of the app.
+//!
+//! The site itself, "/", opens on the jobs, and is read as their address there as well. As two pages they would each begin
+//! anew at the first filter.
 use percent_encoding::{AsciiSet, CONTROLS, percent_decode_str, utf8_percent_encode};
 use rules::links::encoded;
+use rules::next::HOME;
 use std::convert::Infallible;
 use std::fmt::{Display, Formatter, Result as Written};
 use std::str::FromStr;
@@ -46,12 +50,20 @@ impl From<&str> for Query {
 
 /// An address as the router reads it right. None when it is one already.
 pub fn twice(address: &str) -> Option<String> {
-    let (path, rest) = address.split_once('?')?;
-    let (query, place) = rest.split_at(rest.find('#').unwrap_or(rest.len()));
+    let end = |of: &str, at: char| of.find(at).unwrap_or(of.len());
+    let (asked, place) = address.split_at(end(address, '#'));
+    let (path, query) = asked.split_at(end(asked, '?'));
     let is_right = !query.contains('+') && query.split('%').skip(1).all(|code| code.starts_with("25"));
+    if is_right && path != "/" {
+        return None;
+    }
+    let path = if path == "/" { HOME } else { path };
     // A form writes a blank as a plus.
-    let right = || query.replace('+', "%20").replace('%', "%25");
-    (!is_right).then(|| format!("{path}?{}{place}", right()))
+    let query = match is_right {
+        true => query.to_owned(),
+        false => query.replace('+', "%20").replace('%', "%25"),
+    };
+    Some([path, &query, place].concat())
 }
 
 /// The way back: the address as everyone else writes it.
@@ -113,9 +125,23 @@ mod tests {
 
     #[test]
     fn an_address_without_a_query_is_left_alone() {
-        for plain in ["/", "/jobs", "/applications/a%20b", "/start?step=details"] {
+        for plain in ["/jobs", "/applications/a%20b", "/start?step=details", "/about#price"] {
             assert_eq!(twice(plain), None);
             assert_eq!(once(plain), plain);
+        }
+    }
+
+    #[test]
+    fn the_site_opens_on_the_jobs() {
+        for (address, right) in [
+            ("/", "/jobs"),
+            ("/#page", "/jobs#page"),
+            ("/?utm_source=a", "/jobs?utm_source=a"),
+            ("/?title=Night+nurse#top", "/jobs?title=Night%2520nurse#top"),
+        ] {
+            assert_eq!(twice(address).as_deref(), Some(right));
+            assert!(matches!(right.parse(), Ok(Route::Jobs { .. })));
+            assert_eq!(twice(right), None);
         }
     }
 }

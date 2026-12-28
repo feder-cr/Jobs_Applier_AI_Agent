@@ -1,47 +1,35 @@
-//! The start page.
-use super::frame::{Around, PublicHead, use_signed_in};
+//! How it works: what AIHawk does, what it costs and what it does not do, for whoever wants to know before they begin.
+use super::frame::{Around, use_signed_in};
 use super::window::{Try, Window, logo};
+use crate::answer::PublicHead;
 use dioxus::prelude::*;
 use rules::offer::{FREE_APPLICATIONS, PRICE_CENTS, packs};
 use rules::words::{dollars, number};
 use ui::{Brand, CompanyLogo, Hawk, Icon, Logo, Mark, Sign, State};
 
-/// To those who come for the first time it asks for an address, which goes along to the page to sign in. It goes in the
-/// body: nobody's address belongs in the address of a page.
+/// Into the app, which opens on the jobs for everyone.
 #[component]
-fn Begin(id: &'static str) -> Element {
-    if use_signed_in()? {
-        return rsx! {
-            div { class: "email",
-                a { class: "btn btn-main btn-big", href: "/jobs", "Open AIHawk" }
-            }
-        };
-    }
+fn Begin() -> Element {
+    let says = if use_signed_in()? {
+        "Open AIHawk"
+    } else {
+        "Look at the jobs"
+    };
     rsx! {
-        form { class: "email", action: "/sign-in", method: "post",
-            label { class: "sr", r#for: id, "Your email" }
-            input {
-                class: "field",
-                id,
-                name: "email",
-                r#type: "email",
-                autocomplete: "email",
-                placeholder: "you@example.com",
-                required: true,
-            }
-            button { class: "btn btn-main btn-big", r#type: "submit", "Start" }
+        div { class: "btns",
+            a { class: "btn btn-main btn-big", href: "/", {says} }
         }
     }
 }
 
 #[component]
-pub fn Start() -> Element {
+pub fn About() -> Element {
     rsx! {
         PublicHead {
-            title: "AIHawk: the hawk does the forms, you press send",
-            path: "",
-            about: "Find jobs that fit your resume, free. AIHawk fills in each company’s own form, shows it to you, and sends \
-                    it when you say so. Open source.",
+            title: "How it works · AIHawk",
+            path: "/about",
+            about: "AIHawk finds jobs that fit your resume, fills in each company’s own form, shows it to you, and sends it \
+                    when you say so. What it does, what it costs, and what goes where.",
         }
         Around {
             main { id: "page",
@@ -53,14 +41,15 @@ pub fn Start() -> Element {
                                 "AIHawk finds jobs that fit your resume and fills in each company’s own form. You read it, change \
                                  what you like, and only then does it go."
                             }
-                            Begin { id: "email" }
-                            p { class: "fine", "Looking is free, and so are your first {FREE_APPLICATIONS} applications." }
+                            Begin {}
+                            p { class: "fine", "Looking needs no account. Your first {FREE_APPLICATIONS} applications are free." }
                         }
                         Try {}
                     }
                     section { id: "how",
-                        Says { title: "Say what you want. Pick what fits.",
-                            "Titles, places, pay, how fresh. Your own AI can score each job against your resume, and says why."
+                        Says { title: "Add your resume. See what fits.",
+                            "Titles, places, pay, how fresh. Plain rules compare each job with your resume and say why it fits, or \
+                             why not. Your own AI can judge them too."
                         }
                         Window {}
                     }
@@ -72,7 +61,7 @@ pub fn Start() -> Element {
                     section { class: "last",
                         Hawk { size: 64 }
                         h2 { "Have a look first. It is free." }
-                        Begin { id: "email-2" }
+                        Begin {}
                     }
                 }
             }
@@ -373,9 +362,15 @@ fn Asked() -> Element {
                 h2 { "Before you give it your resume" }
             }
             div { class: "asks-list",
+                Question { asks: "What if I only want to look?",
+                    p {
+                        "Then you need no account. Add your resume and it is read to compare it with the jobs, and not kept. You \
+                         sign up when you want to apply."
+                    }
+                }
                 Question { asks: "What goes where?",
                     p {
-                        "Your resume, your details and your applications are kept by AIHawk, which fills in the companies’ forms for \
+                        "With an account, your resume, your details and your applications are kept by AIHawk, which fills in the companies’ forms for \
                          you. The company gets its own form, as you read it, with the resume you chose. Your own AI gets your resume \
                          and the job only when you ask it for something."
                     }
@@ -411,9 +406,15 @@ fn Asked() -> Element {
                          only you can give. If that comes up, the application stops, says so, and is not charged."
                     }
                 }
+                Question { asks: "How does it know what fits?",
+                    p {
+                        "By plain rules, with no AI in it: the title, the skills a job names, the years, and the place. You see what \
+                         counted. The rules are open source like the rest, so anyone can read them and make them better."
+                    }
+                }
                 Question { asks: "Do I need an AI of my own?",
                     p {
-                        "No. Finding and applying work without any. If you bring one, it scores jobs, proposes answers and rewrites \
+                        "No. Finding and applying work without any. If you bring one, it scores jobs as well, proposes answers and rewrites \
                          your resume for one job, on the ChatGPT or Claude plan you already pay for."
                     }
                 }

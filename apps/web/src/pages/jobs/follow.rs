@@ -37,7 +37,8 @@ fn moved(going: &OnItsWay, now: &Everything) -> Vec<(ListingId, ApplicationId, A
 /// Asks how they stand while one of these jobs has an application on its way and somebody can see the page.
 pub fn use_follow<'a>(jobs: impl Iterator<Item = &'a Job>, mut learned: Signal<Learned>) {
     let going = on_their_way(jobs);
-    let Person(mut person) = use_context();
+    // Only someone who is signed in has applications.
+    let person = try_use_context::<Person>();
     let mut is_seen = use_signal(|| true);
     let hear = use_callback(move |moment| {
         match moment {
@@ -65,7 +66,7 @@ pub fn use_follow<'a>(jobs: impl Iterator<Item = &'a Job>, mut learned: Signal<L
                 // Without an answer the words stay as they are, and the next look tells.
                 let Ok(now) = my_applications().await else { continue };
                 let waiting = u32::try_from(now.counts.waiting).unwrap_or(0);
-                if person.peek().waiting != waiting {
+                if let Some(Person(mut person)) = person.filter(|person| person.0.peek().waiting != waiting) {
                     person.write().waiting = waiting;
                 }
                 let moved = moved(&going, &now);

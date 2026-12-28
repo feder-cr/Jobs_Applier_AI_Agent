@@ -42,9 +42,9 @@ pub use page::{Alone, Empty, One, Progress, Step, Thing};
 pub use press::{Button, ButtonLink, CopyButton, Look, Size};
 pub use root::Root;
 pub use say::{Trouble, say};
-pub use shell::{Back, DarkSwitch, Place, Shell};
+pub use shell::{Back, DarkSwitch, OpenShell, Place, Shell};
 pub use signs::{Brand, Count, Cross, Dot, Fit, FitMark, Icon, Logo, Mark, Sign, State, Tick};
-pub use style::StartStyle;
+pub use style::WordsStyle;
 
 /// Class names in one line, without the empty ones.
 pub(crate) fn cx<const N: usize>(names: [&str; N]) -> String {
