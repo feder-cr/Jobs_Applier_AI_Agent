@@ -102,10 +102,7 @@ pub(super) fn is_place(text: &str) -> bool {
         return true;
     }
     match text.split(',').map(str::trim).collect::<Vec<_>>()[..] {
-        [city, last] => {
-            let is_region = is_region(last) || state(last).or(province(last)).is_some();
-            CITY.is_match(city) && (is_region || country(last).is_some())
-        }
+        [city, last] => CITY.is_match(city) && (is_region(last) || state(last).is_some() || country(last).is_some()),
         [city, _, last] => CITY.is_match(city) && country(last).is_some(),
         _ => false,
     }
@@ -123,25 +120,45 @@ pub(super) fn is_only_place(text: &str) -> bool {
     is_place(text)
         && !is_title_with_a_branch(text)
         && (parts.clone().count() < 3
-            || parts.nth(1).is_some_and(|region| {
-                is_region(region) || state(region).or(province(region)).or(country(region)).is_some()
-            }))
+            || parts
+                .nth(1)
+                .is_some_and(|region| is_region(region) || state(region).or(country(region)).is_some()))
 }
 
-/// "Tampa Florida" and "Austin TX" with the comma that belongs in them.
+/// Where a person is can also be "Toronto, Ontario". On a line of a job that is more often "Maple Foods, Ontario".
+pub(super) fn is_home(text: &str) -> bool {
+    let in_a_province = |(city, last): (&str, &str)| CITY.is_match(city.trim()) && province(last.trim()).is_some();
+    is_place(text) || text.split_once(',').is_some_and(in_a_province)
+}
+
+pub(super) fn is_country(name: &str) -> bool {
+    country(name).is_some()
+}
+
+/// "TX", "Texas", "ON", "Ontario".
+pub(super) fn is_region_of_north_america(text: &str) -> bool {
+    is_state_code(text) || is_province_code(text) || state(text).or(province(text)).is_some()
+}
+
+/// What can stand behind a town: "TX", "Ontario", "NSW", "Germany".
+pub(super) fn is_around(text: &str) -> bool {
+    is_region_of_north_america(text) || STATE_OF_AUSTRALIA.is_match(text) || is_country(text)
+}
+
+/// "Tampa Florida", "Austin TX" and "Austin Texas USA" with the commas that belong in them.
 pub(super) fn with_its_comma(text: &str) -> Option<String> {
-    let is_around = |words: &str| {
-        let is_code = is_state_code(words) || is_province_code(words) || STATE_OF_AUSTRALIA.is_match(words);
-        is_code || state(words).or(province(words)).or(country(words)).is_some()
-    };
     if text.contains(',') || is_around(text) {
         return None;
     }
     // The longest name first: "Charleston West Virginia".
     text.match_indices(' ').find_map(|(at, _)| {
         let (town, around) = (&text[..at], &text[at + 1..]);
+        if !is_around(around) {
+            return None;
+        }
         let is_town = CITY.is_match(town) && !HALF_A_NAME.is_match(town);
-        (is_town && is_around(around)).then(|| format!("{town}, {around}"))
+        let town = with_its_comma(town).or_else(|| is_town.then(|| town.to_owned()))?;
+        Some(format!("{town}, {around}"))
     })
 }
 

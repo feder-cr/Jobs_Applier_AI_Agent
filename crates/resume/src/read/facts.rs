@@ -2,7 +2,7 @@
 //! sure says nothing.
 
 use super::dates::{dates, from_then_on};
-use super::postcodes::is_like_a_phone;
+use super::postcodes::is_postcode_in;
 use super::said::is_role;
 use super::{LONGEST_LINE, MOST_CHARACTERS, PdfText, cut};
 use crate::document::length;
@@ -133,12 +133,16 @@ fn phone_in(top: &[String], links: &[String]) -> Option<String> {
     let without_period: Vec<_> = top.iter().map(|line| PERIOD.replace(line, " ")).collect();
     let written = without_period
         .iter()
-        .flat_map(|line| PHONE.find_iter(line))
+        .flat_map(|line| {
+            PHONE
+                .find_iter(line)
+                .filter(|number| !is_postcode_in(line, &number.range()))
+        })
         .map(|number| number.as_str());
     let digits = |number: &str| number.bytes().filter(u8::is_ascii_digit).count();
     let mut numbers = written.chain(linked(links, "tel:")).map(str::trim);
     numbers
-        .find(|number| (9..=15).contains(&digits(number)) && !is_like_a_phone(number))
+        .find(|number| (9..=15).contains(&digits(number)))
         .map(str::to_owned)
 }
 
