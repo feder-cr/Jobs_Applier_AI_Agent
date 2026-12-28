@@ -97,7 +97,8 @@ impl Matcher {
     }
 
     fn words(&self, title: &Title, written: &str) -> Words {
-        let tools = skills::tools_in_title(written, title.is_technical());
+        let mut tools = skills::tools_in_title(written, title.is_technical());
+        tools.retain(|tool| !self.shown.is_written_in(*tool));
         if !tools.is_empty() {
             return match tools.into_iter().any(|tool| self.shown.has(tool)) {
                 true => Words::KnownTool,

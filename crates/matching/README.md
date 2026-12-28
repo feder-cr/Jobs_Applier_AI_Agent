@@ -46,6 +46,7 @@ A job gets from 0 to 100 points.
 - **In some work years do not count**: a nurse of one year and one of twenty do the same. There it counts only whether someone still learns, and whether they lead others, as the title says it. A supervisor, a foreman and a manager do. A "lead electrician" is one step up, and need not lead anyone. To lead others when they do not yet takes 24, and the other way round 20. Whoever only starts loses by the steps that are between, which is more.
 - **Skills** count by what they tell. A tool or a language counts 1, a craft such as welding 0.8, words that no list knows 0.4, and what everybody says they can, such as Excel, 0.25. "Teamwork" and "good communication" are left out. A job that names one skill says less than one that names ten, so to all of them 1.5 more are added, of which the resume has 45 percent.
 - **A job that lists no skills** is searched for them in its text. There "childcare" can be what the company offers, so a craft counts only 0.25, and nobody is told that they lack it. Tools and languages count as always.
+- **The language a resume is written in** is one it shows. When it does not name it, that counts 0.25: nearly every resume is written in the language of its jobs.
 - **Everyday words** such as "Chef", "Go" and "R" are tools too. They count in work with software, data or computers, and "Spring" in the title of an internship is the season even there. In the text of other jobs they count only when the resume shows them: an economist can have R, and nobody lacks the "C" of "Series C". A sous chef needs no Chef.
 
 ### 3. A value
@@ -90,6 +91,7 @@ All lists are in `src/words`. A line that begins with `#` is a remark. Upper and
 | `work/*.txt` | The kinds of work, the names they go by, and how close they are |
 | `levels.txt` | The words of a title that say a level, and which of them say that one leads others |
 | `skills.txt` | Skills, their other names, and what comes with them |
+| `languages.txt` | The small words that tell in which language a resume is written |
 | `soft.txt` | Words that say how someone is, which are left out of skills |
 | `studies.txt` | What someone can start as after their studies |
 | `heads.txt` | Words such as "specialist", which go with any work |
@@ -124,7 +126,7 @@ A name may stand with several kinds of work when it goes for all of them, such a
 PostgreSQL, postgres, postgre sql > SQL
 ```
 
-First its name, then the other names it goes by, and behind `>` what someone who has it can do as well.
+First its name, then the other names it goes by, and behind `>` what someone who has it can do as well. Write them with the capitals they have: a job that says "seo" in small letters is shown with "SEO".
 
 ## Try a change
 

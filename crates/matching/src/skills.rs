@@ -24,6 +24,13 @@ struct Kind {
     little: bool,
 }
 
+impl Kind {
+    /// Whether its skills are names, which have a capital in the middle of a sentence too.
+    fn is_name(self) -> bool {
+        self.tool || self.spoken || self.capital
+    }
+}
+
 #[derive(Debug, Default)]
 struct Known {
     names: Vec<&'static str>,
@@ -31,6 +38,8 @@ struct Known {
     /// What someone with this skill can do as well.
     with: Vec<Vec<Skill>>,
     phrases: Phrases<Skill>,
+    /// How the list writes a name, by the name in small letters.
+    written: HashMap<String, &'static str>,
 }
 
 static KNOWN: LazyLock<Known> = LazyLock::new(|| {
@@ -56,6 +65,9 @@ static KNOWN: LazyLock<Known> = LazyLock::new(|| {
         known.kinds.push(section);
         with.push(as_well);
         for name in entries(names) {
+            if name.contains(char::is_uppercase) {
+                known.written.entry(name.to_lowercase()).or_insert(name);
+            }
             let roots = roots_of(&words(name));
             if known
                 .phrases
@@ -121,6 +133,58 @@ mod weight {
     /// Words that no list knows: they may say a lot or nothing.
     pub const OTHER: f32 = 0.4;
     pub const LITTLE: f32 = 0.25;
+}
+
+/// A skill as people write it: "Epic", "POS system operation" and "Cash handling" for a job that has them all in small letters.
+fn written(asked: &str) -> String {
+    if asked.contains(char::is_uppercase) || KNOWN.names.contains(&asked) {
+        return asked.to_owned();
+    }
+    if let Some(name) = KNOWN.written.get(asked) {
+        return (*name).to_owned();
+    }
+    let words = words(asked);
+    let of_names: HashSet<usize> = mentions(&words, &roots_of(&words))
+        .iter()
+        .filter(|mention| mention.skill.kind().is_name())
+        .flat_map(|mention| mention.first..mention.first + mention.count)
+        .collect();
+    let mut written = String::with_capacity(asked.len());
+    let mut end = 0;
+    for (at, word) in words.iter().enumerate() {
+        written.push_str(word.gap);
+        match KNOWN.written.get(word.text) {
+            Some(name) if name.chars().skip(1).any(char::is_uppercase) => written.push_str(name),
+            _ if of_names.contains(&at) => written.push_str(&with_capital(word.text)),
+            _ if word.gap.ends_with('(') && is_short_for(word.text, &asked[..end]) => {
+                written.push_str(&word.text.to_uppercase());
+            }
+            _ => written.push_str(word.text),
+        }
+        end += word.gap.len() + word.text.len();
+    }
+    written.push_str(&asked[end..]);
+    with_capital(&written)
+}
+
+/// Whether a word has the letters of another text in their order: "fbdi" is short for "file-based data import".
+fn is_short_for(word: &str, long: &str) -> bool {
+    const LONGEST: usize = 6;
+    let mut letters = long.trim_start().chars();
+    word.len() <= LONGEST
+        && letters.clone().next() == word.chars().next()
+        && word.chars().all(|letter| letters.any(|other| other == letter))
+}
+
+/// "k8s" and "s3" stay as they are.
+fn with_capital(text: &str) -> String {
+    let first = text.split(' ').next().unwrap_or_default();
+    if first.contains(|letter: char| letter.is_ascii_digit()) {
+        return text.to_owned();
+    }
+    let mut letters = text.chars();
+    let first = letters.next().into_iter().flat_map(char::to_uppercase);
+    first.chain(letters).collect()
 }
 
 /// Words that say how someone is, as they are compared.
@@ -207,14 +271,36 @@ pub fn tools_in_title(title: &str, is_technical: bool) -> Vec<Skill> {
     let says = |any: &[&str]| words.iter().any(|word| any.contains(&word.plain.as_str()));
     let is_season = says(&OF_A_SEASON) && !says(&["java"]);
     let mut named = named_in(title, |_| is_technical);
-    named.retain(|skill| (skill.is_tool() || skill.is_spoken()) && !(is_season && skill.name() == "Spring"));
+    // Who teaches English is asked for more than to speak it.
+    let is_other = |skill: &Skill| skill.name() == "English" || is_season && skill.name() == "Spring";
+    named.retain(|skill| (skill.is_tool() || skill.is_spoken()) && !is_other(skill));
     named
+}
+
+/// The language a text is written in, by its small words. Nothing for a text that has too few of them.
+fn language_of(text: &str) -> Option<Skill> {
+    const LEAST: usize = 3;
+    static SMALL_WORDS: LazyLock<Vec<(Skill, HashSet<String>)>> = LazyLock::new(|| {
+        let languages = lines(include_str!("words/languages.txt")).map(|line| {
+            let (language, small) = line.split_once(": ").expect("a language and its small words");
+            let language = Skill::called(language).expect("a language of the list of skills");
+            (language, entries(small).map(plain).collect())
+        });
+        languages.collect()
+    });
+    let words = words(text);
+    let count = |small: &HashSet<String>| words.iter().filter(|word| small.contains(&word.plain)).count();
+    let counted = SMALL_WORDS.iter().map(|(language, small)| (count(small), *language));
+    let (count, language) = counted.max_by_key(|(count, _)| *count)?;
+    (count >= LEAST).then_some(language)
 }
 
 /// What a resume shows of skills, made ready to be asked.
 #[derive(Debug, Clone, Default)]
 pub struct Shown {
     skills: HashSet<Skill>,
+    /// The language it is written in, when it does not name it.
+    own_language: Option<Skill>,
     /// In which of its sentences a word stands, in their order.
     sentences: HashMap<String, Vec<u32>>,
 }
@@ -231,7 +317,7 @@ pub enum Answer {
 /// A skill a job asks for, and what the resume says to it.
 #[derive(Debug, Clone)]
 pub struct Asked {
-    /// In the words of the job.
+    /// In the words of the job, with the capitals that they have elsewhere.
     pub name: String,
     pub weight: f32,
     pub answer: Answer,
@@ -269,6 +355,8 @@ impl Shown {
                 }
             }
         }
+        // Who writes a resume in German need not say that they speak it.
+        shown.own_language = language_of(&facts.text).filter(|language| shown.skills.insert(*language));
         let mut left: Vec<Skill> = shown.skills.iter().copied().collect();
         while let Some(skill) = left.pop() {
             let with = &KNOWN.with[usize::from(skill.0)];
@@ -281,8 +369,20 @@ impl Shown {
         self.skills.contains(&skill)
     }
 
+    /// Whether it shows this language only by being written in it. That a job wants it tells little then.
+    pub fn is_written_in(&self, skill: Skill) -> bool {
+        self.own_language == Some(skill)
+    }
+
     pub fn has_word(&self, plain: &str) -> bool {
         self.sentences.contains_key(&stem(plain))
+    }
+
+    fn weight_of(&self, skill: Skill) -> f32 {
+        match self.is_written_in(skill) {
+            true => weight::LITTLE,
+            false => skill.weight(),
+        }
     }
 
     /// Whether these words stand together in one of its sentences.
@@ -341,11 +441,11 @@ impl Shown {
         };
         let weight = mentions
             .iter()
-            .map(|mention| mention.skill.weight())
+            .map(|mention| self.weight_of(mention.skill))
             .reduce(f32::max)
             .unwrap_or(weight::OTHER);
         Some(Asked {
-            name: asked.to_owned(),
+            name: written(asked),
             weight,
             answer,
             in_passing: false,
@@ -376,7 +476,11 @@ impl Shown {
             let in_passing = !skill.is_tool() && !skill.is_spoken();
             Asked {
                 name: skill.name().to_owned(),
-                weight: if in_passing { weight::LITTLE } else { skill.weight() },
+                weight: if in_passing {
+                    weight::LITTLE
+                } else {
+                    self.weight_of(skill)
+                },
                 answer: if self.has(skill) { Answer::Has } else { Answer::Lacks },
                 in_passing,
             }
@@ -450,6 +554,46 @@ mod tests {
     fn one_of_two_is_enough_when_either_will_do() {
         assert_eq!(answer("AWS", "AWS or Azure"), Some(Answer::Has));
         assert_eq!(answer("AWS", "AWS and Azure"), Some(Answer::Partly));
+    }
+
+    #[test]
+    fn a_resume_shows_the_language_it_is_written_in() {
+        let german = "Konstrukteur mit fünf Jahren Erfahrung im Maschinenbau.\nBerechnung von Bauteilen und Baugruppen";
+        assert_eq!(answer(german, "German"), Some(Answer::Has));
+        assert_eq!(answer(german, "Deutschkenntnisse"), Some(Answer::Has));
+        assert_eq!(answer(german, "English"), Some(Answer::Lacks));
+        let english = "Ran the front desk of a hotel in Las Vegas and Los Angeles, with a team of five";
+        assert_eq!(answer(english, "English"), Some(Answer::Has));
+        assert_eq!(answer(english, "Spanish"), Some(Answer::Lacks));
+        assert_eq!(answer("Python, SQL", "English"), Some(Answer::Lacks));
+    }
+
+    #[test]
+    fn a_job_that_writes_all_small_gets_its_capitals_back() {
+        for (asked, name) in [
+            ("epic", "Epic"),
+            ("seo", "SEO"),
+            ("pos system operation", "POS system operation"),
+            ("cash handling", "Cash handling"),
+            ("beverage preparation", "Beverage preparation"),
+            ("apache kafka (streams)", "Apache Kafka (streams)"),
+            ("javascript", "JavaScript"),
+            ("rest apis", "REST APIs"),
+            ("pl/sql", "PL/SQL"),
+            ("file-based data import (fbdi)", "File-based data import (FBDI)"),
+            ("dbt", "dbt"),
+            ("go", "Go"),
+            ("safe food handling", "Safe food handling"),
+            ("iPad repair", "iPad repair"),
+        ] {
+            assert_eq!(shown("").answer(asked).unwrap().name, name);
+        }
+    }
+
+    #[test]
+    fn a_safe_and_a_square_are_no_software() {
+        assert_eq!(answer("Safe driving in all weather", "Scrum"), Some(Answer::Lacks));
+        assert_eq!(answer("A shop of 900 square feet", "POS"), Some(Answer::Lacks));
     }
 
     #[test]
