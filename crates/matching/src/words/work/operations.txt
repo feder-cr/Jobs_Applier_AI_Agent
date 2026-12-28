@@ -27,7 +27,7 @@ inventory clerk
   part of: warehouse worker
   near: store stocker, material planner
   knows: Inventory management
-  en: inventory specialist, inventory associate, inventory controller, inventory coordinator, inventory control specialist, stock controller
+  en: inventory specialist, inventory associate, inventory controller, inventory coordinator, inventory control specialist, stock controller, warehouse controller
   es: inventarista
   nl: voorraadbeheerder
   about: inventory
@@ -101,13 +101,16 @@ production manager
 delivery driver
   near: truck driver, bus driver
   knows: Driver's license
-  en: courier, driver, delivery associate, delivery helper, delivery executive, delivery person, delivery boy, delivery partner, delivery rider, motor vehicle operator, vehicle operator
+  en: courier, driver, delivery associate, delivery executive, delivery person, delivery boy, delivery partner, delivery rider, motor vehicle operator, vehicle operator
   de: kurierfahrer, zusteller, auslieferungsfahrer, fahrer, lieferfahrer, -zusteller
   fr: chauffeur livreur, livreur, coursier
   es: repartidor, conductor, mensajero, chofer
   pt: entregador, motorista, estafeta, motoboy
   it: corriere, autista, fattorino
   nl: bezorger, koerier, chauffeur, pakketbezorger
+delivery helper
+  near: delivery driver, warehouse worker
+  en: driver helper, truck helper, drivers helper, mover, furniture mover, moving helper
 mail carrier
   near: delivery driver
   knows: Driver's license
@@ -167,7 +170,7 @@ train conductor
 == logistics and purchasing: operations
 logistics coordinator
   near: supply chain planner, warehouse worker, administrative assistant
-  en: dispatcher, transport planner, transportation coordinator, shipping coordinator, import export specialist, freight forwarder, documentation executive, traffic coordinator, load planner, export executive
+  en: dispatcher, transport planner, transportation coordinator, shipping coordinator, import export specialist, freight forwarder, documentation executive, traffic coordinator, load planner, export executive, transport controller, fleet controller, logistics controller, route planner, delivery planner
   de: disponent, speditionskaufmann, kaufmann für spedition und logistikdienstleistung, logistiker
   fr: exploitant transport, gestionnaire transport
   es: agente de tráfico, despachador
@@ -202,13 +205,20 @@ customs specialist
 supply chain planner
   near: buyer, material planner, data analyst, operations analyst
   knows: Supply chain management
-  en: supply chain analyst, demand planner, supply planner, inventory planner, inventory analyst, logistics analyst
+  en: supply chain analyst, demand planner, supply planner, inventory planner, inventory analyst, logistics analyst, replenishment planner
   de: bedarfsplaner
   fr: approvisionneur, gestionnaire des approvisionnements, planificateur, prévisionniste, gestionnaire de stocks, chargé d'approvisionnement
   es: planificador de la demanda, planificador, analista de cadena de suministro
   pt: analista de suprimentos, planejador de demanda, analista de pcp
   it: pianificatore
   about: supply chain
+merchandise planner
+  near: buyer, supply chain planner
+  en: merchandising planner, allocation planner, assortment planner, merchandise allocator, allocation analyst
+workforce planner
+  near: operations analyst, material planner
+  en: workforce management analyst, workforce management specialist, workforce scheduler, resource planner, shift planner, roster planner, staff planner, wfm analyst
+  de: personaleinsatzplaner
 supply chain manager
   part of: supply chain planner
   leads: yes
@@ -218,16 +228,21 @@ supply chain manager
   es: jefe de cadena de suministro, gerente de cadena de suministro
 material planner
   near: logistics coordinator
-  en: materials planner, material coordinator, production planner, production scheduler, master scheduler, planner, scheduler, ppc executive, production planning, production planning engineer, material planning engineer
+  en: materials planner, material coordinator, production planner, production scheduler, master scheduler, planner, scheduler, ppc executive, production planning, production planning engineer, material planning engineer, operations planner, manufacturing planner, production controller, material controller, materials controller, capacity planner
   de: arbeitsvorbereiter, produktionsplaner, fertigungsplaner
   fr: ordonnanceur, planificateur de production, gestionnaire de production, agent de planning
   es: planificador de producción, programador de producción
   pt: planejador de produção, programador de produção
   it: pianificatore della produzione, programmatore di produzione
+  about: production planning, production scheduling, production plan, mrp, capacity planning
+maintenance planner
+  near: material planner, facility manager, maintenance technician
+  en: maintenance scheduler
+  fr: préparateur maintenance, planificateur maintenance
 buyer
   near: logistics coordinator
   knows: Procurement
-  en: purchaser, category manager, commodity manager, procurement engineer, purchase engineer, vendor manager
+  en: purchaser, category manager, commodity manager, procurement engineer, purchase engineer, vendor manager, sourcing specialist
   de: einkäufer
   fr: acheteur
   es: comprador
@@ -257,7 +272,7 @@ administrative assistant
   near: receptionist, executive assistant, data entry clerk, office manager, customer service representative
   knows: Office administration
   en: office assistant, secretary, office clerk, admin assistant, office administrator, administrator, clerk, administrative officer, back office, office coordinator, office executive, clerical assistant, office staff, program assistant
-  de: sekretär, bürokauffrau, bürokaufmann, kaufmann für büromanagement, kauffrau für büromanagement, bürokraft, verwaltungsfachangestellter, sachbearbeiter, assistenz, büroassistent, teamassistent, teamassistenz, verwaltungsmitarbeiter, industriekaufmann, industriekauffrau, kaufmännischer mitarbeiter, kaufmännischer angestellter, sachbearbeitung
+  de: sekretär, bürokauffrau, bürokaufmann, kaufmann für büromanagement, kauffrau für büromanagement, bürokraft, verwaltungsfachangestellter, sachbearbeiter, assistenz, büroassistent, teamassistent, teamassistenz, verwaltungsmitarbeiter, industriekaufmann, industriekauffrau, kaufmännischer mitarbeiter, kaufmännischer angestellter, sachbearbeitung, verwaltungsfachangestellte, kaufmännische angestellte
   fr: assistant administratif, secrétaire, assistant de gestion, agent administratif, employé administratif, gestionnaire administratif, assistant polyvalent, assistant administration
   es: auxiliar administrativo, administrativo, asistente administrativo, secretario, auxiliar de oficina, asistente de oficina
   pt: auxiliar administrativo, assistente administrativo, secretário, técnico administrativo, auxiliar de escritório, analista administrativo
@@ -306,7 +321,7 @@ transcriptionist
   es: transcriptor
   it: trascrittore
 data annotator
-  en: ai data contributor, data labeler, data labeller, data annotation, ai trainer, search evaluator, ai evaluator, annotator, data collection, ai training, data collection executive
+  en: data labeler, data labeller, data annotation, ai trainer, search evaluator, ai evaluator, annotator, data collection, ai training, data collection executive
 content moderator
   near: data annotator, customer service representative
   en: content reviewer, trust and safety specialist, trust and safety analyst
@@ -371,7 +386,7 @@ operations specialist
   about: operations
 operations analyst
   near: operations specialist, business analyst, data analyst
-  en: business operations analyst, revenue operations, sales operations, strategy and operations analyst
+  en: business operations analyst, revenue operations, sales operations, strategy and operations analyst, sales planner
   es: analista de operaciones
   pt: analista de operações
 general manager
@@ -414,7 +429,7 @@ change manager
 project controls specialist
   near: project manager, quantity surveyor
   knows: Project management
-  en: project controls engineer, project controls analyst, project controls manager, project control engineer, project controller, project planner, project scheduler, planning engineer
+  en: project controls engineer, project controls analyst, project controls manager, project control engineer, project controller, project planner, project scheduler, planning engineer, construction planner
 project coordinator
   near: administrative assistant, event manager
   en: program coordinator, project administrator, project assistant, project associate, project officer, program officer, project specialist, program associate, program specialist
@@ -430,7 +445,7 @@ scrum master
 event manager
   near: hotel manager, marketing specialist
   knows: Event management
-  en: event coordinator, event planner, wedding planner, event specialist, conference manager, event producer
+  en: event coordinator, event planner, wedding planner, event specialist, conference manager, event producer, party planner, meeting planner, conference planner
   de: eventmanager, veranstaltungskaufmann, eventkoordinator
   fr: chef de projet événementiel, chargé d'événementiel, responsable événementiel
   es: organizador de eventos, coordinador de eventos
@@ -455,7 +470,7 @@ leasing agent
   about: leasing
 travel agent
   near: customer service representative, hotel receptionist
-  en: travel consultant, travel advisor, tour operator, holiday expert, travel coordinator, reservation agent, travel specialist, ticketing executive
+  en: travel consultant, travel advisor, tour operator, holiday expert, travel coordinator, reservation agent, travel specialist, ticketing executive, travel planner
   de: reiseberater, reiseverkehrskaufmann
   fr: agent de voyages, conseiller voyages, conseiller en voyages
   es: agente de viajes

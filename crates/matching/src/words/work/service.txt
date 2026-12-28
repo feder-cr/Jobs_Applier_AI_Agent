@@ -29,15 +29,24 @@ bartender
   about: bar, beverage
 cook
   near: kitchen helper, baker, fast food worker, restaurant manager
+  also: pizza maker
   knows: Cooking, Food preparation
-  en: chef, sous chef, chef de partie, commis chef, commis, commi, demi chef de partie, cdp, dcdp, pizza maker
-  de: koch, -koch, köchin, -köchin, souschef, pizzabäcker
-  fr: cuisinier, commis de cuisine, second de cuisine, pizzaiolo
-  es: cocinero, ayudante de cocina, pizzero, jefe de partida
+  en: chef, sous chef, chef de partie, commis chef, commis, commi, demi chef de partie, cdp, dcdp
+  de: koch, -koch, köchin, -köchin, souschef
+  fr: cuisinier, commis de cuisine, second de cuisine
+  es: cocinero, ayudante de cocina, jefe de partida
   pt: cozinheiro, ajudante de cozinha
   it: cuoco, aiuto cuoco, capo partita
-  nl: kok, hulpkok
+  nl: kok, hulpkok, kokkin
   about: culinary, kitchen, cuisine, küche, cocina
+pizza maker
+  near: cook, baker, fast food worker
+  en: pizza cook, pizza chef
+  de: pizzabäcker
+  fr: pizzaiolo
+  es: pizzero
+  pt: pizzaiolo
+  it: pizzaiolo
 kitchen manager
   part of: cook
   near: restaurant manager
@@ -51,7 +60,7 @@ kitchen manager
   nl: chef kok
 kitchen helper
   near: cleaner
-  en: dishwasher, kitchen porter, kitchen assistant, kitchen steward, food prep worker, food prep, utility worker, kitchen staff, kitchen hand, kitchen crew, kitchen team member, stewarding
+  en: dishwasher, kitchen porter, kitchen assistant, kitchen steward, food prep worker, food prep, utility worker, kitchen staff, kitchen hand, kitchen crew, kitchen team member, stewarding, dietary aide, dietary assistant, food service aide
   de: küchenhilfe, spülkraft, tellerwäscher, spüler, küchenhelfer
   fr: plongeur, aide de cuisine, agent de restauration, employé polyvalent de restauration, aide cuisinier
   es: friegaplatos, pinche, auxiliar de cocina, lavaplatos
@@ -160,7 +169,7 @@ cleaner
   es: limpiador, camarero de pisos, personal de limpieza, auxiliar de limpieza, empleado de hogar
   pt: auxiliar de limpeza, faxineiro, camareiro, empregado de limpeza, empregado doméstico
   it: addetto alle pulizie, cameriere ai piani, colf
-  nl: schoonmaker, kamermeisje, huishoudelijk medewerker, interieurverzorger, huishoudelijke hulp
+  nl: schoonmaker, kamermeisje, huishoudelijk medewerker, interieurverzorger, huishoudelijke hulp, schoonmaakster
   about: cleaning, laundry, reinigung, nettoyage, limpieza
 laundry attendant
   near: cleaner
@@ -194,13 +203,13 @@ janitor
 sales associate
   near: cashier, store stocker, store manager, sales representative
   knows: Retail sales, Customer service
-  en: shop assistant, sales assistant, retail assistant, retail associate, retail salesperson, store associate, sales advisor, store assistant, showroom sales, sales clerk, retail sales, store team member, fashion consultant, retail worker, beauty advisor, beauty consultant, key holder, keyholder, client advisor, counter sales
+  en: shop assistant, sales assistant, retail assistant, retail associate, retail salesperson, store associate, sales advisor, store assistant, showroom sales, sales clerk, retail sales, store team member, fashion consultant, retail worker, beauty advisor, beauty consultant, key holder, keyholder, client advisor, counter sales, stylist
   de: verkäufer, einzelhandelskaufmann, verkaufsberater, kaufmann im einzelhandel, kauffrau im einzelhandel, fachverkäufer, filialmitarbeiter, verkaufsmitarbeiter, -verkäufer, verkaufshilfe
   fr: vendeur, conseiller de vente, hôte de vente, employé de magasin, employé commercial
   es: dependiente, vendedor de tienda, vendedor, asistente de tienda
   pt: vendedor de loja, atendente de loja, balconista, operador de loja, assistente de loja
   it: commesso, addetto alle vendite, addetto vendita, assistente alle vendite
-  nl: verkoopmedewerker, winkelmedewerker, verkoper, verkoopadviseur
+  nl: verkoopmedewerker, winkelmedewerker, verkoper, verkoopadviseur, verkoopster
   about: retail, showroom, store, shop, tienda, magasin, einzelhandel, boutique
 brand ambassador
   near: sales associate
@@ -254,9 +263,9 @@ store manager
 
 == safety and order: operations, any years
 security guard
-  near: loss prevention officer, janitor, police officer
+  near: loss prevention officer, janitor
   knows: Security patrols
-  en: security officer, security supervisor, security agent, bouncer, patrol officer, gate guard, security personnel, armed guard, unarmed guard, surveillance officer, protection officer, screening officer, door supervisor, cctv operator, bodyguard, executive protection agent, watchman
+  en: security officer, security supervisor, security agent, bouncer, patrol officer, gate guard, security personnel, surveillance officer, protection officer, screening officer, door supervisor, cctv operator, watchman, security specialist, unarmed guard, unarmed security officer, unarmed security guard, access controller
   de: sicherheitsmitarbeiter, wachmann, fachkraft für schutz und sicherheit, sicherheitskraft, türsteher, werkschutz, luftsicherheitsassistent
   fr: agent de sécurité, agent de surveillance, agent de prévention, agent de sûreté, agent cynophile, agent de protection, ssiap
   es: vigilante de seguridad, guardia de seguridad, controlador de accesos, escolta, vigilante
@@ -264,6 +273,18 @@ security guard
   it: guardia giurata, addetto alla sicurezza, addetto alla vigilanza
   nl: beveiliger, bewaker, portier
   about: security, sicherheit, sécurité, seguridad, surveillance
+armed guard
+  near: security guard
+  also: security guard
+  knows: Security patrols
+  en: armed security officer, armed security guard, armed officer
+  es: vigilante armado
+bodyguard
+  near: security guard, armed guard
+  also: security guard
+  en: executive protection agent, close protection officer, personal protection officer
+  de: personenschützer
+  fr: garde du corps
 security manager
   part of: security guard
   leads: yes
@@ -273,20 +294,30 @@ security manager
   es: jefe de seguridad, responsable de seguridad
   pt: chefe de segurança
 loss prevention officer
-  near: police officer
   en: loss prevention, asset protection, store detective
   de: ladendetektiv, kaufhausdetektiv
 police officer
-  near: security guard
-  en: law enforcement officer, sheriff, detective, deputy sheriff, state trooper, border patrol agent, customs officer
+  en: law enforcement officer, sheriff, deputy sheriff, state trooper
   de: polizist, polizeibeamter
   fr: policier, gendarme, agent de police
   es: policía, agente de policía, guardia civil
   pt: policial, guarda municipal
   it: poliziotto, agente di polizia
-  nl: politieagent, rechercheur
+  nl: politieagent
+detective
+  near: police officer
+  also: police officer
+  en: police detective, criminal investigator, crime scene investigator
+  de: kriminalbeamter, kommissar
+  fr: enquêteur de police
+  nl: rechercheur
+customs officer
+  en: border patrol agent, customs and border protection officer, border force officer, immigration officer
+  de: zollbeamter
+  fr: douanier, agent des douanes
+  es: oficial de aduanas
 correctional officer
-  near: police officer, security guard
+  near: police officer
   en: corrections officer, detention officer, prison officer
   de: justizvollzugsbeamter
   fr: surveillant pénitentiaire
@@ -337,7 +368,7 @@ hairdresser
   es: peluquero
   pt: cabeleireiro
   it: parrucchiere
-  nl: kapper
+  nl: kapper, kapster
   about: salon, hair
 barber
   near: hairdresser
@@ -384,7 +415,6 @@ tattoo artist
 
 == sports: -, any years
 fitness trainer
-  near: massage therapist
   en: personal trainer, gym instructor, fitness instructor, fitness coach, gym trainer
   de: fitnesstrainer
   fr: coach sportif
@@ -453,7 +483,7 @@ arborist
   fr: élagueur
   nl: boomverzorger
 pest control technician
-  en: pest control operator, pest control specialist, exterminator
+  en: pest control operator, pest control specialist, exterminator, pest controller
   de: schädlingsbekämpfer
   fr: technicien hygiène 3d
   es: fumigador, técnico de control de plagas
@@ -547,13 +577,23 @@ ramp agent
   it: addetto rampa
   about: ramp
 pilot
-  near: flight attendant
-  en: first officer, airline pilot, helicopter pilot
+  en: first officer, airline pilot
   de: verkehrsflugzeugführer
   fr: pilote de ligne, pilote d'avion
   es: piloto
   it: pilota
   nl: piloot
+air traffic controller
+  en: air traffic control specialist, air traffic control officer, tower controller
+  de: fluglotse
+  fr: contrôleur aérien, contrôleur de la circulation aérienne, aiguilleur du ciel
+  es: controlador aéreo, controlador de tránsito aéreo
+  pt: controlador de tráfego aéreo, controlador aéreo
+  it: controllore del traffico aereo, controllore di volo
+  nl: luchtverkeersleider
+helicopter pilot
+  fr: pilote d'hélicoptère
+  es: piloto de helicóptero
 drone operator
   near: photographer, land surveyor
   en: drone pilot, uav operator, uav pilot, uas pilot
@@ -562,7 +602,6 @@ drone operator
   es: piloto de drones, operador de drones
   pt: piloto de drone, operador de drone
 ship officer
-  near: sailor
   en: ship captain, deck officer, chief mate, boat captain, vessel captain, tugboat captain
   de: schiffsführer, kapitän
   fr: capitaine de navire
@@ -577,7 +616,6 @@ sailor
   it: marinaio
   nl: matroos
 marine engineer
-  near: ship officer
   en: ship engineer, marine mechanic, marine technician
   de: schiffsmechaniker
   fr: mécanicien marine, officier mécanicien
@@ -585,13 +623,28 @@ marine engineer
 == stage and screen: -, any years
 musician
   near: actor
-  en: singer, composer, dj, music producer, music director, pianist, guitarist
+  en: composer, music producer, music director, singer, vocalist
   de: musiker
   fr: musicien
   es: músico
   pt: produtor musical
   it: musicista
   nl: muzikant
+pianist
+  near: musician
+  en: piano player, organist
+  fr: pianiste, organiste
+  es: pianista
+  it: pianista
+guitarist
+  near: musician
+  en: guitar player, bassist
+  fr: guitariste
+  es: guitarrista
+  it: chitarrista
+dj
+  near: musician
+  en: disc jockey
 sound engineer
   near: musician, stage technician
   en: audio engineer, audio technician, sound technician, sound designer, recording engineer
@@ -608,6 +661,24 @@ stage technician
   es: técnico audiovisual, técnico de iluminación
   pt: técnico de iluminação
   nl: podiumtechnicus
+film crew member
+  near: stage technician
+  en: production assistant, film production assistant, tv production assistant, television production assistant, set production assistant, production runner, film crew, film production coordinator
+  de: aufnahmeleiter
+  fr: régisseur adjoint
+  about: film, television, tv, broadcast, movie, movies, film set
+film director
+  near: film producer, video editor
+  en: movie director, television director, tv director
+  de: filmregisseur
+  fr: réalisateur
+  es: director de cine
+  it: regista
+film producer
+  near: film crew member, video editor
+  en: movie producer, television producer, tv producer
+  de: filmproduzent
+  fr: producteur audiovisuel
 actor
   en: actress, performer, entertainer
   de: schauspieler
@@ -701,3 +772,10 @@ parts specialist
   es: vendedor de recambios, recambista
   pt: vendedor de autopeças
   it: addetto ricambi
+
+== taking part in a study: -, any years
+data contributor
+  en: ai data contributor, document contributor, document data contributor, study participant, research participant, clinical trial participant, clinical trial volunteer, focus group participant, test subject
+  de: studienteilnehmer, proband
+  fr: volontaire sain, participant à une étude
+  es: participante en estudio

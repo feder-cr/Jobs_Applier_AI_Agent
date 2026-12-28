@@ -4,8 +4,8 @@
 sales representative
   near: business developer, account manager, telesales representative, insurance agent, sales manager, sales engineer
   knows: Sales, Customer service
-  en: sales executive, account executive, sales consultant, sales specialist, territory manager, sales agent, area sales manager, territory sales manager, regional sales manager, sales officer, salesperson, sales professional, outside sales, inside sales, field sales, direct sales, sales development representative, sales closer, closer, sales trainee, channel sales manager, account representative, sales
-  de: vertriebsmitarbeiter, außendienstmitarbeiter, vertriebsbeauftragter, handelsvertreter, gebietsleiter, vertriebsrepräsentant, vertriebler, gebietsverkaufsleiter
+  en: sales executive, account executive, sales consultant, sales specialist, territory manager, sales agent, area sales manager, territory sales manager, regional sales manager, sales officer, salesperson, sales professional, outside sales, inside sales, field sales, direct sales, sales development representative, sales closer, closer, sales trainee, channel sales manager, account representative, sales, sdr, bdr, business development representative, business development executive, technical sales representative
+  de: vertriebsmitarbeiter, außendienstmitarbeiter, vertriebsbeauftragter, handelsvertreter, gebietsleiter, vertriebsrepräsentant, vertriebler, gebietsverkaufsleiter, kundenberater vertrieb
   fr: commercial, attaché commercial, technico commercial, conseiller commercial, ingénieur commercial, délégué commercial, chargé d'affaires, animateur commercial, représentant commercial, chargé de développement commercial, responsable de secteur
   es: comercial, agente comercial, representante de ventas, asesor comercial, ejecutivo de ventas, delegado comercial, técnico comercial, vendedor, asesor de ventas, representante comercial, gestor comercial, agente de ventas, ejecutivo de cuenta, promotor de ventas
   pt: consultor de vendas, vendedor externo, executivo de vendas, representante de vendas, consultor comercial, promotor de vendas, executivo de contas
@@ -44,7 +44,7 @@ sales manager
   near: business developer, account manager
   leads: yes
   knows: Sales
-  en: head of sales, vp sales, sales director, sales lead, sales team leader, national sales manager, sales supervisor, chief sales officer, chief commercial officer, cco, cro, chief revenue officer, sales leader, commercial manager, sales head, commercial director, cso
+  en: head of sales, vp sales, sales director, sales lead, sales team leader, national sales manager, sales supervisor, chief sales officer, chief commercial officer, cco, cro, chief revenue officer, sales leader, commercial manager, sales head, commercial director, cso, director of sales, vp of sales, vice president of sales, inside sales manager
   de: vertriebsleiter, verkaufsleiter, leiter vertrieb
   fr: responsable commercial, directeur commercial, chef des ventes, responsable des ventes, directeur des ventes, manager commercial
   es: jefe de ventas, director comercial, gerente de ventas, gerente comercial, supervisor de ventas, responsable comercial
@@ -53,7 +53,7 @@ sales manager
   nl: salesmanager, verkoopmanager, commercieel manager
 business developer
   near: account manager
-  en: business development, bde, bdm, lead generation specialist, lead generation executive, lead generation
+  en: business development, bde, bdm, lead generation specialist, lead generation executive, lead generation, sdr, bdr, business development representative, business development executive, client acquisition manager, client acquisition specialist
   fr: responsable développement commercial, développeur commercial, responsable du développement
   es: desarrollador de negocio, desarrollo de negocio, desarrollo de negocios
   pt: desenvolvimento de negócios
@@ -82,7 +82,7 @@ telesales representative
 account manager
   near: customer success manager, marketing specialist
   knows: Account management
-  en: key account manager, client manager, relationship manager, key account executive, account director, account coordinator, client partner, client executive, account supervisor
+  en: key account manager, client manager, relationship manager, key account executive, account director, account coordinator, client partner, client executive, account supervisor, account management, accounts manager
   de: kundenmanager
   fr: responsable grands comptes, responsable de comptes, chargé de clientèle, directeur de clientèle, chef de publicité
   es: gestor de cuentas, gerente de cuentas, ejecutivo de cuentas, responsable de cuentas
@@ -98,7 +98,7 @@ customer success manager
   pt: analista de sucesso do cliente
 sales engineer
   near: software architect
-  en: presales consultant, pre sales engineer, solutions engineer, solutions consultant, solution engineer, technical sales, presales engineer, solution consultant, pre sales consultant, technical account manager
+  en: presales consultant, pre sales engineer, solutions engineer, solutions consultant, solution engineer, technical sales, presales engineer, solution consultant, pre sales consultant, technical account manager, technical sales representative
   de: vertriebsingenieur, technischer vertriebsmitarbeiter, technischer vertrieb
   fr: ingénieur avant vente, ingénieur technico commercial, consultant avant vente, ingénieur d'affaires
   es: ingeniero de ventas, ingeniero comercial, ingeniero preventa
@@ -131,7 +131,7 @@ real estate agent
 == marketing and media: marketing
 marketing specialist
   near: digital marketer, communications specialist, social media manager, brand manager
-  en: marketing coordinator, marketing executive, marketing assistant
+  en: marketing coordinator, marketing executive, marketing assistant, marketing operations specialist, marketing communications specialist
   de: marketingmanager, marketingreferent, marketingassistent
   fr: chargé de marketing
   pt: analista de marketing, assistente de marketing
@@ -148,14 +148,14 @@ marketing manager
   pt: gerente de marketing, coordenador de marketing
   it: responsabile marketing, direttore marketing
 marketing analyst
-  near: marketing specialist, market researcher, data analyst
-  en: marketing data analyst, sales analyst, commercial analyst, crm analyst, customer analyst, customer insights analyst
+  near: marketing specialist, market researcher, data analyst, digital marketer
+  en: marketing data analyst, sales analyst, commercial analyst, crm analyst, customer analyst, customer insights analyst, digital marketing analyst
   de: marketinganalyst
   fr: analyste marketing
 digital marketer
   near: seo specialist, social media manager, content writer
   knows: Digital marketing
-  en: digital marketing, performance marketing, performance marketer, paid media, ppc specialist, sem specialist, google ads specialist, growth marketer, growth marketing, growth manager, email marketing, media buyer, campaign manager, paid social specialist, demand generation, online marketing, marketing automation, affiliate marketing, media planner
+  en: digital marketing, performance marketing, performance marketer, paid media, ppc specialist, sem specialist, google ads specialist, growth marketer, growth marketing, growth manager, email marketing, media buyer, campaign manager, paid social specialist, demand generation, online marketing, marketing automation, affiliate marketing, media planner, digital marketing analyst, paid search specialist, paid social, affiliate manager, programmatic specialist, search engine marketing specialist, marketing automation engineer, digital planner
   de: onlinemarketing manager, sea manager
   fr: marketing digital, chef de projet digital, traffic manager, responsable acquisition, chargé d'acquisition
   es: marketing digital, gestor de campañas
@@ -187,7 +187,7 @@ seo specialist
 social media manager
   near: content writer, communications specialist
   knows: Social media marketing
-  en: social media, community manager, influencer marketing, influencer manager
+  en: social media, community manager, influencer marketing, influencer manager, social media marketing manager
   fr: gestionnaire de médias sociaux, chargé des réseaux sociaux
   es: gestor de redes sociales, redes sociales
   pt: gestor de redes sociais, redes sociais, mídias sociais
@@ -202,7 +202,7 @@ content creator
 content writer
   near: communications specialist
   knows: Content creation, Copywriting
-  en: copywriter, content strategist, content marketing, content specialist, content manager, writer, content executive, author, scriptwriter, content developer, ux writer
+  en: copywriter, content strategist, content marketing, content specialist, content manager, writer, content executive, author, scriptwriter, content developer, ux writer, content marketing specialist, content marketing manager, content editor
   de: redakteur, texter, -redakteur
   fr: rédacteur, chargé de contenu
   es: redactor
@@ -236,7 +236,7 @@ editor
   about: editorial
 communications specialist
   near: event manager
-  en: public relations, pr manager, communications manager, corporate communications, media relations, communications officer, pr executive, communications coordinator, press officer, public affairs manager, communication manager, communication officer
+  en: public relations, pr manager, communications manager, corporate communications, media relations, communications officer, pr executive, communications coordinator, press officer, public affairs manager, communication manager, communication officer, marketing communications specialist
   de: pressesprecher, referent kommunikation, kommunikationsmanager, öffentlichkeitsarbeit
   fr: chargé de communication, responsable communication, attaché de presse, assistant communication, directeur de la communication
   es: responsable de comunicación, técnico de comunicación, relaciones públicas
@@ -246,14 +246,14 @@ communications specialist
   about: communications, communication, pr
 brand manager
   near: product marketing manager
-  en: brand executive, brand specialist, brand strategist, brand lead
+  en: brand executive, brand specialist, brand strategist, brand lead, brand marketing manager, brand marketing specialist
   de: markenmanager
   fr: chef de marque, responsable de marque
   es: gerente de marca
   about: brand, branding
 product marketing manager
   near: marketing specialist
-  en: product marketing, head of product marketing, director of product marketing
+  en: product marketing, head of product marketing, director of product marketing, pmm
 market researcher
   near: marketing specialist, data analyst
   knows: Market research
@@ -296,7 +296,7 @@ interpreter
 hr generalist
   near: recruiter, payroll specialist, training specialist, hr manager
   knows: HR policies
-  en: hr specialist, hr business partner, human resources business partner, people partner, hrbp, people operations, hr executive, hr coordinator, hr assistant, employee relations, people operations specialist, people operations coordinator
+  en: hr specialist, hr business partner, human resources business partner, people partner, hrbp, people operations, hr executive, hr coordinator, hr assistant, employee relations, people operations specialist, people operations coordinator, hr operations specialist, hr operations executive
   de: personalreferent, personalsachbearbeiter, personalberater, personaldisponent, personalkaufmann, personaldienstleistungskaufmann
   fr: gestionnaire administration du personnel, généraliste rh
   pt: analista de departamento pessoal
@@ -324,7 +324,7 @@ hr manager
 recruiter
   near: sales representative
   knows: Recruitment
-  en: talent acquisition, recruitment consultant, sourcer, headhunter, staffing specialist, talent partner, staffing coordinator, recruitment specialist, recruiting coordinator
+  en: talent acquisition, recruitment consultant, sourcer, headhunter, staffing specialist, talent partner, staffing coordinator, recruitment specialist, recruiting coordinator, sourcing specialist, resourcer
   de: personalvermittler, personalrecruiter
   fr: chargé de recrutement, recruteur, consultant en recrutement
   es: reclutador, técnico de selección, analista de selección, consultor de selección
@@ -354,7 +354,7 @@ training specialist
   about: training, formation, learning
 instructional designer
   near: training specialist
-  en: learning designer, learning experience designer, curriculum developer, curriculum designer, elearning developer
+  en: learning designer, learning experience designer, curriculum developer, curriculum designer, elearning developer, learning design manager, curriculum planner
   fr: ingénieur pédagogique, concepteur pédagogique
   es: diseñador instruccional
   pt: designer instrucional
@@ -363,14 +363,30 @@ instructional designer
 accountant
   near: auditor, financial analyst, financial controller, tax specialist
   knows: Accounting
-  en: accounting specialist, accounts executive, accounts assistant, account assistant, accounting assistant, accounting associate, accounts officer, accounting analyst, accounting clerk, finance executive, finance officer, finance associate, finance assistant, finance specialist, cpa, tally operator
-  de: buchhalter, -buchhalter, steuerfachangestellter, buchhaltung, finanzbuchhaltung, rechnungswesen
+  en: accounting specialist, accounts executive, accounting associate, accounts officer, accounting analyst, finance executive, finance officer, finance associate, finance specialist, tally operator, record to report analyst, r2r analyst, account executive
+  de: buchhalter, -buchhalter, steuerfachangestellter, buchhaltung, finanzbuchhaltung, rechnungswesen, steuerfachangestellte
   fr: comptable
   es: contable, contador
-  pt: contabilista, analista contábil, assistente contábil, auxiliar contábil, técnico de contabilidade
-  it: contabile, ragioniere, addetto contabilità, commercialista
+  pt: contabilista, analista contábil, técnico de contabilidade
+  it: contabile, ragioniere, addetto contabilità
   nl: boekhouder, financieel administrateur, financieel medewerker
   about: accounting, accounts, comptabilité, contabilidad, contabilidade, contabilità, bookkeeping, finance
+certified public accountant
+  near: accountant, tax specialist, auditor
+  also: accountant, tax preparer
+  knows: Accounting, Audit
+  en: cpa, chartered accountant, chartered certified accountant
+  es: contador público
+  it: commercialista
+  fr: expert comptable
+accounting assistant
+  near: accountant, bookkeeper, administrative assistant
+  knows: Accounting
+  en: accounts assistant, account assistant, accounting clerk, accounts clerk, finance assistant, finance clerk, account clerk
+  de: buchhaltungsassistent
+  fr: assistant comptable, aide comptable
+  es: auxiliar contable, asistente contable
+  pt: assistente contábil, auxiliar contábil
 accounting manager
   part of: accountant
   near: financial controller, finance manager
@@ -384,7 +400,7 @@ accounting manager
 bookkeeper
   near: accountant, administrative assistant
   knows: Accounting, Invoicing
-  en: accounts payable, accounts receivable, billing specialist, ap specialist, ar specialist, invoicing specialist, billing executive, billing coordinator, invoice processor, billing associate, billing analyst, billing clerk
+  en: accounts payable, accounts receivable, billing specialist, ap specialist, ar specialist, invoicing specialist, billing executive, billing coordinator, invoice processor, billing associate, billing analyst, billing clerk, ap clerk, ar clerk, ap/ar specialist, invoice processing, purchase ledger clerk, sales ledger clerk
   de: kreditorenbuchhalter, debitorenbuchhalter, debitorenbuchhaltung, kreditorenbuchhaltung
   fr: gestionnaire facturation, assistant facturation
   es: auxiliar de facturación, cuentas por cobrar, cuentas por pagar
@@ -402,7 +418,7 @@ collections specialist
   about: collections
 financial controller
   near: financial analyst, finance manager
-  en: controller, business controller, plant controller, controlling manager, cost controller, finance business partner
+  en: controller, business controller, plant controller, controlling manager, cost controller, finance business partner, corporate controller, assistant controller, group controller, regional controller
   de: finanzcontroller, -controller, referent controlling
   fr: contrôleur de gestion, contrôleur financier, contrôle de gestion
   es: controller financiero, controlador financiero
@@ -412,7 +428,7 @@ financial controller
 financial analyst
   near: investment analyst, business analyst, risk analyst
   knows: Financial analysis
-  en: finance analyst, fp&a, cost analyst, pricing analyst, financial planning analyst, revenue analyst, budget analyst, corporate finance, analyst, valuation analyst
+  en: finance analyst, fp&a, cost analyst, pricing analyst, financial planning analyst, revenue analyst, budget analyst, corporate finance, analyst, valuation analyst, financial reporting analyst, financial data analyst, commercial analyst
   de: finanzanalyst
   fr: analyste financier
   es: analista financiero, analista de finanzas
@@ -443,26 +459,42 @@ auditor
   near: compliance officer, tax specialist
   knows: Audit
   en: audit associate, audit manager, audit executive, audit assistant, audit senior, internal audit, audit analyst
-  de: wirtschaftsprüfer, interner revisor, prüfungsassistent, revisor
-  fr: auditeur, commissaire aux comptes
+  de: interner revisor, prüfungsassistent, revisor
+  fr: auditeur
   es: asistente de auditoría, auxiliar de auditoría
   pt: assistente de auditoria
   it: revisore
   about: audit
+statutory auditor
+  near: auditor
+  also: auditor
+  knows: Audit
+  de: wirtschaftsprüfer
+  fr: commissaire aux comptes
 tax specialist
-  near: lawyer
+  also: tax preparer
   knows: Tax returns
-  en: tax consultant, tax manager, tax preparer, tax accountant, tax analyst, tax associate, tax advisor, gst executive
-  de: steuerberater, steuerfachwirt, steuerreferent
+  en: tax consultant, tax manager, tax accountant, tax analyst, tax associate, tax advisor, gst executive
+  de: steuerfachwirt, steuerreferent
   fr: fiscaliste, responsable fiscal
   es: asesor fiscal, técnico fiscal, analista de impuestos, consultor fiscal
   pt: analista fiscal, consultor tributário, assistente fiscal
   it: consulente fiscale, consulente tributario
   nl: belastingadviseur
   about: tax, taxation, steuer
+tax preparer
+  near: tax specialist, accountant
+  knows: Tax returns
+  en: tax associate seasonal
+certified tax advisor
+  near: tax specialist
+  also: tax specialist
+  knows: Tax returns
+  de: steuerberater
+  fr: avocat fiscaliste
 financial advisor
   near: bank teller, sales representative, investment analyst
-  en: wealth manager, financial consultant, financial planner, financial services representative, wealth advisor, investment advisor, credit card sales, financial representative
+  en: wealth manager, financial consultant, financial planner, financial services representative, wealth advisor, investment advisor, credit card sales, financial representative, retirement planner
   de: finanzberater, vermögensberater, anlageberater
   fr: conseiller en gestion de patrimoine, conseiller financier, gestionnaire de patrimoine, conseiller patrimonial, conseiller patrimoine
   es: asesor financiero, asesor de inversiones, gestor de patrimonio
@@ -482,7 +514,7 @@ personal banker
   about: banking, bank, banque
 loan officer
   near: financial advisor
-  en: loan processor, loan advisor, loan originator, loan specialist, mortgage advisor, mortgage broker, mortgage consultant
+  en: loan advisor, loan originator, loan specialist, mortgage advisor, mortgage broker, mortgage consultant
   de: baufinanzierungsberater, finanzierungsberater
   fr: courtier en crédit, conseiller crédit
   es: asesor hipotecario, ejecutivo de crédito
@@ -490,9 +522,12 @@ loan officer
   it: consulente mutui
   nl: hypotheekadviseur
   about: mortgage, loan
+loan processor
+  near: loan officer, data entry clerk
+  en: mortgage processor, loan closer, mortgage loan processor
 bank teller
   en: teller, bank clerk, universal banker, branch associate, bank officer, bank associate
-  de: bankangestellter
+  de: bankangestellter, bankangestellte
   fr: guichetier
   es: cajero bancario
   pt: caixa bancário
@@ -577,16 +612,19 @@ claims adjuster
 underwriter
   near: claims adjuster, credit analyst, insurance agent
   knows: Underwriting
-  en: underwriting assistant, underwriting analyst, mortgage underwriter
+  en: underwriting analyst, mortgage underwriter
   fr: souscripteur, responsable souscription
   es: suscriptor
   pt: subscritor
   about: underwriting, souscription
+underwriting assistant
+  near: underwriter, claims adjuster
+  en: underwriting support specialist, assistant underwriter
 
 == advice: consulting
 management consultant
   near: business analyst, project manager
-  en: strategy consultant, business consultant, consultant, strategy manager, strategy analyst, advisory consultant, strategic planning manager, corporate strategy, management consulting
+  en: strategy consultant, business consultant, consultant, strategy manager, strategy analyst, advisory consultant, strategic planning manager, corporate strategy, management consulting, ai consultant, strategic planner
   de: unternehmensberater, berater, prozessberater, organisationsberater
   fr: consultant en management, consultant en stratégie, consultant en organisation, consultant métier
   es: consultor de negocio, consultor, consultor estratégico
@@ -608,10 +646,10 @@ business analyst
 
 == law: legal
 lawyer
-  near: paralegal, compliance officer
+  near: compliance officer
   knows: Legal research
   en: attorney, legal counsel, counsel, solicitor, legal advisor, barrister, legal officer, legal manager, legal associate, legal consultant, head of legal, prosecutor, public defender, general counsel, legal advocate, advocate at law
-  de: rechtsanwalt, rechtsanwältin, jurist, syndikusrechtsanwalt, -jurist
+  de: rechtsanwalt, rechtsanwältin, jurist, syndikusrechtsanwalt, -jurist, anwalt, anwältin
   fr: avocat, juriste, conseiller juridique, responsable juridique, directeur juridique
   es: abogado, asesor jurídico, asesor legal
   pt: advogado, jurista, consultor jurídico, assessor jurídico
@@ -628,27 +666,34 @@ judge
   it: giudice, magistrato
   nl: rechter
 notary
-  near: lawyer, paralegal
-  en: notary public, loan signing agent
   de: notar
   fr: notaire
   es: notario
   pt: notário, tabelião
   it: notaio
   nl: notaris
+notary public
+  near: paralegal
+  en: loan signing agent, mobile notary, signing agent
 paralegal
   knows: Legal research
   en: legal assistant, legal secretary, law clerk, legal administrator, legal coordinator, legal specialist, court clerk
-  de: rechtsanwaltsfachangestellter, rechtsfachwirt, notarfachangestellter, justizfachangestellter
+  de: rechtsanwaltsfachangestellter, rechtsfachwirt, notarfachangestellter, justizfachangestellter, rechtsanwaltsfachangestellte, notarfachangestellte, justizfachangestellte
   fr: assistant juridique, secrétaire juridique, clerc de notaire, greffier
-  es: asistente legal, procurador, auxiliar jurídico, pasante
-  pt: assistente jurídico, solicitador
+  es: asistente legal, auxiliar jurídico, pasante
+  pt: assistente jurídico
   it: assistente legale, praticante avvocato, segretario legale
   nl: juridisch medewerker
+process server
+  en: legal process server
+court representative
+  near: paralegal
+  es: procurador, procurador de los tribunales
+  pt: solicitador
 compliance officer
   near: security engineer
   knows: Compliance
-  en: compliance manager, compliance analyst, compliance specialist, governance manager
+  en: compliance manager, compliance analyst, compliance specialist, governance manager, grc analyst
   fr: responsable conformité, chargé de conformité, analyste conformité
   es: responsable de cumplimiento, analista de cumplimiento
   pt: oficial de conformidade
@@ -668,7 +713,7 @@ regulatory affairs specialist
   it: affari regolatori
   about: regulatory
 data protection officer
-  near: compliance officer, lawyer
+  near: compliance officer
   knows: GDPR
   en: privacy officer, privacy manager, privacy analyst
   de: datenschutzbeauftragter

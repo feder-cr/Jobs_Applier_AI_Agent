@@ -9,7 +9,7 @@ use crate::level::{Said, Step, said_in};
 use crate::words::{entries, lines, root, spelled_alike};
 use crate::work::{Kind, LEXICON, is_small};
 use contract::Field;
-use names::{Found, keep_closest, once, sure_of, work_of};
+use names::{Found, keep_closest, once, said_again, sure_of, work_of};
 use parts::{Placed, placed};
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -115,6 +115,16 @@ impl<'a> Parsed<'a> {
         all
     }
 
+    /// The words that say more than the name of the work does, if any one of them says more than the name once again.
+    fn telling(&self) -> Vec<String> {
+        let telling: Vec<usize> = (0..self.words.len()).filter(|at| self.is_telling(*at)).collect();
+        let again = said_again(&self.words, &self.found);
+        if telling.iter().all(|at| again.contains(at)) {
+            return Vec::new();
+        }
+        telling.into_iter().map(|at| self.words[at].root.clone()).collect()
+    }
+
     fn is_general(&self) -> bool {
         const LETTERS_OF_A_SHORT_NAME: usize = 3;
         let is_general = |name: &Found| {
@@ -160,8 +170,6 @@ impl<'a> Parsed<'a> {
 impl Title {
     pub fn read(title: &str) -> Self {
         let parsed = Parsed::new(title);
-        let root = |at: usize| parsed.words[at].root.clone();
-        let telling = (0..parsed.words.len()).filter(|at| parsed.is_telling(*at)).map(root);
         let step = parsed.step();
         Self {
             kinds: once(parsed.found.iter().flat_map(|name| name.kinds.iter().copied())),
@@ -169,7 +177,7 @@ impl Title {
             step,
             // A "management trainee" does not lead yet.
             says_to_lead: step > Some(Step::Starting) && parsed.levels().any(|said| said.leads),
-            telling: telling.collect(),
+            telling: parsed.telling(),
             all: parsed.all(),
             is_general: parsed.is_general(),
         }

@@ -12,6 +12,13 @@ mechanical engineer
   it: ingegnere, ingegnere meccanico, progettista meccanico
   nl: werktuigbouwkundige, werktuigbouwkundig ingenieur
   about: mechanical, mécanique, maschinenbau
+engineering design manager
+  near: mechanical engineer, architect, drafter
+  leads: yes
+  en: mechanical design manager, design engineering manager
+naval architect
+  near: mechanical engineer
+  en: marine architect, ship designer
 simulation engineer
   near: mechanical engineer, aerospace engineer
   en: cae engineer, fea engineer, cfd engineer, stress engineer
@@ -40,12 +47,16 @@ manufacturing engineer
   near: quality engineer, chemical engineer, production manager
   en: industrial engineer, process engineer, production engineer, lean engineer, methods engineer, continuous improvement engineer, industrialization engineer, industrialisation engineer, plant engineer, ppc engineer, assembly engineer, equipment engineer, npi engineer
   de: prozessingenieur, fertigungsingenieur, produktionsingenieur, wirtschaftsingenieur
-  fr: ingénieur méthodes, ingénieur production, ingénieur industrialisation, technicien méthodes, ingénieur procédés, ingénieur process, préparateur méthodes, ingénieur amélioration continue, pilote moyens industriels, ingénieur industriel
+  fr: ingénieur méthodes, ingénieur production, ingénieur industrialisation, ingénieur procédés, ingénieur process, ingénieur amélioration continue, pilote moyens industriels, ingénieur industriel
   es: ingeniero industrial, ingeniero de procesos, ingeniero de producción, ingeniero de manufactura
   pt: engenheiro de produção, engenheiro de processos, engenheiro industrial
   it: ingegnere di processo, ingegnere di produzione, ingegnere gestionale, ingegnere industriale
   nl: procesingenieur
   about: industrialisation, manufacturing, méthodes
+methods technician
+  near: manufacturing engineer
+  en: manufacturing engineering technician
+  fr: technicien méthodes, préparateur méthodes, technicien industrialisation
 welding engineer
   near: manufacturing engineer
   de: schweißfachingenieur
@@ -68,7 +79,7 @@ quality engineer
   knows: Quality control
   en: quality assurance engineer, supplier quality engineer, quality specialist, quality control engineer, quality assurance, qa, quality executive, validation engineer, quality officer, quality auditor, quality coordinator, qa/qc engineer
   de: qualitätsingenieur, qualitätsmanager, qualitätsmanagementbeauftragter, qualitätssicherung, qualitätsmanagement
-  fr: ingénieur qualité, technicien qualité, assurance qualité, animateur qualité, pilote qualité, qualiticien
+  fr: ingénieur qualité, assurance qualité, animateur qualité, pilote qualité, qualiticien
   es: ingeniero de calidad, técnico de calidad, analista de calidad
   pt: engenheiro da qualidade, analista de qualidade
   it: ingegnere della qualità, addetto qualità
@@ -88,12 +99,17 @@ electrical engineer
   knows: Electrical systems
   en: electrical design engineer, power engineer, power systems engineer, substation engineer, high voltage engineer, protection engineer, electrical designer, transmission engineer, electric engineer, substation designer, engineer, electrical site engineer
   de: ingenieur, elektroingenieur, elektrotechniker, ingenieur elektrotechnik, elektroplaner, elektrokonstrukteur
-  fr: ingénieur, ingénieur électrique, ingénieur électricien, ingénieur électrotechnique, concepteur électrique, électrotechnicien, chargé d'affaires électricité
+  fr: ingénieur, ingénieur électrique, ingénieur électricien, ingénieur électrotechnique, concepteur électrique, chargé d'affaires électricité
   es: ingeniero, ingeniero eléctrico, ingeniero electricista
   pt: engenheiro, engenheiro eletricista, engenheiro elétrico, projetista elétrico
   it: ingegnere, ingegnere elettrico, progettista elettrico
   nl: elektrotechnisch ingenieur
   about: electrical, électrique, elektrotechnik
+engineering technician
+  near: electronics technician, maintenance technician, quality inspector, drafter
+  en: mechanical engineering technician, mechanical technician, electrical engineering technician, civil engineering technician, engineering assistant, engineering aide, engineering tech, mechanical assembly technician
+  fr: technicien mécanique
+  es: técnico mecánico
 energy engineer
   near: electrical engineer
   en: renewable energy engineer, solar engineer, solar designer, wind engineer, energy manager, energy consultant
@@ -104,17 +120,17 @@ energy engineer
   it: ingegnere energetico
 electronics engineer
   near: telecom engineer, electronics technician
-  en: hardware engineer, pcb designer, pcb design engineer, electronic engineer, signal processing engineer, power electronics engineer, hardware test engineer, sensor engineer
-  de: hardwareentwickler, elektronikentwickler
-  fr: ingénieur électronique, ingénieur hardware, concepteur électronique, ingénieur électronicien, ingénieur traitement du signal
+  en: hardware engineer, pcb designer, pcb design engineer, electronic engineer, signal processing engineer, power electronics engineer, hardware test engineer, sensor engineer, hardware architect
+  de: hardwareentwickler, elektronikentwickler, hardwarearchitekt
+  fr: ingénieur électronique, ingénieur hardware, concepteur électronique, ingénieur électronicien, ingénieur traitement du signal, architecte hardware, architecte matériel, architecte électronique
   es: ingeniero electrónico
   pt: engenheiro eletrônico, engenheiro eletrónico
   it: ingegnere elettronico, progettista elettronico
   about: hardware, electronics, électronique
 chip design engineer
   near: electronics engineer, embedded engineer
-  en: fpga engineer, vlsi engineer, asic engineer, ic design engineer, rtl design engineer, physical design engineer, design verification engineer, digital design engineer, analog design engineer, analog layout engineer, semiconductor engineer
-  fr: ingénieur fpga
+  en: fpga engineer, vlsi engineer, asic engineer, ic design engineer, rtl design engineer, physical design engineer, design verification engineer, digital design engineer, analog design engineer, analog layout engineer, semiconductor engineer, soc architect, foundry architect
+  fr: ingénieur fpga, architecte soc
   about: fpga, vlsi, asic, rtl
 rf engineer
   near: electronics engineer, telecom engineer
@@ -134,7 +150,7 @@ automation engineer
   es: ingeniero de automatización, ingeniero mecatrónico, programador plc
   pt: engenheiro de automação, engenheiro mecatrônico, técnico de automação
   it: ingegnere dell'automazione, programmatore plc, ingegnere meccatronico
-  about: automation, instrumentation
+  about: automation, instrumentation, scada
 robotics engineer
   near: automation engineer, embedded engineer
   en: robotics software engineer, autonomous systems engineer
@@ -180,28 +196,42 @@ water resources engineer
   es: ingeniero hidráulico
 land surveyor
   near: civil engineer, drafter
+  also: survey technician
   knows: Surveying
-  en: surveyor, survey technician, geomatics technician
-  de: vermessungstechniker, vermessungsingenieur, geomatiker
+  en: surveyor
+  de: vermessungsingenieur, geomatiker
   fr: géomètre, topographe
   es: topógrafo
   pt: topógrafo
   it: geometra, topografo
   nl: landmeter
+survey technician
+  near: land surveyor, gis analyst
+  knows: Surveying
+  en: geomatics technician, survey crew member, instrument operator, survey assistant
+  de: vermessungstechniker
+  es: auxiliar de topografía
 gis analyst
   near: land surveyor, data analyst, urban planner
   en: gis specialist, gis technician, gis developer, geospatial analyst, cartographer
   about: gis, geospatial
 architect
   near: drafter, urban planner
-  en: architectural designer, architectural technologist
+  also: architectural designer
+  en: project architect, design architect, registered architect, licensed architect
   de: architekt
   fr: architecte
-  es: arquitecto, aparejador
+  es: arquitecto
   pt: arquiteto
   it: architetto
-  nl: bouwkundige
-  about: architectural, architecture
+  about: architectural, architecture, building codes, building design, construction documents, floor plans
+architectural designer
+  near: architect, drafter, bim specialist
+  en: architectural technologist, architectural technician, architectural assistant, architectural drafter, intern architect, job captain
+  de: bautechniker
+  es: aparejador, arquitecto técnico
+  nl: bouwkundige, bouwkundig tekenaar
+  about: architectural design, architectural drafting
 landscape architect
   near: architect, urban planner
   de: landschaftsarchitekt
@@ -217,10 +247,11 @@ bim specialist
   about: bim, revit
 urban planner
   near: civil engineer
-  en: town planner, city planner, transportation planner, land use planner
+  en: planner, community planner, town planner, city planner, transportation planner, land use planner, environmental planner, regional planner
   de: stadtplaner, raumplaner
   fr: urbaniste
   es: urbanista
+  about: zoning, land use, urban planning, city planning
 drafter
   en: designer, draftsman, draughtsman, cad designer, cad technician, cad operator, autocad designer, 3d modeler
   de: technischer zeichner, technischer produktdesigner, bauzeichner, cad zeichner
@@ -261,7 +292,7 @@ materials engineer
 aerospace engineer
   near: aircraft mechanic, systems integration engineer
   en: aeronautical engineer, aircraft engineer, flight test engineer, propulsion engineer, spacecraft engineer, avionics engineer, aerodynamics engineer, satellite engineer
-  fr: ingénieur aéronautique, ingénieur navigabilité, ingénieur propulsion, ingénieur avionique, ingénieur essais
+  fr: ingénieur aéronautique, ingénieur navigabilité, ingénieur propulsion, ingénieur avionique, ingénieur essais, architecte moteur, architecte avionique
   es: ingeniero aeronáutico, ingeniero aeroespacial
   pt: engenheiro aeronáutico, engenheiro aeroespacial
   it: ingegnere aerospaziale, ingegnere aeronautico
@@ -298,13 +329,23 @@ sustainability specialist
 safety officer
   near: quality engineer
   knows: Occupational safety
-  en: hse officer, hse engineer, ehs specialist, ehs manager, safety manager, health and safety, safety engineer, safety specialist, safety coordinator, safety supervisor, safety inspector, safety advisor, industrial hygienist, occupational health specialist
-  de: fachkraft für arbeitssicherheit, sicherheitsingenieur
+  en: hse officer, hse engineer, ehs specialist, ehs manager, safety manager, health and safety, safety specialist, safety coordinator, safety supervisor, safety inspector, safety advisor, occupational health specialist, safety engineer
+  de: fachkraft für arbeitssicherheit
   fr: animateur sécurité, préventeur, chargé de prévention
   es: técnico de prevención, técnico en prevención de riesgos laborales, prevencionista
-  pt: técnico de segurança do trabalho, engenheiro de segurança do trabalho
+  pt: técnico de segurança do trabalho
   it: responsabile sicurezza, addetto sicurezza sul lavoro
   about: hse, ehs, qhse, qse
+safety engineer
+  near: safety officer
+  knows: Occupational safety
+  de: sicherheitsingenieur
+  fr: ingénieur sécurité, ingénieur hse
+  pt: engenheiro de segurança do trabalho
+  it: ingegnere della sicurezza
+industrial hygienist
+  near: safety officer
+  knows: Occupational safety
 application engineer
   near: sales engineer, mechanical engineer, field service technician
   en: applications engineer, field service engineer, service engineer, customer engineer, field application engineer
@@ -353,13 +394,26 @@ building inspector
 electrician
   near: maintenance technician, electronics technician, hvac technician
   knows: Electrical systems, Electrical troubleshooting
-  en: electrical technician, wireman, electrical installer, electrical helper, electrical fitter, electrical apprentice, master electrician, electrical foreman, electrical supervisor
+  en: electrical technician, wireman, electrical installer, electrical fitter, electrical foreman, electrical supervisor, electrical apprentice
   de: elektriker, elektroniker, elektroinstallateur, -elektroniker, -elektriker, elektromonteur, elektrofachkraft
-  fr: électricien, technicien électrique
+  fr: électricien, technicien électrique, électrotechnicien
   es: electricista, instalador eléctrico
   pt: eletricista
   it: elettricista, impiantista elettrico
   nl: elektricien
+master electrician
+  near: electrician
+  also: electrician
+  knows: Electrical systems, Electrical troubleshooting
+  de: elektromeister, elektrotechnikermeister, elektroinstallateurmeister
+  fr: maître électricien
+electrician helper
+  near: electrician
+  en: electrical helper, electrician assistant, electrical assistant
+  fr: aide électricien
+  es: ayudante de electricista, ayudante electricista
+  pt: ajudante de eletricista, auxiliar de eletricista
+  it: aiuto elettricista
 lineman
   near: electrician
   knows: Electrical systems
@@ -401,7 +455,7 @@ electronics assembler
   fr: câbleur
 instrumentation technician
   near: electronics technician, maintenance technician, automation engineer
-  en: instrument technician, calibration technician, controls technician, automation technician, i&c technician
+  en: instrument technician, calibration technician, controls technician, automation technician, i&c technician, plc technician, scada technician
   de: messtechniker
   fr: technicien instrumentation, instrumentiste
   es: técnico instrumentista, instrumentista
@@ -409,7 +463,7 @@ instrumentation technician
 maintenance technician
   near: mechanic, hvac technician, plumber, field service technician
   knows: Preventive maintenance
-  en: maintenance worker, maintenance mechanic, facilities technician, facility technician, handyman, maintenance engineer, maintenance specialist, equipment technician, plant technician, maintenance man, multi craft technician, industrial technician, maintenance assistant
+  en: maintenance worker, maintenance mechanic, facilities technician, facility technician, handyman, maintenance specialist, equipment technician, plant technician, maintenance man, multi craft technician, industrial technician, maintenance assistant
   de: instandhaltungstechniker, instandhalter, betriebstechniker, haustechniker, -schlosser, wartungstechniker, anlagenmechaniker
   fr: technicien de maintenance, agent de maintenance, mécanicien de maintenance, homme d'entretien, opérateur de maintenance
   es: técnico de mantenimiento, mecánico de mantenimiento, operario de mantenimiento, mantenedor
@@ -417,6 +471,18 @@ maintenance technician
   it: manutentore, tecnico manutentore, addetto alla manutenzione
   nl: onderhoudsmonteur, onderhoudstechnicus
   about: maintenance, instandhaltung, mantenimiento, manutenção, manutenzione
+maintenance engineer
+  part of: maintenance technician
+  near: manufacturing engineer, mechanical engineer, reliability engineer
+  en: maintenance and reliability engineer
+  de: instandhaltungsingenieur
+  fr: ingénieur maintenance
+  es: ingeniero de mantenimiento
+  pt: engenheiro de manutenção
+  it: ingegnere di manutenzione
+reliability engineer
+  near: quality engineer, mechanical engineer
+  en: maintenance and reliability engineer
 industrial mechanic
   part of: maintenance technician
   near: machinist
@@ -463,7 +529,7 @@ appliance technician
 hvac technician
   near: plumber
   knows: HVAC
-  en: hvac installer, refrigeration technician, refrigeration mechanic, hvac mechanic, heating technician, chiller technician, ac technician, boiler technician, hvac apprentice, duct installer, ductman
+  en: hvac installer, refrigeration technician, refrigeration mechanic, hvac mechanic, heating technician, chiller technician, ac technician, boiler technician, hvac apprentice
   de: heizungsmonteur, kältetechniker, klimatechniker, mechatroniker für kältetechnik, heizungsbauer, kälteanlagenbauer
   fr: frigoriste, technicien cvc, chauffagiste, technicien chauffage, climaticien
   es: técnico de climatización, frigorista, técnico de refrigeración
@@ -471,9 +537,15 @@ hvac technician
   it: termoidraulico, tecnico climatizzazione
   nl: koelmonteur, cv monteur
   about: hvac, climatisation
+hvac helper
+  near: hvac technician
+  en: hvac assistant, hvac installer helper, refrigeration helper
+duct installer
+  near: hvac technician, sheet metal worker
+  en: ductman, duct fabricator, ductwork installer
 plumber
   knows: Plumbing
-  en: plumbing technician, bathroom installer, master plumber
+  en: plumbing technician, plumbing apprentice
   de: klempner, installateur, sanitärinstallateur, anlagenmechaniker shk
   fr: plombier, installateur sanitaire
   es: fontanero, plomero, gasfitero
@@ -481,6 +553,20 @@ plumber
   it: idraulico
   nl: loodgieter, installatiemonteur
   about: plumbing
+master plumber
+  near: plumber
+  also: plumber
+  knows: Plumbing
+  de: installateurmeister, installateur und heizungsbauermeister
+plumber helper
+  near: plumber
+  en: plumbing helper, plumbers helper, plumbing assistant
+  fr: aide plombier
+  es: ayudante de fontanero, ayudante de plomero
+  pt: ajudante de encanador
+bathroom installer
+  near: plumber, flooring installer
+  en: bathroom fitter, kitchen fitter
 pipefitter
   near: plumber, welder
   en: pipe fitter, steamfitter, sprinkler fitter
@@ -493,11 +579,16 @@ mechanic
   en: automotive technician, auto technician, vehicle technician, auto mechanic, automotive mechanic, car mechanic, master technician, master mechanic, shop foreman
   de: kfz mechatroniker, automechaniker, kraftfahrzeugmechatroniker, mechaniker, -mechaniker
   fr: mécanicien, technicien automobile
-  es: mecánico
+  es: mecánico, técnico mecánico
   pt: mecânico
   it: meccanico, meccatronico
   nl: automonteur, autotechnicus, mecanicien
   about: auto repair
+mechanic helper
+  near: mechanic, tire technician
+  en: mechanics helper, automotive helper
+  es: ayudante de mecánico, ayudante mecánico
+  pt: ajudante de mecânico
 diesel mechanic
   near: mechanic
   knows: Vehicle repair
@@ -536,14 +627,27 @@ aircraft mechanic
 machinist
   near: welder, production worker, tool maker
   knows: CNC machining
-  en: cnc operator, cnc programmer, cam programmer, cad cam programmer, cmm programmer, cnc machine operator, mill operator, lathe operator, cnc setter, cnc technician, grinder, vmc operator, turner, vmc programmer, vmc setter
+  en: cnc operator, cnc machine operator, mill operator, lathe operator, cnc setter, cnc technician, vmc operator, turner, vmc setter, cnc machinist, cnc operator cum programmer, cnc programmer / operator, cnc programmer / setter, cnc setter / programmer, cnc programmer / machinist, cnc machinist / programmer
   de: zerspanungsmechaniker, dreher, fräser
-  fr: tourneur, fraiseur, usineur, opérateur cnc, opérateur commande numérique, régleur, programmeur cnc, rectifieur, opérateur usinage
-  es: tornero, fresador, operador cnc
+  fr: tourneur, fraiseur, usineur, opérateur cnc, opérateur commande numérique, régleur, opérateur usinage, rectifieur
+  es: tornero, fresador, operador cnc, rectificador
   pt: torneiro mecânico, fresador
-  it: tornitore, fresatore, operatore cnc
+  it: tornitore, fresatore, operatore cnc, rettificatore
   nl: verspaner, draaier, frezer
   about: cnc, machining, usinage
+cnc programmer
+  near: machinist
+  also: machinist
+  en: cam programmer, cad cam programmer, cmm programmer, vmc programmer, cnc operator cum programmer, cnc programmer / operator, cnc programmer / setter, cnc setter / programmer, cnc programmer / machinist, cnc machinist / programmer
+  de: cnc programmierer
+  fr: programmeur cnc
+  es: programador cnc
+  it: programmatore cnc
+grinder
+  near: machinist, welder, production worker
+  en: surface grinder, grinding operator, grinder operator
+  de: schleifer
+  fr: meuleur
 tool maker
   en: tool and die maker, toolmaker, mold maker, die maker, tool room engineer
   de: werkzeugmacher, werkzeugmechaniker, feinwerkmechaniker
@@ -560,6 +664,11 @@ welder
   it: saldatore, carpentiere metallico, fabbro
   nl: lasser, constructiebankwerker
   about: welding
+welder helper
+  near: welder, construction worker
+  en: welding helper, fabrication helper, fitter helper, pipefitter helper
+  fr: aide soudeur
+  es: ayudante de soldador
 sheet metal worker
   near: welder
   en: sheet metal mechanic, sheet metal fabricator, sheet metal foreman
@@ -583,6 +692,11 @@ carpenter
   it: falegname, carpentiere
   nl: timmerman
   about: carpentry
+carpenter helper
+  near: carpenter, construction worker
+  en: carpentry helper, carpenters helper
+  fr: aide menuisier
+  es: ayudante de carpintero
 cabinet maker
   near: carpenter
   knows: Carpentry
@@ -620,6 +734,14 @@ construction worker
   pt: servente de obras, ajudante de obras
   it: operaio edile, manovale
   nl: bouwvakker, stratenmaker
+flagger
+  near: construction worker
+  en: traffic controller, traffic flagger, traffic control technician
+  fr: signaleur routier
+  es: banderillero
+trades helper
+  near: construction worker, mason, roofer, painter, drywall installer, flooring installer, glazier, ironworker, sheet metal worker, maintenance technician
+  en: mason helper, masons helper, mason tender, hod carrier, roofer helper, roofing helper, painter helper, painting helper, drywall helper, flooring helper, tile helper, glazier helper, ironworker helper, sheet metal helper, maintenance helper, concrete helper, insulation helper, handyman helper
 mason
   near: construction worker
   knows: Masonry
@@ -651,12 +773,15 @@ heavy equipment operator
   it: escavatorista
 crane operator
   near: heavy equipment operator
-  en: tower crane operator, mobile crane operator, rigger
+  en: tower crane operator, mobile crane operator
   de: kranführer
   fr: grutier
   es: gruista, operador de grúa
   it: gruista
   nl: kraanmachinist
+rigger
+  near: crane operator, ironworker, scaffolder
+  en: rigging technician, slinger
 glazier
   near: carpenter, construction worker
   en: glass installer, window installer
@@ -686,7 +811,7 @@ quality inspector
   knows: Quality control
   en: quality control inspector, qc inspector, qc technician, quality technician, quality control technician, inspector, quality controller, quality control, qc, qc engineer
   de: qualitätsprüfer, qualitätskontrolleur, qualitätskontrolle
-  fr: contrôleur qualité, contrôleur, contrôle qualité, métrologue
+  fr: contrôleur qualité, contrôleur, contrôle qualité, métrologue, technicien qualité
   es: inspector de calidad, control de calidad
   pt: inspetor de qualidade, controlador de qualidade, controle de qualidade
   it: controllo qualità, collaudatore
@@ -699,7 +824,7 @@ ndt technician
 == science: research
 research scientist
   near: chemist, biologist, research assistant, professor
-  en: researcher, scientist, research fellow, postdoc, postdoctoral fellow, principal investigator, research engineer, research associate, physicist, phd student, phd candidate, r&d specialist
+  en: researcher, scientist, research fellow, postdoc, postdoctoral fellow, principal investigator, research engineer, research associate, physicist, phd student, phd candidate, r&d specialist, computer scientist
   de: wissenschaftler, wissenschaftlicher mitarbeiter, forscher, doktorand, physiker, wissenschaftlicher referent
   fr: chercheur, ingénieur de recherche, doctorant, post doctorant, ingénieur r&d, ingénieur recherche et développement, physicien
   es: investigador, científico, doctorando
@@ -719,8 +844,8 @@ research assistant
 chemist
   near: laboratory technician, chemical engineer, biologist
   en: formulation scientist
-  de: chemiker, chemietechniker
-  fr: chimiste, formulateur, technicien chimie
+  de: chemiker
+  fr: chimiste, formulateur
   es: químico
   it: chimico
   nl: chemicus
@@ -764,11 +889,17 @@ agronomist
   near: biologist
   en: soil scientist, crop advisor, agricultural engineer, agricultural consultant
   de: agrarwissenschaftler, agraringenieur
-  fr: agronome, ingénieur agronome, technicien agricole
-  es: agrónomo, ingeniero agrónomo, técnico agrícola
+  fr: agronome, ingénieur agronome
+  es: agrónomo, ingeniero agrónomo
   pt: agrônomo, engenheiro agrônomo, engenheiro agrónomo
-  it: agronomo, perito agrario
+  it: agronomo
   nl: agronoom
+agricultural technician
+  near: agronomist, laboratory technician
+  fr: technicien agricole
+  es: técnico agrícola
+  pt: técnico agrícola
+  it: perito agrario
 ecologist
   near: biologist, environmental engineer
   en: wildlife biologist, conservation scientist, field biologist

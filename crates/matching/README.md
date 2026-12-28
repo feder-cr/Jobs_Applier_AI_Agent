@@ -15,7 +15,7 @@ The name is looked up in `src/words/work`, where the kinds of work stand with th
 | Closeness | The two kinds of work are | For example |
 | --- | --- | --- |
 | 1.00 | the same | waiter and waitress |
-| 0.90 | one a part of the other | software engineer and backend engineer |
+| 0.90 | one a part of the other, or work they can do as well | software engineer and backend engineer, or a master electrician and the job of an electrician |
 | 0.68 | near to each other | barista and waiter |
 | 0.62 | parts of the same work | backend engineer and frontend engineer |
 | 0.42 | in one group | cook and barista |
@@ -35,7 +35,7 @@ A job gets from 0 to 100 points.
 | What | Points |
 | --- | --- |
 | **The work** | 80 times the closeness, times what the title of the resume counts. 8 percent less when it is only a guess which work the title means. The same words are the same work, and no guess. |
-| **The rest of the title** | 2 when there is no more to it. 3 when the resume has one of its other words, and 3 less when it has none. 5 when it names a tool the resume shows, 10 when one kind of work is a part of the other as well, and 16 less when it names only tools the resume does not show. |
+| **The rest of the title** | 2 when there is no more to it than the name, or the name once again, as in "Registered Nurse (RN)". 3 when the resume has one of its other words, and 3 less when it has none. 5 when it names a tool the resume shows, 10 when one kind of work is a part of the other as well, and 16 less when it names only tools the resume does not show. |
 | **The level** | 3 when it is right. One step up takes 9, two take 24, more take 40. One step down takes 7, two take 20, more take 35. |
 | **Skills** | From 12 more to 15 less, by how much of what the job names the resume shows. 40 percent is neither good nor bad. |
 | **The place** | 5 in the same city, 4 in the same region, 3 when it is remote, 1 in the same country or remote for another town, 12 less in another country. |
@@ -84,7 +84,7 @@ A test holds both to these numbers: `the_example_of_the_readme` in `tests/it/fit
 
 ## Add a word
 
-All lists are in `src/words`. A line that begins with `#` is a remark. Upper and lower case, accents, one or many, and forms for women and men make no difference, so one form of a word is enough. A list with a mistake in it fails the tests, which say what is wrong.
+All lists are in `src/words`. A line that begins with `#` is a remark. Upper and lower case, accents, one or many, and forms for women and men make no difference, so one form of a word is enough. Only Dutch needs both: "verkoper" and "verkoopster". A list with a mistake in it fails the tests, which say what is wrong.
 
 | File | What is in it |
 | --- | --- |
@@ -111,8 +111,9 @@ barista
 
 - `==` begins a group: kinds of work that have something to do with each other. Behind the colon stands its field, or a dash when it has none, and `any years` where years do not count.
 - A line without room before it is a kind of work. That is a name for it as well.
-- All names of one kind are the same work: whoever does one could do any other tomorrow, and gets a 5 for it. A paramedic and a lifeguard could not, so each has a line of its own, and `near` or the group says how close they are. When in doubt, take two lines.
+- All names of one kind are the same work: whoever does one could do any other tomorrow, and gets a 5 for it. A paramedic and a lifeguard could not, so each has a line of its own, and `near` or the group says how close they are. Who helps an electrician is no electrician, and an X-ray technician may not do an ultrasound: work that needs a licence stands apart from the work of those who assist, and from work that needs another one. When in doubt, take two lines.
 - `part of` names the wider work it belongs to, and `near` the kinds that someone could do next month. It is enough to say it on one side.
+- `also` names work that whoever does this can do as well, when it does not go the other way round: a master electrician can take the job of an electrician, and is as near to a lineman as an electrician is. The way back is what `near` or the group says.
 - `leads: yes` says that this work is to lead others.
 - `knows` has the skills that everyone who does this work has, so a resume need not say them. Its own craft is one: nobody should read that a baker lacks baking. They have to stand in `skills.txt`.
 - `en`, `de`, `fr`, `es`, `pt`, `it` and `nl` have its names in a language. Between their words others may stand: "registered nurse" is found in "Registered Night Nurse". A name that begins with a dash is the end of longer words: `-fahrer`. In English, German and Dutch the last name of a title counts, and in the others the first: a "nurse recruiter" recruits, and an "infirmier coordinateur" is a nurse.
