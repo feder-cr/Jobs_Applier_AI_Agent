@@ -12,8 +12,38 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
+  # A pull request that changes words alone, or a picture of the README, has nothing to build or to test. On `main`
+  # everything runs, whatever changed.
+  change:
+    name: what changed
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.look.outputs.code }}
+    steps:
+      # A pull request is checked out as it would be merged, and the first parent of that is `main`.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: look
+        run: |
+          code=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/changed"
+            code=false
+            while read -r file; do
+              case "$file" in
+                vendor/*) code=true ;;
+                *.md | assets/*) ;;
+                *) code=true ;;
+              esac
+            done < "$RUNNER_TEMP/changed"
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   check:
     name: format, lints and tests
+    needs: change
+    if: needs.change.outputs.code == 'true'
     runs-on: ubuntu-latest
     # Each test makes a database of its own in it and drops it after. The rest of what the server talks to is played by them.
     services:
@@ -41,6 +71,8 @@ jobs:
 
   site:
     name: the site as it is deployed
+    needs: change
+    if: needs.change.outputs.code == 'true'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -69,7 +101,10 @@ jobs:
   gate:
     name: gate
     runs-on: ubuntu-latest
-    needs: [check, site]
+    needs: [change, check, site]
     if: always()
     steps:
-      - run: test "${{ needs.check.result }}" = success && test "${{ needs.site.result }}" = success
+      # Only a look that went well says `false`. Anything else needs both.
+      - run: |
+          test "${{ needs.change.outputs.code }}" = false ||
+            { test "${{ needs.check.result }}" = success && test "${{ needs.site.result }}" = success; }

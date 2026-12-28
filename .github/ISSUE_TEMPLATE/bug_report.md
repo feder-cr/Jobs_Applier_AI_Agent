@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: The website or a command in the terminal broke, or did something other than what the README says
+about: The website or a command in the terminal broke, or did something you did not expect
 title: ""
 ---
 
