@@ -60,6 +60,20 @@ impl TestServer {
         let count = sqlx::query_scalar(sql).bind(limit);
         count.fetch_optional(&self.server.db).await.unwrap()
     }
+
+    /// As if so many had been counted before.
+    async fn had(&self, limit: Limit, who: &str, times: i32) {
+        count_times(&self.server.db, limit, who, times).await.unwrap();
+    }
+}
+
+/// What a refusal says to do, without how long to wait.
+fn told(refused: &ApiError) -> &str {
+    assert_eq!(status_and_code(refused), (429, "rate_limited"));
+    assert!(refused.extra.retry_after_seconds.is_some());
+    let (what, wait) = refused.message.split_once(" Try again in ").expect("how long to wait");
+    assert!(wait.ends_with(", or sign in to go on now."), "{wait}");
+    what
 }
 
 /// Three companies with a job each in every one of nine fields, and one that is ahead of them all with forty.
@@ -131,6 +145,7 @@ async fn whoever_looks_for_nothing_sees_many_kinds_of_work_and_no_company_more_t
     assert_eq!(kinds.len(), 9, "{kinds:?}");
     let of = |company: &str| companies.iter().filter(|one| **one == company).count();
     assert_eq!((of("Ledger & Daughters"), page.jobs.len()), (2, 26));
+    assert!(!page.from_elsewhere);
     assert!(page.jobs.iter().all(|job| job.fit.is_none()));
     for query in test.visitors_searches() {
         assert_eq!(
@@ -315,29 +330,40 @@ async fn where_there_are_few_jobs_remote_ones_from_elsewhere_stand_below_and_it_
     });
     let remote = with(a_country_full("US"), |job| job.workplace_type = WorkplaceType::Remote);
     test.visitors_have([near, remote].concat());
+    crate::every_minute(&test.server).await.unwrap();
+    test.later.idle().await;
+    test.run("DELETE FROM rate_limits").await;
     let page = test.shows(json!({}), &from(1, "NZ")).await.unwrap();
     let found = ids(&page);
     assert_eq!(
         (found.len(), &found[..3]),
         (29, &["Nurse-0", "Nurse-1", "Nurse-2"].map(String::from)[..])
     );
-    let next = test
-        .shows(json!({ "cursor": page.next_cursor }), &from(1, "NZ"))
-        .await
-        .unwrap();
-    assert!(!next.jobs.is_empty() && ids(&next).iter().all(|one| !found.contains(one)));
+    assert!(page.from_elsewhere);
+    // It goes on with what is not on it, however far away.
+    let (mut cursor, mut rest) = (page.next_cursor, Vec::new());
+    while let Some(next) = cursor {
+        test.run("DELETE FROM rate_limits").await;
+        let page = test.shows(json!({ "cursor": next }), &from(1, "NZ")).await.unwrap();
+        assert!(!page.from_elsewhere, "that is an ordinary search");
+        rest.extend(ids(&page));
+        cursor = page.next_cursor;
+    }
+    assert_eq!(rest.len(), 41);
+    assert!(rest.iter().all(|one| !found.contains(one)));
 
     // Nobody knows where these are, or no such country is known here.
     for country in ["", "T1"] {
         let page = test.shows(json!({}), &from(1, country)).await.unwrap();
         assert_eq!((page.jobs.len(), page.unknown_places), (26, vec![]));
+        assert!(page.from_elsewhere);
     }
     // What was kept for nowhere is better than nothing.
     let no_answer = (0..10).map(|_| Mishap::LostBefore);
     test.for_visitors().next(Call::SearchJobs, no_answer);
     test.run("DELETE FROM rate_limits").await;
     let page = test.shows(json!({}), &from(1, "FR")).await.unwrap();
-    assert_eq!(page.jobs.len(), 26);
+    assert_eq!((page.jobs.len(), page.from_elsewhere), (26, true));
 }
 
 #[tokio::test]
@@ -407,47 +433,207 @@ async fn a_visitor_too_hears_which_filter_to_let_go_of() {
     assert_eq!(test.server.look_elsewhere(search(asked), &me).await.unwrap(), [way]);
 }
 
+fn titled(at: i32) -> Value {
+    json!({ "title": [format!("engineer {at}")] })
+}
+
+const SEARCHED: &str = "You searched a lot in a short time.";
+const LOOKING: &str = "Many people are looking for jobs right now.";
+
 #[tokio::test]
-async fn one_network_has_12_searches_a_minute_and_an_account_goes_on() {
+async fn one_network_has_20_searches_a_minute_and_an_account_goes_on() {
     let test = TestServer::new().await;
-    let (me, other) = (from(1, "US"), from(2, "US"));
-    let titled = |at: i32| json!({ "title": [format!("engineer {at}")] });
-    for at in 0..12 {
+    let me = from(1, "US");
+    for at in 0..20 {
         test.shows(titled(at), &me).await.unwrap();
     }
-    let refused = test.shows(titled(12), &me).await.unwrap_err();
-    assert_eq!(status_and_code(&refused), (429, "rate_limited"));
-    assert!(
-        refused
-            .message
-            .starts_with("You searched a lot in a short time. Try again in ")
-    );
-    assert!(
-        refused.message.ends_with(", or sign in to go on now."),
-        "{}",
-        refused.message
-    );
-    assert!(refused.extra.retry_after_seconds.is_some());
+    let refused = test.shows(titled(20), &me).await.unwrap_err();
+    assert_eq!(told(&refused), SEARCHED);
     // What is known already costs nobody anything.
     test.shows(titled(0), &me).await.unwrap();
-    for at in 12..24 {
-        test.shows(titled(at), &other).await.unwrap();
+    for at in 20..25 {
+        test.shows(titled(at), &from(2, "US")).await.unwrap();
     }
-    test.shows(titled(24), &from(3, "US")).await.unwrap();
 
     // Now all of them together had their 25, and nobody pays for that with a search of their own.
-    let late = from(4, "US");
-    let refused = test.shows(titled(25), &late).await.unwrap_err();
-    assert_eq!(status_and_code(&refused), (429, "rate_limited"));
-    assert!(
-        refused
-            .message
-            .starts_with("Many people are looking for jobs right now.")
-    );
-    let own = "SELECT sum(count) FROM rate_limits WHERE key LIKE 'visitor_search%:203.0.113.4'";
+    let refused = test.shows(titled(25), &from(4, "US")).await.unwrap_err();
+    assert_eq!(told(&refused), LOOKING);
+    let own = "SELECT sum(count) FROM rate_limits WHERE key LIKE 'visitor_%:203.0.113.4'";
     assert_eq!(test.one::<i64>(own).await, 0);
     let jane = test.signed_in("jane.doe@example.com").await;
     jane.finds(titled(25)).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_page_costs_a_visitor_two_searches_and_fifty_jobs_and_the_next_one_has_the_other_titles() {
+    let test = TestServer::new().await;
+    let titles = ["Nurse", "Teacher", "Welder"];
+    test.visitors_have(titles.iter().flat_map(|title| many(60, title)).collect());
+    let me = from(1, "US");
+    let near_and_remote = json!({ "title": titles, "place": ["Austin, TX"], "workplace": ["onsite", "remote"] });
+    let page = test.shows(near_and_remote, &me).await.unwrap();
+    let of = |page: &JobPage| -> BTreeSet<String> { page.jobs.iter().map(|job| job.title.clone()).collect() };
+    let asked = || -> Vec<_> {
+        test.visitors_searches()
+            .iter()
+            .map(|query| query.limit.unwrap())
+            .collect()
+    };
+    assert_eq!((page.jobs.len(), asked()), (50, vec![25, 25]));
+    assert_eq!(of(&page), ["Nurse", "Teacher"].map(String::from).into());
+    let next = test.shows(json!({ "cursor": page.next_cursor }), &me).await.unwrap();
+    assert!(of(&next).contains("Welder"));
+    assert_eq!(asked(), [25, 25, 25, 25]);
+
+    // Nor does it look on for more when most of what it found is not wanted.
+    test.run("DELETE FROM rate_limits").await;
+    let unwanted = with(many(45, "Senior Baker"), |job| job.job_type = JobType::Experienced);
+    test.visitors_have([unwanted, many(45, "Baker")].concat());
+    let asked = json!({ "title": ["Baker"], "exclude": ["senior"] });
+    let page = test.shows(asked, &me).await.unwrap();
+    assert!(page.jobs.len() < 25 && page.next_cursor.is_some());
+    assert_eq!(test.counted("visitor_jobs_found_today").await, Some(50));
+}
+
+#[tokio::test]
+async fn what_costs_is_how_many_jobs_come_and_each_has_so_many_a_day() {
+    let test = TestServer::new().await;
+    let me = from(1, "US");
+    let network = me.ip.as_str();
+    test.visitors_have([many(3, "Nurse"), many(60, "Teacher"), many(60, "Welder")].concat());
+    let of = |title: &str| json!({ "title": [title] });
+    let counts = async || {
+        let limits = ["visitor_jobs_found_today", "visitors_jobs_found_today"];
+        [test.counted(limits[0]).await, test.counted(limits[1]).await].map(Option::unwrap_or_default)
+    };
+    // The three that came, and not the fifty that could have.
+    test.shows(of("Nurse"), &me).await.unwrap();
+    assert_eq!(counts().await, [3, 3]);
+    test.for_visitors().next(Call::SearchJobs, [Mishap::LostBefore]);
+    test.shows(of("Teacher"), &me).await.unwrap_err();
+    assert_eq!(counts().await, [3, 3], "none came");
+
+    test.had(Limit::VisitorJobsFoundToday, network, 1447).await;
+    test.shows(of("Teacher"), &me).await.unwrap();
+    assert_eq!(counts().await, [1500, 53]);
+    let refused = test.shows(of("Welder"), &me).await.unwrap_err();
+    assert_eq!(told(&refused), "You looked through very many jobs today.");
+    test.shows(of("Teacher"), &me).await.unwrap();
+
+    // What all visitors had together is over for each of them, and it costs none of them anything of their own. Nor does
+    // it use up the minute they share.
+    test.run("DELETE FROM rate_limits").await;
+    test.had(Limit::VisitorsJobsFoundToday, "all", 17_951).await;
+    for _ in 0..30 {
+        let refused = test.shows(of("Welder"), &me).await.unwrap_err();
+        assert_eq!(told(&refused), "Many people looked for jobs here today.");
+    }
+    assert_eq!(counts().await, [0, 17_951]);
+    for limit in ["visitor_search", "visitor_search_today", "visitors_search"] {
+        assert_eq!(test.counted(limit).await, Some(0), "{limit}");
+    }
+    assert_eq!(test.visitors_searches().len(), 2);
+
+    // Someone with an account has more of them, for what they look for and what they open.
+    let jane = test.signed_in("jane.doe@example.com").await;
+    jane.has_jobs([many(60, "Welder"), many(1, "Baker")].concat());
+    let hers = jane.person.id.to_string();
+    test.had(Limit::JobsFoundToday, &hers, 4949).await;
+    jane.finds(of("Welder")).await.unwrap();
+    jane.api.job(&"Welder-1".into()).await.unwrap();
+    let words = "You looked through very many jobs today. Try again in 24 hours.";
+    assert_eq!(jane.finds(of("Baker")).await.unwrap_err().message, words);
+    assert_eq!(jane.api.job(&"Baker-0".into()).await.unwrap_err().message, words);
+    assert_eq!(test.counted("search").await, Some(1));
+}
+
+#[tokio::test]
+async fn a_search_that_was_refused_before_anything_was_found_says_so_and_does_not_say_there_is_nothing() {
+    let test = TestServer::new().await;
+    let me = from(1, "US");
+    test.visitors_have(many(3, "Teacher"));
+    let asked = json!({ "title": ["Nurse", "Teacher"] });
+    test.had(Limit::VisitorsSearch, "all", 24).await;
+    let refused = test.shows(asked.clone(), &me).await.unwrap_err();
+    assert_eq!(told(&refused), LOOKING);
+    test.run("DELETE FROM rate_limits").await;
+    assert_eq!(test.shows(asked, &me).await.unwrap().jobs.len(), 3);
+}
+
+#[tokio::test]
+async fn all_requests_of_a_network_count_before_anything_is_read() {
+    let test = TestServer::new().await;
+    let me = from(1, "US");
+    let asked = json!({ "title": ["analyst"] });
+    test.shows(asked.clone(), &me).await.unwrap();
+    test.looks_at("job_data", &me).await.unwrap();
+    assert_eq!(test.counted("visitor").await, Some(2));
+    test.had(Limit::Visitor, &me.ip, 298).await;
+    test.run("ALTER TABLE catalog RENAME TO elsewhere").await;
+    for refused in [
+        test.shows(asked.clone(), &me).await.unwrap_err(),
+        test.looks_at("job_data", &me).await.unwrap_err(),
+        test.server
+            .look_elsewhere(search(asked.clone()), &me)
+            .await
+            .unwrap_err(),
+        test.server.read_resume(invented_resume(), &me).await.unwrap_err(),
+        test.server.noted(FromAJob::SignedUp, &me).await.unwrap_err(),
+    ] {
+        assert_eq!(told(&refused), "Too many requests.");
+    }
+    test.run("ALTER TABLE elsewhere RENAME TO catalog").await;
+    test.shows(asked, &from(2, "US")).await.unwrap();
+}
+
+#[tokio::test]
+async fn however_much_visitors_search_there_is_a_list_to_begin_with() {
+    let test = TestServer::new().await;
+    test.visitors_have([a_country_full("US"), a_country_full("DE")].concat());
+    test.had(Limit::VisitorsSearch, "all", 25).await;
+    let refused = test.shows(titled(1), &from(1, "US")).await.unwrap_err();
+    assert_eq!(told(&refused), LOOKING);
+    assert_eq!(test.shows(json!({}), &from(1, "US")).await.unwrap().jobs.len(), 26);
+    // Nor does making one take anything from them, or from someone who saved no search.
+    assert_eq!(test.counted("visitors_search").await, Some(25));
+    assert_eq!(test.counted("opening_search").await, Some(10));
+    assert_eq!(test.counted("opening_jobs_found_today").await, Some(12 + 8 * 3));
+    let jane = test.signed_in("jane.doe@example.com").await;
+    let details = json!({ "details": {
+        "firstName": "Jane", "lastName": "Doe", "phone": "+1 312 555 0123", "country": "US", "postalCode": "60616",
+    } });
+    jane.api.update_profile(contract::read(details).unwrap()).await.unwrap();
+    assert_eq!(jane.finds(json!({})).await.unwrap().jobs.len(), 26);
+    assert_eq!(test.counted("search").await, None);
+}
+
+#[tokio::test]
+async fn the_schedule_keeps_a_list_ready_for_whoever_would_get_none() {
+    let test = TestServer::new().await;
+    let remote = with(a_country_full("US"), |job| job.workplace_type = WorkplaceType::Remote);
+    test.visitors_have(remote);
+    let minute = async || {
+        crate::every_minute(&test.server).await.unwrap();
+        test.later.idle().await;
+        test.visitors_searches().len()
+    };
+    assert_eq!(minute().await, 10);
+    let an_hour_later = async || {
+        test.run("UPDATE catalog SET ends_at = ends_at - interval '1 hour'; DELETE FROM rate_limits")
+            .await;
+    };
+    an_hour_later().await;
+    assert_eq!(minute().await, 10, "it is fresh");
+    // Nothing else can be made in this minute, and everyone sees jobs all the same.
+    test.had(Limit::OpeningSearch, "all", 15).await;
+    for country in ["US", "DE", "FR", ""] {
+        let page = test.shows(json!({}), &from(1, country)).await.unwrap();
+        assert_eq!((page.jobs.len(), page.from_elsewhere), (26, true), "{country}");
+    }
+    // Later there are others.
+    an_hour_later().await;
+    an_hour_later().await;
+    assert_eq!(minute().await, 20);
 }
 
 #[tokio::test]
@@ -564,14 +750,21 @@ async fn a_job_that_is_slow_to_read_does_not_hold_up_the_page_and_is_known_the_n
 async fn when_no_more_jobs_may_be_read_or_reading_them_fails_what_the_list_says_decides() {
     let test = TestServer::new().await;
     test.visitors_have(wanting_rust(5));
-    count_times(&test.server.db, Limit::JobComparedByAllToday, "visitors", 3997)
-        .await
-        .unwrap();
+    test.had(Limit::JobComparedByAllToday, "visitors", 2997).await;
     let me = from(1, "US");
     let asked = json!({ "title": ["engineer"] });
     let page = test.compares(asked.clone(), a_backend_engineer(), &me).await;
     assert!(page.jobs.iter().all(|job| job.fit.is_some()));
     assert_eq!(test.for_visitors().made(Call::Job).len(), 3);
+    // Only those three count anywhere.
+    for limit in [
+        "job_compared",
+        "job_compared_today",
+        "visitors_job",
+        "visitors_job_today",
+    ] {
+        assert_eq!(test.counted(limit).await, Some(3), "{limit}");
+    }
     test.looks_at("Backend Engineer-0", &me).await.unwrap();
 
     test.run("DELETE FROM rate_limits; TRUNCATE catalog").await;

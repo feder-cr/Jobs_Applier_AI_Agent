@@ -85,6 +85,7 @@ pub(super) fn is_for_nothing(Wish { search, sort }: &Wish) -> bool {
 /// The list as a page, which goes on with an ordinary search for what is not on it.
 pub(super) async fn opening_page(server: &Server, asker: &Asker, country: Country, limit: usize) -> Result<Found> {
     let Opening { jobs, from_elsewhere } = opening_list(server, country).await?;
+    let from_elsewhere = from_elsewhere || country.is_none();
     let mut goes_on = Progress::begin(rest_of(country, from_elsewhere));
     let jobs: Vec<_> = jobs
         .into_iter()
@@ -96,12 +97,13 @@ pub(super) async fn opening_page(server: &Server, asker: &Asker, country: Countr
         jobs,
         next_cursor: goes_on.seal(server, asker),
         unknown_places: Vec::new(),
+        from_elsewhere,
     })
 }
 
 fn rest_of(country: Country, from_elsewhere: bool) -> Wish {
     let here = country.and_then(words_for);
-    let remote = (from_elsewhere || here.is_none()).then_some("remote");
+    let remote = from_elsewhere.then_some("remote");
     Wish {
         search: Search {
             places: here.into_iter().chain(remote).map(str::to_owned).collect(),
@@ -110,6 +112,22 @@ fn rest_of(country: Country, from_elsewhere: bool) -> Wish {
         },
         sort: Sort::Newest,
     }
+}
+
+/// For the schedule: the list for nowhere is always there, because it is what everyone gets whose own cannot be made. While
+/// it is fresh this is one short question to the database.
+pub async fn keep_one_ready(server: &Server) -> Result<()> {
+    let is_fresh: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM catalog WHERE key = $1 AND ends_at > now() + make_interval(mins => $2))",
+    )
+    .bind(key_of(None))
+    .bind(OLD_LASTS)
+    .fetch_one(&server.db)
+    .await?;
+    if !is_fresh {
+        drop(make_behind(server, None));
+    }
+    Ok(())
 }
 
 /// In a box, because the list of a small country is filled up from the one for nowhere.

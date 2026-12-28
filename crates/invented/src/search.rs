@@ -163,6 +163,7 @@ impl State {
             jobs,
             next_cursor,
             unknown_places: unknown.map(Typed::into_string).collect(),
+            from_elsewhere: false,
         }
     }
 }
