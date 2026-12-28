@@ -4188,6 +4188,7 @@ dependencies = [
  "hayro-syntax",
  "js-sys",
  "kurbo",
+ "matching",
  "miniz_oxide 0.9.1",
  "regex",
  "rustix",

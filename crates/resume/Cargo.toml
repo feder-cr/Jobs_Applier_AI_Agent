@@ -11,7 +11,10 @@ workspace = true
 
 [features]
 # Resumes out of PDFs, which is work for a server: the pages do without its size.
-read = ["dep:hayro-cmap", "dep:hayro-interpret", "dep:hayro-syntax", "dep:kurbo", "dep:rustix", "dep:thiserror", "dep:unicode-bidi"]
+read = [
+    "dep:hayro-cmap", "dep:hayro-interpret", "dep:hayro-syntax", "dep:kurbo", "dep:matching", "dep:rustix", "dep:thiserror",
+    "dep:unicode-bidi",
+]
 
 [dependencies]
 contract.workspace = true
@@ -19,6 +22,7 @@ hayro-cmap = { workspace = true, optional = true }
 hayro-interpret = { workspace = true, optional = true }
 hayro-syntax = { workspace = true, optional = true }
 kurbo = { workspace = true, optional = true }
+matching = { workspace = true, optional = true }
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true

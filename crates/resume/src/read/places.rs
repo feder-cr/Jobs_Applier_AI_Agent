@@ -1,5 +1,6 @@
 //! Where a person or a job is, in the words resumes use.
 
+use super::said::is_role;
 use crate::countries::TABLE;
 use crate::pattern::patterns;
 use contract::Location;
@@ -34,10 +35,13 @@ static COUNTRIES: LazyLock<HashMap<String, &str>> = LazyLock::new(|| {
 
 patterns! {
     NOWHERE = r"(?i)^(?:remote|hybrid|worldwide)$";
+    /// What stands around the name of a town: "83022 Rosenheim", "Curitiba/PR", "Lyon (69)".
+    AROUND_A_TOWN = r"^\d{4,5} |/\p{Lu}{2}$| \(.*$";
     CITY = r"^\p{Lu}[\p{L}.'-]*( \p{Lu}[\p{L}.'-]*){0,2}$";
     /// "Co.", "LLP", "BV": the company's own, not a city. As the law writes them, so the towns As and Spa stay places.
-    LEGAL = r"^(Inc|INC|Ltd|LTD|LLC|LLP|LP|PLC|Plc|Co|CO|Corp|CORP|GmbH|AG|SA|S\.A|SAS|SARL|SRL|SpA|S\.p\.A|BV|B\.V|NV|N\.V|AB|AS|A/S|Oy|Pty|PTY|Pvt|PVT|Pte|PTE|KK|Limited|LIMITED|Incorporated)\.?$";
-    DASHED = r"^(.+?)\s+[—–|]\s+([^—–|]+)$";
+    LEGAL = r"^(Inc|INC|Ltd|LTD|LLC|LLP|LP|PLC|Plc|Co|CO|Corp|CORP|GmbH|AG|SA|S\.A|SAS|SARL|SRL|SpA|S\.p\.A|BV|B\.V|NV|N\.V|AB|AS|A/S|Oy|Pty|PTY|Pvt|PVT|Pte|PTE|KK|Lda|LDA|Ltda|LTDA|SL|S\.L|S\.A\.S|S\.r\.l|PC|P\.C|PLLC|Limited|LIMITED|Incorporated)\.?$";
+    ZIP = r" \d{5}(-\d{4})?$";
+    DASHED = r"^(.+?)\s+[—–|-]\s+([^—–|]+)$";
 }
 
 fn state(name: &str) -> Option<&'static str> {
@@ -45,6 +49,10 @@ fn state(name: &str) -> Option<&'static str> {
     states
         .find(|(_, state)| state.eq_ignore_ascii_case(name))
         .map(|(code, _)| code)
+}
+
+fn is_state_code(code: &str) -> bool {
+    STATES.split('|').any(|state| &state[..2] == code)
 }
 
 fn country(name: &str) -> Option<&'static str> {
@@ -60,8 +68,20 @@ pub(super) fn is_place_word(word: &str) -> bool {
     country(word).is_some() || NOWHERE.is_match(word) || is_region(word)
 }
 
-/// "Austin, TX", "Berlin, Germany", "Remote": a place and nothing else.
+/// "Inc.", "GmbH": what the law puts behind a company's name.
+pub(super) fn is_legal(text: &str) -> bool {
+    LEGAL.is_match(text)
+}
+
+/// "Hamburg", "New York", "Lyon (69)": it can be a town, as far as its letters say.
+pub(super) fn is_town(text: &str) -> bool {
+    let name = AROUND_A_TOWN.replace_all(text, "");
+    CITY.is_match(&name) && !is_legal(&name)
+}
+
+/// "Austin, TX", "New York, NY 10001", "Berlin, Germany", "Remote": a place and nothing else.
 pub(super) fn is_place(text: &str) -> bool {
+    let text = ZIP.find(text).map_or(text, |zip| &text[..zip.start()]);
     if NOWHERE.is_match(text) || country(text).is_some() {
         return true;
     }
@@ -70,6 +90,23 @@ pub(super) fn is_place(text: &str) -> bool {
         [city, _, last] => CITY.is_match(city) && country(last).is_some(),
         _ => false,
     }
+}
+
+/// "Manager, HR" and "Registered Nurse, OR" have the parts of a place, but not "Butler, PA".
+fn is_title_with_a_branch(text: &str) -> bool {
+    text.split_once(", ")
+        .is_some_and(|(title, branch)| is_role(title) && (title.contains(' ') || !is_state_code(branch)))
+}
+
+/// A place, and surely no company before it: "Acme, Berlin, Germany" has the parts of a town, a region and a country too.
+pub(super) fn is_only_place(text: &str) -> bool {
+    let mut parts = text.split(',').map(str::trim);
+    is_place(text)
+        && !is_title_with_a_branch(text)
+        && (parts.clone().count() < 3
+            || parts
+                .nth(1)
+                .is_some_and(|region| is_region(region) || state(region).or(country(region)).is_some()))
 }
 
 pub(super) struct Placed {
@@ -134,9 +171,8 @@ pub(super) fn location_of(text: &str) -> Location {
     } else {
         ""
     };
-    let state_code = |code: &str| STATES.split('|').any(|state| &state[..2] == code);
     // "Berlin, DE" and "Paris, CA" could be either: a state is the usual meaning, and the person is asked to check.
-    let (region, country_code) = if let Some(state) = state(last).or(Some(last).filter(|last| state_code(last))) {
+    let (region, country_code) = if let Some(state) = state(last).or(Some(last).filter(|last| is_state_code(last))) {
         within(Some(state), Some("US"))
     } else if PROVINCES.contains(&last) {
         within(Some(last), Some("CA"))

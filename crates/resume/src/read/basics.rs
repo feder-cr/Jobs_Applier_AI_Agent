@@ -19,20 +19,21 @@ patterns! {
     ADDRESS = r"(?i)(?:^|[^\w.-])(?<path>(https?://)?(www\.)?[\w-]+(\.[\w-]+)+/[^\s|,;]*)|\b(?<scheme>https?://[^\s|,;]+)|(?:^|[^\w@.-])(?<bare>([a-z\d-]+\.)+(com|org|net|io|dev|app|co|me|ai|info|page|site|tech|eu|de|uk|fr|ca|us|ch|at|nl|es|it|pl|se|in|br))(?:[^\w@.-]|$)";
     HTTP = r"(?i)^https?:";
     CONTACT = r"(?i)https?://|www\.|linkedin|github";
-    HEADLINE_OF_A_RESUME = r"(?i)^(curriculum vitae|r[eé]sum[eé]|cv)$";
+    HEADLINE_OF_A_RESUME = r"(?i)^(r[eé]sum[eé]|cv|formato europeo.*)$|\bcurriculum\b";
     NAME = r"^\p{L}[\p{L}'’.-]*( \p{L}[\p{L}'’.-]*){1,4}$";
     NOT_NAMES = r"(?i)^(resume|résumé|cv|curriculum|vitae|lebenslauf|portfolio|contact|email|phone|profile|about|summary|skills|experience|education)$";
     ONE_NAME = r"^\p{Lu}[\p{L}'’.-]+$";
     /// Before a comma, not a city: "Remote", a company, a school or a degree.
     NOT_A_CITY = r"(?i)^(remote|hybrid|worldwide)$|\b(corp|inc|ltd|llc|gmbh|plc|group|bsc|ba|bs|msc|ma|ms|mba|phd|bachelor|master)\b|\b(college|university|school|institute|academy)$|^(university|college|school) of\b";
-    /// "Name: Dana Whitlock", as forms and German resumes write it.
-    CALLED = r"(?i)^(name|address|phone|telephone|mobile|tel|e-?mail|website|anschrift|adresse|wohnort|telefon|mobil)\.?\s*[:|]\s*";
+    /// "Name: Dana Whitlock", as forms and German resumes write it, and "Name   Dana Whitlock" in a table.
+    CALLED = r"(?i)^((name|address|phone|telephone|mobile|tel|e-?mail|website|anschrift|adresse|wohnort|telefon|mobil)\.?\s*[:|]\s*|(name|nome|nombre|naam|anschrift|indirizzo|dirección|e-?mail|telefono?|teléfono|telefone)\s+)";
     BARS = r"\s+\|\s+";
     BARS_OR_DOTS = r"\s+[|·•]\s+";
     ZIP = r"\b([A-Z]{2}) \d{5}(-\d{4})?\b";
     /// "London SE15", "Leeds LS1 4AP", "Lagos, Nigeria (open to remote)": what can stand behind a town.
     BEHIND_A_TOWN = r" ([A-Z]{1,2}\d[A-Z\d]?( \d[A-Z]{2})?|\([^)]*\))$";
-    AFTER_POSTCODE = r"\b\d{4,5} (\p{Lu}[\p{L} -]+)$";
+    /// "50667 Köln", "3511 AB Utrecht".
+    AFTER_POSTCODE = r"\b\d{4,5} (?:[A-Z]{2} )?(\p{Lu}[\p{L} -]+)$";
     FOUR_DIGITS = r"\d{4}";
     RESUME = r"(?i)^(curriculumvitae|r[eé]sum[eé]|cv\b|lebenslauf)";
     /// What is left of a line of contacts, "Madrid, ES".

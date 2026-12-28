@@ -19,7 +19,13 @@ use place::Home;
 use score::{Compared, Words};
 use skills::{Asked, Shown};
 use std::collections::HashSet;
-use title::Title;
+use title::{Sure, Title};
+
+/// Whether a line has the name of a kind of work in it, in any of the seven languages: "Dental Hygienist", and not "Bright Smile
+/// Dental". True only when it is sure, which it is not of "account executive": that one can sell, or do accounts.
+pub fn names_work(line: &str) -> bool {
+    Title::read(line).sure == Sure::Named
+}
 
 /// What is known of a job. What nobody knows is left empty, and counts neither for it nor against it.
 #[derive(Debug, Clone, Copy, Default)]

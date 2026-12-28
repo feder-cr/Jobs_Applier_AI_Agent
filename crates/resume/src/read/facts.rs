@@ -1,6 +1,8 @@
 //! What a resume says about its owner, read by rules. Each is a suggestion for the person to check, so a rule that is not
 //! sure says nothing.
 
+use super::dates::{dates, from_then_on};
+use super::said::is_role;
 use super::{LONGEST_LINE, MOST_CHARACTERS, PdfText, cut};
 use crate::document::length;
 use crate::letters::{is_capital, is_letter};
@@ -8,16 +10,16 @@ use crate::pattern::patterns;
 use contract::{Suggestions, is_blank};
 use url::Url;
 
-const MONTH: &str = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mär|mai|okt|dez)[a-zäé]*\.?";
 const PARTICLES: [&str; 14] = [
     "van", "von", "de", "da", "di", "del", "della", "der", "den", "la", "le", "bin", "al", "el",
 ];
 const MOST_LINKS: usize = 200;
 
 patterns! {
+    /// Two years side by side have as many digits as a phone number.
     PERIOD = {
-        let date = format!(r"(?:{MONTH}\s+|\d{{1,2}}[/.])?(?:19|20)\d{{2}}");
-        format!(r"(?i){date}\s*(?:-|–|—|to|bis)\s*(?:{date}|present|now|today|current|heute)")
+        let date = r"(?:\d{1,2}[/.])?(?:19|20)\d{2}";
+        format!(r"(?i){date}\s*(?:-|–|—|to|bis)\s*{date}")
     };
     ROLE = r"(?i)\b(engineer|developer|programmer|architect|scientist|analyst|designer|researcher|manager|director|lead|head|officer|administrator|consultant|specialist|coordinator|assistant|associate|accountant|auditor|bookkeeper|controller|recruiter|nurse|physician|therapist|pharmacist|technician|mechanic|electrician|operator|driver|teacher|lecturer|tutor|professor|writer|editor|journalist|translator|marketer|strategist|planner|representative|clerk|cashier|supervisor|chef|cook|barista|intern|paralegal|lawyer|attorney|counsel|entwickler(?:in)?|ingenieur(?:in)?|berater(?:in)?|leiter(?:in)?)\b";
     HEADING = r"(?i)\b(resume|résumé|curriculum|vitae|cv|lebenslauf|profile|summary|objective|experience|education|skills|contact|projects|about|page)\b";
@@ -193,21 +195,28 @@ fn is_listed(line: &str) -> bool {
 fn titles_in(lines: &[String]) -> Vec<String> {
     let mut titles: Vec<String> = Vec::new();
     for (at, line) in lines.iter().enumerate() {
-        if is_listed(line) || !PERIOD.is_match(line) {
+        let Some(dates) = dates(line).or_else(|| from_then_on(line)).filter(|_| !is_listed(line)) else {
             continue;
-        }
+        };
         let near = [at.checked_sub(1), Some(at + 1)]
             .into_iter()
             .flatten()
             .filter_map(|at| lines.get(at));
-        let title = title_of(&PERIOD.replace(line, " ")).or_else(|| near.filter_map(|line| title_of(line)).next());
+        let title = [dates.before, dates.after]
+            .into_iter()
+            .chain(near.map(String::as_str))
+            .find_map(title_of);
         titles.extend(title.filter(|title| titles.iter().all(|other| other.to_lowercase() != title.to_lowercase())));
         if titles.len() == 3 {
             break;
         }
     }
     if titles.is_empty() {
-        titles.extend(lines.iter().skip(1).take(3).find_map(|line| title_of(line)));
+        // "Baker Street 12" is where they live.
+        let is_number = |one: char| one.is_ascii_digit();
+        let is_street = |title: &String| title.starts_with(is_number) || title.ends_with(is_number);
+        let mut under_the_name = lines.iter().skip(1).take(3).filter_map(|line| title_of(line));
+        titles.extend(under_the_name.find(|title| !is_street(title)));
     }
     titles
 }
@@ -215,7 +224,11 @@ fn titles_in(lines: &[String]) -> Vec<String> {
 fn title_of(line: &str) -> Option<String> {
     let ends = |one: char| one.is_whitespace() || "|–—·•:-".contains(one);
     let mut parts = BESIDE_TITLE.split(line).map(|part| part.trim().trim_end_matches(ends));
-    let title = parts.find(|part| ROLE.is_match(part)).filter(|_| !is_listed(line))?;
+    // "example.dev" is no developer.
+    let is_address = |part: &str| !part.contains(' ') && part.contains(['.', '@']);
+    let title = parts
+        .find(|part| is_role(part) && !is_address(part))
+        .filter(|_| !is_listed(line))?;
     let fits = (4..=60).contains(&length(title)) && title.split(' ').count() <= 6 && !title.ends_with(['.', '!', '?']);
     fits.then(|| title.to_owned())
 }
