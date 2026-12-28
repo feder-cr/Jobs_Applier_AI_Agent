@@ -492,7 +492,7 @@ respiratory therapist
   en: respiratory care practitioner, respiratory technician
 paramedic
   near: firefighter
-  knows: Patient care, Patient assessment, Vital signs, Emergency care, BLS
+  knows: Patient care, Patient assessment, Vital signs, Emergency care, BLS, First aid
   de: notfallsanitäter, rettungsassistent
   es: paramédico
   nl: ambulancemedewerker

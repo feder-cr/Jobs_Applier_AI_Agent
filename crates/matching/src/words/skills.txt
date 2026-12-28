@@ -180,6 +180,7 @@ Help desk, helpdesk, service desk, technical support, it support, desktop suppor
 Ticketing systems, zendesk, freshdesk, ticketing system
 Video editing, montage vidéo, edición de vídeo, videoschnitt, capcut
 Motion graphics
+3D modeling, 3d modelling
 Graphic design, grafikdesign, diseño gráfico
 UX design, UI UX design, user experience, UI design, user interface design, UX UI design, UI UX
 Wireframing, prototyping, wireframes
@@ -213,11 +214,16 @@ Photoshop, adobe photoshop
 Illustrator, adobe illustrator
 InDesign, adobe indesign
 Adobe Creative Suite, adobe creative cloud, adobe suite, creative cloud, creative suite
-Premiere Pro, adobe premiere pro, adobe premiere, final cut pro, davinci resolve > Video editing
+Premiere Pro, adobe premiere pro, adobe premiere > Video editing
+Final Cut Pro > Video editing
+DaVinci Resolve > Video editing
 After Effects, adobe after effects > Motion graphics
 Canva
 CorelDRAW, corel draw
-Blender, maya, 3ds max, 3d modeling, 3d modelling, cinema 4d
+Blender > 3D modeling
+Maya, autodesk maya > 3D modeling
+3ds Max, autodesk 3ds max, 3d studio max > 3D modeling
+Cinema 4D > 3D modeling
 SketchUp
 
 == engineering
@@ -303,6 +309,7 @@ Revit > BIM
 Civil 3D, autocad civil 3d > CAD
 MicroStation > CAD
 AUTOSAR
+DO-178C, DO-178B, DO-178
 Primavera P6, primavera
 
 == business software: tool
@@ -436,9 +443,11 @@ Patient assessment, nursing assessment, assessments, triage
 Telemetry, cardiac monitoring
 Critical care, ICU, intensive care, intensivpflege, réanimation
 Emergency care, emergency medicine, notfallmedizin
-BLS, basic life support, CPR, BLS certification, CPR certification, first aid, erste hilfe, primeros auxilios, premiers secours, BLS CPR certification, first aid certification
-ACLS, advanced cardiac life support
-PALS
+BLS, basic life support, BLS certification, BLS CPR certification > CPR
+CPR, CPR certification
+First aid, first aid certification, erste hilfe, primeros auxilios, premiers secours, primo soccorso, primeiros socorros
+ACLS, advanced cardiac life support > BLS
+PALS, pediatric advanced life support > BLS
 Registered nurse license, rn license, registered nurse, state rn license
 Electronic health records, EMR, EHR, electronic medical records, epic, cerner, meditech, epic systems, electronic health record
 Infection control, infection prevention, hygiène hospitalière
@@ -538,6 +547,7 @@ Oracle
 Sketch
 Epic
 Outreach
+DAL A
 Access, microsoft access, ms access
 
 == office programs: capital, little

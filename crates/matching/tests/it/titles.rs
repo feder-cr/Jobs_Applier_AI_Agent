@@ -472,3 +472,42 @@ fn work_that_needs_another_licence_is_not_the_same_work() {
         assert_eq!(found, *jobs, "for a {own}");
     }
 }
+
+/// An employer may ask to see a certificate, and a program is one that somebody knows or does not. So nobody is said to have
+/// one because they have another of its kind.
+#[test]
+fn who_has_one_of_a_kind_is_not_said_to_have_the_others() {
+    for (own, asked, has) in [
+        ("First aid", "BLS", false),
+        ("First aid", "CPR", false),
+        ("CPR", "First aid", false),
+        ("CPR", "BLS", false),
+        ("BLS certification", "CPR", true),
+        ("Basic Life Support", "BLS", true),
+        ("ACLS", "BLS", true),
+        ("Erste Hilfe", "First aid", true),
+        ("3ds Max", "Blender", false),
+        ("Maya", "Cinema 4D", false),
+        ("Blender", "3D modeling", true),
+        ("Autodesk Maya", "Maya", true),
+        ("Final Cut Pro", "Premiere Pro", false),
+        ("DaVinci Resolve", "Video editing", true),
+        // A level of safety in aviation, and two short words of Italian.
+        ("Architetto presso lo studio dal 2015 a oggi", "DAL A", false),
+        ("Avionics software at DAL A", "DAL A", true),
+        ("DO-178C", "DAL A", false),
+    ] {
+        let resume = ResumeFacts {
+            skills: vec![own.into()],
+            text: own.into(),
+            ..ResumeFacts::default()
+        };
+        let job = Opening {
+            title: "Specialist",
+            skills: &[asked.into()],
+            ..Opening::default()
+        };
+        let fit = Matcher::new(&resume).compare(&job);
+        assert_eq!(fit.has == [asked], has, "{own}: {fit:?}");
+    }
+}
