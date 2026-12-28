@@ -2,8 +2,10 @@
 //! sure says nothing.
 
 use super::dates::{dates, from_then_on};
+use super::linkedin::from_linkedin;
 use super::postcodes::is_postcode_in;
 use super::said::is_role;
+use super::sections::heading_of;
 use super::{LONGEST_LINE, MOST_CHARACTERS, PdfText, cut};
 use crate::document::length;
 use crate::letters::{is_capital, is_letter};
@@ -32,6 +34,8 @@ patterns! {
     NOT_OWN = r"(?i)linkedin\.com|github\.com|google\.com|mailto";
     BESIDE_TITLE = r"\s[|–—·•-]\s|,|\(|\t| at | bei ";
     WITH_SCHEME = r"(?i)^https?://";
+    /// "Name: Dana Whitlock", "Naam: Jolijn Terwisscha".
+    CALLED = r"(?i)^(full name|name|nom|nome|nombre|naam)\s*:\s*";
     WHOLE_EMAIL = r"^[^\s@]+@[^\s@]+\.[^\s@.]+$";
     HOST = r"(?i)^[^.].*\.[a-z\d-]{2,}$";
 }
@@ -83,13 +87,20 @@ pub fn facts_of(read: &PdfText) -> Suggestions {
         let mut there = addresses.iter().filter(|address| pattern.is_match(address));
         there.find_map(|address| web_address(address.trim_end_matches(['.', ',', ';']), Some(home)))
     };
-    let (first_name, last_name) = name_in(&lines[..lines.len().min(6)]).unzip();
+    // LinkedIn's own PDF starts with a list of skills, and "Design Systems" is written like a name.
+    let theirs = from_linkedin(&lines.iter().map(String::as_str).collect::<Vec<_>>()).map(|parts| parts.basics);
+    let profile = || web_address(&theirs.as_ref()?.profiles.first()?.url, Some("linkedin.com"));
+    let name = match &theirs {
+        Some(theirs) => name_in(theirs.name.as_slice()),
+        None => name_in(&lines[..lines.len().min(6)]),
+    };
+    let (first_name, last_name) = name.unzip();
     Suggestions {
         first_name,
         last_name,
         email: email_in(&together, &links),
         phone: phone_in(top, &links),
-        linkedin: on(&LINKEDIN, "linkedin.com"),
+        linkedin: on(&LINKEDIN, "linkedin.com").or_else(profile),
         github: on(&GITHUB, "github.com"),
         website: links.iter().find_map(|link| own_site(link)),
         titles: Some(titles_in(&lines)).filter(|titles| !titles.is_empty()),
@@ -157,11 +168,13 @@ fn name_in(lines: &[String]) -> Option<(String, String)> {
         letters.next().is_some_and(is_capital) && letters.all(|one| is_letter(one) || ".'’-".contains(one))
     };
     lines.iter().find_map(|line| {
+        let line = CALLED.replace(line, "");
         let name = line.split(['|', ',', '•', '·']).next()?.trim();
         let words: Vec<_> = name.split(' ').collect();
         let fits = (2..=5).contains(&words.len())
             && !ROLE.is_match(name)
             && !HEADING.is_match(name)
+            && heading_of(name).is_none()
             && words
                 .iter()
                 .all(|word| length(word) < 30 && (is_written(word) || is_particle(word)));

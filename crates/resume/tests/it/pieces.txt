@@ -416,8 +416,8 @@ basics.label?: München
 basics.phone: +44 20 7946 0958
 basics.location.city?: Zurich
 basics.location.countryCode?: CH
-firstName: Zofia
-lastName: Wójcik
+firstName: Nguyễn Thị Hồng
+lastName: Đào
 phone: +44 20 7946 0958
 titles.0: Einkäufer
 
@@ -463,6 +463,8 @@ work.1.position?: VP Sales
 work.1.startDate: 2021-07
 work.1.endDate: 2019-09
 work.1.highlights.0: Skills reviews and more, too Tools: Git; Docker; AWS
+firstName: Nguyễn Thị Hồng
+lastName: Đào
 phone: +44 20 7946 0958
 titles.0: VP Sales
 
@@ -519,6 +521,8 @@ education.1.studyType?: MSc
 education.1.area?: Computer Science
 education.1.startDate: 2000-02
 education.1.endDate: 2021-02
+firstName: Mary Ann
+lastName: de la Cruz
 phone: +49 30 23125 014
 
 example.dev
@@ -859,6 +863,8 @@ projects.0.url: https://example.com/tools/ledger-
 projects.0.date: 2009-12
 projects.1.name: Ledger Tools
 projects.1.description: a set of tools
+firstName: Jörg
+lastName: Süßmayr
 phone: +49 30 23125 014
 linkedin: https://linkedin.com/in/example-dana
 
@@ -962,6 +968,8 @@ work.2.position?: UI/UX Designer
 work.2.location?: Full-time Out
 work.2.startDate: 2023
 work.2.endDate: 2006-11
+firstName: Dana
+lastName: Whitlock
 titles.0: Engineer
 titles.1: VP Sales
 titles.2: UI/UX Designer
@@ -988,6 +996,7 @@ work.0.startDate: 2011-03
 work.0.endDate: 2021-02
 firstName: Jane
 lastName: Example
+linkedin: https://www.linkedin.com/in/jane-example-1a2b3c
 titles.0: Senior Account Manager
 
 Curriculum Vitae
@@ -1045,6 +1054,8 @@ basics.location.countryCode?: DE
 work.0.name?: Musterhof Großhandel AG
 work.0.position?: 2014-05 Lead the engineering team
 work.0.startDate: 2004-01
+firstName: Олександра
+lastName: Ґудзенко
 titles.0: 2014-05 Lead the engineering team
 
 EXPERIENCE
@@ -1254,8 +1265,9 @@ education.0.startDate: 2013
 education.0.endDate: 2017
 education.1.institution?: Example College
 skills.0.keywords.0: Cloud AWS · Azure · GCP
-firstName: Cloud
-lastName: AWS
+firstName: Jane
+lastName: Example
+linkedin: https://www.linkedin.com/in/jane-example-1a2b3c
 titles.0: Senior Account Manager
 titles.1: Einkäufer
 
@@ -1324,6 +1336,7 @@ education.1.studyType?: Bachelor of Science
 education.1.area?: Nursing
 email: dana@example.com
 phone: (512) 555-0142
+linkedin: https://www.linkedin.com/in/jane-example-1a2b3c
 titles.0: Einkaufsleiterin
 titles.1: Product Manager
 titles.2: Küchenleiter
@@ -1370,6 +1383,8 @@ education.0.institution?: Diplom Betriebswirtschaft
 education.0.studyType?: Master of Business Administration
 education.0.area?: Finance
 languages.0.language: Fluent in English and German.
+firstName: Jane
+lastName: Example
 linkedin: https://linkedin.com/in/example-dana
 titles.0: Head of Marketing
 
@@ -1428,7 +1443,10 @@ skills.0.keywords.2: Node.js
 certificates.0.name: Registered Nurse License, Texas Board of Nursing, 2018-07
 certificates.1.name: 2020
 certificates.2.name: CompTIA A+, CompTIA
+firstName: Jane
+lastName: Example
 phone: +44 20 7946 0958
+linkedin: https://www.linkedin.com/in/jane-example-1a2b3c
 titles.0: Senior Account Manager
 
 Contact
@@ -1466,6 +1484,9 @@ work.0.location?: Denver, CO, USA
 work.0.startDate: 2020-03
 certificates.0.name: First Aid, CPR & AED Certified
 certificates.1.name: AWS Certified Solutions Architect – Associate
+firstName: Jane
+lastName: Example
+linkedin: https://www.linkedin.com/in/jane-example-1a2b3c
 titles.0: UI/UX Designer
 
 Contact
@@ -1520,6 +1541,7 @@ work.2.startDate: 2006-03
 work.2.highlights.0: Turned the five mo Employee of the Month 2006年6月 Promoted 2012-05
 firstName: Jane
 lastName: Example
+linkedin: https://www.linkedin.com/in/jane-example-1a2b3c
 titles.0: Registered Nurse
 titles.1: Partner
 titles.2: Partnered with the product manager
@@ -1564,6 +1586,8 @@ work.0.highlights.1: Employee of the Month 2001-02
 languages.0.language: Native speaker
 languages.1.language: Spanish – B2
 languages.2.language: English, Spanish; Klingon
+firstName: Jane
+lastName: Example
 linkedin: https://linkedin.com/in/example-dana
 titles.0: Partnered with the product manager
 
@@ -1612,7 +1636,10 @@ work.0.highlights.0: Senkung der Frachtkosten um 11 % durch gebündelte Lieferun
 work.0.highlights.1: Employee of the Month 23/4/2016
 certificates.0.name: Safe Pass – SOLAS
 certificates.1.name: Acme, Inc.
+firstName: Jane
+lastName: Example
 phone: +44 20 7946 0958
+linkedin: https://www.linkedin.com/in/jane-example-1a2b3c
 titles.0: Founder & CEO
 
 Zoë Müller-Lüdenscheidt

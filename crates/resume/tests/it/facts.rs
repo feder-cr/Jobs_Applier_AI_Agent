@@ -34,6 +34,39 @@ fn names_in_capitals_with_particles_and_beside_a_title() {
     assert_eq!(name(&["Senior Backend Engineer", "Work Experience"]), None);
 }
 
+/// The first line that is written like a name can be a heading or a skill.
+#[test]
+fn a_heading_and_a_skill_are_no_name() {
+    assert_eq!(
+        name(&["Lebenslauf", "Persönliche Daten", "Name: Pia Beispiel"]),
+        named("Pia", "Beispiel")
+    );
+    assert_eq!(
+        name(&["Datos Personales", "Carmen Ejemplo Vela"]),
+        named("Carmen Ejemplo", "Vela")
+    );
+    let linkedin = facts(&[
+        "Contact",
+        "www.linkedin.com/in/jane-",
+        "example-1a2b (LinkedIn)",
+        "Top Skills",
+        "Design Systems",
+        "IV Therapy",
+        "Jane Example",
+        "Registered Nurse",
+        "Columbus, Ohio, United States",
+        "Experience",
+        "Example Hospital",
+        "Registered Nurse",
+        "June 2014 - Present (7 years)",
+    ]);
+    assert_eq!(linkedin.first_name.zip(linkedin.last_name), named("Jane", "Example"));
+    assert_eq!(
+        linkedin.linkedin.unwrap(),
+        "https://www.linkedin.com/in/jane-example-1a2b"
+    );
+}
+
 #[test]
 fn links_behind_words_are_found_and_other_peoples_pages_are_left_alone() {
     let links = [
