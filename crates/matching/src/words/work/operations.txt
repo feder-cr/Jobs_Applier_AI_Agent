@@ -4,7 +4,7 @@
 warehouse worker
   near: production worker, delivery driver, store stocker, material planner
   knows: Shipping and receiving, Order picking
-  en: warehouse associate, warehouse operative, warehouse operator, picker, packer, warehouse clerk, material handler, storekeeper, store keeper, loader, package handler, shipping and receiving clerk, shipping clerk, receiving clerk, storeperson, order selector, sorter, lumper, dock worker, order filler, fulfillment associate, stores executive, store executive, general labor, general labour, general laborer
+  en: warehouse associate, warehouse operative, warehouse operator, picker, packer, warehouse clerk, material handler, storekeeper, store keeper, loader, package handler, shipping and receiving clerk, shipping clerk, receiving clerk, storeperson, order selector, sorter, lumper, dock worker, order filler, fulfillment associate, stores executive, store executive, general labor, general labour, general laborer, warehouse labor
   de: lagerist, lagermitarbeiter, fachkraft für lagerlogistik, fachlagerist, kommissionierer, lagerhelfer, versandmitarbeiter, lagerarbeiter, lagerlogistik, lagerfachkraft
   fr: magasinier, préparateur de commandes, manutentionnaire, agent logistique, agent de quai, logisticien, opérateur logistique
   es: mozo de almacén, almacenero, almacenista, preparador de pedidos, operario de almacén, auxiliar de almacén, auxiliar de bodega, bodeguero

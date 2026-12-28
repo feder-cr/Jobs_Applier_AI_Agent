@@ -126,7 +126,7 @@ real estate agent
   pt: corretor de imóveis, consultor imobiliário, agente imobiliário
   it: agente immobiliare, consulente immobiliare
   nl: makelaar
-  about: immobilien, immobilier, immobiliare, property
+  about: immobilien, immobilier, immobiliare, property, realty
 
 == marketing and media: marketing
 marketing specialist
@@ -139,7 +139,7 @@ marketing specialist
   about: marketing
 marketing manager
   part of: marketing specialist
-  near: brand manager, digital marketer, social media manager, content writer, product marketing manager
+  near: brand manager, digital marketer, social media manager, content writer, product marketing manager, communications specialist
   leads: yes
   en: cmo, chief marketing officer, head of marketing, marketing director, director of marketing, vp marketing, marketing lead
   de: marketingleiter, leiter marketing
@@ -201,6 +201,7 @@ content creator
   pt: criador de conteúdo
 content writer
   near: communications specialist
+  knows: Content creation, Copywriting
   en: copywriter, content strategist, content marketing, content specialist, content manager, writer, content executive, author, scriptwriter, content developer, ux writer
   de: redakteur, texter, -redakteur
   fr: rédacteur, chargé de contenu

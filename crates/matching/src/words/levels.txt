@@ -8,8 +8,8 @@
 2 ii, 2, journeyman, cover supervisor, door supervisor, head start
 3 senior, sr, snr, experienced, expert, specialist lead, confirmé, expérimenté, sênior, erfahrener, berufserfahrener, esperto, ervaren, iii, 3
 3 chief of staff
-3 leads: supervisor, team lead, team leader, shift lead, shift leader, shift supervisor, assistant manager, deputy manager, asst manager, crew leader, foreman, forman, leadman, charge nurse, coordinator lead, teamleiter, teamleitung, gruppenleiter, schichtleiter, stellvertretender leiter, vorarbeiter, chef d'équipe, encargado, jefe de equipo, líder de equipo, encarregado, caposquadra, capoturno, teamleider, ploegleider
-4 lead, principal, staff software, staff engineer, staff data, staff machine, staff product, staff backend, staff frontend, staff platform, sous chef, iv, v, 4, 5
+3 leads: supervisor, team lead, team leader, shift lead, shift leader, shift supervisor, assistant manager, deputy manager, asst manager, crew leader, foreman, forman, leadman, coordinator lead, teamleiter, teamleitung, gruppenleiter, schichtleiter, stellvertretender leiter, vorarbeiter, chef d'équipe, encargado, jefe de equipo, líder de equipo, encarregado, caposquadra, capoturno, teamleider, ploegleider
+4 lead, principal, staff software, staff engineer, staff data, staff machine, staff product, staff backend, staff frontend, staff platform, sous chef, charge nurse, iv, v, 4, 5
 4 leads: manager, leader, incharge, in charge, leiter, leitung, -leiter, -leitung, responsable, chef, jefe, gerente, supervisor general, responsabile, coordinatore responsabile, hoofd
 5 leads: director, head, senior manager, sr manager, general manager, avp, assistant vice president, associate director, senior director, direktor, direktion, abteilungsleiter, bereichsleiter, directeur, directrice, diretor, direttore
 6 leads: vice president, vp, svp, evp, chief, president, executive director, managing director, ceo, cto, cfo, coo, cmo, cpo, cro, cco, cso, cio, ciso, chro, cpto, founder, co founder, cofounder, vorstand, geschäftsführer, président, directeur général, presidente, director general, diretor geral, direttore generale

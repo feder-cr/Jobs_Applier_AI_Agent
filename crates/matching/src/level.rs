@@ -190,9 +190,11 @@ pub fn years_asked(text: &str) -> Option<Years> {
     asked.into_iter().max_by_key(|years| years.least)
 }
 
-const YEARS: [&str; 12] = [
-    "year", "yr", "yrs", "jahr", "jahre", "jahren", "ans", "annee", "annees", "ano", "anos", "anni",
+const YEARS: [&str; 14] = [
+    "year", "yr", "yrs", "jahr", "jahre", "jahren", "ans", "annee", "annees", "ano", "anos", "anni", "jaar", "jaren",
 ];
+
+const MONTHS: [&str; 8] = ["month", "months", "monat", "monate", "mois", "meses", "mesi", "maanden"];
 
 fn is_year(word: &str) -> bool {
     YEARS.contains(&word) || YEARS.contains(&root(word).as_str())
@@ -273,9 +275,12 @@ fn are_years_of_work(before: &str, after: &str) -> bool {
     ];
     let after = words_near(after);
     let mut words = after.split(' ').filter(|word| !word.is_empty());
-    // "5+ years", "3 to 5 years", "2 (two) years"
-    let mut in_between = words.by_ref().take(4);
-    if !in_between.any(is_year) {
+    // "5+ years", "3 to 5 years", "2 (two) years", but not "6 months to 1 year"
+    let unit = words
+        .by_ref()
+        .take(4)
+        .find(|word| is_year(word) || MONTHS.contains(word));
+    if !unit.is_some_and(is_year) {
         return false;
     }
     let before = words_near_the_end(before);
@@ -328,6 +333,9 @@ mod tests {
             ("For the past 10 years our experience shows", None),
             ("Earn $15 a year", None),
             ("No experience needed", None),
+            ("6 months to 1 year of experience", Some((1, 1))),
+            ("18-24 months of experience, 2 years of college", Some((2, 2))),
+            ("Minimaal 3 jaar werkervaring", Some((3, 3))),
         ] {
             let years = years.map(|(least, most)| Years { least, most });
             assert_eq!(years_asked(text), years, "{text}");
@@ -347,6 +355,7 @@ mod tests {
             "3 bis 5 Jahre Berufserfahrung",
             "3 à 5 ans d'expérience",
             "De 3 a 5 años de experiencia",
+            "3 tot 5 jaar ervaring",
             "3 years of experience with a degree, or 5 years of experience without",
             "A Bachelor's and 5 years of experience or a Master's and 3 years of experience",
         ] {

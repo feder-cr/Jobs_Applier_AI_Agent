@@ -36,6 +36,7 @@ kfz = kraftfahrzeug
 licensed practical nurse = lpn lvn, lvn lpn
 maintenance = maint, maintainance
 management = mgmt
+hvac = hvac r
 manager = mgr, mngr, manger
 marketing = mktg, mkt
 operations = ops, operation

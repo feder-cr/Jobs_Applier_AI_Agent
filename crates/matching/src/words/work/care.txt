@@ -4,7 +4,7 @@
 registered nurse
   near: licensed practical nurse, nurse practitioner, midwife, nurse manager
   knows: Registered nurse license, Patient care, Patient assessment, Vital signs, Medication administration, Care plans
-  en: rn, nurse, nursing officer
+  en: rn, nurse, nursing officer, charge nurse
   de: krankenpfleger, krankenschwester, pflegefachkraft, pflegefachmann, pflegefachfrau, gesundheits und krankenpfleger, fachkrankenpfleger, kinderkrankenschwester, intensivpfleger, pflegefachperson, pflegefachkräfte
   fr: infirmier, infirmier diplômé d'état, ide, ibode, puéricultrice
   es: enfermero, due, enfermería
@@ -222,6 +222,7 @@ oral surgeon
   en: maxillofacial surgeon
 veterinarian
   near: veterinary technician
+  knows: Veterinary medicine
   en: vet, veterinary surgeon, veterinary doctor
   de: tierarzt, tierärztin
   fr: vétérinaire
@@ -275,6 +276,7 @@ medical coder
   es: codificador médico
   pt: faturista
 dental assistant
+  knows: Dental assisting
   en: dental nurse, orthodontic assistant, dental treatment coordinator
   de: zahnmedizinischer fachangestellter, zahnmedizinische fachangestellte, zahnarzthelfer, zfa
   fr: assistant dentaire
@@ -528,7 +530,7 @@ psychologist
   about: psychology
 counselor
   near: social worker, school counselor
-  knows: Mental health
+  knows: Mental health, Counseling
   en: therapist, lpc, marriage and family therapist, lmft, behavioral health clinician, counsellor, mental health clinician, lmhc, clinical therapist, mental health specialist, clinician, substance abuse counselor, addiction counselor
   de: suchtberater, therapeut
   fr: thérapeute, conseiller conjugal
@@ -544,6 +546,7 @@ peer support specialist
   en: peer specialist, peer recovery specialist, recovery coach
 social worker
   near: youth worker
+  knows: Case management
   en: lcsw, msw, lmsw, family support specialist, social service assistant, family advocate, community support specialist, victim advocate, child welfare specialist, social work case manager, medical social worker
   de: sozialarbeiter, sozialpädagoge, sozialbetreuer, sozialberater
   fr: assistant social, travailleur social, éducateur spécialisé, conseiller en économie sociale familiale, moniteur éducateur, conseiller accompagnement social, accompagnateur social
@@ -584,6 +587,7 @@ youth worker
   nl: jongerenwerker
   about: youth, camp, recreation
 dietitian
+  knows: Nutrition
   en: nutritionist, dietician
   de: diätassistent, ernährungsberater
   fr: diététicien, nutritionniste
@@ -746,7 +750,7 @@ dance instructor
   it: insegnante di danza
 school principal
   leads: yes
-  en: principal, head teacher, school administrator, headteacher, headmaster, school director, academic coordinator, academic director, school coordinator, education manager, academic manager, childcare center director, preschool director, dean
+  en: principal, head teacher, school administrator, headteacher, headmaster, school director, academic coordinator, academic director, school coordinator, education manager, academic manager, childcare center director, preschool director, dean, school superintendent, superintendent of schools
   de: schulleiter, konrektor, schulleitung, kitaleiter
   fr: directeur d'école, proviseur, directeur pédagogique, responsable pédagogique, directeur de crèche
   es: director de colegio, jefe de estudios, coordinador académico, coordinador pedagógico

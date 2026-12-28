@@ -98,7 +98,7 @@ developer advocate
 == data and machine learning: data
 data scientist
   near: machine learning engineer, data analyst
-  knows: Data analysis, Statistics, Machine learning
+  knows: Data analysis, Statistics, Machine learning, Data science
   en: applied scientist, decision scientist
   de: datenwissenschaftler
   fr: ingénieur data science
@@ -127,6 +127,7 @@ machine learning engineer
   about: machine learning, deep learning
 data engineer
   near: database administrator, data analyst
+  knows: ETL
   en: big data engineer, etl engineer, analytics engineer, data warehouse engineer, database engineer, sql engineer, databricks engineer, snowflake engineer, data architect, data migration consultant
   de: dateningenieur, datenbankentwickler
   fr: ingénieur data, ingénieur données, architecte data
@@ -220,6 +221,7 @@ photographer
   fr: photographe
   es: fotógrafo
   nl: fotograaf
+  about: photography
 illustrator
   fr: illustrateur
   es: ilustrador
@@ -281,7 +283,7 @@ systems administrator
   nl: systeembeheerder
 data center technician
   near: it support specialist, systems administrator, network engineer
-  en: data centre technician, data center operator, data center engineer
+  en: data centre technician, data center operator, data center engineer, server technician, server operator
 network engineer
   near: telecom engineer, security engineer
   knows: Networking

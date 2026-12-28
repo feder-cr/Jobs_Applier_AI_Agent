@@ -183,6 +183,18 @@ fn who_has_a_profession_does_not_start_anew_after_their_studies() {
         with(&teacher, "Web Development", Some("2026-05")),
         ["Junior Software Engineer", "High School Teacher"]
     );
+    // Who still studies may teach or help in an office until then, and who is done has chosen their work.
+    let with_a_job = |title, end| {
+        with(
+            &[job(title, "Lakeside School", "2024-09", "")],
+            "Computer Science",
+            Some(end),
+        )
+    };
+    for title in ["Math Tutor", "Teaching Assistant", "Shift Supervisor"] {
+        assert_eq!(with_a_job(title, "2027-05"), ["Junior Software Engineer", title]);
+    }
+    assert_eq!(with_a_job("HR Coordinator", "2025-05"), ["HR Coordinator"]);
 }
 
 /// "Owner" says that a business is their own, and not what they do there.
@@ -219,6 +231,31 @@ fn the_name_of_a_business_says_what_its_owner_does() {
         owner("Product Owner", "Tidewater Bakery", "Wrote stories."),
         "Product Owner"
     );
+    for (position, business, did, work) in [
+        (
+            "Owner",
+            "Green Acre Landscaping",
+            "Hauled mulch and stone.",
+            "Landscaper",
+        ),
+        ("Owner", "Mira Candles", "Cut freight costs by a third.", "Owner"),
+        ("Small Business Owner", "Lind's Corner Bakery", "Baked bread.", "Baker"),
+        ("Sole Proprietor", "Bakery", "Baked bread.", "Baker"),
+        // The first word can be a name, and a practice is not run by its assistant.
+        ("Owner", "Baker Law Group", "Won 40 cases.", "Lawyer"),
+        ("Owner", "Lakeside Dental", "Saw 30 patients a day.", "Owner"),
+        ("Inhaberin", "Lind GmbH", "Zehn Mitarbeiter.", "Inhaberin"),
+    ] {
+        assert_eq!(owner(position, business, did), work, "{position} of {business}");
+    }
+    let hauler = ResumeDocument {
+        skills: vec![Skill {
+            name: "CDL Class A".into(),
+            ..Default::default()
+        }],
+        ..resume(&[job("Owner Operator", "Halvorsen LLC", "2014-01", "")])
+    };
+    assert_eq!(titles(&hauler), ["Truck driver"]);
 }
 
 #[test]

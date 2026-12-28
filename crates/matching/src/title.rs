@@ -272,7 +272,10 @@ pub fn searched(title: &str) -> String {
             true => !is_needed(at),
             false => has_number || is_before_the_name && parsed.is_quiet(at),
         };
-        parsed.is_of_the_name(at) || !is_noise
+        // The "of" of "chief of staff".
+        let joins_the_name =
+            is_small(&words[at].word.plain) && at > 0 && parsed.is_of_the_name(at - 1) && parsed.is_of_the_name(at + 1);
+        parsed.is_of_the_name(at) || joins_the_name || !is_noise
     };
     let mut wanted: Vec<usize> = in_part.into_iter().filter(|at| is_wanted(*at)).collect();
     while wanted.last().is_some_and(|at| is_small(&words[*at].word.plain)) {

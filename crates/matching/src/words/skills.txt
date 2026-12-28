@@ -148,6 +148,7 @@ Data warehousing, data warehouse
 Data modeling, data modelling
 Data analysis, data analytics, analyse de données, datenanalyse, análisis de datos, análise de dados, analytics, analisi dei dati
 Data visualization, data visualisation, dashboards, dashboarding, dashboard development
+Data science
 Statistics, statistical analysis, statistik, statistical modeling, estadística
 Machine learning, ml, maschinelles lernen, apprentissage automatique
 Deep learning, neural networks > Machine learning
@@ -261,6 +262,8 @@ Preventive maintenance, preventative maintenance, maintenance préventive, wartu
 Hand tools, power tools, hand and power tools
 Precision measuring, calipers, micrometers, measuring instruments, precision measuring instruments
 Carpentry, menuiserie, carpintería
+Masonry, bricklaying, brickwork, maçonnerie, albañilería
+Vehicle repair, automotive repair, auto repair, car repair, vehicle maintenance, automotive maintenance
 Lockout/tagout, loto, lockout tagout
 
 == safety and driving
@@ -359,7 +362,7 @@ Sales, selling, vente, verkauf, ventas, vendas, vertrieb, vendite, techniques de
 Retail sales, retail, einzelhandel, store sales
 Cold calling, cold calls, telesales, outbound calls, outbound sales, prospection téléphonique, telefonakquise, telemarketing, phoning, outbound calling, telecalling, cold call
 Prospecting, lead generation, prospection, business development, développement commercial, neukundengewinnung, customer acquisition, client acquisition, akquise, prospección, captación de clientes
-Account management, key account management, client management, gestion de portefeuille, portefeuille clients, key accounts
+Account management, account manager, key account management, client management, gestion de portefeuille, portefeuille clients, key accounts
 Sales negotiation, contract negotiation, contract negotiations, vertragsverhandlungen
 Pipeline management, sales pipeline, sales forecasting, sales forecast
 Closing deals, closing, closing sales
@@ -446,6 +449,7 @@ HIPAA
 Personal care, activities of daily living, adl, grundpflege, aide à la toilette, personal hygiene assistance, daily living activities
 Dementia care
 Mental health, behavioral health
+Counseling, counselling, psychotherapy
 Applied behavior analysis, aba, aba therapy
 Physical therapy, physiotherapy, physiotherapie, rehabilitation
 Occupational therapy, ergotherapie, ergothérapie, terapia ocupacional
@@ -455,7 +459,10 @@ Clinical trials, clinical research, gcp guidelines, good clinical practice
 Laboratory testing, laboratory techniques, lab techniques, pcr, cell culture, hplc
 GMP, cgmp, good manufacturing practice, glp
 Pharmacology, pharmacy operations
-Dental radiography, x rays, chairside assisting
+Dental assisting, chairside assisting
+Dental radiography, x rays
+Nutrition, dietetics, nutrition counseling
+Veterinary medicine, veterinary care
 
 == schools
 Teaching, instruction, unterrichten, enseignement, docencia, teaching experience
@@ -481,7 +488,9 @@ Cash handling, cash management, handling cash, kassieren, encaissement, money ha
 Opening and closing, opening and closing procedures
 Food and beverage service, table service, restaurant service, service en salle, servicio de mesa
 Hotel reservations, reservations, opera pms, booking systems, reservas
-Housekeeping, cleaning, reinigung, nettoyage, limpieza, sanitation, entretien, ménage
+Housekeeping, cleaning, reinigung, nettoyage, limpieza, sanitation, entretien, ménage, janitorial, janitorial services, custodial services
+Meat cutting, butchery
+Hair styling, hairstyling, hair cutting, haircutting, hair coloring
 Stocking, shelf stocking, restocking, replenishment
 Security patrols, patrols, patrolling, regular patrols, access control, surveillance, cctv
 Gardening, landscaping, gartenpflege

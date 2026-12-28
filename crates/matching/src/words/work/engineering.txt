@@ -363,7 +363,7 @@ electrician
 lineman
   near: electrician
   knows: Electrical systems
-  en: line technician, lineworker, powerline technician
+  en: line technician, lineworker, powerline technician, line foreman
   de: freileitungsmonteur
   fr: monteur de lignes, lignard
   es: liniero
@@ -489,15 +489,18 @@ pipefitter
   es: tubero
 mechanic
   near: aircraft mechanic, field service technician
-  en: automotive technician, auto technician, vehicle technician, auto mechanic, automotive mechanic, car mechanic, master technician, master mechanic
+  knows: Vehicle repair
+  en: automotive technician, auto technician, vehicle technician, auto mechanic, automotive mechanic, car mechanic, master technician, master mechanic, shop foreman
   de: kfz mechatroniker, automechaniker, kraftfahrzeugmechatroniker, mechaniker, -mechaniker
   fr: mécanicien, technicien automobile
   es: mecánico
   pt: mecânico
   it: meccanico, meccatronico
   nl: automonteur, autotechnicus, mecanicien
+  about: auto repair
 diesel mechanic
   near: mechanic
+  knows: Vehicle repair
   en: diesel technician, truck mechanic, heavy equipment mechanic, heavy equipment technician, heavy duty mechanic, fleet mechanic, trailer mechanic
   de: nutzfahrzeugmechatroniker, landmaschinenmechatroniker, landmaschinenmechaniker, baumaschinenmechaniker
   fr: mécanicien poids lourd, mécanicien poids lourds, mécanicien engins, mécanicien agricole
@@ -559,7 +562,7 @@ welder
   about: welding
 sheet metal worker
   near: welder
-  en: sheet metal mechanic, sheet metal fabricator
+  en: sheet metal mechanic, sheet metal fabricator, sheet metal foreman
   de: spengler, blechner
   fr: tôlier
 ironworker
@@ -572,7 +575,7 @@ ironworker
 carpenter
   near: construction worker
   knows: Carpentry
-  en: joiner, framer
+  en: joiner, framer, framing foreman
   de: tischler, schreiner, zimmerer, zimmermann
   fr: menuisier, charpentier
   es: carpintero
@@ -597,6 +600,7 @@ drywall installer
   pt: gesseiro
   it: cartongessista
   nl: stukadoor
+  about: drywall
 flooring installer
   near: carpenter, construction worker
   en: floor layer, carpet installer, tiler, tile setter, tile installer
@@ -606,9 +610,10 @@ flooring installer
   pt: azulejista, ladrilhador
   it: piastrellista
   nl: tegelzetter
+  about: flooring
 construction worker
   near: painter, landscaper, warehouse worker, production worker
-  en: laborer, labourer, demolition worker, concrete worker, helper, pipelayer, construction laborer, general labor, general labour, general laborer
+  en: laborer, labourer, demolition worker, concrete worker, helper, pipelayer, construction laborer, general labor, general labour, general laborer, construction labor, day labor, skilled labor
   de: bauarbeiter, bauhelfer, straßenbauer, tiefbauer
   fr: ouvrier du bâtiment, manœuvre, façadier, canalisateur
   es: peón, oficial de obra
@@ -617,13 +622,15 @@ construction worker
   nl: bouwvakker, stratenmaker
 mason
   near: construction worker
-  en: bricklayer, stonemason, concrete finisher
+  knows: Masonry
+  en: bricklayer, stonemason, concrete finisher, concrete foreman
   de: maurer, betonbauer, stahlbetonbauer
   fr: maçon, coffreur
   es: albañil
   pt: pedreiro
   it: muratore
   nl: metselaar
+  about: masonry
 roofer
   near: construction worker
   en: roofing technician, roofing installer
@@ -673,6 +680,7 @@ painter
   es: pintor
   it: imbianchino, verniciatore
   nl: schilder
+  about: painting
 quality inspector
   near: laboratory technician, production worker
   knows: Quality control

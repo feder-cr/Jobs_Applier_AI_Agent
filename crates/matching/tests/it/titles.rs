@@ -34,6 +34,8 @@ fn a_search_has_no_words_for_a_level_and_none_that_say_nothing_of_the_work() {
         ("Sales Executive / Assistant Manager", "Sales Executive"),
         ("General Labor", "General Labor"),
         ("HVAC Service Technician", "HVAC Service Technician"),
+        ("Chief of Staff", "Chief of Staff"),
+        ("Charge Nurse", "Charge Nurse"),
     ] {
         assert_eq!(looked_for(&[title]), [searched], "{title}");
     }

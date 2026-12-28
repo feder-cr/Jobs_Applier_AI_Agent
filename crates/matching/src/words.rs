@@ -157,13 +157,15 @@ fn change(word: &mut String, endings: &[(&str, &str, usize)]) {
 /// therapist". Who is a "backend engineer" does "backend development".
 pub fn stem(plain: &str) -> String {
     const ENDINGS: [&str; 14] = [
-        "ization", "isation", "ation", "ments", "ment", "ings", "ing", "ers", "er", "ed", "ion", "ist", "e", "y",
+        "ization", "isation", "ation", "ement", "ment", "ings", "ing", "ers", "er", "ed", "ion", "ist", "e", "y",
     ];
     let one = root(plain);
     let mut stems = ENDINGS.iter().filter_map(|ending| one.strip_suffix(ending));
     let stem = stems.find(|stem| stem.len() >= 4).unwrap_or(&one);
     match stem {
-        "develop" | "programm" => "engine".to_owned(),
+        "develop" | "programm" | "engineer" => "engine".to_owned(),
+        // Who runs a production makes no plans for a product.
+        "product" => one,
         _ => stem.to_owned(),
     }
 }
@@ -291,10 +293,13 @@ mod tests {
             ["therapy", "therapist"],
             ["development", "engineer"],
             ["programming", "developer"],
+            ["engineering", "engineer"],
+            ["management", "manager"],
         ] {
             assert_eq!(stem(forms[0]), stem(forms[1]), "{forms:?}");
         }
         assert_ne!(stem("list"), stem("lie"));
+        assert_ne!(stem("production"), stem("products"));
     }
 
     #[test]

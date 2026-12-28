@@ -2,6 +2,7 @@
 
 mod person;
 
+use crate::level::Step;
 use crate::title::{Sure, Title, searched};
 use crate::words::{Phrases, Word, entries, lines, plain, root, words};
 use crate::work::{Kind, LEXICON, closeness, is_small};
@@ -110,7 +111,7 @@ fn titles(document: &ResumeDocument, person: &Person, this_year: i32) -> Vec<Str
         .cloned();
     let of_jobs = jobs
         .into_iter()
-        .map(|work| title_of_owner(work).unwrap_or_else(|| title_of(work).to_owned()));
+        .map(|work| title_of_owner(work, document).unwrap_or_else(|| title_of(work).to_owned()));
     let mut titles: Vec<String> = label.chain(of_jobs).collect();
     if let Some(start) = start_after_studies(document, &titles, this_year) {
         titles.insert(0, start);
@@ -160,15 +161,12 @@ fn title_of(work: &Work) -> &str {
 /// What someone works as whose title says no more than that the business is their own. Its name says what they do: at "Lind's
 /// Corner Bakery" they bake. A job for an "owner/operator" is one for a truck driver, and on a resume it is that only when
 /// something else there says so.
-fn title_of_owner(work: &Work) -> Option<String> {
-    const OWNERS: [&str; 14] = [
+fn title_of_owner(work: &Work, document: &ResumeDocument) -> Option<String> {
+    const OWNERS: [&str; 11] = [
         "owner",
-        "co",
         "coowner",
-        "operator",
         "proprietor",
         "self",
-        "employed",
         "inhaber",
         "selbstandig",
         "proprietaire",
@@ -177,29 +175,87 @@ fn title_of_owner(work: &Work) -> Option<String> {
         "proprietario",
         "eigenaar",
     ];
-    const HAULS: [&str; 7] = ["cdl", "trucking", "freight", "haul", "hauled", "hauling", "flatbed"];
-    let says_owner = |text: &str| {
-        let words: Vec<String> = roots(&words(text)).into_iter().filter(|word| !is_small(word)).collect();
-        words
-            .iter()
-            .any(|word| word != "operator" && OWNERS.contains(&word.as_str()))
-            && words.iter().all(|word| OWNERS.contains(&word.as_str()))
-    };
-    if !says_owner(&work.position) {
+    // What stands beside it and says no more of the work.
+    const BESIDE: [&str; 9] = [
+        "co",
+        "operator",
+        "employed",
+        "business",
+        "small",
+        "sole",
+        "franchise",
+        "founder",
+        "manager",
+    ];
+    let mut words = roots(&words(&work.position));
+    words.retain(|word| !is_small(word));
+    let any = |of: &[&str]| words.iter().any(|word| of.contains(&word.as_str()));
+    let says_no_more = |word: &String| OWNERS.contains(&word.as_str()) || BESIDE.contains(&word.as_str());
+    if !any(&OWNERS) || !words.iter().all(says_no_more) {
         return None;
     }
-    let mut said = work.highlights.iter().chain([&work.name]).flat_map(|line| words(line));
-    let title = if said.any(|word| HAULS.contains(&word.plain.as_str())) {
-        "truck driver"
-    } else {
-        let business = Title::read(&work.name).kinds.first().copied();
-        business.map_or("owner", |kind| LEXICON.name(who_runs(kind)))
+    let title = match work_of_business(&work.name) {
+        Some(kind) => LEXICON.name(who_runs(kind)),
+        None if !any(&["operator"]) => return None,
+        None if drives_a_truck(document) => "truck driver",
+        None => "owner",
     };
     let (first, rest) = title.split_at(1);
     Some(first.to_uppercase() + rest)
 }
 
-/// Who owns a shop, a restaurant or a farm runs it.
+/// What a business does, by its name. The first word can be the name of a person: the "Baker Law Group" bakes nothing. Nothing
+/// when it says no more than the line: who has a dental practice is no dental assistant, and an electrical firm has no need of
+/// an engineer.
+fn work_of_business(name: &str) -> Option<Kind> {
+    let (first, rest) = name.split_once(' ').unwrap_or((name, ""));
+    let behind = Title::read(rest);
+    // "Shop" says little, so a "Barber Shop" is one of a barber.
+    let is_behind_a_name = Title::read(first).sure == Sure::Named && !behind.kinds.is_empty() && !behind.leads();
+    let title = if is_behind_a_name { behind } else { Title::read(name) };
+    let says_the_line_only = |kind: Kind| match LEXICON.field(kind) {
+        Some(Field::Healthcare) => true,
+        Some(Field::Engineering) => !LEXICON.any_years(kind) && !LEXICON.leads(kind),
+        _ => false,
+    };
+    match title.kinds[..] {
+        [kind] if !says_the_line_only(kind) => Some(kind),
+        _ => None,
+    }
+}
+
+/// Whether anything on a resume says that someone drives a truck.
+fn drives_a_truck(document: &ResumeDocument) -> bool {
+    const HAULS: [&str; 8] = [
+        "cdl",
+        "otr",
+        "truck",
+        "trucker",
+        "trucking",
+        "truckload",
+        "freight",
+        "flatbed",
+    ];
+    let of_jobs = document
+        .work
+        .iter()
+        .flat_map(|work| work.highlights.iter().chain([&work.name]));
+    let of_skills = document
+        .skills
+        .iter()
+        .flat_map(|group| group.keywords.iter().chain([&group.name]));
+    let certificates = document.certificates.iter().map(|certificate| &certificate.name);
+    let mut said = document
+        .basics
+        .summary
+        .iter()
+        .chain(of_jobs)
+        .chain(of_skills)
+        .chain(certificates);
+    said.any(|line| words(line).iter().any(|word| HAULS.contains(&word.plain.as_str())))
+}
+
+/// Who owns a restaurant or a gym runs it.
 fn who_runs(kind: Kind) -> Kind {
     let runs_it = |other: &Kind| {
         LEXICON.leads(*other) && LEXICON.closeness(kind, *other) == closeness::NEAR && LEXICON.any_years(*other)
@@ -231,11 +287,20 @@ fn start_after_studies(document: &ResumeDocument, titles: &[String], this_year: 
     const YEARS_OF_SIDE_JOBS: i64 = 3;
     let titles: Vec<Title> = titles.iter().map(|title| Title::read(title)).collect();
     let is_side_job = titles.iter().all(needs_no_studies);
+    let year = |date: &Option<String>| date.as_deref().and_then(|date| date.get(..4)?.parse::<i32>().ok());
+    // Who teaches or assists beside their studies has done so for a few years at most, or is called a graduate.
+    let is_of_a_profession = |work: &&Work| {
+        let title = Title::read(title_of(work));
+        !needs_no_studies(&title) && title.step.is_none_or(|step| step > Step::Starting)
+    };
+    let profession: Vec<Work> = document.work.iter().filter(is_of_a_profession).cloned().collect();
     let goes_on = document.work.iter().any(|work| work.end_date.is_none());
-    if goes_on && !is_side_job {
+    let mut ends = document.education.iter().filter_map(|school| year(&school.end_date));
+    let is_student = ends.any(|end| end >= this_year)
+        && years(&profession, this_year).is_none_or(|years| years <= YEARS_OF_SIDE_JOBS);
+    if goes_on && !is_side_job && !is_student {
         return None;
     }
-    let year = |date: &Option<String>| date.as_deref().and_then(|date| date.get(..4)?.parse::<i32>().ok());
     let is_new_to_work = years(&document.work, this_year).is_none_or(|years| years <= YEARS_OF_SIDE_JOBS);
     // Many leave the year out. Then it was lately when they did little else since.
     let is_recent =

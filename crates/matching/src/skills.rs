@@ -171,26 +171,43 @@ fn is_meant(words: &[Word], at: usize, count: usize) -> bool {
     is_all || words[at].has_capital() && stands_alone
 }
 
-/// The skills of the list that a text names. In a title every word has a capital, and so has the first one of a sentence, so
-/// an everyday word is a tool there only when the work is technical: a "Sous Chef" writes no recipes in Chef. "Spring 2027" and
-/// "Chef de projet" are none in any work.
-fn named_in(text: &str, is_technical: bool) -> Vec<Skill> {
+/// The skills of the list that a text names. An everyday word is one only where `is_tool` says so. "Spring 2027", "Chef de
+/// projet" and "Access to a gym" are none in any work.
+fn named_in(text: &str, is_tool: impl Fn(Skill) -> bool) -> Vec<Skill> {
+    const BEHIND_AN_EVERYDAY_WORD: [&str; 6] = ["de", "d", "du", "des", "of", "to"];
     let words = words(text);
     let mut mentions = mentions(&words, &roots_of(&words));
     mentions.retain(|Mention { skill, first, count }| {
         let is_everyday = skill.kind().capital && words[*first].plain == plain(skill.name()) && *count == 1;
         let next = words.get(first + count).map_or("", |next| &next.plain);
-        !is_everyday || is_technical && !is_small(next) && !next.starts_with(char::is_numeric)
+        let is_a_word = next.starts_with("20") || BEHIND_AN_EVERYDAY_WORD.contains(&next);
+        !is_everyday || is_tool(*skill) && !is_a_word
     });
     let mut seen = HashSet::new();
     let skills = mentions.into_iter().map(|mention| mention.skill);
     skills.filter(|skill| seen.insert(*skill)).collect()
 }
 
-/// The tools and languages that a title names.
+/// The tools and languages that a title names. In a title every word has a capital, so an everyday word is a tool there only
+/// when the work is technical: a "Sous Chef" writes no recipes in Chef. And an internship begins in "Spring", unless it is one
+/// in Java.
 pub fn tools_in_title(title: &str, is_technical: bool) -> Vec<Skill> {
-    let mut named = named_in(title, is_technical);
-    named.retain(|skill| skill.is_tool() || skill.is_spoken());
+    const OF_A_SEASON: [&str; 9] = [
+        "intern",
+        "internship",
+        "coop",
+        "co",
+        "semester",
+        "term",
+        "summer",
+        "fall",
+        "winter",
+    ];
+    let words = words(title);
+    let says = |any: &[&str]| words.iter().any(|word| any.contains(&word.plain.as_str()));
+    let is_season = says(&OF_A_SEASON) && !says(&["java"]);
+    let mut named = named_in(title, |_| is_technical);
+    named.retain(|skill| (skill.is_tool() || skill.is_spoken()) && !(is_season && skill.name() == "Spring"));
     named
 }
 
@@ -338,7 +355,7 @@ impl Shown {
     /// Those of the tools of a title that the resume does not show, unless the job names them anyway. The title has its own
     /// points, so here they count nothing and are only told.
     pub fn lacking(&self, in_title: Vec<Skill>, asked: &[Asked]) -> Vec<Asked> {
-        let named: Vec<Skill> = asked.iter().flat_map(|asked| named_in(&asked.name, true)).collect();
+        let named: Vec<Skill> = asked.iter().flat_map(|asked| named_in(&asked.name, |_| true)).collect();
         let is_new = |skill: &Skill| !self.has(*skill) && !named.contains(skill);
         let lacking = in_title.into_iter().filter(is_new).map(|skill| Asked {
             name: skill.name().to_owned(),
@@ -350,8 +367,11 @@ impl Shown {
     }
 
     /// What the resume says to the skills of the list that a text names, for a job whose skills nobody wrote down.
-    pub fn answers_to(&self, text: &str, is_technical: bool) -> Vec<Asked> {
-        let named = named_in(text, is_technical).into_iter();
+    /// An economist can need R, but "Series C" and "our Chef" ask nobody for a tool. So outside of technical work an everyday
+    /// word is one only when the resume shows it, and a cook has none.
+    pub fn answers_to(&self, text: &str, work: &Title) -> Vec<Asked> {
+        let is_tool = |skill| work.is_technical() || !work.any_years() && self.has(skill);
+        let named = named_in(text, is_tool).into_iter();
         let answer = |skill: Skill| {
             let in_passing = !skill.is_tool() && !skill.is_spoken();
             Asked {

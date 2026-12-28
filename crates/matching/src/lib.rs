@@ -81,7 +81,7 @@ impl Matcher {
     fn skills(&self, title: &Title, job: &Opening) -> Vec<Asked> {
         let mut asked: Vec<Asked> = job.skills.iter().filter_map(|skill| self.shown.answer(skill)).collect();
         if asked.is_empty() {
-            asked = self.shown.answers_to(job.asks, title.is_technical());
+            asked = self.shown.answers_to(job.asks, title);
         }
         let in_title = skills::tools_in_title(job.title, title.is_technical());
         asked.extend(self.shown.lacking(in_title, &asked));

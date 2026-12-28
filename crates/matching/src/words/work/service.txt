@@ -88,6 +88,7 @@ bakery clerk
   es: dependiente de panadería
 butcher
   near: cook
+  knows: Meat cutting
   en: meat cutter, meat clerk
   de: metzger, fleischer
   fr: boucher, charcutier
@@ -180,6 +181,7 @@ housekeeping manager
   it: governante
 janitor
   near: maintenance technician
+  knows: Housekeeping
   en: custodian, caretaker, janitorial, day porter, floor technician, custodial worker
   de: hausmeister, hauswart
   fr: gardien d'immeuble, gardien
@@ -242,7 +244,7 @@ merchandiser
 store manager
   near: operations manager, sales manager
   leads: yes
-  en: assistant store manager, retail manager, shop manager, store supervisor, department manager, retail supervisor, store lead, department supervisor, store director, showroom manager, floor manager, store leader, meat manager, grocery manager, produce manager
+  en: assistant store manager, retail manager, shop manager, store supervisor, department manager, retail supervisor, store lead, department supervisor, store director, showroom manager, floor manager, store leader, meat manager, grocery manager, produce manager, front end supervisor, front end manager
   de: filialleiter, marktleiter, storemanager
   fr: responsable de magasin, directeur de magasin, responsable de boutique, chef de rayon, responsable de rayon, gérant de magasin
   es: encargado de tienda, gerente de tienda, responsable de tienda, jefe de tienda
@@ -254,7 +256,7 @@ store manager
 security guard
   near: loss prevention officer, janitor, police officer
   knows: Security patrols
-  en: security officer, security supervisor, security agent, bouncer, patrol officer, gate guard, security personnel, armed guard, surveillance officer, protection officer, screening officer, door supervisor, cctv operator, bodyguard, executive protection agent, watchman
+  en: security officer, security supervisor, security agent, bouncer, patrol officer, gate guard, security personnel, armed guard, unarmed guard, surveillance officer, protection officer, screening officer, door supervisor, cctv operator, bodyguard, executive protection agent, watchman
   de: sicherheitsmitarbeiter, wachmann, fachkraft für schutz und sicherheit, sicherheitskraft, türsteher, werkschutz, luftsicherheitsassistent
   fr: agent de sécurité, agent de surveillance, agent de prévention, agent de sûreté, agent cynophile, agent de protection, ssiap
   es: vigilante de seguridad, guardia de seguridad, controlador de accesos, escolta, vigilante
@@ -328,6 +330,7 @@ fire inspector
 == beauty: -, any years
 hairdresser
   near: beautician
+  knows: Hair styling
   en: hair stylist, hairstylist, colorist, cosmetologist, stylist
   de: friseur
   fr: coiffeur
@@ -338,11 +341,13 @@ hairdresser
   about: salon, hair
 barber
   near: hairdresser
+  knows: Hair styling
   de: barbier
   fr: barbier
   es: barbero
   pt: barbeiro
   it: barbiere
+  about: barbershop
 beautician
   near: sales associate
   en: esthetician, aesthetician, beauty therapist, cosmetologist, lash artist, skin therapist, laser technician
@@ -432,6 +437,7 @@ gym manager
 == plants and animals: -, any years
 landscaper
   near: farm worker
+  knows: Gardening
   en: gardener, groundskeeper, landscape technician, lawn care technician, grounds maintenance worker, horticulturist, irrigation technician, lawn technician
   de: gärtner, landschaftsgärtner, garten und landschaftsbauer
   fr: jardinier, paysagiste, agent des espaces verts
@@ -456,7 +462,7 @@ pest control technician
   about: pest control
 farm worker
   near: warehouse worker, animal caretaker
-  en: farmworker, farm hand, ranch hand, agricultural worker, harvest worker, farmer, greenhouse worker, milker
+  en: farmworker, farm hand, ranch hand, agricultural worker, harvest worker, farmer, greenhouse worker, milker, farm labor
   de: landwirt, erntehelfer, tierwirt, winzer
   fr: ouvrier agricole, agriculteur, vendangeur, ouvrier viticole, éleveur, maraîcher
   es: peón agrícola, agricultor, jornalero, tractorista, ganadero

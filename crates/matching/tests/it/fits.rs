@@ -487,6 +487,49 @@ fn skills_are_read_from_what_a_job_asks_for_when_it_lists_none() {
     assert_eq!((fit.has, fit.lacks), (texts(&["Go"]), texts(&["Terraform"])));
 }
 
+/// "Go", "R" and "Chef" are tools, and words that any job can have in its text.
+#[test]
+fn everyday_words_are_tools_when_a_job_asks_for_them() {
+    for (title, skills, asks, has) in [
+        ("Backend Engineer", ["Go", "Python"], "You know Go and Python.", "Go"),
+        (
+            "Java Developer",
+            ["Java", "Spring"],
+            "You know Java, Spring and Kafka.",
+            "Spring",
+        ),
+        ("Economist", ["R", "Stata"], "You use R and Stata.", "R"),
+        (
+            "Accountant",
+            ["Oracle", "SAP"],
+            "Closing the month in Oracle or SAP.",
+            "Oracle",
+        ),
+    ] {
+        let job = Opening {
+            title,
+            asks,
+            ..Opening::default()
+        };
+        let found = fit(&facts(&[title], 5, &skills), &job);
+        assert!(found.has.contains(&has.to_owned()), "{title}: {found:?}");
+    }
+    for (title, asks) in [
+        ("Line Cook", "You work with our Chef and love to cook."),
+        (
+            "Marketing Manager",
+            "Go above and beyond at a Series C company. Our Chef cooks for you.",
+        ),
+    ] {
+        let job = Opening {
+            title,
+            asks,
+            ..Opening::default()
+        };
+        assert_eq!(fit(&long_in(title), &job).lacks, texts(&[]), "{title}");
+    }
+}
+
 /// "We offer childcare" asks nobody to look after children.
 #[test]
 fn a_craft_that_running_text_names_is_not_said_to_be_missing() {
@@ -640,6 +683,11 @@ fn a_service_technician_is_one_of_a_trade() {
                 ("Field Service Technician", 3),
                 ("Automotive Service Technician", 2),
                 ("IT Service Technician", 1),
+                // However it is written.
+                ("Service Technician - HVAC", 5),
+                ("HVAC/R Service Technician", 5),
+                ("HVAC Service and Installation Technician", 5),
+                ("Commercial Service Technician", 3),
             ],
         ),
         (
@@ -667,6 +715,10 @@ fn who_leads_others_is_told_from_who_does_not() {
         ("Carpenter", "Carpentry Foreman"),
         ("Roofer", "Roofing Foreman"),
         ("Pharmacist", "Pharmacy Manager"),
+        ("Painter", "Painting Foreman"),
+        ("Drywall Installer", "Drywall Foreman"),
+        ("Mason", "Concrete Foreman"),
+        ("Mechanic", "Shop Foreman"),
     ] {
         let job = Opening {
             title,
@@ -685,6 +737,8 @@ fn who_leads_others_is_told_from_who_does_not() {
     // The best of a kitchen or a crew is a step up, and has no team of their own.
     assert_values(&[
         ("Cook", &[("Sous Chef", 4), ("Chef de Partie", 5)]),
+        ("Registered Nurse", &[("Charge Nurse", 4)]),
+        ("Charge Nurse", &[("Registered Nurse", 5), ("Charge Nurse", 5)]),
         (
             "Electrician",
             &[
@@ -705,6 +759,8 @@ fn everyday_words_in_a_title_are_what_they_say() {
         (&long_in("Truck Driver"), "Class C Driver"),
         (&long_in("Medical Receptionist"), "Patient Access Representative"),
         (&intern, "Software Engineer Intern (Spring 2027)"),
+        (&intern, "Software Engineer Intern - Spring"),
+        (&intern, "Software Engineer Co-op, Winter/Spring"),
     ] {
         let job = Opening {
             title,
@@ -718,6 +774,21 @@ fn everyday_words_in_a_title_are_what_they_say() {
         (
             "General Labor",
             &[("General Labor", 5), ("Warehouse Associate", 4), ("Lab Technician", 1)],
+        ),
+        ("Waiter", &[("Server", 5), ("Server Technician", 1)]),
+        ("Construction Manager", &[("School Superintendent", 1)]),
+        ("Security Guard", &[("Unarmed Guard", 5)]),
+        (
+            "Construction Worker",
+            &[("Construction Labor", 5), ("Commercial Foreman", 3)],
+        ),
+        (
+            "Sales Representative",
+            &[
+                ("Commercial Foreman", 1),
+                ("Commercial", 4),
+                ("Front End Supervisor", 1),
+            ],
         ),
         (
             "Laboratory Technician",
@@ -798,6 +869,14 @@ fn nobody_is_told_to_lack_their_own_trade() {
         ("Electrician", &[], &["electrical work"]),
         ("Truck Driver", &[], &["truck driving"]),
         ("Baker", &[], &["baking"]),
+        ("Landscaper", &[], &["landscaping"]),
+        ("Mechanic", &[], &["automotive repair"]),
+        ("Mason", &[], &["masonry"]),
+        ("Civil Engineer", &[], &["civil engineering"]),
+        ("Data Scientist", &[], &["data science"]),
+        ("Counselor", &[], &["counseling"]),
+        ("Account Manager", &[], &["account management"]),
+        ("Janitor", &[], &["cleaning"]),
     ] {
         let asked = texts(asked);
         let job = Opening {
