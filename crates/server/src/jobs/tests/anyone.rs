@@ -587,12 +587,12 @@ async fn what_costs_is_how_many_jobs_come_and_each_has_so_many_a_day() {
     // What all visitors had together is over for each of them, and it costs none of them anything of their own. Nor does
     // it use up the minute they share.
     test.run("DELETE FROM rate_limits").await;
-    test.had(Limit::VisitorsJobsFoundToday, "all", 17_951).await;
+    test.had(Limit::VisitorsJobsFoundToday, "all", 89_951).await;
     for _ in 0..30 {
         let refused = test.shows(of("Welder"), &me).await.unwrap_err();
         assert_eq!(told(&refused), "Many people looked for jobs here today.");
     }
-    assert_eq!(counts().await, [0, 17_951]);
+    assert_eq!(counts().await, [0, 89_951]);
     for limit in ["visitor_search", "visitor_search_today", "visitors_search"] {
         assert_eq!(test.counted(limit).await, Some(0), "{limit}");
     }
@@ -838,7 +838,7 @@ async fn a_job_that_is_slow_to_read_does_not_hold_up_the_page_and_is_known_the_n
 async fn when_no_more_jobs_may_be_read_or_reading_them_fails_what_the_list_says_decides() {
     let test = TestServer::new().await;
     test.visitors_have(wanting_rust(5));
-    test.had(Limit::JobComparedByAllToday, "visitors", 2997).await;
+    test.had(Limit::JobComparedByAllToday, "visitors", 14_997).await;
     let me = from(1, "US");
     let asked = json!({ "title": ["engineer"] });
     let page = test.compares(asked.clone(), a_backend_engineer(), &me).await;
