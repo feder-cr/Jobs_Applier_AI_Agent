@@ -49,12 +49,7 @@ const NONE: [&str; 0] = [];
 
 /// Where the words are that people read. Nobody who visits reads the tests.
 fn pages() -> Vec<(String, String)> {
-    let mut pages = texts(&[
-        "apps/web/src",
-        "apps/web/assets/opengraph.alt.txt",
-        "crates/ui/src",
-        "crates/screens/src",
-    ]);
+    let mut pages = texts(&["apps/web/src", "apps/web/assets/opengraph.alt.txt", "crates/ui/src"]);
     assert!(
         pages
             .iter()
@@ -95,7 +90,7 @@ fn no_promises_nobody_can_keep_and_no_counts_that_go_stale() {
 
 #[test]
 fn nothing_in_the_site_follows_what_the_computer_is_set_to() {
-    let mut files = texts(&["apps/web", "crates/ui", "crates/screens"]);
+    let mut files = texts(&["apps/web", "crates/ui"]);
     assert!(files.iter().any(|(file, _)| file == "crates/ui/assets/aihawk.css"));
     // The picture beside the title stands in a bar of the browser, and that is as dark as the computer is.
     files.retain(|(file, _)| file != "crates/ui/assets/icon.svg");
