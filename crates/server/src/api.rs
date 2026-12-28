@@ -241,6 +241,15 @@ impl ResumeApi for Me {
         let pictures = resumes::tailored_pictures(&self.server, &self.person, listing).await;
         told("tailored_pictures", pictures)
     }
+    async fn background(&self) -> Reply<Option<ResumeDocument>> {
+        told("background", resumes::read_background(&self.server, &self.person).await)
+    }
+    async fn check_background(&self, file: &Time, document: ResumeDocument) -> Reply<Profile> {
+        told(
+            "check_background",
+            resumes::check_background(&self.server, &self.person, file, &document).await,
+        )
+    }
     async fn use_draft(&self) -> Reply<ResumeUploaded> {
         told("use_draft", resumes::use_draft(&self.server, &self.person).await)
     }

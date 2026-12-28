@@ -12,6 +12,7 @@ use rules::words::plural_as;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::ops::Range;
+use std::time::Duration;
 use ui::{Button, Dot, Field, Icon, Lines, Look, Select, Sign, Size, TextArea, say, use_device};
 
 /// "Place and links" among the parts that unfold. The lists have their own names.
@@ -227,7 +228,6 @@ impl Form {
 /// The form itself: the person, their work, and the rest.
 #[component]
 pub fn ResumeForm(form: Form) -> Element {
-    let gone = form.gone.read();
     rsx! {
         h2 { "You" }
         div { class: "form",
@@ -240,6 +240,15 @@ pub fn ResumeForm(form: Form) -> Element {
         Entries { form, list: List::Work }
         h2 { "The rest" }
         Rest { form }
+        PutBack { form }
+    }
+}
+
+/// What was taken out last can come back.
+#[component]
+pub fn PutBack(form: Form) -> Element {
+    let gone = form.gone.read();
+    rsx! {
         div { role: "status",
             if let Some(Gone { words, before }) = &*gone {
                 p { class: "toast",
@@ -329,7 +338,7 @@ fn Rest(form: Form) -> Element {
 
 /// The entries of a list, each on its line or open.
 #[component]
-fn Entries(form: Form, list: List) -> Element {
+pub fn Entries(form: Form, list: List) -> Element {
     let section = section(list);
     let name = list.as_str();
     let now = form.now.read();
@@ -514,15 +523,15 @@ fn Value(form: Form, #[props(into)] path: String, line: &'static Line) -> Elemen
 #[component]
 fn Month(form: Form, path: String, label: &'static str, may_go_on: bool) -> Element {
     let mut typed = use_signal(|| None::<String>);
-    let mut wrong = use_signal(|| false);
+    let mut is_typing = use_signal(|| false);
     let value = form.text(&path);
+    let unread = form.now.read().unread_at(&path).map(str::to_owned);
     // Another entry may have moved into this place.
     use_effect(use_reactive!(|value| {
         let says = |typed: &String| month_in(typed).unwrap_or_default() == value;
         if !typed.peek().as_ref().is_some_and(says) {
             typed.set(None);
         }
-        wrong.set(false);
     }));
     let is_empty = move |text: &str| text.trim().is_empty() || (may_go_on && goes_on(text));
     // It goes on when it has begun and there is no end.
@@ -534,31 +543,33 @@ fn Month(form: Form, path: String, label: &'static str, may_go_on: bool) -> Elem
     };
     let beside = guess(form, &path, label);
     let id = path.clone();
+    let wrong = (unread.is_some() && !is_typing()).then(|| "Write it like Mar 2022, 03/2022 or 2022.".to_owned());
     rsx! {
         div {
-            onfocusout: move |_| {
-                let is_read = typed.peek().as_ref().is_none_or(|text| is_empty(text) || month_in(text).is_some());
-                wrong.set(!is_read);
-                if is_read {
-                    typed.set(None);
-                }
+            onfocusout: move |_| async move {
+                typed.set(None);
+                // Said once a press on the button that took the focus is over. What it says would move that button away.
+                dioxus_timers::sleep(Duration::from_millis(200)).await;
+                is_typing.set(false);
             },
             Field {
                 id,
                 label,
-                value: typed().unwrap_or(kept),
+                value: unread.or(typed.cloned()).unwrap_or(kept),
                 beside,
-                wrong: wrong().then(|| "Write it like Mar 2022, 03/2022 or 2022.".to_owned()),
+                wrong,
                 maxlength: 40,
                 autocomplete: "off",
                 placeholder: if may_go_on { "Today" } else { "March 2022" },
                 oninput: move |text: String| {
                     let read = month_in(&text);
+                    is_typing.set(true);
                     if read.is_some() || is_empty(&text) {
                         form.write(&path, &read);
+                        typed.set(Some(text));
+                    } else {
+                        form.change(|now| now.write_unread(&path, text));
                     }
-                    wrong.set(false);
-                    typed.set(Some(text));
                 },
             }
         }
@@ -567,7 +578,7 @@ fn Month(form: Form, path: String, label: &'static str, may_go_on: bool) -> Elem
 
 /// The skills of a group, in one field.
 #[component]
-fn Skills(form: Form, path: String) -> Element {
+pub fn Skills(form: Form, #[props(into)] path: String) -> Element {
     let skills: Vec<String> = (0..)
         .map_while(|at| form.texts.read().get(&format!("{path}.{at}")).cloned())
         .collect();

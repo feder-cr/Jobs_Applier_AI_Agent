@@ -668,6 +668,9 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .points .field { min-height: 0; field-sizing: content; resize: none; line-height: 1.375rem; padding-left: 26px; }
 .points li::before { content: ""; position: absolute; left: 13px; top: 19px; width: 4px; height: 4px; border-radius: 50%; background: var(--faint); }
 .part-rows { margin: var(--s4) calc(var(--s3) * -1); }
+.worked h3, .worked > .whole { margin-top: var(--s6); }
+.worked .part-rows { margin-block: var(--s2); }
+.worked .btns { margin-top: var(--s6); }
 .editor-in > h2 + .part-rows { margin-top: calc(var(--s2) * -1); }
 .part-row { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 40px; padding: 0 var(--s3); border-radius: var(--r-md); }
 .part-row:hover { background: var(--hover); }

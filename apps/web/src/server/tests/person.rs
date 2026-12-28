@@ -53,6 +53,43 @@ async fn a_resume_fills_in_what_is_empty_and_nothing_that_the_person_wrote() {
 }
 
 #[tokio::test]
+async fn the_work_in_a_resume_is_looked_over_once_on_the_way_to_an_application() {
+    let mut new = signed_in("new-background@example.com").await;
+    assert!(new.open("/data/resume/background").await.json().is_null());
+    assert_eq!(new.open("/data/jobs/around").await.json()["to_check"], false);
+    let uploaded = new.upload("ada.pdf", PDF.to_vec()).await.json();
+    assert_eq!(uploaded["ready"]["toCheck"], true);
+    let file = &uploaded["resume"]["uploadedAt"];
+    assert_eq!(new.open("/data/jobs/around").await.json()["to_check"], true);
+
+    let mut read = new.open("/data/resume/background").await.json();
+    assert!(read["work"].is_array() && read["basics"]["name"] == "", "{read}");
+    read["work"] = json!([{
+        "name": "Marlin", "position": "Baker", "location": null, "startDate": "2021-03", "endDate": null, "highlights": []
+    }]);
+    let checked = new
+        .call(
+            "/data/resume/background/check",
+            json!({ "file": file, "document": read }),
+        )
+        .await;
+    assert_eq!(checked.json()["ready"]["toCheck"], false, "{}", checked.text);
+    assert_eq!(new.open("/data/resume/background").await.json()["work"], read["work"]);
+    assert_eq!(new.open("/data/jobs/around").await.json()["to_check"], false);
+    let late = json!({ "file": "2026-01-01T00:00:00.000Z", "document": read });
+    let late = new.call("/data/resume/background/check", late).await;
+    assert_eq!(late.refusal(), (409, json!("resume_changed")), "of another PDF");
+    read["work"][0]["startDate"] = json!("spring");
+    let refused = new
+        .call(
+            "/data/resume/background/check",
+            json!({ "file": file, "document": read }),
+        )
+        .await;
+    assert!(refused.status.is_client_error(), "{}", refused.text);
+}
+
+#[tokio::test]
 async fn a_file_that_is_no_resume_is_refused_in_words_and_the_old_one_stays() {
     let mut ada = signed_in("ada-files@example.com").await;
     let had = ada.open("/data/profile").await.json()["profile"]["resume"].clone();

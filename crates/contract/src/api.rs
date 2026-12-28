@@ -132,6 +132,16 @@ pub trait ResumeApi: Send + Sync {
     async fn pictures(&self, _: ResumeDraftInput) -> Reply<Vec<String>> {
         Ok(Vec::new())
     }
+    /// The work, education and skills that go with an uploaded PDF: as the person left them, or else as it was read. None
+    /// without an upload.
+    async fn background(&self) -> Reply<Option<ResumeDocument>> {
+        Err(only_on_the_site())
+    }
+    /// The person has looked at them, and they go with applications from now on. `_file` is when the PDF they are from was
+    /// uploaded: with another one in use by now, this is refused with 409 `resume_changed`.
+    async fn check_background(&self, _file: &Time, _: ResumeDocument) -> Reply<Profile> {
+        Err(only_on_the_site())
+    }
     /// Makes the saved draft the resume that goes with applications.
     async fn use_draft(&self) -> Reply<ResumeUploaded>;
     async fn tailored(&self) -> Reply<Vec<TailoredResume>>;

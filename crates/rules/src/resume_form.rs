@@ -15,6 +15,8 @@ pub struct Editing {
     pub unsure: Vec<String>,
     /// Entries that are unfolded: "work.0".
     pub open: Vec<String>,
+    /// Dates as they were typed that nobody can read, with their paths. The document still has the ones from before.
+    pub unread: Vec<(String, String)>,
 }
 
 /// The lists of a resume, each a section of the form.
@@ -303,7 +305,18 @@ impl Editing {
     /// Something written. What the person wrote themselves is no longer a guess.
     pub fn write(&mut self, path: &str, value: &impl Serialize) {
         self.document = with_value(&self.document, path, value);
+        self.unread.retain(|(one, _)| one != path);
         self.check(path);
+    }
+
+    pub fn write_unread(&mut self, path: &str, text: String) {
+        self.unread.retain(|(one, _)| one != path);
+        self.unread.push((path.to_owned(), text));
+    }
+
+    pub fn unread_at(&self, path: &str) -> Option<&str> {
+        let found = self.unread.iter().find(|(one, _)| one == path);
+        found.map(|(_, text)| &text[..])
     }
 
     /// The person looked at it, and it is right.
@@ -358,19 +371,20 @@ impl Editing {
         self.document = changed(&self.document, path, |list| {
             *list = sources.iter().filter_map(|&source| list.get(source).cloned()).collect();
         });
-        for paths in [&mut self.unsure, &mut self.open] {
-            paths.retain_mut(|one| {
-                let Some(rest) = inside(one, path).map(|rest| &rest[1..]) else {
-                    return true;
-                };
-                let at = rest.split('.').next().unwrap_or_default();
-                let now = sources.iter().position(|source| source.to_string() == at);
-                if let Some(now) = now {
-                    *one = format!("{path}.{now}{}", &rest[at.len()..]);
-                }
-                now.is_some()
-            });
-        }
+        let follows = |one: &mut String| {
+            let Some(rest) = inside(one, path).map(|rest| &rest[1..]) else {
+                return true;
+            };
+            let at = rest.split('.').next().unwrap_or_default();
+            let now = sources.iter().position(|source| source.to_string() == at);
+            if let Some(now) = now {
+                *one = format!("{path}.{now}{}", &rest[at.len()..]);
+            }
+            now.is_some()
+        };
+        self.unsure.retain_mut(follows);
+        self.open.retain_mut(follows);
+        self.unread.retain_mut(|(one, _)| follows(one));
     }
 
     /// What is kept and printed: without points that were begun and stayed empty, and entries that say nothing.
@@ -389,6 +403,32 @@ impl Editing {
         links.retain(|link| !trimmed(&link.url).is_empty());
         tidy
     }
+}
+
+/// The first job or school that no form can take yet, by the path of what it lacks, and what to do about it.
+pub fn unfinished(document: &ResumeDocument) -> Option<(String, &'static str)> {
+    let is_empty = |text: &String| trimmed(text).is_empty();
+    let jobs = document.work.iter().enumerate().filter_map(|(at, job)| {
+        let words = "Say what the job was and at which company, or take it out.";
+        let lacks = [("position", &job.position), ("name", &job.name)];
+        let (field, _) = lacks.into_iter().find(|(_, text)| is_empty(text))?;
+        Some((format!("work.{at}.{field}"), words))
+    });
+    let schools = document.education.iter().enumerate().filter_map(|(at, school)| {
+        let is_known = |text: &Option<String>| text.as_ref().is_some_and(|text| !is_empty(text));
+        let (field, words) = if is_empty(&school.institution) {
+            ("institution", "Say which school it was, or take it out.")
+        } else if !is_known(&school.study_type) && !is_known(&school.area) {
+            (
+                "studyType",
+                "Say what you earned there, such as High school diploma, or take the school out.",
+            )
+        } else {
+            return None;
+        };
+        Some((format!("education.{at}.{field}"), words))
+    });
+    jobs.chain(schools).next()
 }
 
 /// What people and PDFs put before a point.
@@ -566,11 +606,56 @@ mod tests {
             document: nurse(),
             unsure: paths(unsure),
             open: paths(open),
+            unread: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_date_nobody_can_read_follows_its_job_and_goes_with_it() {
+        let mut now = editing(&[], &[]);
+        let before = now.document.clone();
+        now.write_unread("work.0.startDate", "Summer".into());
+        now.write_unread("work.0.startDate", "Summer 2024".into());
+        assert_eq!(now.document, before);
+        now.shift("work", 0, Way::Down);
+        assert_eq!(now.unread_at("work.0.startDate"), None);
+        assert_eq!(now.unread_at("work.1.startDate"), Some("Summer 2024"));
+        let mut less = now.clone();
+        less.remove("work", 1);
+        assert_eq!(less.unread, []);
+        now.write("work.1.startDate", &"2024-06");
+        assert_eq!(now.unread, []);
     }
 
     fn is_taken(document: &Value) -> bool {
         contract::read::<ResumeDocument>(document.clone()).is_ok()
+    }
+
+    #[test]
+    fn a_job_needs_its_title_and_its_company_and_a_school_its_name_and_what_was_earned() {
+        let lacks = |path: &str| {
+            let document = with_value(&nurse(), path, &" ");
+            unfinished(&document).map(|(path, _)| path)
+        };
+        assert_eq!(unfinished(&nurse()), None);
+        assert_eq!(
+            unfinished(&ResumeDocument::default()),
+            None,
+            "nobody has to have worked"
+        );
+        for path in ["work.0.position", "work.1.name", "education.0.institution"] {
+            assert_eq!(lacks(path).as_deref(), Some(path));
+        }
+        assert_eq!(lacks("education.0.area"), None);
+        // Without either no form takes the school.
+        let mut document = nurse();
+        document.education[0].study_type = None;
+        assert_eq!(unfinished(&document), None);
+        document.education[0].area = None;
+        assert_eq!(
+            unfinished(&document).map(|(path, _)| path).as_deref(),
+            Some("education.0.studyType")
+        );
     }
 
     #[test]

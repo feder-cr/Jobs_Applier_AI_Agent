@@ -130,7 +130,7 @@ async fn a_version_goes_only_to_its_job_and_only_as_the_person_read_it() {
 #[tokio::test]
 async fn no_resume_is_read_or_changed_without_the_key_of_its_person() {
     let mut nobody = Browser::new();
-    for path in ["desk", "for?listing=lst_005"] {
+    for path in ["desk", "background", "for?listing=lst_005"] {
         let read = nobody.open(&format!("/data/resume/{path}")).await;
         assert_eq!(read.refusal(), (401, json!("signed_out")), "{path}");
     }
@@ -145,6 +145,10 @@ async fn no_resume_is_read_or_changed_without_the_key_of_its_person() {
         ("use", json!({ "saved": "2026-12-27T00:00:00Z" })),
         ("read", json!({})),
         ("start", json!({ "replaces": null })),
+        (
+            "background/check",
+            json!({ "file": "2026-12-27T00:00:00Z", "document": draft["document"] }),
+        ),
         ("pages", json!({ "draft": draft })),
         ("pdf", json!({ "draft": draft })),
         (

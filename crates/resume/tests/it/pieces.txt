@@ -107,7 +107,7 @@ B.A. English, Hons
 =
 education.0.institution?: MIT
 education.0.studyType?: B.A.
-education.0.area?: English Hons
+education.0.area?: English
 education.0.endDate: 2017
 firstName: B.A.
 lastName: English
@@ -272,8 +272,9 @@ Honors & Awards
 =
 basics.name?: Jean-Luc O’Neill
 education.0.institution?: Employee of the Month
-education.0.area?: 02
-education.0.endDate: 2008
+education.0.studyType?: BSc
+education.0.area?: Nursing
+education.0.endDate: 2008-02
 firstName: Jean-Luc
 lastName: O’Neill
 
@@ -379,10 +380,9 @@ basics.name?: Nguyễn Thị Hồng Đào
 basics.label?: Jean-Luc O’Neill
 basics.url: https://example.dev
 education.0.institution?: Hochschule Beispielstadt
-education.0.area?: Austin
-education.1.institution?: High School Diploma
+education.1.institution?: University of St. Gallen
+education.1.studyType?: High School Diploma
 education.1.startDate: 2021-02
-education.2.institution?: University of St. Gallen
 firstName: Nguyễn Thị Hồng
 lastName: Đào
 phone: 2006-09 - 6/12/2012
@@ -513,7 +513,7 @@ basics.location.city?: Moscow
 basics.location.countryCode?: RU
 education.0.institution?: Grade
 education.0.studyType?: Master of Business Administration - MBA
-education.0.area?: Finance 23 Feb.
+education.0.area?: Finance
 education.0.startDate: 2010
 education.0.endDate: 2012
 education.1.institution?: Example University of Kraków
@@ -893,7 +893,9 @@ work.1.startDate: 2000-01
 work.1.highlights.0: Lead the engineering team at Alpenstack
 work.2.position?: Staff Nurse
 work.2.startDate: 2016
-education.0.institution?: BSc Nursing – Sample Institute of Design
+education.0.institution?: Sample Institute of Design
+education.0.studyType?: BSc
+education.0.area?: Nursing
 education.1.institution?: High School Diploma
 education.1.startDate: 2021-02
 education.1.endDate: 2000-08
@@ -1858,14 +1860,14 @@ work.0.location?: Paris (75)
 work.0.startDate: 2011-03
 work.0.endDate: 2016-08
 education.0.institution?: ĐH Kinh tế Huế
+education.0.studyType?: High School Diploma
 education.0.startDate: 2010-01
 education.0.endDate: 2001-01
-education.1.institution?: High School Diploma
-education.1.score: 3.8/4.0
-education.2.institution?: Lincoln High School
-education.2.area?: Cử nhân Kế toán
-education.2.startDate: 2015-08
-education.2.endDate: 2023-05
+education.0.score: 3.8/4.0
+education.1.institution?: Lincoln High School
+education.1.area?: Cử nhân Kế toán
+education.1.startDate: 2015-08
+education.1.endDate: 2023-05
 skills.0.keywords.0: Kubernetes Переговоры Thuyết trình Python
 skills.0.keywords.1: SAP
 languages.0.language: English
@@ -1967,7 +1969,9 @@ work.0.position?: Infirmier
 work.0.startDate: 2009-10
 work.0.endDate: 1996-01
 work.0.highlights.0: Réduit les coûts d’un tiers
-education.0.institution?: Master of Arts in History – École Centrale
+education.0.institution?: École Centrale
+education.0.studyType?: Master of Arts
+education.0.area?: History
 education.0.startDate: 2022-09
 education.0.endDate: 2014-05
 skills.0.name: Tiếng Việt

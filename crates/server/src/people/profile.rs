@@ -25,12 +25,17 @@ struct Row {
     file_name: Option<String>,
     bytes: Option<i32>,
     created_at: Option<DateTime<Utc>>,
+    to_check: bool,
 }
 
 /// Everything the server knows about someone. Nothing is missing from it: what they have not said yet is empty.
 pub async fn read_profile(server: &Server, person: &Person) -> Result<Profile> {
     let row: Option<Row> = sqlx::query_as(
-        "SELECT details, search, inbox_address, file_name, bytes, created_at
+        "SELECT details, search, inbox_address, file_name, bytes, created_at,
+           resume_versions.id IS NOT NULL AND NOT EXISTS (
+             SELECT 1 FROM built_resumes
+             WHERE built_resumes.person_id = profiles.person_id AND built_resumes.sha256 = resume_versions.sha256
+           ) AS to_check
          FROM profiles LEFT JOIN resume_versions ON resume_versions.id = resume_version_id
          WHERE profiles.person_id = $1",
     )
@@ -38,7 +43,7 @@ pub async fn read_profile(server: &Server, person: &Person) -> Result<Profile> {
     .fetch_optional(&server.db)
     .await?;
     let Some(row) = row else {
-        return Ok(shown(known(server, person, None, None)?, None, None));
+        return Ok(shown(known(server, person, None, None)?, None, None, false));
     };
     let resume = match (row.file_name, row.bytes, row.created_at) {
         (Some(file_name), Some(bytes), Some(uploaded_at)) => Some(ResumeFile {
@@ -49,7 +54,7 @@ pub async fn read_profile(server: &Server, person: &Person) -> Result<Profile> {
         _ => None,
     };
     let known = known(server, person, row.details, row.search)?;
-    Ok(shown(known, resume, row.inbox_address))
+    Ok(shown(known, resume, row.inbox_address, row.to_check))
 }
 
 /// The details of someone who said themselves in which country they live. `sealed` is how `profiles` keeps them.
@@ -59,7 +64,12 @@ pub fn details_of_their_own(server: &Server, person: &Person, sealed: Option<Vec
     Ok(is_said.then_some(known.details))
 }
 
-fn shown(Known { details, search, .. }: Known, resume: Option<ResumeFile>, address: Option<String>) -> Profile {
+fn shown(
+    Known { details, search, .. }: Known,
+    resume: Option<ResumeFile>,
+    address: Option<String>,
+    to_check: bool,
+) -> Profile {
     let (has_resume, has_details) = (resume.is_some(), is_complete(&details));
     let missing = [(MissingPart::Resume, has_resume), (MissingPart::Details, has_details)];
     Profile {
@@ -74,6 +84,7 @@ fn shown(Known { details, search, .. }: Known, resume: Option<ResumeFile>, addre
                 .into_iter()
                 .filter_map(|(part, there)| (!there).then_some(part))
                 .collect(),
+            to_check,
         },
     }
 }

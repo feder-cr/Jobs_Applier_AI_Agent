@@ -232,10 +232,12 @@ fn Made(who: String, version: Version, logo: Option<String>) -> Element {
     let with_open = use_memo(move || with_words(&proposal.read(), &changes.read(), &dropped.read(), &words.read()));
     let is_writing = use_memo(move || *with_open.read() != *proposal.read());
     let base = own.clone();
+    let mut unread = use_signal(Vec::new);
     let editing = use_memo(move || Editing {
         document: without_changes(&base, &proposal.read(), &dropped.read()),
         unsure: Vec::new(),
         open: folds(),
+        unread: unread(),
     });
     let document = use_memo(move || editing.read().tidied().document);
     let look = made.look;
@@ -256,6 +258,7 @@ fn Made(who: String, version: Version, logo: Option<String>) -> Element {
         editing.into(),
         use_callback(move |new: Editing| {
             folds.set(new.open);
+            unread.set(new.unread);
             if new.document != editing.peek().document {
                 proposal.set(new.document);
                 dropped.write().clear();

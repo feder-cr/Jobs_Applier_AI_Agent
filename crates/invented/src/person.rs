@@ -4,7 +4,7 @@ use crate::ai::Ai;
 use crate::applications::Kept;
 use crate::matches::{adas_facts, compare};
 use crate::people::{ada_rossi, adas_mail, nobody_yet, suggestions};
-use crate::resumes::Resumes;
+use crate::resumes::{Background, Resumes};
 use crate::search::page;
 use crate::{World, open, refuse};
 use async_trait::async_trait;
@@ -211,6 +211,7 @@ impl State {
             resume,
             details,
             missing: missing.collect(),
+            to_check: resume && self.resumes.background == Background::Read,
         };
         self.profile.clone()
     }
@@ -260,6 +261,7 @@ impl State {
         }
         self.profile.resume = Some(resume.clone());
         self.resumes.pdf = Some(file.bytes);
+        self.resumes.background = Background::Read;
         self.check();
         Ok(ResumeUploaded {
             resume,

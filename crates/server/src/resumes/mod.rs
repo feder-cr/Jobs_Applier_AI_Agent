@@ -1,5 +1,6 @@
 //! The PDF that goes with applications, uploaded or built here, and the versions of it for single jobs.
 
+mod background;
 mod draft;
 mod drawing;
 mod facts;
@@ -12,6 +13,7 @@ mod tests;
 
 use store::{PersonId, Tx};
 
+pub(crate) use background::{check_background, read_background};
 pub use draft::draft_pictures;
 pub(crate) use draft::{read_draft, read_upload, render, save_draft, use_draft};
 pub(crate) use facts::{facts_for, fitting};

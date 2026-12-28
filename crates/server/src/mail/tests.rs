@@ -174,6 +174,7 @@ async fn an_account_says_what_is_left_what_it_costs_and_what_is_missing() {
         resume: false,
         details: false,
         missing: vec![MissingPart::Resume, MissingPart::Details],
+        to_check: false,
     };
     assert_eq!(account.ready, missing);
 

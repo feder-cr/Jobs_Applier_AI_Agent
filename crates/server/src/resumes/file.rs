@@ -72,7 +72,8 @@ pub(super) async fn put(
         let secret = &server.settings.secret;
         sqlx::query(
             "INSERT INTO built_resumes (person_id, sha256, document) VALUES ($1, $2, $3)
-             ON CONFLICT (person_id) DO UPDATE SET sha256 = excluded.sha256, document = excluded.document",
+             ON CONFLICT (person_id) DO UPDATE
+             SET sha256 = excluded.sha256, document = excluded.document, uploaded = false",
         )
         .bind(person.id)
         .bind(&Sha256::digest(&*pdf)[..])

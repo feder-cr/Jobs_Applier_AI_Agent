@@ -179,6 +179,7 @@ mod tests {
                 resume: true,
                 details: true,
                 missing: vec![],
+                to_check: false,
             },
         }
     }

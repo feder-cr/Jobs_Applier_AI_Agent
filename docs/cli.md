@@ -145,11 +145,11 @@ At your plan's limit it waits a quarter of an hour before it tries again. Only y
   "priceCents": 6,
   "packs": [{ "applications": 100, "amountCents": 600 }],
   "packsOnSale": true,
-  "ready": { "resume": true, "details": false, "missing": ["details"] }
+  "ready": { "resume": true, "details": false, "missing": ["details"], "toCheck": true }
 }
 ```
 
-`ready.missing` says what an application still needs: `resume` or `details`. `packsOnSale` is `false` on a copy of AIHawk that takes no payments.
+`ready.missing` says what an application still needs: `resume` or `details`. `ready.toCheck` is `true` until you have looked over the work and education in your resume on your [profile](https://aihawk.app/profile): companies whose forms ask for them get them from then on. `packsOnSale` is `false` on a copy of AIHawk that takes no payments.
 
 ### Profile
 

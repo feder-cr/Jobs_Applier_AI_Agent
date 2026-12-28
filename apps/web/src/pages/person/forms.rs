@@ -158,6 +158,7 @@ mod tests {
                 resume: false,
                 details: false,
                 missing: vec![],
+                to_check: false,
             },
         }
     }

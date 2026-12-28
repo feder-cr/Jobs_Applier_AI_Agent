@@ -2,7 +2,7 @@
 //! for one job each.
 use super::Refusal;
 use contract::{
-    ListingId, ResumeDocument, ResumeDraft, ResumeDraftInput, ResumeFile, TailoredResume, TailoredState, Time,
+    ListingId, Profile, ResumeDocument, ResumeDraft, ResumeDraftInput, ResumeFile, TailoredResume, TailoredState, Time,
 };
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -112,6 +112,26 @@ pub async fn use_resume(saved: Time) -> Result<ResumeFile, Refusal> {
             return Err(ApiError::new(409, "draft_changed", words));
         }
         Ok(me.resumes().use_draft().await?.resume)
+    })
+    .await
+}
+
+/// The work and education that go with an uploaded PDF. None when their resume was written here.
+#[get("/data/resume/background")]
+pub async fn background() -> Result<Option<ResumeDocument>, Refusal> {
+    call(|session| async move { session.person().await?.resumes().background().await }).await
+}
+
+/// The person has looked at them, and they go with applications from now on.
+#[post("/data/resume/background/check")]
+pub async fn check_background(file: Time, document: ResumeDocument) -> Result<Profile, Refusal> {
+    call(|session| async move {
+        session
+            .person()
+            .await?
+            .resumes()
+            .check_background(&file, fit(document)?)
+            .await
     })
     .await
 }

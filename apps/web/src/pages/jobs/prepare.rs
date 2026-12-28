@@ -65,6 +65,8 @@ pub fn Prepare(
     /// None while nothing is asked.
     question: Signal<Option<Question>>,
     missing: Vec<MissingPart>,
+    /// The work and education in their resume, once.
+    to_check: bool,
     /// Where that is set up, and back to this question.
     setup: String,
     /// None when nobody knows. Then the server says it.
@@ -176,7 +178,8 @@ pub fn Prepare(
     let too_many = left
         .as_ref()
         .and_then(|left| too_many(count, left.total, packs_on_sale));
-    let is_ready = missing.is_empty() && too_many.is_none();
+    let first = super::words::first_words(&missing, to_check);
+    let is_ready = first.is_none() && too_many.is_none();
     let asked = ids(&jobs);
     let not_now = rsx! {
         Button { look: Look::Bare, size: Size::Big, onclick: move |_| close(()), "Not now" }
@@ -189,7 +192,7 @@ pub fn Prepare(
                 p { class: "soft", "Uses {count} of your {left.total}" }
             }
         }
-    } else if !missing.is_empty() {
+    } else if first.is_some() {
         rsx! {
             ButtonLink { to: setup, look: Look::Main, size: Size::Big, "data-start": "true", "Finish setting up" }
             {not_now}
@@ -239,10 +242,10 @@ pub fn Prepare(
                     }
                 }
             }
-            if !missing.is_empty() {
+            if let Some((title, needs)) = first {
                 div {
-                    h3 { if missing.len() == 1 { "One thing first" } else { "A few things first" } }
-                    p { {super::words::missing_words(&missing)} }
+                    h3 { "{title}" }
+                    p { "{needs}" }
                 }
             } else if let Some((title, helps)) = too_many {
                 div { role: "status",
