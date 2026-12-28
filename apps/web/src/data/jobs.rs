@@ -28,6 +28,9 @@ pub struct Around {
     pub saved: Search,
     /// What has to be there before they can apply. Nothing is said of it to who is not signed in.
     pub missing: Vec<MissingPart>,
+    /// They have not looked over the work and education in their resume, which many forms ask for.
+    #[serde(default)]
+    pub to_check: bool,
     /// None when it cannot be read, which keeps nobody from looking, and for who is not signed in.
     pub account: Option<Account>,
     /// The country that a visitor sees the jobs of who has not said where to look, as in a sentence: "the Netherlands".
@@ -42,6 +45,7 @@ pub async fn around() -> Result<Around, Refusal> {
             return Ok(Around {
                 saved: empty_search(),
                 missing: vec![],
+                to_check: false,
                 account: None,
                 country: session.visitor().country.as_deref().and_then(country_in_words),
             });
@@ -51,6 +55,7 @@ pub async fn around() -> Result<Around, Refusal> {
         Ok(Around {
             saved: profile.search,
             missing: profile.ready.missing,
+            to_check: profile.ready.to_check,
             account: account.ok(),
             country: None,
         })

@@ -7,17 +7,19 @@ use contract::Profile;
 pub enum Step {
     Resume,
     Details,
+    Background,
     Search,
 }
 
 impl Step {
-    pub const ALL: [Self; 3] = [Self::Resume, Self::Details, Self::Search];
+    pub const ALL: [Self; 4] = [Self::Resume, Self::Details, Self::Background, Self::Search];
 
     /// Its name in the address.
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Resume => "resume",
             Self::Details => "details",
+            Self::Background => "background",
             Self::Search => "search",
         }
     }
@@ -26,6 +28,7 @@ impl Step {
         match self {
             Self::Resume => profile.ready.resume,
             Self::Details => profile.ready.details,
+            Self::Background => profile.ready.resume && !profile.ready.to_check,
             Self::Search => !profile.search.titles.is_empty(),
         }
     }
@@ -44,6 +47,7 @@ impl Step {
                 let place = [city, country_name(&details.country)];
                 place.into_iter().flatten().collect::<Vec<_>>().join(", ")
             }
+            Self::Background => "Checked".into(),
             Self::Search => profile.search.titles.join(", "),
         }
     }
@@ -90,6 +94,7 @@ mod tests {
                 resume,
                 details,
                 missing: vec![],
+                to_check: false,
             },
         };
         profile.search.titles = titles.iter().map(|title| (*title).to_owned()).collect();
@@ -113,12 +118,20 @@ mod tests {
     fn on_the_way_to_a_job_one_is_asked_only_for_what_is_missing() {
         let new = profile(false, false, &[]);
         let asked = steps(&new, true);
-        assert_eq!(asked, [Step::Resume, Step::Details]);
+        assert_eq!(asked, [Step::Resume, Step::Details, Step::Background]);
         assert_eq!(current_step(&new, &asked, None), Some(Step::Resume));
         let half = profile(true, false, &[]);
         assert_eq!(steps(&half, true), [Step::Details]);
         assert_eq!(Step::Resume.next(&half, &asked), Some(Step::Details));
-        let ready = profile(true, true, &[]);
+        let mut ready = profile(true, true, &[]);
+        ready.ready.to_check = true;
+        assert_eq!(
+            steps(&ready, true),
+            [Step::Background],
+            "who was here before it was asked"
+        );
+        assert_eq!(Step::Details.next(&ready, &asked), Some(Step::Background));
+        ready.ready.to_check = false;
         assert_eq!(Step::Details.next(&ready, &asked), None, "then comes the job");
         assert_eq!(steps(&ready, true), []);
         assert_eq!(current_step(&ready, &[], Some("search")), None);
@@ -141,7 +154,7 @@ mod tests {
         let mut profile = profile(true, true, &["Baker", "Cook"]);
         profile.details.country = "DE".into();
         let said = |profile: &Profile| Step::ALL.map(|step| step.summary(profile));
-        assert_eq!(said(&profile), ["ada.pdf", "Germany", "Baker, Cook"]);
+        assert_eq!(said(&profile), ["ada.pdf", "Germany", "Checked", "Baker, Cook"]);
         profile.details.city = Some("Berlin".into());
         assert_eq!(Step::Details.summary(&profile), "Berlin, Germany");
     }

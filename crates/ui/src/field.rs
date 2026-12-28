@@ -147,6 +147,10 @@ pub fn Lines(
 
 /// A text as it is written inside of a `<textarea>`, which drops one line break at the start.
 fn inside(text: &str) -> String {
+    // A page that is there already does not always drop it.
+    if text.is_empty() {
+        return String::new();
+    }
     format!("\n{}", text.replace('&', "&amp;").replace('<', "&lt;"))
 }
 

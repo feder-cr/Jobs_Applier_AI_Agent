@@ -1,4 +1,4 @@
-//! What a resume built here says in fields. It goes with the application beside the PDF.
+//! What a resume says in fields. It goes with the application beside the PDF.
 
 use std::collections::HashSet;
 
@@ -7,24 +7,26 @@ use resume::link_to;
 use sqlx::PgExecutor;
 use url::Url;
 
-use super::draft::document_in_use;
+use super::draft::{InUse, document_in_use};
 use crate::people::Person;
 use crate::service::{Candidate, CandidateLinks, EducationEntry, Nullable, WorkHistoryEntry};
 use crate::{Result, Server};
 
-/// The longest description the service takes.
+/// The longest texts the service takes: about a job, about a school, and a description.
+const LONGEST_OF_A_JOB: usize = 200;
+const LONGEST_OF_A_SCHOOL: usize = 300;
 const LONGEST_DESCRIPTION: usize = 3000;
 
-/// Writes into the application what the resume in use says in fields: work, education, skills and links. Only for one
-/// built here, because the person has checked those. A link that is there already stays. Read in the transaction that takes
-/// the file, both are of the same resume.
+/// Writes into the application what the resume in use says in fields: work, education, skills and links. Only what the
+/// person wrote here or has checked. A link that is there already stays. Read in the transaction that takes the file, both
+/// are of the same resume.
 pub async fn structured_for(
     server: &Server,
     on: impl PgExecutor<'_>,
     person: &Person,
     candidate: &mut Candidate,
 ) -> Result<()> {
-    if let Some(document) = document_in_use(server, on, person).await? {
+    if let Some(InUse::Written(document) | InUse::Checked(document)) = document_in_use(server, on, person).await? {
         fill_in(&document, candidate);
     }
     Ok(())
@@ -70,14 +72,29 @@ fn goes_on(start: &Option<String>, end: &Option<String>) -> bool {
     start.is_some() && end.is_none()
 }
 
+fn length(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
+/// The beginning of a text, as much as the service takes.
+fn cut(text: &str, longest: usize) -> String {
+    let mut left = longest;
+    let fits = |one: &char| left.checked_sub(one.len_utf16()).inspect(|now| left = *now).is_some();
+    text.chars().take_while(fits).collect()
+}
+
 fn work_of(document: &ResumeDocument) -> Vec<WorkHistoryEntry> {
     let told = document.work.iter();
     let told = told.filter(|job| !job.name.is_empty() && !job.position.is_empty());
     told.take(20)
         .map(|job| WorkHistoryEntry {
-            employer: Some(job.name.clone()),
-            title: Some(job.position.clone()),
-            location: job.location.clone().filter(|place| !place.is_empty()),
+            employer: Some(cut(&job.name, LONGEST_OF_A_JOB)),
+            title: Some(cut(&job.position, LONGEST_OF_A_JOB)),
+            location: job
+                .location
+                .as_deref()
+                .filter(|place| !place.is_empty())
+                .map(|place| cut(place, LONGEST_OF_A_JOB)),
             start: month_of(&job.start_date),
             end: if goes_on(&job.start_date, &job.end_date) {
                 Nullable::Null
@@ -91,7 +108,6 @@ fn work_of(document: &ResumeDocument) -> Vec<WorkHistoryEntry> {
 
 /// Whole lines, as many as fit.
 fn describe(highlights: &[String]) -> String {
-    let length = |text: &str| text.encode_utf16().count();
     let mut text = String::new();
     for line in highlights {
         if length(&text) + length(line) + 1 > LONGEST_DESCRIPTION {
@@ -106,7 +122,10 @@ fn describe(highlights: &[String]) -> String {
 }
 
 fn education_of(document: &ResumeDocument) -> Vec<EducationEntry> {
-    let said = |text: &Option<String>| text.clone().filter(|text| !text.is_empty());
+    let said = |text: &Option<String>| {
+        let said = text.as_deref().filter(|text| !text.is_empty())?;
+        Some(cut(said, LONGEST_OF_A_SCHOOL))
+    };
     let told = document
         .education
         .iter()
@@ -117,7 +136,7 @@ fn education_of(document: &ResumeDocument) -> Vec<EducationEntry> {
             (None, field) => (field?, None),
         };
         Some(EducationEntry {
-            school: school.institution.clone(),
+            school: cut(&school.institution, LONGEST_OF_A_SCHOOL),
             degree,
             field,
             start: month_of(&school.start_date),
@@ -132,7 +151,7 @@ fn education_of(document: &ResumeDocument) -> Vec<EducationEntry> {
 fn skills_of(document: &ResumeDocument) -> Vec<String> {
     let mut seen = HashSet::new();
     let all = document.skills.iter().flat_map(|group| &group.keywords);
-    all.filter(|skill| (1..=100).contains(&skill.encode_utf16().count()) && seen.insert(*skill))
+    all.filter(|skill| (1..=100).contains(&length(skill)) && seen.insert(*skill))
         .take(100)
         .cloned()
         .collect()

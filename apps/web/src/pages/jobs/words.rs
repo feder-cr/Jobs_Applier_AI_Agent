@@ -341,7 +341,18 @@ pub fn unknown_words(places: &[String]) -> Option<String> {
     ))
 }
 
-pub fn missing_words(missing: &[MissingPart]) -> String {
+/// What comes before an application, as a title and a sentence. None when it can go.
+pub fn first_words(missing: &[MissingPart], to_check: bool) -> Option<(&'static str, String)> {
+    let look = "Many companies ask for your work and education in fields of their own. AIHawk read them from your \
+                resume. Look over them once, and you can apply.";
+    match missing {
+        [] => to_check.then(|| ("One thing first", look.into())),
+        [_] => Some(("One thing first", missing_words(missing))),
+        _ => Some(("A few things first", missing_words(missing))),
+    }
+}
+
+fn missing_words(missing: &[MissingPart]) -> String {
     let parts = missing.iter().map(|part| match part {
         MissingPart::Resume => "your resume",
         MissingPart::Details => "your details",
@@ -587,6 +598,19 @@ mod tests {
             missing_words(&[MissingPart::Details]),
             "Before you can apply, AIHawk needs your details."
         );
+    }
+
+    #[test]
+    fn before_an_application_comes_what_is_missing_and_then_a_look_at_what_was_read() {
+        let title = |missing: &[_], to_check| first_words(missing, to_check).map(|(title, _)| title);
+        assert_eq!(title(&[], false), None);
+        assert_eq!(title(&[], true), Some("One thing first"));
+        assert_eq!(title(&[MissingPart::Details], true), Some("One thing first"));
+        assert_eq!(
+            title(&[MissingPart::Resume, MissingPart::Details], false),
+            Some("A few things first")
+        );
+        assert!(first_words(&[], true).is_some_and(|(_, words)| words.contains("work and education")));
     }
 
     #[test]

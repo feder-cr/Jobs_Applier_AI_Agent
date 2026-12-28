@@ -23,7 +23,7 @@ pub fn check() -> Result<()> {
 /// waits for it, so this is what it takes today with a little air: the same code comes out up to 1,000 bytes larger or
 /// smaller from one computer to the next. To make it much less, each page's code has to come with the page: the feature
 /// `split` of the site.
-const MOST: u64 = 1_015_000;
+const MOST: u64 = 1_025_000;
 
 pub fn size() -> Result<()> {
     let built = build::release()?;

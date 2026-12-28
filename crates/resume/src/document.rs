@@ -70,6 +70,31 @@ pub fn clean_document(document: &ResumeDocument) -> ResumeDocument {
     each_text(document, clean_text)
 }
 
+/// Of an uploaded resume only what forms ask for in fields of their own, with the skills in one group. The rest is in its
+/// owner's details: a link they took out there does not come back from the PDF.
+pub fn background_of(document: ResumeDocument) -> ResumeDocument {
+    let mut keywords: Vec<String> = Vec::new();
+    for Skill { name, keywords: listed } in document.skills {
+        // In a plain list each is a group of its own.
+        let listed = if listed.is_empty() { vec![name] } else { listed };
+        for skill in listed {
+            if !skill.is_empty() && !keywords.contains(&skill) {
+                keywords.push(skill);
+            }
+        }
+    }
+    keywords.truncate(MOST_SKILLS);
+    ResumeDocument {
+        work: document.work,
+        education: document.education,
+        skills: vec![Skill {
+            name: String::new(),
+            keywords,
+        }],
+        ..ResumeDocument::default()
+    }
+}
+
 /// Every text in a document or a part of one with its path, in order: ("work.0.position", "Nurse").
 pub fn texts(part: &impl Serialize) -> Vec<(String, String)> {
     fn walk(value: Value, path: String, found: &mut Vec<(String, String)>) {
@@ -104,6 +129,8 @@ pub fn length_of(document: &ResumeDocument) -> usize {
 }
 
 const MOST_CHARACTERS: usize = 30_000;
+/// As many as a group can have in the contract.
+const MOST_SKILLS: usize = 60;
 
 /// About ten pages. The contract's limits for each field allow far more together, which would take seconds to draw.
 pub fn refuse_too_long(document: &ResumeDocument) -> Result<(), ApiError> {

@@ -19,7 +19,7 @@ use tokio::sync::oneshot;
 use tokio::time::timeout;
 use uuid::Uuid;
 
-use super::draft::document_in_use;
+use super::draft::{InUse, document_in_use};
 use super::reading::{Whose, pdf_resume, pdf_text};
 use super::{aside, resume_version};
 use crate::jobs::{country_of_code, home_country, state_code};
@@ -152,7 +152,7 @@ async fn made_soon(server: &Server, person: &Person, version: Uuid, unread: Opti
 
 async fn make(server: &Server, person: &Person, version: Uuid) -> Result<Option<ResumeFacts>> {
     let country = read_profile(server, person).await?.details.country;
-    if let Some(document) = document_in_use(server, &server.db, person).await? {
+    if let Some(InUse::Written(document)) = document_in_use(server, &server.db, person).await? {
         return Ok(Some(facts_of_parts(&document, Some(&country))));
     }
     let Some(pdf) = resume_version(server, person.id, version).await? else {

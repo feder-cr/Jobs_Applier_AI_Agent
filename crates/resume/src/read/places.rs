@@ -42,6 +42,9 @@ PS|palestinian territories|palästinensische autonomiegebiete
 TN|tunisie
 UN|united nations|vereinte nationen";
 
+/// Cities whose names alone say that they are one: beside dates "Chicago" is a place, and "Oakridge" can be a company.
+const CITIES: &str = "aachen|abu dhabi|accra|adelaide|ahmedabad|albany|albuquerque|alexandria|amherst|amsterdam|anaheim|anchorage|ann arbor|antwerp|arlington|athens|atlanta|auckland|augsburg|aurora|austin|bakersfield|baltimore|bangalore|bangkok|barcelona|basel|bath|baton rouge|beijing|beirut|belfast|bellevue|bengaluru|berkeley|berlin|bern|bilbao|birmingham|bochum|bogota|bogotá|boise|bologna|bonn|bordeaux|boston|boulder|bradford|braunschweig|bremen|brighton|brisbane|bristol|brooklyn|brussels|bucharest|budapest|buenos aires|buffalo|cairo|calgary|cambridge|canberra|cape town|cardiff|casablanca|chapel hill|charleston|charlotte|chennai|chicago|cincinnati|cleveland|college station|cologne|colorado springs|columbus|copenhagen|cork|coventry|dallas|davis|dayton|delhi|denver|des moines|detroit|doha|dortmund|dresden|dubai|dublin|duisburg|durban|durham|düsseldorf|edinburgh|edmonton|eindhoven|el paso|essen|florence|fort lauderdale|fort worth|frankfurt|freiburg|fresno|gdansk|geneva|genoa|ghent|glasgow|gothenburg|grand rapids|graz|greensboro|guadalajara|gurgaon|gurugram|halifax|hamburg|hamilton|hannover|hanoi|hartford|heidelberg|helsinki|ho chi minh city|hong kong|honolulu|houston|hyderabad|indianapolis|irvine|istanbul|jacksonville|jaipur|jakarta|jersey city|johannesburg|kansas city|karachi|karlsruhe|kassel|kiel|knoxville|kolkata|krakow|kraków|kuala lumpur|kyiv|köln|lagos|lahore|las vegas|lausanne|leeds|leicester|leiden|leipzig|lexington|lille|lima|lisbon|liverpool|ljubljana|london|long beach|los angeles|louisville|lyon|lübeck|madison|madrid|mainz|manchester|manila|mannheim|marseille|melbourne|memphis|merced|mexico city|miami|milan|milwaukee|minneapolis|montevideo|montpellier|montreal|montréal|moscow|mumbai|munich|málaga|münchen|münster|nairobi|nantes|naples|nashville|new delhi|new orleans|new york|new york city|newark|newcastle|nice|noida|norfolk|nottingham|nuremberg|nürnberg|oakland|oklahoma city|omaha|orlando|osaka|oslo|ottawa|oxford|palo alto|paris|perth|philadelphia|phoenix|pittsburgh|plymouth|portland|porto|prague|providence|pune|quebec city|raleigh|reno|richmond|riga|rio de janeiro|riverside|riyadh|rochester|rome|rotterdam|sacramento|salem|salt lake city|salzburg|san antonio|san diego|san francisco|san jose|santa barbara|santa cruz|santiago|sao paulo|savannah|scottsdale|seattle|seoul|seville|shanghai|sheffield|shenzhen|singapore|sofia|southampton|spokane|st. louis|stockholm|strasbourg|stuttgart|sunnyvale|sydney|syracuse|são paulo|tacoma|taipei|tallinn|tampa|tel aviv|the hague|tokyo|toledo|toronto|toulouse|tucson|tulsa|turin|urbana-champaign|utrecht|valencia|vancouver|venice|vienna|vilnius|virginia beach|warsaw|wichita|wien|winnipeg|wrocław|wuppertal|york|zurich|zürich";
+
 /// The two letters of a country by its names, in lower case.
 static COUNTRIES: LazyLock<HashMap<String, &str>> = LazyLock::new(|| {
     let rows = TABLE
@@ -113,6 +116,12 @@ pub(super) fn is_legal(text: &str) -> bool {
 pub(super) fn is_town(text: &str) -> bool {
     let name = AROUND_A_TOWN.replace_all(text, "");
     CITY.is_match(&name) && !is_legal(&name)
+}
+
+/// "Chicago", "München": a town, and not only one as far as its letters say.
+pub(super) fn is_city(text: &str) -> bool {
+    let name = AROUND_A_TOWN.replace_all(text.trim(), "").to_lowercase();
+    CITIES.split('|').any(|city| city == name)
 }
 
 /// "Austin, TX", "New York, NY 10001", "Berlin, Germany", "Remote": a place and nothing else.

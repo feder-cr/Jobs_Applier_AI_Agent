@@ -6,10 +6,12 @@ use crate::refuse;
 use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, Utc};
 use contract::{
-    ApiError, Extra, File, JobDetail, Language, ListingId, Paper, Reply, ResumeApi, ResumeDocument, ResumeDraft,
-    ResumeDraftInput, ResumeLook, ResumeUploaded, TailoredResume, TailoredState, Template, trimmed,
+    ApiError, Extra, File, JobDetail, Language, ListingId, Paper, Profile, Reply, ResumeApi, ResumeDocument,
+    ResumeDraft, ResumeDraftInput, ResumeLook, ResumeUploaded, TailoredResume, TailoredState, Template, Time, trimmed,
 };
-use resume::{changes_between, check_tailored, clean_document, file_name_for, length_of, refuse_too_long};
+use resume::{
+    background_of, changes_between, check_tailored, clean_document, file_name_for, length_of, refuse_too_long,
+};
 use std::cmp::Reverse;
 
 const MODERN: ResumeLook = ResumeLook {
@@ -18,9 +20,23 @@ const MODERN: ResumeLook = ResumeLook {
     language: Language::En,
 };
 
+/// What goes beside the resume in fields.
+#[derive(Default, PartialEq)]
+pub(crate) enum Background {
+    /// All that Ada's own says, which she has looked at.
+    #[default]
+    Adas,
+    /// A PDF was read, and nobody has looked at that.
+    Read,
+    Checked(Box<ResumeDocument>),
+    /// The resume was written here.
+    Written,
+}
+
 /// The files and versions of one person.
 #[derive(Default)]
 pub(crate) struct Resumes {
+    pub background: Background,
     /// The file they uploaded, once there is one other than Ada's.
     pub pdf: Option<Vec<u8>>,
     draft: Option<ResumeDraft>,
@@ -174,7 +190,33 @@ impl State {
             bytes: self.world.outside.draw(&draft.document, &draft.look)?,
             file_name: file_name_for(&draft.document),
         };
-        self.put_resume(file)
+        let used = self.put_resume(file)?;
+        self.resumes.background = Background::Written;
+        self.check();
+        Ok(used)
+    }
+
+    fn background(&self) -> Reply<Option<ResumeDocument>> {
+        if self.profile.resume.is_none() {
+            return Ok(None);
+        }
+        let all = match &self.resumes.background {
+            Background::Written => return Ok(None),
+            Background::Checked(document) => (**document).clone(),
+            Background::Adas => adas_resume(),
+            Background::Read => self.read_upload().map(|read| read.document).unwrap_or_default(),
+        };
+        Ok(Some(background_of(all)))
+    }
+
+    fn check_background(&mut self, file: &Time, document: &ResumeDocument) -> Reply<Profile> {
+        let of = self.profile.resume.as_ref().map(|resume| &resume.uploaded_at);
+        if of != Some(file) || matches!(self.resumes.background, Background::Written) {
+            let words = "Your resume was changed in another tab or app. Open this page again.";
+            return Err(refuse(409, "resume_changed", words));
+        }
+        self.resumes.background = Background::Checked(Box::new(clean_document(document)));
+        Ok(self.check())
     }
 
     fn propose(&mut self, listing: &ListingId, document: ResumeDocument) -> Reply<TailoredResume> {
@@ -261,6 +303,14 @@ impl ResumeApi for Person {
         let state = self.state();
         let made = state.find_tailored(listing)?;
         state.world.outside.pictures(&made.document, &made.look)
+    }
+
+    async fn background(&self) -> Reply<Option<ResumeDocument>> {
+        self.state().background()
+    }
+
+    async fn check_background(&self, file: &Time, document: ResumeDocument) -> Reply<Profile> {
+        self.state().check_background(file, &document)
     }
 
     async fn use_draft(&self) -> Reply<ResumeUploaded> {

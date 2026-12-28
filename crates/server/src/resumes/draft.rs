@@ -24,8 +24,8 @@ use crate::{Error, Result, Server};
 
 /// What is sealed of a draft.
 #[derive(Serialize, Deserialize)]
-struct Content {
-    document: ResumeDocument,
+pub(super) struct Content {
+    pub document: ResumeDocument,
     unsure: Vec<String>,
 }
 
@@ -45,10 +45,9 @@ pub(crate) async fn read_draft(server: &Server, person: &Person) -> Result<Resum
     if let Some(saved) = saved_draft(server, person).await? {
         return Ok(saved);
     }
-    let read = match get_resume(server, person).await {
-        Ok(file) => read_from(server, person, file).await?,
-        Err(Error::Refused(refusal)) if refusal.code == "no_resume" => None,
-        Err(error) => return Err(error),
+    let read = match upload_of(server, person).await? {
+        Some(file) => read_from(server, person, file).await?,
+        None => None,
     };
     let nothing = Content {
         document: ResumeDocument::default(),
@@ -126,14 +125,22 @@ pub(crate) async fn use_draft(server: &Server, person: &Person) -> Result<Resume
     put(server, person, File { bytes, file_name }, Some(&document)).await
 }
 
-/// What the resume in use says, when it was built here. None for an upload, whose fields nobody has checked.
+/// What the resume in use says in fields.
+pub(super) enum InUse {
+    /// All of it, because it was written here.
+    Written(ResumeDocument),
+    /// The work, education and skills of an upload, which its owner has checked.
+    Checked(ResumeDocument),
+}
+
+/// None for an upload that nobody has checked.
 pub(super) async fn document_in_use(
     server: &Server,
     on: impl PgExecutor<'_>,
     person: &Person,
-) -> Result<Option<ResumeDocument>> {
-    let sealed: Option<Vec<u8>> = sqlx::query_scalar(
-        "SELECT document FROM built_resumes
+) -> Result<Option<InUse>> {
+    let row: Option<(Vec<u8>, bool)> = sqlx::query_as(
+        "SELECT document, uploaded FROM built_resumes
          JOIN profiles USING (person_id)
          JOIN resume_versions ON resume_versions.id = profiles.resume_version_id
            AND resume_versions.sha256 = built_resumes.sha256
@@ -142,9 +149,20 @@ pub(super) async fn document_in_use(
     .bind(person.id)
     .fetch_optional(on)
     .await?;
+    let Some((sealed, uploaded)) = row else {
+        return Ok(None);
+    };
     let secret = &server.settings.secret;
-    let open = |sealed: Vec<u8>| secret.open_json(Purpose::BuiltResume, person.id, &sealed);
-    Ok(sealed.map(open).transpose()?)
+    let document = secret.open_json(Purpose::BuiltResume, person.id, &sealed)?;
+    Ok(Some(if uploaded { InUse::Checked } else { InUse::Written }(document)))
+}
+
+pub(super) async fn upload_of(server: &Server, person: &Person) -> Result<Option<File>> {
+    match get_resume(server, person).await {
+        Ok(file) => Ok(Some(file)),
+        Err(Error::Refused(refusal)) if refusal.code == "no_resume" => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 async fn saved_draft(server: &Server, person: &Person) -> Result<Option<ResumeDraft>> {
@@ -161,7 +179,7 @@ async fn saved_draft(server: &Server, person: &Person) -> Result<Option<ResumeDr
     Ok(Some(content.with(look, Some(updated_at))))
 }
 
-async fn read_from(server: &Server, person: &Person, file: File) -> Result<Option<Content>> {
+pub(super) async fn read_from(server: &Server, person: &Person, file: File) -> Result<Option<Content>> {
     count_against(&server.db, Limit::Resume, person.id).await?;
     let read = pdf_resume(person.id, Arc::new(file.bytes)).await?;
     Ok(read.map(|read| Content {

@@ -34,7 +34,11 @@ impl Tool for GetProfile {
         let profile = agent.api.profile().await?;
         let page = agent.page("/profile");
         let missing: Vec<_> = profile.ready.missing.iter().copied().map(MissingPart::as_str).collect();
-        let says = if missing.is_empty() {
+        let says = if missing.is_empty() && profile.ready.to_check {
+            format!(
+                "They can apply. Many forms also ask for work and education, and those go along once the person has checked them at {page}."
+            )
+        } else if missing.is_empty() {
             "Everything an application needs is there.".into()
         } else {
             let missing = missing.join(", ");

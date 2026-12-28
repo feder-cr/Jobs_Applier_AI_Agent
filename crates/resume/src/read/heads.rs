@@ -4,7 +4,7 @@
 
 use super::basics::is_title;
 use super::dates::{Dates, dates, from_then_on, in_one_year, since};
-use super::places::{is_only_place, is_town};
+use super::places::{is_city, is_only_place, is_town};
 use super::said::{
     Said, Text, as_company, as_title, goes_on, is_about_the_work, is_aside, is_company, is_on_their_own, is_role,
 };
@@ -135,6 +135,22 @@ impl<'a> Spot<'a> {
             said.place.get_or_insert_with(|| self.dates.after.to_owned());
             // More likely than a town it is the company.
             said.worth -= 1;
+        } else if self.is_town_beside && is_city(self.dates.after) {
+            // Not when the other line names one already: "Baker, Acme" over "2019 – 2022, Hamburg".
+            let other = match order {
+                Order::BesideAndBelow => below(1),
+                Order::AboveAndBeside => above(1),
+                _ => None,
+            };
+            let names_both = |text: &Text| {
+                [false, true]
+                    .into_iter()
+                    .filter_map(|is_company_first| Said::by_one(text, is_company_first))
+                    .any(|said| is_role(&said.title) && !said.company.is_empty())
+            };
+            if other.is_some_and(|(_, text)| names_both(text)) {
+                said.worth -= 3;
+            }
         }
         Some(Reading {
             said,

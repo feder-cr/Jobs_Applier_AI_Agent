@@ -94,6 +94,7 @@ pub fn Jobs(query: Query) -> Element {
             let mut around = around.write();
             around.saved = profile.search;
             around.missing = profile.ready.missing;
+            around.to_check = profile.ready.to_check;
         }
         compare_anew.call(None);
     });
@@ -332,6 +333,7 @@ pub fn Jobs(query: Query) -> Element {
         true
     });
 
+    let to_check = around.is_some_and(|around| around.read().to_check);
     let (missing, account) = around
         .map(|around| (around.read().missing.clone(), around.read().account.clone()))
         .unwrap_or_default();
@@ -509,6 +511,7 @@ pub fn Jobs(query: Query) -> Element {
         Prepare {
             question,
             missing,
+            to_check,
             setup,
             left: account.map(|account| account.applications_left),
             packs_on_sale,

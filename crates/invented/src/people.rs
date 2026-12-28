@@ -33,6 +33,7 @@ pub(crate) fn nobody_yet(email: &str) -> Profile {
             resume: false,
             details: false,
             missing: vec![MissingPart::Resume, MissingPart::Details],
+            to_check: false,
         },
     }
 }
@@ -72,6 +73,7 @@ pub(crate) fn ada_rossi(email: &str, now: DateTime<Utc>) -> Profile {
             resume: true,
             details: true,
             missing: vec![],
+            to_check: false,
         },
     }
 }

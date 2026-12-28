@@ -19,6 +19,7 @@ const FILES: &[(&str, &str)] = migrations![
     "041_your_ai.sql"
     "042_claude_plan.sql"
     "043_jobs_for_anyone.sql"
+    "044_checked_background.sql"
 ];
 
 /// Any number, the same in every run: two deploys at once take turns.

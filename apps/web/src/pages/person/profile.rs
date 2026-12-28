@@ -6,6 +6,7 @@ use super::search::SearchFields;
 use super::writing::use_writing;
 use crate::answer::Head;
 use crate::data::person::{Own, profile};
+use crate::pages::resume::{Background, use_checking};
 use contract::MissingPart;
 use dioxus::prelude::*;
 use ui::{Button, CopyButton, Icon, Look, Mark, One, Sign, Size, State, Trouble, say};
@@ -34,11 +35,13 @@ fn missing_words(missing: &[MissingPart]) -> Option<&'static str> {
 #[component]
 fn Forms(first: Own) -> Element {
     let writing = use_writing(first);
+    let checking = use_checking();
     let saved = writing.saved.read();
     let missing = &saved.ready.missing;
     let has_resume = saved.resume.is_some();
     // One yellow button: without a resume it is the one that chooses it, until something else was begun.
-    let is_touched = writing.is_touched();
+    let is_worked_on = checking.is_touched(saved.resume.as_ref().map(|file| &file.uploaded_at));
+    let is_touched = writing.is_touched() || is_worked_on;
     let saves = has_resume || is_touched;
     let save = {
         let writing = writing.clone();
@@ -46,8 +49,13 @@ fn Forms(first: Own) -> Element {
             event.prevent_default();
             let mut writing = writing.clone();
             spawn(async move {
+                // One button saves all that was changed on the page.
+                let is_checked = match is_worked_on {
+                    true => checking.save().await.map(|now| writing.learn(now)).is_some(),
+                    false => true,
+                };
                 // Said also when it was not, in the place of a "Saved" from the moment before.
-                let is_saved = writing.save(About::Changes).await;
+                let is_saved = is_checked && writing.save(About::Changes).await;
                 say(if is_saved { "Saved" } else { "Not saved" });
             });
         }
@@ -77,6 +85,28 @@ fn Forms(first: Own) -> Element {
                 h2 { "Resume" }
                 {needed(MissingPart::Resume)}
                 ResumeCard { resume: saved.resume.clone(), first: !saves, onprofile: learn }
+            }
+            // Another PDF says something else.
+            for file in saved.resume.iter() {
+                section { key: "{file.uploaded_at}", id: "background",
+                    h2 { "Work and education" }
+                    if saved.ready.to_check {
+                        p { State { mark: Mark::Turn, "Still to check" } }
+                    }
+                    Background {
+                        checking,
+                        file: file.uploaded_at.clone(),
+                        is_new: saved.ready.to_check,
+                        onchecked: {
+                            let writing = writing.clone();
+                            move |now: Option<_>| {
+                                if let Some(now) = now {
+                                    writing.clone().learn(now);
+                                }
+                            }
+                        },
+                    }
+                }
             }
             form { novalidate: true, onsubmit: save,
                 section { id: "details",
@@ -109,7 +139,7 @@ fn Forms(first: Own) -> Element {
                         look: if saves { Look::Main } else { Look::Plain },
                         size: Size::Big,
                         submit: true,
-                        busy: writing.is_busy().then_some("Saving"),
+                        busy: (writing.is_busy() || checking.is_busy()).then_some("Saving"),
                         "Save"
                     }
                     p { class: "soft",

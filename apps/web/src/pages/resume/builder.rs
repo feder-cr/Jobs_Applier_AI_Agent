@@ -140,6 +140,7 @@ fn begun(draft: &ResumeDraft) -> Editing {
         } else {
             vec!["work.0".into()]
         },
+        unread: Vec::new(),
     }
 }
 

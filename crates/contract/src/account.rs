@@ -49,7 +49,16 @@ shape! {
 
     SignedIn { api_key: ApiKey, key_id: KeyId, email: String, created: bool }
 
-    Ready { resume: bool, details: bool, missing: Vec<MissingPart> }
+    Ready {
+        resume: bool,
+        details: bool,
+        missing: Vec<MissingPart>,
+        /// The work and education in an uploaded PDF. Forms get them in fields of their own once the person has looked at them,
+        /// and applying does not wait for that. A server from before says nothing of it.
+        #[serde(default)]
+        #[schemars(!default)]
+        to_check: bool,
+    }
 
     ApplicationsLeft { free: i64, paid: i64, total: i64 }
 

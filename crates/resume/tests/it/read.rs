@@ -598,6 +598,190 @@ fn a_company_can_stand_with_its_place_beside_the_dates() {
     }
 }
 
+/// "Chicago" beside the dates is no company when the line above names one.
+#[test]
+fn a_town_beside_the_dates_is_the_company_only_when_no_other_is_named() {
+    let read = |first: &str, second: &str, town: &str| {
+        let lines = [
+            "Robin Beispiel",
+            "Experience",
+            first,
+            &format!("March 2020 to today, {town}"),
+            "• Planned 400 truck routes a day.",
+            second,
+            "June 2016 to February 2020, Milwaukee",
+            "• Wrote the ordering pages of 90 shops.",
+        ];
+        let document = of_lines(&lines).document;
+        let said = heads(&document)
+            .into_iter()
+            .map(|[title, company, ..]| [title, company].map(String::from));
+        said.collect::<Vec<_>>()
+    };
+    assert_eq!(
+        read(
+            "Backend engineer, Marlin Freight",
+            "Software engineer, Brightwater Tools",
+            "Chicago"
+        ),
+        [
+            ["Backend engineer", "Marlin Freight"],
+            ["Software engineer", "Brightwater Tools"]
+        ]
+    );
+    // A team behind the title, and a name that is no city's.
+    for title in ["Project Manager, Facilities", "Software Engineer, Payments"] {
+        assert_eq!(
+            read(title, "Office Manager", "Oakridge"),
+            [[title, "Oakridge"], ["Office Manager", "Milwaukee"]]
+        );
+    }
+}
+
+/// Schools with what was earned there, one to a line: "Example University | BSc | Biology | 2014 - 2017".
+fn schools_in(education: &str) -> String {
+    let resume = format!("Robin Beispiel\nEducation\n{education}");
+    let document = read_lines(resume.lines().map(|line| line.trim().to_owned())).document;
+    let schools = document.education.iter().map(|school| {
+        let said = |one: &Option<String>| one.clone().unwrap_or_else(|| "?".to_owned());
+        let School {
+            study_type,
+            area,
+            start_date,
+            end_date,
+            ..
+        } = school;
+        let [degree, field, start, end] = [study_type, area, start_date, end_date].map(said);
+        format!("{} | {degree} | {field} | {start} - {end}", school.institution)
+    });
+    schools.collect::<Vec<_>>().join("\n")
+}
+
+#[test]
+fn what_was_studied_is_told_from_the_school_its_town_and_its_dates() {
+    let cases = [
+        // The town behind the school is no subject.
+        (
+            "BSc Computer Science\nUniversity of Harlow, Leeds\n2014 - 2017",
+            "University of Harlow | BSc | Computer Science | 2014 - 2017",
+        ),
+        (
+            "Bachelor of Commerce\nUniversity of Harlow, Mumbai, India\n2014 - 2017",
+            "University of Harlow | Bachelor of Commerce | ? | 2014 - 2017",
+        ),
+        (
+            "University of Harlow, Leeds 2014 - 2017\nBSc Computer Science",
+            "University of Harlow | BSc | Computer Science | 2014 - 2017",
+        ),
+        (
+            "Harlow University, Biology, 2014 - 2017",
+            "Harlow University | ? | Biology | 2014 - 2017",
+        ),
+        (
+            "University of California, Berkeley\nB.A. Economics, Aug 2011 - May 2015",
+            "University of California, Berkeley | B.A. | Economics | 2011-08 - 2015-05",
+        ),
+        // The month they graduated in.
+        (
+            "Harlow University\nBachelor of Science in Biology May 2019",
+            "Harlow University | Bachelor of Science | Biology | ? - 2019-05",
+        ),
+        (
+            "Harlow University\nBachelor of Science in Biology | May 2019",
+            "Harlow University | Bachelor of Science | Biology | ? - 2019-05",
+        ),
+        (
+            "Harlow University\nB.S. Biology, Expected May 2026",
+            "Harlow University | B.S. | Biology | ? - 2026-05",
+        ),
+        (
+            "Harlow University May 2019\nB.S. in Biology",
+            "Harlow University | B.S. | Biology | ? - 2019-05",
+        ),
+        (
+            "Harlow University\nB.S. in Biology\nMay 2019",
+            "Harlow University | B.S. | Biology | ? - 2019-05",
+        ),
+        // A dash between the two.
+        (
+            "Harlow University — BA History, 2012 – 2016",
+            "Harlow University | BA | History | 2012 - 2016",
+        ),
+        (
+            "BA History — Harlow University, 2012 – 2016",
+            "Harlow University | BA | History | 2012 - 2016",
+        ),
+        (
+            "Harlow University - Northfield, 2012 – 2016\nBA History",
+            "Harlow University - Northfield | BA | History | 2012 - 2016",
+        ),
+        // How well it went.
+        (
+            "University of Harlow, 2011 – 2014\nBSc (Hons) Accounting, 2:1",
+            "University of Harlow | BSc (Hons) | Accounting | 2011 - 2014",
+        ),
+        (
+            "Class XII, Harlow Public School, 2014 – 92%",
+            "Harlow Public School | ? | Class XII | ? - 2014",
+        ),
+        // No school of its own.
+        (
+            "High School Diploma\nHarlow High School\n2011 - 2015",
+            "Harlow High School | High School Diploma | ? | 2011 - 2015",
+        ),
+        ("High School Diploma, 2015", "High School Diploma | ? | ? | ? - 2015"),
+        (
+            "Harlow University, 1985–92\nBA History",
+            "Harlow University | BA | History | 1985 - 1992",
+        ),
+        // Without the school's own degree in the way of it, nor it in the way of another's.
+        (
+            "BA History, University of Tulsa, 2014\nHigh School Diploma, 2010",
+            "University of Tulsa | BA | History | ? - 2014\nHigh School Diploma | ? | ? | ? - 2010",
+        ),
+        (
+            "University of Tulsa, 2014\nHigh School Diploma, 2010",
+            "University of Tulsa | ? | ? | ? - 2014\nHigh School Diploma | ? | ? | ? - 2010",
+        ),
+        (
+            "University of Tulsa, 2014\nHigh School Diploma, Jenks High, 2010",
+            "University of Tulsa | ? | ? | ? - 2014\nJenks High | High School Diploma | ? | ? - 2010",
+        ),
+        // A dash between the degree and its subject.
+        (
+            "Bachelor of Science – Mathematics and Statistics | University of Leeds | 2012 – 2016",
+            "University of Leeds | Bachelor of Science | Mathematics and Statistics | 2012 - 2016",
+        ),
+        (
+            "B.Sc. – Informatik, Universität Hamburg, 2012 – 2016",
+            "Universität Hamburg | B.Sc. | Informatik | 2012 - 2016",
+        ),
+        (
+            "Bachelor of Technology - Computer Science and Engineering, Anna University, 2012 – 2016",
+            "Anna University | Bachelor of Technology | Computer Science and Engineering | 2012 - 2016",
+        ),
+        (
+            "Anna University, 2012 – 2016\nBA (Hons) - Fine Art",
+            "Anna University | BA (Hons) | Fine Art | 2012 - 2016",
+        ),
+        // Dates over each school.
+        (
+            "2013 – 2015\nMaster of Education\nHarlow University\n2009 – 2013\nBachelor of Arts in English\nLakeshore College",
+            "Harlow University | Master of Education | ? | 2013 - 2015\nLakeshore College | Bachelor of Arts | English | 2009 - 2013",
+        ),
+        (
+            "2013 – 2015\nHarlow University\nMaster of Education\n2009 – 2013\nLakeshore College\nBachelor of Arts in English",
+            "Harlow University | Master of Education | ? | 2013 - 2015\nLakeshore College | Bachelor of Arts | English | 2009 - 2013",
+        ),
+    ];
+    let wrong = cases.iter().filter_map(|(written, right)| {
+        let read = schools_in(written);
+        (read != *right).then(|| format!("{written}\n  read  {read}\n  right {right}"))
+    });
+    let wrong: Vec<_> = wrong.collect();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 /// The title under a company is that job's, though the next company stands right under it.
 #[test]
 fn a_title_under_its_company_is_not_taken_for_the_next_one() {

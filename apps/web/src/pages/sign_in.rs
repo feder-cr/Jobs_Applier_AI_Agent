@@ -127,7 +127,7 @@ async fn arrive(device: &dyn Device, next: &str, created: bool) -> String {
         // Without it the page opens with what the resume says.
         _ = keep_search(search.write()).await;
     }
-    let missing = mine.is_some_and(|mine| !mine.ready.missing.is_empty());
+    let missing = mine.is_some_and(|mine| !mine.ready.missing.is_empty() || mine.ready.to_check);
     after_sign_in(next, created, missing)
 }
 

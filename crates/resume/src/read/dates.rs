@@ -90,8 +90,8 @@ patterns! {
         r"(?i)(?:^|\P{{L}})(?<start>(?:{ENGLISH}|{})\.?){UNTIL}(?<end>{})",
         *SPELLED, named(&format!("{ENGLISH}|{}", *SPELLED))
     );
-    /// "2018–21".
-    SHORT_RANGE = format!(r"(?:^|\D)(?<start>{YEAR_OF_FOUR})\s*[–-]\s*(?<end>\d{{2}})(?:\D|$)");
+    /// "2018–21", but not "2014 – 92%", a year and a grade.
+    SHORT_RANGE = format!(r"(?:^|\D)(?<start>{YEAR_OF_FOUR})\s*[–-]\s*(?<end>\d{{2}})(?:[^\d%]|$)");
     ONE_YEAR = format!(r"(?i)^(?<rest>.+?)\s*[|(]\s*(?:{PART_OF_YEAR}\s+)?(?<year>{YEAR_OF_FOUR})\)?$");
     STILL = format!("(?i)^(?:{OPEN})$");
     FROM_NOW_ON = format!(r"(?i)(?:^|[\s(|,]){SINCE}\s+(?<when>{})(?:\P{{L}}|$)", *WHEN);
@@ -104,6 +104,7 @@ patterns! {
     YEAR = r"(?i)\s*(?:until\s+|to\s+|class of\s+)?((?:1[89]|20)\d{2})(?:[^\d]|$)";
     LEADING = format!(r"(?i)^(?<when>{})(?:\s+(?<rest>.*))?$", *MONTH_YEAR);
     TRAILING = format!(r"(?i)^(?<rest>.*?)(?:\s\(?|\()(?<when>{})\)?$", *MONTH_YEAR);
+    EXPECTED = r"(?i)(?:^|\s)\(?(?:expected|anticipated|graduat(?:ed|ion|ing)|completed|awarded|conferred|class of)(?:\s+(?:graduation|date|in))*:?$";
     /// Words of a title or company: each with a capital, small words aside.
     HEADED = r"^[\p{Lu}\d]\S*(\s+([\p{Lu}\d&|–—-]\S*|of|and|the|for|de|y|et|und))*$";
     /// A line that is only the end of a range: "2021", "Jan 2021", "Present".
@@ -219,7 +220,8 @@ pub(super) fn dates(line: &str) -> Option<Dates<'_>> {
     let after = trim_start(&line[end.end()..]);
     let end = match end.as_str() {
         still if STILL.is_match(still) => None,
-        year if year.len() == 2 => Some(format!("20{year}")),
+        // "1985–92" ends in the century it began in.
+        year if year.len() == 2 => Some(format!("{}{year}", start.as_str().get(..2)?)),
         end => iso_date(end),
     };
     Some(Dates {
@@ -265,6 +267,19 @@ pub(super) fn year(line: &str) -> Option<Dates<'_>> {
 pub(super) fn last_month(line: &str) -> Option<(&str, String)> {
     let found = TRAILING.captures(line)?;
     Some((trim_end(found.name("rest")?.as_str()), iso_date(&found["when"])?))
+}
+
+/// The month something ended in, alone or at the end of a line: "BSc Biology, May 2019", "Expected May 2026".
+pub(super) fn ended(line: &str) -> Option<Dates<'_>> {
+    let (before, end) = last_month(line).or_else(|| {
+        let alone = LEADING.captures(line).filter(|found| found.name("rest").is_none())?;
+        Some(("", iso_date(&alone["when"])?))
+    })?;
+    Some(Dates {
+        before: trim_end(&before[..EXPECTED.find(before).map_or(before.len(), |word| word.start())]),
+        end: Some(end),
+        ..Dates::default()
+    })
 }
 
 /// A job still held, printed with its start only: "Senior Engineer Feb 2021". A short line, not a sentence.
