@@ -82,7 +82,7 @@ telesales representative
 account manager
   near: customer success manager, marketing specialist
   knows: Account management
-  en: key account manager, client manager, relationship manager, key account executive, account director, account coordinator, client partner, client executive, account supervisor, account management, accounts manager
+  en: key account manager, client manager, relationship manager, key account executive, account director, account coordinator, client partner, client executive, account supervisor, accounts manager
   de: kundenmanager
   fr: responsable grands comptes, responsable de comptes, chargé de clientèle, directeur de clientèle, chef de publicité
   es: gestor de cuentas, gerente de cuentas, ejecutivo de cuentas, responsable de cuentas

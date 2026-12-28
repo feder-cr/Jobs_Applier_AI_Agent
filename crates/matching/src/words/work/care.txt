@@ -660,15 +660,16 @@ school psychologist
   de: schulpsychologe
   fr: psychologue scolaire
 psychotherapist
-  near: counselor, psychologist
+  near: psychologist
+  also: counselor
   knows: Mental health
   de: psychologischer psychotherapeut
   fr: psychothérapeute, psychopraticien
   it: psicoterapeuta
 counselor
-  near: social worker, school counselor, clinical social worker
+  near: social worker, school counselor, clinical social worker, psychotherapist
   knows: Mental health, Counseling
-  en: counsellor, therapist, mental health therapist, lpc, licensed professional counselor, marriage and family therapist, lmft, lmhc, mental health counselor, clinical counselor, professional counselor, behavioral health clinician, mental health clinician, behavioral health therapist, clinical therapist, clinician, psychotherapist
+  en: counsellor, therapist, mental health therapist, lpc, licensed professional counselor, marriage and family therapist, lmft, lmhc, mental health counselor, clinical counselor, professional counselor, behavioral health clinician, mental health clinician, behavioral health therapist, clinical therapist, clinician
   de: therapeut
   fr: conseiller conjugal, thérapeute
   es: terapeuta
