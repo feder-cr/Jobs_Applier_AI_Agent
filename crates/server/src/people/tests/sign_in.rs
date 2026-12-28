@@ -1,5 +1,6 @@
 use contract::{ApplicationsLeft, Is, PublicApi, Reply, SignInId, SignInVerifyInput, SignedIn, Typed, Visitor};
 use futures_util::future::join_all;
+use rules::offer::TERMS_VERSION;
 use store::PersonId;
 use store::testing::heard;
 use uuid::Uuid;
@@ -124,7 +125,7 @@ async fn a_code_goes_to_the_address_and_typing_it_makes_a_person() {
             .unwrap();
     assert_eq!(
         (mailbox.as_str(), spent, terms.as_str()),
-        ("jane.doe@example.com", 0, "2026-12-27")
+        ("jane.doe@example.com", 0, TERMS_VERSION)
     );
     let found = find_key(&test.server, &signed_in.api_key, Scope::Person).await.unwrap();
     assert_eq!(found.unwrap().id, id);
@@ -133,6 +134,40 @@ async fn a_code_goes_to_the_address_and_typing_it_makes_a_person() {
         log.contains("signed_in") && !log.contains("jane.doe") && !log.contains(code),
         "{log}"
     );
+}
+
+#[tokio::test]
+async fn someone_new_begins_with_the_country_they_are_in_and_keeps_the_one_they_choose() {
+    let test = TestServer::new().await;
+    let sign_in_from = async |country: Option<&str>, email: &str| {
+        let Started { id, code } = test.start(email).await.unwrap();
+        let input = SignInVerifyInput {
+            sign_in_id: id,
+            code: Typed::new(&code).unwrap(),
+            accept_terms: Is,
+            device: Typed::new("AIHawk website").unwrap(),
+        };
+        let visitor = Visitor {
+            country: country.map(Into::into),
+            ..from(HERE)
+        };
+        let signed_in = test.server.verify_sign_in(input, &visitor).await.unwrap();
+        let me = test.server.signed_in(&signed_in.api_key).await.unwrap().unwrap();
+        me.profile().await.unwrap().details
+    };
+    let jane = sign_in_from(Some("DE"), "jane.doe@example.com").await;
+    assert_eq!(
+        (jane.country.as_str(), jane.email.as_str()),
+        ("DE", "jane.doe@example.com")
+    );
+    assert_eq!(sign_in_from(Some("FR"), "jane.doe@example.com").await.country, "DE");
+    // What is no country is not taken for one.
+    for (at, unknown) in [Some("XX"), Some("T1"), None].into_iter().enumerate() {
+        assert_eq!(
+            sign_in_from(unknown, &format!("john{at}@example.com")).await.country,
+            "US"
+        );
+    }
 }
 
 #[tokio::test]

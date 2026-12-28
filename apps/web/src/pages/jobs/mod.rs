@@ -445,6 +445,9 @@ pub fn Jobs(query: Query) -> Element {
                     filters: in_use,
                     onfilters: move |()| filtering.set(true),
                     note: rsx! {
+                        if is_visitor && is_opening {
+                            p { class: "list-note", "Pick a job, and AIHawk fills in the company’s form for you. You press send." }
+                        }
                         if is_visitor || no_resume {
                             ResumeBox { compare, is_visitor, ontitles: to_titles }
                         }

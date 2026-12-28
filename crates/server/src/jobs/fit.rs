@@ -33,6 +33,8 @@ pub(super) struct Listed {
     level: Option<Level>,
     field: Option<Field>,
     countries: Vec<String>,
+    /// How well it fits, finer than the five values that people see. 0 until it was compared.
+    points: u8,
 }
 
 impl Listed {
@@ -41,12 +43,13 @@ impl Listed {
             level: level_in(&job.job_type),
             field: job.role_family.as_ref().and_then(field_in),
             countries: job.countries.clone(),
+            points: 0,
             job: job_of(server, job),
         }
     }
 
     pub fn compare(&mut self, resume: &Matcher, needs: Option<&Needs>) {
-        self.job.fit = Some(resume.compare(&Opening {
+        let opening = Opening {
             title: &self.job.title,
             level: self.level,
             field: self.field,
@@ -55,12 +58,20 @@ impl Listed {
             countries: &self.countries,
             skills: needs.map_or(&[], |needs| &needs.skills),
             asks: needs.map_or("", |needs| &needs.sentences),
-        }));
+        };
+        let (points, fit) = (resume.points(&opening), resume.compare(&opening));
+        self.points = points;
+        self.job.fit = Some(fit);
     }
 
-    fn value(&self) -> u8 {
-        self.job.fit.as_ref().map_or(0, |fit| fit.value)
+    fn is_hopeless(&self) -> bool {
+        self.job.fit.as_ref().is_none_or(|fit| fit.value <= HOPELESS)
     }
+}
+
+/// The best first. Those that fit as well stay as they came.
+pub(super) fn best_first(jobs: &mut [Listed]) {
+    jobs.sort_by_key(|one| Reverse(one.points));
 }
 
 /// Puts to each job how well it fits. Nothing that goes wrong with it is a reason to show no jobs.
@@ -71,8 +82,8 @@ pub(super) async fn compare(server: &Server, asker: &Asker, facts: &ResumeFacts,
     for one in &mut *jobs {
         one.compare(&resume, known.get(&one.job.listing_id));
     }
-    let mut best: Vec<_> = jobs.iter().filter(|one| one.value() > HOPELESS).collect();
-    best.sort_by_key(|one| Reverse(one.value()));
+    let mut best: Vec<_> = jobs.iter().filter(|one| !one.is_hopeless()).collect();
+    best.sort_by_key(|one| Reverse(one.points));
     let unread = best
         .iter()
         .take(BEST)

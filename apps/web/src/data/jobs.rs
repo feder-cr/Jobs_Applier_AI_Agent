@@ -2,7 +2,9 @@
 //! to a set of applications.
 use super::Refusal;
 use super::person::Pdf;
-use contract::{Account, ApplyInput, ApplyResult, JobDetail, JobPage, ListingId, MissingPart, Search, WayOut};
+use contract::{
+    Account, ApplyInput, ApplyResult, FromAJob, JobDetail, JobPage, ListingId, MissingPart, Search, WayOut,
+};
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -168,6 +170,12 @@ pub async fn find_compared(search: Option<String>, cursor: Option<String>, resum
 #[post("/data/jobs/compared/one")]
 pub async fn job_compared(listing: ListingId, resume: Facts) -> Result<JobDetail, Refusal> {
     call(|session| async move { look_at(session, listing, Some(resume.open()?)).await }).await
+}
+
+/// How far a visitor came who wants to apply. It is counted, without who it was.
+#[post("/data/jobs/noted")]
+pub async fn noted(how_far: FromAJob) -> Result<(), Refusal> {
+    call(|session| async move { session.api().noted(how_far, session.visitor()).await }).await
 }
 
 /// Keeps a search, so that the page opens with it. The answer is what is kept now.

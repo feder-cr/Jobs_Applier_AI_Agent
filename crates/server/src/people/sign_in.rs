@@ -3,7 +3,9 @@
 
 use std::sync::LazyLock;
 
-use contract::{ApiError, Extra, SignInStarted, SignInVerifyInput, SignedIn, Visitor, trimmed};
+use contract::{
+    ApiError, DetailsPatch, Extra, ProfilePatch, SignInStarted, SignInVerifyInput, SignedIn, Visitor, trimmed,
+};
 use regex::Regex;
 use rules::offer::TERMS_VERSION;
 use serde_json::json;
@@ -12,8 +14,10 @@ use store::limits::{Limit, count_against, nearby, uncount};
 use store::log::{log, log_failure};
 use uuid::Uuid;
 
-use super::keys::{Scope, create_key};
+use super::keys::{Person, Scope, create_key};
 use super::mailbox::{mailbox_of, own_domain_of};
+use super::profile::change_profile;
+use crate::jobs::country_name;
 use crate::mail::{Email, send_email};
 use crate::{Error, Result, Server};
 
@@ -117,6 +121,24 @@ pub async fn verify_sign_in(server: &Server, input: SignInVerifyInput, visitor: 
     .fetch_one(&mut tx)
     .await?;
     let key = create_key(&mut tx, person, &input.device, Scope::Person).await?;
+    let country = visitor.country.clone().filter(|code| country_name(code).is_some());
+    if created && country.is_some() {
+        // The form of their details then has where they are, for them to change.
+        let person = Person {
+            id: person,
+            email: email.clone(),
+            key_id: key.key_id.clone(),
+        };
+        let details = DetailsPatch {
+            country,
+            ..DetailsPatch::default()
+        };
+        let patch = ProfilePatch {
+            details: Some(details),
+            search: None,
+        };
+        change_profile(server, &mut tx, &person, |_| patch).await?;
+    }
     tx.commit().await?;
     log("signed_in", json!({ "person": person, "created": created }));
     Ok(SignedIn {

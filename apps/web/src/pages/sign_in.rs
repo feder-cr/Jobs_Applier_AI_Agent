@@ -4,10 +4,10 @@ use super::given::{self, Given};
 use super::jobs::Named;
 use crate::address::Said;
 use crate::answer::{GoOn, Head};
-use crate::data::jobs::keep_search;
+use crate::data::jobs::{keep_search, noted};
 use crate::data::person::{profile, upload_resume};
 use crate::data::{signed_in, start_sign_in, verify_sign_in};
-use contract::{ApiError, Job, SignInStarted};
+use contract::{ApiError, FromAJob, Job, SignInStarted};
 use dioxus::prelude::*;
 use rules::next::{HOME, after_sign_in, asks_to_prepare, safe_next, why_sign_in};
 use rules::offer::FREE_APPLICATIONS;
@@ -249,6 +249,10 @@ pub fn Steps(next: String, at: Where) -> Element {
                     is_in.set(true);
                     for kept in [KEPT, FOR_A_JOB] {
                         device.keep(kept, None, Keeping::Visit);
+                    }
+                    if created && asks_to_prepare(&next) {
+                        // Before this page is gone, and with it what it still asks.
+                        _ = noted(FromAJob::SignedUp).await;
                     }
                     let next = arrive(&*device, &next, created).await;
                     // A whole new page, so that nothing drawn for a visitor is kept for the person.

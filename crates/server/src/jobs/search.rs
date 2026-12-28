@@ -8,7 +8,7 @@ use store::log::log_failure;
 
 use super::asker::Asker;
 use super::catalog::page_of_jobs;
-use super::fit::{Listed, compare};
+use super::fit::{Listed, best_first, compare};
 use super::opening::{is_for_nothing, opening_page};
 use super::places::country_of_code;
 use super::plan::{Step, Wish, fits, plan_of};
@@ -46,6 +46,13 @@ enum Start {
     Search(Box<Progress>),
 }
 
+impl Start {
+    /// Whether whoever asks wants the newest first, however well they fit.
+    fn is_by_date(&self) -> bool {
+        matches!(self, Self::Search(progress) if progress.wish.sort == Sort::Newest)
+    }
+}
+
 pub async fn search_jobs(server: &Server, person: &Person, search: JobSearch) -> Result<JobPage> {
     let asker = Asker::from(person);
     let limit = limit_of(&search, 100);
@@ -53,6 +60,7 @@ pub async fn search_jobs(server: &Server, person: &Person, search: JobSearch) ->
         Some(cursor) => Start::Search(Progress::open(server, &asker, cursor)?.into()),
         None => begin(wish_of(server, person, search).await?),
     };
+    let is_by_date = start.is_by_date();
     let (found, facts) = match start {
         // Their resume says where they are, so it comes first.
         Start::Opening => {
@@ -65,6 +73,9 @@ pub async fn search_jobs(server: &Server, person: &Person, search: JobSearch) ->
     let mut found = found?;
     if let Some(facts) = &facts {
         compare(server, &asker, facts, &mut found.jobs).await;
+        if !is_by_date {
+            best_first(&mut found.jobs);
+        }
     }
     let page = found.page();
     Ok(JobPage {
@@ -86,6 +97,7 @@ pub async fn look_for_jobs(
         Some(cursor) => Start::Search(Progress::open(server, &asker, cursor)?.into()),
         None => begin(wish_in(search)),
     };
+    let is_by_date = start.is_by_date();
     let mut found = match start {
         Start::Opening => {
             let country = visitor.country.as_deref().and_then(country_of_code);
@@ -95,6 +107,9 @@ pub async fn look_for_jobs(
     };
     if let Some(facts) = facts.and_then(fitting) {
         compare(server, &asker, &facts, &mut found.jobs).await;
+        if !is_by_date {
+            best_first(&mut found.jobs);
+        }
     }
     Ok(found.page())
 }

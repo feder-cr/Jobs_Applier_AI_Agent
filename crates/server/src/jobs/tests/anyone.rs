@@ -518,6 +518,29 @@ async fn each_job_of_a_page_says_how_it_fits_what_a_visitor_brings() {
 }
 
 #[tokio::test]
+async fn the_jobs_that_fit_best_come_first_unless_the_newest_were_asked_for() {
+    let test = TestServer::new().await;
+    let titles = ["Night Nurse", "Backend Engineer", "Truck Driver", "Java Developer"];
+    let mut jobs = many(4, "");
+    for (at, (job, title)) in jobs.iter_mut().zip(titles).enumerate() {
+        job.title = title.into();
+        job.posted_at = ago(TimeDelta::hours(at as i64));
+    }
+    test.visitors_have(jobs);
+    let me = from(1, "DE");
+    let in_order = async |asked| -> Vec<String> {
+        let page = test.compares(asked, a_backend_engineer(), &me).await;
+        page.jobs.into_iter().map(|job| job.title).collect()
+    };
+    let best = in_order(json!({ "postedWithinDays": 7 })).await;
+    assert_eq!(best[..2], ["Backend Engineer", "Java Developer"]);
+    assert_eq!(
+        in_order(json!({ "postedWithinDays": 7, "sort": "newest" })).await,
+        titles
+    );
+}
+
+#[tokio::test]
 async fn a_job_that_is_slow_to_read_does_not_hold_up_the_page_and_is_known_the_next_time() {
     let test = TestServer::new().await;
     test.visitors_have(wanting_rust(3));

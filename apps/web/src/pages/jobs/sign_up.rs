@@ -1,8 +1,9 @@
 //! For who is not signed in and wants to apply: the same question for an address and a code as on the page to sign in, over
 //! the job it is about.
 use super::asked::{Search, to_prepare};
+use crate::data::jobs::noted;
 use crate::pages::sign_in::{FOR_A_JOB, Steps, Where, is_code_sent};
-use contract::Job;
+use contract::{FromAJob, Job};
 use dioxus::prelude::*;
 use rules::next::{HOME, safe_next};
 use std::cell::Cell;
@@ -32,6 +33,9 @@ pub fn SignUp(
             }
         }
         device.keep(FOR_A_JOB, next.as_deref(), Keeping::Visit);
+        if next.is_some() {
+            spawn(async { _ = noted(FromAJob::SignUpAsked).await });
+        }
     }));
     let onclose = use_callback(move |()| job.set(None));
     rsx! {
