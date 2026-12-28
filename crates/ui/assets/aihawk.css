@@ -258,7 +258,7 @@ b, dt { font-weight: 500; }
 .field:hover { border-color: var(--soft); }
 .field:focus-visible { outline: 2px solid var(--ink); outline-offset: -1px; }
 textarea.field { height: auto; min-height: 108px; resize: none; field-sizing: content; }
-select.field, .pick-one, .tags select { appearance: none; padding-right: 34px; background: var(--page) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 8l4 4 4-4' fill='none' stroke='%23737d86' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 10px center / 18px no-repeat; }
+select.field, .tags select { appearance: none; padding-right: 34px; background: var(--page) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 8l4 4 4-4' fill='none' stroke='%23737d86' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 10px center / 18px no-repeat; }
 .label { display: block; margin-bottom: 6px; font-weight: 500; }
 .label .soft { font-weight: 400; }
 .hint { margin-top: 6px; font-size: var(--t-sm); color: var(--soft); }
@@ -590,7 +590,6 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 .gets tbody th { font-weight: 500; white-space: nowrap; }
 .gets + p { margin-top: var(--s3); color: var(--soft); max-width: 44em; }
 .gets td:last-child, .gets th:last-child { padding-right: 0; }
-.num { text-align: right; }
 
 /* a resume, or no resume yet */
 .file { display: flex; align-items: center; gap: var(--s3); }

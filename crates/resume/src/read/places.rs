@@ -11,18 +11,38 @@ use std::sync::LazyLock;
 const STATES: &str = "AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming";
 const PROVINCES: &str = "AB Alberta|BC British Columbia|MB Manitoba|NB New Brunswick|NL Newfoundland and Labrador|NS Nova Scotia|NT Northwest Territories|NU Nunavut|ON Ontario|PE Prince Edward Island|QC Quebec|SK Saskatchewan|YT Yukon";
 
-/// What people write and the table does not have.
-const OTHER_NAMES: &str = "US|usa|us|u.s|u.s.|u.s.a|u.s.a.|united states of america|america
-GB|uk|u.k|u.k.|great britain|england|scotland|wales|northern ireland
-NL|the netherlands|holland
+/// What people write and the table does not have, long names and their own.
+const OTHER_NAMES: &str =
+    "US|usa|us|u.s|u.s.|u.s.a|u.s.a.|united states of america|america|united states|vereinigte staaten
+GB|uk|u.k|u.k.|great britain|england|scotland|wales|northern ireland|united kingdom|vereinigtes königreich
+NL|the netherlands|holland|nederland
 CZ|czech republic
 TR|turkey|türkiye
 KR|korea|republic of korea
 AE|uae|u.a.e.
 RU|russia
-CI|ivory coast";
+CI|ivory coast
+BA|bosnia & herzegovina
+BE|belgique|belgië
+BR|brasil
+CC|cocos (keeling) islands
+CH|suisse|svizzera
+DZ|algérie
+ES|españa
+HK|hong kong sar china|sonderverwaltungsregion hongkong
+IT|italia
+MA|maroc
+MM|myanmar (burma)
+MO|macao sar china|sonderverwaltungsregion macau
+MX|méxico
+PE|perú
+PL|polska
+PN|pitcairn islands
+PS|palestinian territories|palästinensische autonomiegebiete
+TN|tunisie
+UN|united nations|vereinte nationen";
 
-/// The two letters of a country by its names in English and German, in lower case.
+/// The two letters of a country by its names, in lower case.
 static COUNTRIES: LazyLock<HashMap<String, &str>> = LazyLock::new(|| {
     let rows = TABLE
         .lines()
