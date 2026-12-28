@@ -1,4 +1,4 @@
-/* The start page has no program. In the application on it the fields remember what was pressed, and this shows what follows. */
+/* The page that says how it works has no program. In the application on it the fields remember what was pressed, and this shows what follows. */
 .try-in:not(:has([name="notice"]:checked)) .is-answered,
 .try-in:has([name="notice"]:checked) :is(.is-asked, .dot),
 .try-in:has(#try-sent:checked) .try-open,

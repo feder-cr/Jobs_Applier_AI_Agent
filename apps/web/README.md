@@ -12,7 +12,7 @@ cargo xtask check               # format, lints and tests. The server's tests ne
 cargo xtask                     # what else there is
 ```
 
-With `AIHAWK_FAKE=1` you sign in with any address and the code `12345678`, and are Ada Rossi, with applications in every state. With an address that starts with `new` you are someone with nothing set up. [crates/invented](../../crates/invented/src/lib.rs) lists everything it plays along with. It works only in a build for development, and forgets everything when it ends.
+With `AIHAWK_FAKE=1` you see the jobs as a visitor does, sign in with any address and the code `12345678`, and are Ada Rossi, with applications in every state. With an address that starts with `new` you are someone with nothing set up. [crates/invented](../../crates/invented/src/lib.rs) lists everything it plays along with. It works only in a build for development, and forgets everything when it ends.
 
 ## Run it
 
@@ -48,12 +48,13 @@ A copy of the site needs the first four rows. Without the others it works, and l
 - [crates/contract](../../crates/contract): the shapes and calls that every client and the server share. Pages use nothing else of the server.
 - [crates/server](../../crates/server): the API behind it all. [crates/store](../../crates/store): the database, with its tables in `migrations`, and what is sealed in it.
 - [crates/rules](../../crates/rules): what holds without a screen or a server, such as when a form is complete, and what a person's own AI is asked to do (`tasks.json`).
+- [crates/matching](../../crates/matching): how well a job fits a resume, by plain rules and without AI.
 - [crates/resume](../../crates/resume) reads and checks resumes, and [crates/paper](../../crates/paper) draws them as a PDF.
 
 ## Add a page
 
-1. Write it in `src/pages`, out of the parts in `crates/ui`, and give it an address in `src/route.rs`. Under `Frame` it has the menu around it and is for someone signed in.
-2. What it reads and changes goes in `src/data`: a function of the server that calls the contract. Its address stays and its types only grow, because an app on a phone is older than the site.
+1. Write it in `src/pages`, out of the parts in `crates/ui`, and give it an address in `src/route.rs`. Under `Frame` it has the menu around it and is for someone signed in. Jobs is the one page there that is for everyone: `/` opens it, and it leaves out what needs an account.
+2. What it reads and changes goes in `src/data`: a function of the server that calls the contract. Its address stays and its types only grow, because an app on a phone is older than the site. What a visitor's resume says goes in the body of a `POST`, and never in an address, a log or a cookie. Only the search made of its titles and its place is in an address, as every search is.
 3. A page that loads several things at once begins all of them, and waits for each with `waited` or `come` of `src/load.rs`. Otherwise the server can wait for ever.
 4. Work of the person's own AI goes on after the page is left. It is started and followed as in `src/data/ai.rs`.
 

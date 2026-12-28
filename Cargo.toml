@@ -18,6 +18,7 @@ repository = "https://github.com/feder-cr/Jobs_Applier_AI_Agent"
 contract = { path = "crates/contract" }
 rules = { path = "crates/rules" }
 resume = { path = "crates/resume" }
+matching = { path = "crates/matching" }
 paper = { path = "crates/paper" }
 store = { path = "crates/store" }
 server = { path = "crates/server" }

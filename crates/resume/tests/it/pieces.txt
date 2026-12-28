@@ -12,12 +12,12 @@ Example State University 1991
 BSc Nursing june, 2008
 Grade: 2010 - 2012
 =
-work.0.name?: MBA
-work.0.position?: Example State University 1991
+work.0.name?: Example State University 1991
+work.0.position?: MBA
 work.0.startDate: 2026-07
 work.0.endDate: 2026-08
-work.0.highlights.0: BSc Nursing june, 2008
-work.1.position?: Grade:
+work.1.name?: BSc Nursing june, 2008
+work.1.position?: Grade
 work.1.startDate: 2010
 work.1.endDate: 2012
 
@@ -77,15 +77,16 @@ Dezember de 2008 - Out 2026
 Staff Nurse
 =
 basics.name?: Jean-Luc O’Neill
-basics.label?: Top Skills
 basics.location.city?: Austin
 basics.location.region?: TX
 basics.location.countryCode?: US
-work.0.name?: Clinical history · Experience
-work.0.position?: Staff Nurse
-work.0.startDate: 2008-12
+skills.0.keywords.0: Clinical history
+skills.0.keywords.1: Experience
+skills.0.keywords.2: Dezember de 2008 - Out 2026
+skills.0.keywords.3: Staff Nurse
 firstName: Jean-Luc
 lastName: O’Neill
+titles.0: Staff Nurse
 
 Ada
 UI/UX Designer
@@ -139,9 +140,11 @@ work.0.name?: Acme, Inc.
 work.0.position?: Einkäufer
 work.0.startDate: 2001-10
 work.0.endDate: 2021-02
-work.0.highlights.0: Staff Nurse Mär, 2013 - 27 Okt 2005
-work.0.highlights.1: Harbour & Finch Analytics Inc.
-titles.0: Staff Nurse Mär
+work.1.name?: Harbour & Finch Analytics Inc.
+work.1.position?: Staff Nurse
+work.1.startDate: 2013-03
+work.1.endDate: 2005-10
+titles.0: Staff Nurse
 
 - Skills
 PostgreSQL
@@ -196,31 +199,31 @@ Acme, Inc. 16 août 2003–june, 2023
 January de 2021 bis Set de 2013 | Founder & CEO
 • Languages
 =
-work.0.name?: Denver
-work.0.position?: Lakeside Example Hospital
-work.0.location?: CO, USA
+work.0.name?: Lakeside Example Hospital
+work.0.location?: Denver, CO, USA
 work.0.startDate: 2007-02
 work.0.endDate: 2025-05
-work.1.name?: Partner at Muster GmbH
-work.1.position?: Registered Nurse, Emergency 2
-work.1.location?: Köln
+work.1.name?: Emergency
+work.1.position?: Registered Nurse
 work.1.startDate: 2015-03
-work.2.name?: Partner
-work.2.position?: 15
+work.1.highlights.0: Partner at Muster GmbH, Köln
+work.2.position?: Partner
 work.2.startDate: 2009-01
-work.3.name?: 13/4/2008 Product Manager
-work.3.position?: INTERN 14
+work.2.highlights.0: 13/4/2008 Product Manager
+work.3.position?: INTERN
 work.3.startDate: 2007-09
-work.4.name?: Inc. 16
+work.4.name?: Inc.
 work.4.position?: Acme
 work.4.startDate: 2003-08
 work.4.endDate: 2023-06
-work.5.name?: Founder & CEO
+work.5.position?: Founder & CEO
 work.5.startDate: 2021-01
 work.5.highlights.0: Languages
 firstName: Lakeside Example
 lastName: Hospital
 titles.0: Registered Nurse
+titles.1: Partner
+titles.2: INTERN
 
 Moscow, Russia
 Languages
@@ -285,26 +288,22 @@ Partner enero, 2009 – present
 Senior Backend Engineer, Lakeside Example Hospital
 23/7/2005 - Mär de 2004 Paris, France
 =
-work.0.name?: Acme
-work.0.position?: Lead the engineering team
-work.0.startDate: 2021-02
-work.0.endDate: 1996
-work.1.name?: Moscow
-work.1.location?: Russia
-work.1.startDate: 2013
-work.1.endDate: 2021-02
-work.1.highlights.0: HEAD OF MARKETING
-work.1.highlights.1: Led the split of a sing
-work.1.highlights.2: Turned the five most common questions a one-page guide, and calls
-work.1.highlights.3: Hochschule Beispielstadt
-work.2.position?: Partner
-work.2.startDate: 2009-01
-work.3.name?: Paris
-work.3.position?: Senior Backend Engineer, Lakeside Example Hospital
-work.3.location?: France
-work.3.startDate: 2005-07
-work.3.endDate: 2004-03
-titles.0: Senior Backend Engineer
+work.0.position?: HEAD OF MARKETING
+work.0.location?: Moscow, Russia
+work.0.startDate: 2013
+work.0.endDate: 2021-02
+work.0.highlights.0: Led the split of a sing
+work.0.highlights.1: Turned the five most common questions a one-page guide, and calls
+work.1.name?: Hochschule Beispielstadt
+work.1.position?: Partner
+work.1.startDate: 2009-01
+work.2.name?: Lakeside Example Hospital
+work.2.position?: Senior Backend Engineer
+work.2.location?: Paris, France
+work.2.startDate: 2005-07
+work.2.endDate: 2004-03
+titles.0: Partner
+titles.1: Senior Backend Engineer
 
 Grade: 3.7 / 4.0
 Personal Projects
@@ -399,12 +398,12 @@ Zertifikate
 =
 basics.name?: Native English
 basics.label?: Study
-work.0.name?: First Aid, CPR & AED Certified
 work.0.position?: Einkäufer Trafficflow Oy
 work.0.startDate: 2018-01
 work.0.highlights.0: ——
 firstName: Native
 lastName: English
+titles.0: Einkäufer Trafficflow Oy
 
 Name: Nguyễn Thị Hồng Đào
 Tel: +44 20 7946 0958
@@ -417,9 +416,10 @@ basics.label?: München
 basics.phone: +44 20 7946 0958
 basics.location.city?: Zurich
 basics.location.countryCode?: CH
-firstName: Zofia
-lastName: Wójcik
+firstName: Nguyễn Thị Hồng
+lastName: Đào
 phone: +44 20 7946 0958
+titles.0: Einkäufer
 
 29 enero 2025-Feb. de 2014 High School Diploma
 12/2004 – 2006-10
@@ -438,7 +438,6 @@ Contact
 =
 certificates.0.name: Safe Pass
 certificates.0.issuer: SOLAS
-certificates.1.name: Contact
 
 Rossi
 Tel: +44 20 7946 0958
@@ -459,12 +458,15 @@ basics.label?: 李 雷
 basics.phone: +44 20 7946 0958
 work.0.startDate: 2021-02
 work.0.highlights.0: Plotted loop detector counts from 90 Machine Learning for the city's traffic office.
-work.1.name?: VP Sales
-work.1.position?: GPA: 3.7 / 4.0
+work.0.highlights.1: GPA: 3.7 / 4.0
+work.1.position?: VP Sales
 work.1.startDate: 2021-07
 work.1.endDate: 2019-09
 work.1.highlights.0: Skills reviews and more, too Tools: Git; Docker; AWS
+firstName: Nguyễn Thị Hồng
+lastName: Đào
 phone: +44 20 7946 0958
+titles.0: VP Sales
 
 ▪ through nights and weekends.
 – through nights and weekends.
@@ -509,7 +511,7 @@ basics.name?: Mary Ann de la Cruz
 basics.phone: +49 30 23125 014
 basics.location.city?: Moscow
 basics.location.countryCode?: RU
-education.0.institution?: Grade:
+education.0.institution?: Grade
 education.0.studyType?: Master of Business Administration - MBA
 education.0.area?: Finance 23 Feb.
 education.0.startDate: 2010
@@ -519,6 +521,8 @@ education.1.studyType?: MSc
 education.1.area?: Computer Science
 education.1.startDate: 2000-02
 education.1.endDate: 2021-02
+firstName: Mary Ann
+lastName: de la Cruz
 phone: +49 30 23125 014
 
 example.dev
@@ -536,12 +540,13 @@ work.0.position?: VP Sales
 work.0.startDate: 2000-07
 work.0.endDate: 2004-03
 work.1.startDate: 2012
-work.2.name?: Acme Corp 24
+work.2.name?: Acme Corp
 work.2.position?: Einkäufer
 work.2.startDate: 2002-12
 work.2.endDate: 2018
 phone: 2002 - 2/2/2018
-titles.0: Senior Account Manager 2002-03
+titles.0: VP Sales
+titles.1: Einkäufer
 
 Languages
 English (Fluent)
@@ -566,11 +571,9 @@ Partnered with the product manager | Fieldwise
 SENIOR BACKEND ENGINEER
 =
 basics.name?: Native English
-work.0.name?: Paris
-work.0.position?: Partnered with the product manager | Fieldwise
-work.0.location?: France
+work.0.position?: SENIOR BACKEND ENGINEER
+work.0.location?: Paris, France
 work.0.startDate: 2026-11
-work.0.highlights.0: SENIOR BACKEND ENGINEER
 firstName: Native
 lastName: English
 titles.0: Partnered with the product manager
@@ -596,9 +599,9 @@ Oct, 2002 Küchenleiter
 I am fluent in French, Spanish
 =
 basics.name?: Dana Whitlock
-work.0.name?: I am fluent in French, Spanish
 work.0.position?: Küchenleiter
 work.0.startDate: 2002-10
+work.0.highlights.0: I am fluent in French, Spanish
 firstName: Dana
 lastName: Whitlock
 
@@ -607,8 +610,8 @@ Registered Nurse, Emergency
 January 2017 - Present (5 months)
 =
 basics.location.city?: Köln
-work.0.name?: (5 months)
-work.0.position?: Registered Nurse, Emergency
+work.0.name?: Emergency
+work.0.position?: Registered Nurse
 work.0.startDate: 2017-01
 firstName: Muster
 lastName: GmbH
@@ -618,6 +621,10 @@ titles.0: Registered Nurse
 Einkäufer
 iOS Developer / Muster GmbH, Köln 26 set 2020 to 19 January 2001
 =
+work.0.position?: iOS Developer / Muster GmbH
+work.0.location?: Köln
+work.0.startDate: 2020-09
+work.0.endDate: 2001-01
 titles.0: iOS Developer / Muster GmbH
 
 I am fluent in French, Spanish
@@ -637,20 +644,21 @@ Muster GmbH, Köln, München
 Einkaufsleiterin | Trafficflow Oy | Apr, 2019 — P R E S E N T · 4 yrs 11 mos
 Initech
 =
-work.0.name?: Partner at Acme · Full-time
 work.0.position?: Küchenleiter
 work.0.startDate: 2004-09
 work.0.endDate: 2016-07
-work.1.name?: Muster GmbH
-work.1.position?: Köln, München
+work.1.name?: Muster GmbH, Köln, München
+work.1.position?: Partner | Acme
 work.1.startDate: 2019-03
 work.1.endDate: 2021-02
 work.1.highlights.0: through nights and weekends.
-work.2.name?: Initech
-work.2.position?: Einkaufsleiterin | Trafficflow Oy
+work.2.name?: Trafficflow Oy
+work.2.position?: Einkaufsleiterin
 work.2.startDate: 2019-04
+work.2.highlights.0: Initech
 firstName: Muster
 lastName: GmbH
+titles.0: Küchenleiter
 
 B.A. English, Hons (Example High School
 Computer Science
@@ -658,7 +666,8 @@ University of St. Gallen, MBA, GPA 3.9 25/11/2006 to 至今
 =
 basics.name?: Computer Science
 work.0.name?: University of St. Gallen
-work.0.position?: MBA, GPA 3.9
+work.0.position?: GPA 3.9
+work.0.location?: MBA
 work.0.startDate: 2006-11
 firstName: B.A.
 lastName: English
@@ -678,16 +687,16 @@ Contact
 WO R K EX PE R IE NCE
 =
 basics.url: http://a.b/c?d=e#f
-work.0.name?: Product Manager at Acme · Full-time
 work.0.position?: Engineer / Acme
 work.0.startDate: 2008-04
 work.0.endDate: 2013-08
-work.0.highlights.0: Employee of the Month 2/5/2010 Registered Nurse, Emergency 21/10/2004 –
-work.1.name?: Remote
-work.1.position?: Contact
-work.1.startDate: 2021-08
-work.1.endDate: 2004-01
-titles.0: Product Manager
+work.0.highlights.0: Product Manager at Acme · Full-time
+work.0.highlights.1: Employee of the Month 2/5/2010
+work.1.name?: Emergency
+work.1.position?: Registered Nurse
+work.1.startDate: 2004-10
+titles.0: Engineer / Acme
+titles.1: Registered Nurse
 
 Zofia Wójcik
 経歴
@@ -696,11 +705,9 @@ Initech @ Paris, France
 2007年1月 — heute Kraków, Poland
 =
 basics.name?: Zofia Wójcik
-work.0.name?: Lead the engineering team
-work.0.position?: Initech @ Paris, France
+work.0.position?: Lead the engineering team
 work.0.startDate: 2021-06
-work.1.name?: Kraków
-work.1.location?: Poland
+work.1.location?: Kraków, Poland
 work.1.startDate: 2007-01
 firstName: Zofia
 lastName: Wójcik
@@ -736,15 +743,16 @@ UI/UX Designer at  Remote
 =
 basics.location.city?: London
 basics.location.countryCode?: GB
-work.0.name?: Austin, TX
 work.0.position?: 2000年7月 Head of Marketing
+work.0.location?: Austin, TX
 work.0.startDate: 2005-09
-work.1.name?: Remote
 work.1.position?: UI/UX Designer
+work.1.location?: Remote
 work.1.startDate: 2004-02
 work.1.endDate: 2011
 work.1.highlights.0: through nights and weekends.
 titles.0: 2000年7月 Head of Marketing
+titles.1: UI/UX Designer
 
 Curriculum Vitae
 San Francisco, California, USA
@@ -756,13 +764,10 @@ basics.phone: 212-555-0143
 basics.location.city?: Austin
 basics.location.region?: TX
 basics.location.countryCode?: US
-work.0.position?: Lead the engineering team Initech
-work.0.startDate: 2017-12
-work.0.endDate: 2026-01
 firstName: San
 lastName: Francisco
 phone: 212-555-0143
-titles.0: Lead the engineering team Initech Dezember
+titles.0: Lead the engineering team Initech
 
 Tom Head
 职歴
@@ -777,8 +782,7 @@ PostgreSQL
 Go
 =
 basics.name?: Tom Head
-work.0.name?: Einkaufsleiterin / Initech
-work.0.position?: 职歴
+work.0.position?: Einkaufsleiterin / Initech
 work.0.location?: Austin, TX
 work.0.startDate: 2002-09
 work.1.position?: VP SALES
@@ -787,6 +791,8 @@ work.1.highlights.0: Verantwortlich für Käse, Öle und Gewür
 work.1.highlights.1: Skills Node.js PostgreSQL Go
 firstName: Vp
 lastName: Sales
+titles.0: Einkaufsleiterin / Initech
+titles.1: VP SALES
 
 Lebenslauf
 Mary Ann de la Cruz | Product Manager | Austin, TX, USA
@@ -857,6 +863,8 @@ projects.0.url: https://example.com/tools/ledger-
 projects.0.date: 2009-12
 projects.1.name: Ledger Tools
 projects.1.description: a set of tools
+firstName: Jörg
+lastName: Süßmayr
 phone: +49 30 23125 014
 linkedin: https://linkedin.com/in/example-dana
 
@@ -875,21 +883,23 @@ BSc Nursing – Sample Institute of Design
 Feb., 2021 — 2000年8月 High School Diploma
 =
 basics.name?: Tom Head
+work.0.name?: Trafficflow Oy
 work.0.position?: Lead the engineering team
-work.0.startDate: 2001-11
-work.0.endDate: 2017
-work.0.highlights.0: Promoted Dezember, 2018
-work.1.name?: Account Executive 2000-01 –
-work.1.position?: Lead the engineering team
-work.1.startDate: 2010-05
-work.1.endDate: 2008-03
+work.0.startDate: 2017
+work.0.highlights.0: Lead the engineering team 2001年11月 — 2017
+work.0.highlights.1: Promoted Dezember, 2018 Lead the engineering team 05/2010 to Mär 2008
+work.1.position?: Account Executive
+work.1.startDate: 2000-01
 work.1.highlights.0: Lead the engineering team at Alpenstack
-work.1.highlights.1: Staff Nurse 8/8/2016 –
+work.2.position?: Staff Nurse
+work.2.startDate: 2016
 education.0.institution?: BSc Nursing – Sample Institute of Design
 education.1.institution?: High School Diploma
 education.1.startDate: 2021-02
 education.1.endDate: 2000-08
 titles.0: Lead the engineering team
+titles.1: Account Executive
+titles.2: Staff Nurse
 
 C/C++
 Cloud AWS · Azure · GCP
@@ -946,19 +956,23 @@ UI/UX Designer
 Acme · Full-time Out, 2023 - 2006年11月
 =
 basics.name?: Dana Whitlock
-work.0.name?: Product Manager
 work.0.position?: Engineer
 work.0.startDate: 2025-12
 work.0.endDate: 2013-02
-work.1.name?: Acme · Full-time
+work.1.name?: Acme
 work.1.position?: VP Sales
 work.1.startDate: 2008
 work.1.highlights.0: Promoted 2003年7月
-work.2.name?: Acme · Full-time Out
+work.2.name?: Acme
 work.2.position?: UI/UX Designer
+work.2.location?: Full-time Out
 work.2.startDate: 2023
 work.2.endDate: 2006-11
-titles.0: UI/UX Designer
+firstName: Dana
+lastName: Whitlock
+titles.0: Engineer
+titles.1: VP Sales
+titles.2: UI/UX Designer
 
 Contact
 Musterweg 1, 50667 Köln
@@ -982,6 +996,7 @@ work.0.startDate: 2011-03
 work.0.endDate: 2021-02
 firstName: Jane
 lastName: Example
+linkedin: https://www.linkedin.com/in/jane-example-1a2b3c
 titles.0: Senior Account Manager
 
 Curriculum Vitae
@@ -999,7 +1014,7 @@ projects.0.name: Product Manager
 projects.0.date: 2004-03
 projects.0.description: Open-source formatter for plain-text accounting files, 1,400 stars and many more people who use it.
 github: https://github.com/example-zofia
-titles.0: Mär de   Product Manager
+titles.0: Product Manager
 
 ledgerfmt
 API's Added request tracing in Python across eleven services.
@@ -1009,17 +1024,17 @@ Name: Resume
 PhD in Physics
 Wound care • Triage • IV therapy
 =
-work.0.name?: München
-work.0.position?: 4
+work.0.position?: München
 work.0.startDate: 2019-10
 work.0.endDate: 2000-12
-work.1.name?: Name: Resume
 work.1.position?: Partnered with the product manager
 work.1.startDate: 2014-10
 work.1.endDate: 2005-12
-work.1.highlights.0: PhD in Physics
-work.1.highlights.1: Wound care • Triage • IV therapy
+work.1.highlights.0: Name: Resume
+work.1.highlights.1: PhD in Physics
+work.1.highlights.2: Wound care • Triage • IV therapy
 titles.0: 2005 Partnered with the product manager
+titles.1: Partnered with the product manager
 
 Lebenslauf
 Name: Олександра Ґудзенко
@@ -1036,8 +1051,12 @@ basics.label?: example.dev
 basics.url: https://example.dev
 basics.location.city?: Berlin
 basics.location.countryCode?: DE
-work.0.position?: Musterhof Großhandel AG 15
+work.0.name?: Musterhof Großhandel AG
+work.0.position?: 2014-05 Lead the engineering team
 work.0.startDate: 2004-01
+firstName: Олександра
+lastName: Ґудзенко
+titles.0: 2014-05 Lead the engineering team
 
 EXPERIENCE
 2000年9月-至今 Product Manager
@@ -1048,18 +1067,19 @@ Selected
 Mentor engineers; two promoted „ within fast eighteen months.
 Triage up to threefold 40 patients halbiert shift in a 32-bed emergency department.
 =
-work.0.name?: ENGINEER
 work.0.position?: Product Manager
 work.0.startDate: 2000-09
-work.1.name?: 2008年2月 – 1 août 2009 Berlin
 work.1.position?: ENGINEER
-work.1.location?: Germany
-work.1.startDate: 2006-12
-work.1.endDate: 2024-12
-work.1.highlights.0: Selected
-work.1.highlights.1: Mentor engineers; two promoted „ within fast eighteen months.
-work.1.highlights.2: Triage up to threefold 40 patients halbiert shift in a 32-bed emergency department.
-titles.0: 2000年9月-至今 Product Manager
+work.1.location?: Berlin, Germany
+work.1.startDate: 2008-02
+work.1.endDate: 2009-08
+work.2.position?: Selected
+work.2.startDate: 2006-12
+work.2.endDate: 2024-12
+work.2.highlights.0: Mentor engineers; two promoted „ within fast eighteen months.
+work.2.highlights.1: Triage up to threefold 40 patients halbiert shift in a 32-bed emergency department.
+titles.0: Product Manager
+titles.1: ENGINEER
 
 Tom Head
 Product Manager
@@ -1110,11 +1130,11 @@ work.0.name?: Lakeside Example Hospital
 work.0.position?: PARTNERED WITH THE PRODUCT MANAGER
 work.0.startDate: 2000-07
 work.0.endDate: 2004-01
-work.1.name?: Lead the engineering team
+work.1.position?: Lead the engineering team
 work.1.startDate: 2000-09
 work.1.endDate: 2020-02
 work.2.name?: Muster GmbH
-work.2.position?: Köln
+work.2.location?: Köln
 work.2.startDate: 2008-01
 work.2.endDate: 1996
 work.3.position?: Engineer
@@ -1123,7 +1143,7 @@ work.4.position?: UI/UX Designer
 work.4.startDate: 2013
 phone: +49 30 23125 014
 titles.0: PARTNERED WITH THE PRODUCT MANAGER
-titles.1: 年2月 Lead the engineering team
+titles.1: Lead the engineering team
 titles.2: 09/2000–2020年2月 Lead the engineering team
 
 Beispiel Feinkost GmbH – Austin, TX, USA
@@ -1143,17 +1163,23 @@ basics.location.region?: TX
 basics.location.countryCode?: US
 work.0.position?: VP Sales
 work.0.startDate: 2017-11
-work.0.highlights.0: Mär de 2019 to 18 Feb. 2026 Einkäufer
-work.0.highlights.1: Account Executive gen de 2014 –
-work.1.position?: Product Manager
-work.1.endDate: 2016-10
-work.2.name?: FEB 2021 Einkaufsleiterin
-work.2.position?: Engineer
-work.2.startDate: 2023
-work.2.endDate: 2025-06
+work.1.position?: Einkäufer
+work.1.startDate: 2019-03
+work.1.endDate: 2026-02
+work.2.position?: Account Executive
+work.2.startDate: 2014-01
+work.3.position?: Product Manager
+work.3.endDate: 2016-10
+work.4.position?: Engineer
+work.4.startDate: 2023
+work.4.endDate: 2025-06
+work.5.position?: Einkaufsleiterin
+work.5.startDate: 2021-02
 firstName: Muster
 lastName: GmbH
-titles.0: Engineer
+titles.0: VP Sales
+titles.1: Einkäufer
+titles.2: Account Executive
 
 Sample Institute of Design, Computer Science, GPA 3.9 out de 2007 bis today
 English (Fluent)
@@ -1164,6 +1190,7 @@ UI/UX Designer | Kowalczyk Software Sp. z o.o. | 07/2007-4 September 2018 · 4 y
 =
 basics.phone: 07/2007-4
 basics.location.city?: UI
+titles.0: UI/UX Designer
 
 German: basic
 Fluent in English and German.
@@ -1182,12 +1209,12 @@ Jährliche Preisverhandlungen mit 45 Erzeugern.
 basics.location.city?: Austin
 basics.location.region?: TX @ Tokyo
 basics.location.countryCode?: JP
+work.0.name?: Product Manager | Acme, Inc.
 work.0.position?: Account Executive
 work.0.startDate: 2016-12
 work.0.endDate: 2005-07
-work.0.highlights.0: Product Manager at Acme, Inc.
-work.0.highlights.1: Employee of the Month 2002-03 Lead the engineering team 13 june 2022 Contact Led the split of a single billing service into four, cutting the median invoice run from 47 to 6 minutes for 1,900 customers. Jährliche Preisverhandlungen mit 45 Erzeugern.
-titles.0: Product Manager
+work.0.highlights.0: Employee of the Month 2002-03 Lead the engineering team 13 june 2022 Led the split of a single billing service into four, cutting the median invoice run from 47 to 6 minutes for 1,900 customers. Jährliche Preisverhandlungen mit 45 Erzeugern.
+titles.0: Account Executive
 
 Contact
 www.linkedin.com/in/jane-example-
@@ -1238,9 +1265,11 @@ education.0.startDate: 2013
 education.0.endDate: 2017
 education.1.institution?: Example College
 skills.0.keywords.0: Cloud AWS · Azure · GCP
-firstName: Cloud
-lastName: AWS
+firstName: Jane
+lastName: Example
+linkedin: https://www.linkedin.com/in/jane-example-1a2b3c
 titles.0: Senior Account Manager
+titles.1: Einkäufer
 
 Contact
 dana@example.com
@@ -1307,7 +1336,10 @@ education.1.studyType?: Bachelor of Science
 education.1.area?: Nursing
 email: dana@example.com
 phone: (512) 555-0142
-titles.0: Product Manager
+linkedin: https://www.linkedin.com/in/jane-example-1a2b3c
+titles.0: Einkaufsleiterin
+titles.1: Product Manager
+titles.2: Küchenleiter
 
 Contact
 1a2b3c
@@ -1351,6 +1383,8 @@ education.0.institution?: Diplom Betriebswirtschaft
 education.0.studyType?: Master of Business Administration
 education.0.area?: Finance
 languages.0.language: Fluent in English and German.
+firstName: Jane
+lastName: Example
 linkedin: https://linkedin.com/in/example-dana
 titles.0: Head of Marketing
 
@@ -1409,7 +1443,10 @@ skills.0.keywords.2: Node.js
 certificates.0.name: Registered Nurse License, Texas Board of Nursing, 2018-07
 certificates.1.name: 2020
 certificates.2.name: CompTIA A+, CompTIA
+firstName: Jane
+lastName: Example
 phone: +44 20 7946 0958
+linkedin: https://www.linkedin.com/in/jane-example-1a2b3c
 titles.0: Senior Account Manager
 
 Contact
@@ -1447,6 +1484,9 @@ work.0.location?: Denver, CO, USA
 work.0.startDate: 2020-03
 certificates.0.name: First Aid, CPR & AED Certified
 certificates.1.name: AWS Certified Solutions Architect – Associate
+firstName: Jane
+lastName: Example
+linkedin: https://www.linkedin.com/in/jane-example-1a2b3c
 titles.0: UI/UX Designer
 
 Contact
@@ -1501,8 +1541,10 @@ work.2.startDate: 2006-03
 work.2.highlights.0: Turned the five mo Employee of the Month 2006年6月 Promoted 2012-05
 firstName: Jane
 lastName: Example
+linkedin: https://www.linkedin.com/in/jane-example-1a2b3c
 titles.0: Registered Nurse
-titles.1: Partnered with the product manager
+titles.1: Partner
+titles.2: Partnered with the product manager
 
 Contact
 linkedin.com/in/example-dana
@@ -1544,6 +1586,8 @@ work.0.highlights.1: Employee of the Month 2001-02
 languages.0.language: Native speaker
 languages.1.language: Spanish – B2
 languages.2.language: English, Spanish; Klingon
+firstName: Jane
+lastName: Example
 linkedin: https://linkedin.com/in/example-dana
 titles.0: Partnered with the product manager
 
@@ -1592,7 +1636,11 @@ work.0.highlights.0: Senkung der Frachtkosten um 11 % durch gebündelte Lieferun
 work.0.highlights.1: Employee of the Month 23/4/2016
 certificates.0.name: Safe Pass – SOLAS
 certificates.1.name: Acme, Inc.
+firstName: Jane
+lastName: Example
 phone: +44 20 7946 0958
+linkedin: https://www.linkedin.com/in/jane-example-1a2b3c
+titles.0: Founder & CEO
 
 Zoë Müller-Lüdenscheidt
 Kaufmännischer Mitarbeiter
@@ -1632,6 +1680,7 @@ firstName: Zoë
 lastName: Müller-Lüdenscheidt
 email: jane.doe@example.com
 phone: +49 30 901820
+titles.0: Kaufmännischer Mitarbeiter
 
 Ελένη Παπαδοπούλου
 Μηχανικός λογισμικού
@@ -1682,14 +1731,17 @@ Talen:
 English (C1), Deutsch – Muttersprache, Français
 =
 basics.email: jane.doe@example.com
-work.0.name?: Team van 4 geleid
-work.0.position?: New York, NY 10001
+work.0.name?: Blue Fjord & Sons, Inc.
+work.0.position?: Hoofd Inkoop
+work.0.location?: New York, NY 10001
 work.0.startDate: 2017
 work.0.endDate: 2018
-work.0.highlights.0: Kosten met 10 % verlaagd.
+work.0.highlights.0: Team van 4 geleid
+work.0.highlights.1: Kosten met 10 % verlaagd.
 education.0.institution?: École Centrale
-education.0.area?: → mei '23
-education.0.endDate: 2008
+education.0.studyType?: MBA
+education.0.startDate: 2008
+education.0.endDate: 2023-05
 skills.0.keywords.0: SAP
 skills.0.keywords.1: Go
 skills.0.keywords.2: IV Therapy
@@ -1745,15 +1797,18 @@ basics.name?: Świętosława Brzęczyszczykiewicz
 basics.label?: Kierownik sprzedaży
 basics.email: jane.doe@example.com
 basics.phone: +49 30 901820
-work.0.name?: Master of Arts in History – ΕΜΠ
-work.0.position?: wrz
-work.0.startDate: 2019
-work.0.endDate: 2000
-work.0.highlights.0: High School Diploma
-work.1.name?: .05
+work.0.name?: University of Somewhere
+work.0.position?: Kierownik sprzedaży
+work.0.startDate: 2013-07
+work.0.endDate: 2023-07
+work.0.highlights.0: Obniżyłem koszty wysyłki o 15 %.
+work.0.highlights.1: Prowadziłem zespół 5 osób
+work.0.highlights.2: Prowadziłem zespół 5 osób
+work.0.highlights.3: Obniżyłem koszty wysyłki o 15 %. WYKSZTAŁCENIE PhD, Physics, ΕΜΠ, maj 1996–lut '20 wrz 2019–2000 Master of Arts in History – ΕΜΠ
+work.1.name?: High School Diploma
 work.1.position?: ĐH Kinh tế Huế
 work.1.startDate: 1999
-work.1.endDate: 2022
+work.1.endDate: 2022-05
 work.1.highlights.0: jane.doe@example.com
 work.1.highlights.1: +49 30 901820
 work.1.highlights.2: Αθήνα
@@ -1796,6 +1851,21 @@ English (C1), Deutsch – Muttersprache, Français
 basics.name?: Conceição Araújo dos Santos
 basics.label?: Gerente de vendas
 basics.email: jane.doe@example.com
+basics.summary: Reduzi os custos em 20 %.
+work.0.name?: Atelier d’Été S.A.
+work.0.position?: Engenheira de software
+work.0.location?: Paris (75)
+work.0.startDate: 2011-03
+work.0.endDate: 2016-08
+education.0.institution?: ĐH Kinh tế Huế
+education.0.startDate: 2010-01
+education.0.endDate: 2001-01
+education.1.institution?: High School Diploma
+education.1.score: 3.8/4.0
+education.2.institution?: Lincoln High School
+education.2.area?: Cử nhân Kế toán
+education.2.startDate: 2015-08
+education.2.endDate: 2023-05
 skills.0.keywords.0: Kubernetes Переговоры Thuyết trình Python
 skills.0.keywords.1: SAP
 languages.0.language: English
@@ -1805,6 +1875,7 @@ languages.1.fluency: Muttersprache
 languages.2.language: Français
 email: jane.doe@example.com
 phone: 2010/01-01.2001
+titles.0: Engenheira de software
 
 Jürgen von der Heyden
 a.b+c@example.co.uk
@@ -1891,10 +1962,11 @@ AWS Solutions Architect, Amazon, 2021
 basics.name?: Hélène D’Été
 basics.label?: Chef de projet
 basics.email: a.b+c@example.co.uk
-work.0.name?: Réduit les coûts d’un tiers
-work.0.position?: Infirmier, University of Somewhere
+work.0.name?: University of Somewhere
+work.0.position?: Infirmier
 work.0.startDate: 2009-10
 work.0.endDate: 1996-01
+work.0.highlights.0: Réduit les coûts d’un tiers
 education.0.institution?: Master of Arts in History – École Centrale
 education.0.startDate: 2022-09
 education.0.endDate: 2014-05
@@ -1912,7 +1984,7 @@ languages.0.fluency: native
 firstName: Hélène
 lastName: D’Été
 email: a.b+c@example.co.uk
-titles.0: Chef de projet
+titles.0: Infirmier
 
 Íñigo de Arrieta
 Ingeniera de software
@@ -1951,8 +2023,9 @@ basics.label?: Ingeniera de software
 basics.email: jane.doe@example.com
 basics.location.city?: LinkedIn
 education.0.institution?: University of Somewhere
-education.0.area?: 05/03
-education.0.endDate: 1996
+education.0.studyType?: PhD
+education.0.startDate: 1996-10
+education.0.endDate: 2003-05
 skills.0.name: Tiếng Việt
 skills.0.keywords.0: B2
 skills.1.keywords.0: SQL
@@ -1972,3 +2045,4 @@ firstName: Íñigo
 lastName: de Arrieta
 email: jane.doe@example.com
 phone: 0912 345 678
+titles.0: Ingeniera de software

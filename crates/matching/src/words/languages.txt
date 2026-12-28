@@ -1,0 +1,9 @@
+# The small words that tell in which language a text is written, for the languages this crate knows titles in. A word that two
+# of them share stands with both.
+English: the, and, with, for, of, to, from, by, at, on, as, our, who, all, into, their
+German: und, mit, für, der, die, das, von, vom, im, bei, zur, zum, den, des, eines, einer, als, auf, über, sowie, seit
+French: et, des, les, le, la, pour, avec, dans, du, une, un, aux, au, sur, en, par, chez, depuis
+Spanish: y, de, los, las, el, la, para, con, del, una, un, en, por, como, al, desde
+Italian: e, di, il, lo, la, per, della, dei, delle, del, con, nel, nella, gli, un, una, da, presso
+Portuguese: e, de, do, da, dos, das, para, com, em, uma, um, no, na, por, ao, desde
+Dutch: en, van, het, de, een, voor, met, bij, op, aan, naar, als, sinds, te

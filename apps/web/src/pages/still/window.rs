@@ -1,11 +1,13 @@
-//! The app as it stands in the start page: its own parts with an invented search in them. It is `inert`, so nothing in it
+//! The app as it stands on "How it works": its own parts with an invented search in them. It is `inert`, so nothing in it
 //! can be pressed, and a search for "main" or a screen reader does not find it.
 use crate::pages::files::TRY;
+use crate::pages::jobs::Why;
+use contract::JobMatch;
 use dioxus::prelude::*;
 use rules::links::encoded;
 use ui::{
-    Back, Button, Choice, Filter, Filters, Fit, FitMark, Go, Group, Icon, Look, Mark, Menu, PaneHead, Place, Row,
-    Shell, Sign, Size, State, Tags, Tick,
+    Back, Button, Choice, Filter, Filters, Fit, Go, Group, Icon, Look, Mark, Menu, PaneHead, Place, Row, Shell, Sign,
+    Size, State, Tags,
 };
 
 /// The title, the company, the place, the way of working, its age and the pay, and what became of it.
@@ -184,24 +186,13 @@ fn Open() -> Element {
                     Button { size: Size::Big, "Tailor resume" }
                     p { class: "do-note", "Nothing is sent before your yes." }
                 }
-                section { class: "why",
-                    h3 {
-                        FitMark { fit: Fit::VeryWell }
-                        "Fits very well"
-                    }
-                    ul {
-                        for has in ["Python and PostgreSQL, six years", "Software for freight, at Marlin Freight", "On call, with a handbook you wrote"] {
-                            li {
-                                Tick {}
-                                {has}
-                            }
-                        }
-                        li { class: "soft",
-                            Tick { lacks: true }
-                            "Kubernetes, which your resume does not mention"
-                        }
-                    }
-                    p { class: "by", "Judged by Claude, from your resume." }
+                Why {
+                    by_rules: JobMatch {
+                        value: 5,
+                        reason: "The same work and level as in your resume.".into(),
+                        has: vec!["Python".into(), "PostgreSQL".into()],
+                        lacks: vec!["Kubernetes".into()],
+                    },
                 }
                 div { class: "prose",
                     p {

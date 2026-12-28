@@ -2,7 +2,7 @@
 
 AIHawk is in Rust: a website with the API and the MCP server that everything uses (`apps/web`), and a program for the terminal (`apps/terminal`). What they share is in `crates`. You can work on either without an account or a key.
 
-Useful contributions: a screen that is hard to understand, a wrong or missing word, a bug with the steps that show it, a client that does not connect. For something larger, ask in [Discussions](https://github.com/feder-cr/Jobs_Applier_AI_Agent/discussions) before you build it.
+Useful contributions: a screen that is hard to understand, a wrong or missing word, a bug with the steps that show it, a client that does not connect, a title or a skill that the matching of jobs does not know. For something larger, ask in [Discussions](https://github.com/feder-cr/Jobs_Applier_AI_Agent/discussions) before you build it.
 
 ## Set up
 
@@ -41,6 +41,7 @@ That needs Linux or macOS (on Windows, WSL). The pages then show invented people
 
 - `crates/contract` has the shapes of the API, for the pages, the server and the terminal.
 - `crates/rules/src/tasks.json` is what a person's own AI is asked to do. The website and the terminal have the same file.
+- `crates/matching` says how well a job fits a resume, by plain rules. Its words are text files in `crates/matching/src/words`, and its [README](crates/matching/README.md) says how to add one.
 - The [commands](docs/cli.md), the [settings](docs/configuration.md) and the tools in [Connect](docs/connect.md) are held to the code by tests.
 
 ## What CI runs

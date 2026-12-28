@@ -18,9 +18,11 @@ fn count(asked: &[AiTaskInput]) -> usize {
         .sum()
 }
 
-/// At the right of "Not scored yet".
+/// Over the list: by what the jobs were compared, and the way to have the person's own AI judge them too.
 #[component]
-pub fn Score(
+pub fn Judged(
+    /// They were compared with the resume in the account.
+    is_compared: bool,
     /// Those that one press asks for.
     listings: Vec<ListingId>,
     ai: Option<Ai>,
@@ -30,24 +32,31 @@ pub fn Score(
 ) -> Element {
     let Some(ai) = ai else { return rsx! {} };
     let scoring = count(&ai.under_way());
+    if scoring == 0 && !landing && listings.is_empty() {
+        return rsx! {};
+    }
     rsx! {
-        span { role: "status",
-            if scoring > 0 {
-                State { mark: Mark::Work, "Your AI scores {plural(scoring as i64, \"job\")}" }
-            } else if landing {
-                State { mark: Mark::Work, "Getting what your AI made" }
+        div { class: "list-note judged",
+            span { role: "status",
+                if scoring > 0 {
+                    State { mark: Mark::Work, "Your AI scores {plural(scoring as i64, \"job\")}" }
+                } else if landing {
+                    State { mark: Mark::Work, "Getting what your AI made" }
+                } else if is_compared {
+                    "Compared by plain rules"
+                }
             }
-        }
-        if scoring == 0 && !landing && !listings.is_empty() {
-            Button {
-                look: Look::Bare,
-                size: Size::Small,
-                busy: ai.is_busy(AiTaskKind::ScoreJobs).then_some("Scoring"),
-                onclick: {
-                    let listings = listings.clone();
-                    move |_| if ai.plan().is_some() { ai.start(score_tasks(&listings)) } else { onask.call(()) }
-                },
-                "Score {listings.len()} with {ai.plan().unwrap_or(\"your AI\")}"
+            if scoring == 0 && !landing {
+                Button {
+                    look: Look::Bare,
+                    size: Size::Small,
+                    busy: ai.is_busy(AiTaskKind::ScoreJobs).then_some("Scoring"),
+                    onclick: {
+                        let listings = listings.clone();
+                        move |_| if ai.plan().is_some() { ai.start(score_tasks(&listings)) } else { onask.call(()) }
+                    },
+                    "Score {listings.len()} with {ai.plan().unwrap_or(\"your AI\")}"
+                }
             }
         }
     }

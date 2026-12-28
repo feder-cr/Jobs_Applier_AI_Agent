@@ -38,6 +38,8 @@ pub enum Purpose {
     Inbox,
     ResumeDraft,
     BuiltResume,
+    /// What the resume in use says that jobs are compared with.
+    ResumeFacts,
     TailoredResume,
     TailoredPdf,
     Score,
@@ -58,6 +60,7 @@ impl Purpose {
             Self::Inbox => "inbox",
             Self::ResumeDraft => "resume-draft",
             Self::BuiltResume => "built-resume",
+            Self::ResumeFacts => "resume-facts",
             Self::TailoredResume => "tailored-resume",
             Self::TailoredPdf => "tailored-pdf",
             Self::Score => "score",

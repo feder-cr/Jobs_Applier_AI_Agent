@@ -105,6 +105,8 @@ pub fn Dialog(
                 form {
                     class: "dialog-in",
                     method: "dialog",
+                    // What is wrong is said at the field, and not in the words of the browser.
+                    novalidate: true,
                     onmousedown: move |event| event.stop_propagation(),
                     onclick: move |event| event.stop_propagation(),
                     onsubmit: move |event| {

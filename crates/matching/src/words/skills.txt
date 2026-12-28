@@ -1,0 +1,567 @@
+# Skills, one a line: its name, and after commas the other names it goes by. Behind ">" stands what someone who has it can do
+# as well: a resume with PostgreSQL on it need not say SQL.
+#
+# A line with "==" begins a section. Behind its colon stands what holds for all of its skills:
+#   tool       a thing with a name of its own. A title that names it means it.
+#   spoken     a language people speak.
+#   capital    an everyday word too, so in a sentence it counts only with a capital: "Go", but not "go".
+#   little     so many people say it of themselves that it tells little.
+
+== programming languages and frameworks: tool
+JavaScript, JS, ecmascript, es6, java script
+TypeScript > JavaScript
+Python
+Java, java 8, java 11, java 17, java se, core java > Object-oriented programming
+Kotlin > Java
+C++, cpp, c plus plus > Object-oriented programming
+C#, csharp, c sharp > Object-oriented programming
+.NET, dotnet, .net core, asp.net, asp.net core, .net framework, dot net
+PHP
+Perl
+MATLAB
+Simulink, matlab simulink > MATLAB
+COBOL
+VBA, visual basic, excel macros, vb
+Objective-C
+Shell scripting, bash, shell, bash scripting, unix shell
+PowerShell
+HTML, HTML5
+CSS, CSS3, sass, SCSS
+Tailwind CSS, tailwind > CSS
+Bootstrap > CSS
+React, react.js, reactjs > JavaScript
+React Native > React
+Next.js, nextjs > React
+Redux > React
+Angular, angularjs, angular.js > JavaScript
+Vue.js, vue, vuejs > JavaScript
+Node.js, nodejs, node JS, node > JavaScript
+Express.js, expressjs > Node.js
+NestJS, nest.js > Node.js
+jQuery > JavaScript
+Django > Python
+FastAPI > Python
+Spring Boot, springboot > Java, Spring
+Hibernate, JPA > Java
+Ruby on Rails, rails
+Laravel > PHP
+Symfony > PHP
+Flutter
+Jetpack Compose > Kotlin
+SwiftUI
+Svelte, sveltekit > JavaScript
+Elixir, phoenix framework
+Erlang
+Haskell
+Clojure
+Lua
+Solidity
+Fortran
+Assembly language, x86 assembly, arm assembly
+Android development, android SDK, android studio, android
+iOS development, iOS
+GraphQL
+gRPC
+WordPress
+Shopify
+Magento
+RTOS, real time operating systems, freertos
+Unreal Engine
+
+== data: tool
+SQL, T-SQL, PL/SQL, TSQL, PLSQL, SQL queries, structured query language > Databases
+MySQL, mariadb > SQL
+PostgreSQL, postgres, postgre SQL > SQL
+SQL Server, microsoft SQL server, ms SQL server, MSSQL, ms SQL > SQL
+Oracle Database, oracle db, oracle SQL > SQL
+MongoDB, mongo > NoSQL
+Redis
+Cassandra > NoSQL
+DynamoDB > NoSQL, AWS
+Elasticsearch, elastic search, opensearch
+Snowflake > SQL
+BigQuery, google bigquery > SQL
+Redshift, amazon redshift > SQL
+Databricks
+Unity Catalog
+Microsoft Fabric
+dbt
+Airflow, apache airflow
+Kafka, apache kafka
+RabbitMQ, rabbit mq
+Apache Spark, pyspark, spark SQL
+Hadoop, HDFS, mapreduce
+Tableau > Data visualization
+Power BI, powerbi, microsoft power BI > Data visualization
+Looker, looker studio, google data studio > Data visualization
+Power Query > Excel
+SPSS
+SAS
+Stata
+pandas > Python
+NumPy > Python
+scikit-learn, sklearn, scikit learn > Machine learning, Python
+TensorFlow > Machine learning
+PyTorch > Machine learning
+Keras > Machine learning
+LangChain
+
+== clouds and running software: tool
+AWS, amazon web services, AWS cloud
+Azure, microsoft azure
+Google Cloud, GCP, google cloud platform
+Docker, containerization, containers
+Kubernetes, k8s, EKS, AKS, GKE, openshift > Docker
+Terraform, infrastructure as code, IaC
+Ansible
+Jenkins > CI/CD
+GitLab CI, gitlab CI CD > CI/CD, Git
+GitHub Actions > CI/CD, Git
+Git, github, gitlab, bitbucket, version control
+Linux, unix, linux administration, ubuntu, red hat, RHEL, debian, unix linux, linux unix
+Windows Server, windows server administration
+VMware, vsphere, hyper v, virtualization, virtualisation
+Active Directory, microsoft entra id, entra id, azure ad
+Microsoft 365, office 365, m365 administration, o365
+Okta
+Nginx
+Cisco, CCNA, cisco networking
+CyberArk
+ServiceNow
+
+== software, data and design as a craft
+REST APIs, rest API, restful APIs, restful API, restful, restful web services, API development, API integration, API design, APIs, API, rest API development, web services
+SOAP
+Microservices, microservices architecture, microservice, micro services
+Object-oriented programming, OOP, OOPs, OOPs concepts, object oriented design
+Data structures, data structures and algorithms, algorithms, DSA
+Design patterns
+System design, distributed systems
+Web development, web applications, web application development
+Frontend development, frontend, front end, front end development
+Backend development, backend, back end, back end development
+Full stack development, full stack, fullstack, fullstack development > Frontend development, Backend development, Web development
+Mobile development, mobile app development, app development, mobile applications
+Software development, software engineering, programming, coding, programmierung, programmation, softwareentwicklung, développement logiciel, desarrollo de software
+ETL, ELT, data pipelines, data pipeline, data integration, ETL development
+Data warehousing, data warehouse
+Data modeling, data modelling
+Data analysis, data analytics, analyse de données, datenanalyse, análisis de datos, análise de dados, analytics, analisi dei dati
+Data visualization, data visualisation, dashboards, dashboarding, dashboard development
+Data science
+Statistics, statistical analysis, statistik, statistical modeling, estadística
+Machine learning, ML, maschinelles lernen, apprentissage automatique
+Deep learning, neural networks > Machine learning
+Natural language processing, NLP
+Computer vision, image processing, opencv
+Large language models, LLM, LLMs, generative ai, gen ai, genai
+RAG, retrieval augmented generation
+Prompt engineering
+MLOps
+A/B testing, ab testing, a b testing, split testing, a b tests
+CI/CD, CI CD, continuous integration, continuous delivery, continuous deployment, CI CD pipelines
+DevOps
+Networking, TCP ip, lan wan, computer networking, network administration, network troubleshooting, computer networks, réseaux informatiques, netzwerktechnik
+DNS
+DHCP
+VPN
+Firewalls, firewall
+BGP, OSPF
+Monitoring tools, prometheus, grafana, datadog, new relic, splunk
+Cybersecurity, information security, network security, it security, cyber security, cybersécurité
+Penetration testing, pentesting
+Vulnerability management, vulnerability assessment
+SIEM
+IAM, identity and access management
+ISO 27001
+Incident response, incident management
+ITIL
+Help desk, helpdesk, service desk, technical support, it support, desktop support, support technique, technischer support
+Ticketing systems, zendesk, freshdesk, ticketing system
+Video editing, montage vidéo, edición de vídeo, videoschnitt, capcut
+Motion graphics
+3D modeling, 3d modelling
+Graphic design, grafikdesign, diseño gráfico
+UX design, UI UX design, user experience, UI design, user interface design, UX UI design, UI UX
+Wireframing, prototyping, wireframes
+User research, usability testing
+Typography
+Photography, fotografie, fotografía
+Embedded systems, embedded software, systèmes embarqués, embedded c, logiciel embarqué
+Accounting software
+CRM, CRM software, CRM systems, CRM tools, customer relationship management, CRM system
+ERP, ERP systems, ERP software, ERP system
+NoSQL > Databases
+Databases, database, relational databases, database management, RDBMS, datenbanken, bases de données, bases de datos, bancos de dados
+Test automation, automated testing, automation testing, testautomatisierung
+
+== testing and ways of working
+Selenium > Test automation
+Cypress > Test automation
+Playwright > Test automation
+JUnit > Unit testing
+Jest > Unit testing
+Unit testing, unit tests
+Software testing, manual testing, functional testing, regression testing, qa testing, test cases
+Postman
+Agile, scrum, agile methodologies, agile methodology, kanban, agile scrum, méthode agile, scaled agile, SAFe agile
+Jira, atlassian, confluence
+
+== design and media: tool
+Figma
+Adobe XD
+Photoshop, adobe photoshop
+Illustrator, adobe illustrator
+InDesign, adobe indesign
+Adobe Creative Suite, adobe creative cloud, adobe suite, creative cloud, creative suite
+Premiere Pro, adobe premiere pro, adobe premiere > Video editing
+Final Cut Pro > Video editing
+DaVinci Resolve > Video editing
+After Effects, adobe after effects > Motion graphics
+Canva
+CorelDRAW, corel draw
+Blender > 3D modeling
+Maya, autodesk maya > 3D modeling
+3ds Max, autodesk 3ds max, 3d studio max > 3D modeling
+Cinema 4D > 3D modeling
+SketchUp
+
+== engineering
+BIM, building information modeling
+CAD, CAD software, CAO, computer aided design, 3d CAD
+Teamcenter, windchill, PLM
+Ansys, finite element analysis, FEA, abaqus, nastran, patran, hypermesh, éléments finis
+CFD, computational fluid dynamics
+GD&T, geometric dimensioning and tolerancing, tolerance analysis, cotation fonctionnelle
+Sheet metal design, sheet metal
+Mechanical design, conception mécanique, mechanical engineering, machine design, konstruktion
+FMEA, PFMEA, DFMEA, AMDEC
+APQP, PPAP
+Lean manufacturing, lean, kaizen, 5s, lean management, amélioration continue, continuous improvement
+Six Sigma, green belt, black belt, lean six sigma
+SPC, statistical process control
+Root cause analysis, 8d, RCA, root-cause analysis
+ISO 9001, quality management system, QMS, qualitätsmanagement
+Quality control, qualitätskontrolle, contrôle qualité, control de calidad, quality inspection, quality checks, qualitätssicherung, controllo qualità
+PLC, PLC programming, SPS, siemens tia portal, tia portal, step 7, automates
+SCADA, HMI
+Electrical systems, electrical engineering, elektrotechnik, électricité, electrical installation, electrical work, electrical wiring, wiring, elektroinstallation, électrotechnique, electricidad, conduit
+Electrical troubleshooting
+Electrical schematics, wiring diagrams, schematics, electrical drawings
+National Electrical Code, nec, nec code
+Motor controls, VFD
+Circuit design, analog design, altium, PCB design, eagle PCB, KiCad
+FPGA, VHDL, verilog, systemverilog
+Blueprint reading, blueprints, technical drawings, reading blueprints, engineering drawings, technische zeichnungen, lecture de plans, shop drawings, construction drawings
+Structural analysis, sap2000, etabs, staad pro, structural design
+Surveying, land surveying, topographie
+MS Project, microsoft project
+Cost estimation, estimating, cost estimating, quantity surveying, bill of quantities, BOQ, quantity take off
+Site supervision, site management, construction management, conduite de travaux
+HVAC, HVAC systems, refrigeration, climatisation, heating ventilation and air conditioning, froid
+Plumbing, plomberie, fontanería, sanitär
+Welding, soudage, mig welding, tig welding, soudure, soldadura, schweißen
+CNC machining, CNC, CNC programming, usinage, machining, CNC machines, CNC operation
+Hydraulics, hydraulic systems, hydraulique, hydraulik
+Pneumatics, pneumatic systems, pneumatique, pneumatik
+Preventive maintenance, preventative maintenance, maintenance préventive, wartung, mantenimiento preventivo, instandhaltung
+Hand tools, power tools, hand and power tools
+Precision measuring, calipers, micrometers, measuring instruments, precision measuring instruments
+Carpentry, menuiserie, carpintería
+Masonry, bricklaying, brickwork, maçonnerie, albañilería
+Vehicle repair, automotive repair, auto repair, car repair, vehicle maintenance, automotive maintenance
+Lockout/tagout, loto, lockout tagout
+
+== safety and driving
+OSHA, OSHA 10, OSHA 30, OSHA regulations
+Occupational safety, HSE, EHS, workplace safety, health and safety, arbeitssicherheit, sécurité au travail
+CDL Class A, CDL a, class a CDL, CDL a license, class a license, commercial driver's license, CDL license, CDL
+Hazmat, hazmat endorsement, hazardous materials
+Tanker endorsement, tanker
+Dry van, dry van freight, dry van loads, dry van routes
+Reefer, refrigerated freight
+Flatbed
+ELD, eld logs, electronic logging device, electronic logs
+Pre-trip inspection, pre trip inspections, post trip inspections, post trip inspection, vehicle inspection
+DOT regulations, dot compliance, fmcsa regulations
+Route planning, trip planning
+Forklift, forklift operation, forklift certification, forklift license, gabelstapler, staplerschein, CACES, carretilla elevadora, reach truck, staplerführerschein, carrelli elevatori
+Pallet jack, pallet jacks
+
+== warehouses and buying
+RF scanner, rf scanners, barcode scanner, rf scanning
+Order picking, pick and pack, picking, picking and packing, préparation de commandes, kommissionierung, preparación de pedidos, order fulfillment
+Inventory management, inventory, inventory control, gestion des stocks, stock management, lagerverwaltung, control de inventario, cycle counts, cycle counting, stock control, gestión de almacén
+Shipping and receiving, shipping, receiving, loading and unloading, loading, unloading
+WMS, warehouse management system, warehouse management, warehouse management systems
+Supply chain management, supply chain, lieferkette, logistique, logistics, logistik, logística
+Procurement, purchasing, einkauf, achats, compras, strategic sourcing, purchase orders
+Demand planning, production planning, material planning, MRP, capacity planning
+
+== programs of engineers: tool
+AutoCAD, autocad 2d, auto CAD > CAD
+SolidWorks, solid works > CAD
+CATIA, catia v5, catia v6, 3dexperience > CAD
+Siemens NX, nx CAD, unigraphics > CAD
+Creo, pro e, ptc creo > CAD
+Inventor, autodesk inventor > CAD
+Revit > BIM
+Civil 3D, autocad civil 3d > CAD
+MicroStation > CAD
+AUTOSAR
+DO-178C, DO-178B, DO-178
+Primavera P6, primavera
+
+== business software: tool
+SAP, sap ERP, sap s 4hana, s 4hana, sap ecc, sap hana, sap r 3 > ERP
+Oracle ERP, oracle ebs, oracle fusion, oracle financials > ERP
+NetSuite, oracle netsuite > ERP
+Microsoft Dynamics, dynamics 365, navision, business central > ERP
+ABAP > SAP
+Workday
+ADP, adp workforce now
+QuickBooks, quick books > Accounting software
+Xero > Accounting software
+Tally, tally prime, tally ERP, tally ERP 9 > Accounting software
+DATEV > Accounting software
+Sage > Accounting software
+Salesforce, salesforce CRM, sales cloud > CRM
+HubSpot, hubspot CRM > CRM
+Zoho, zoho CRM > CRM
+Pipedrive > CRM
+Power Automate, power apps, power platform
+RPA, uipath, robotic process automation, automation anywhere
+SharePoint
+Asana, trello, monday.com, clickup
+
+== money
+Accounting, buchhaltung, comptabilité, contabilidad, contabilidade, contabilità, bookkeeping, accounting principles, financial accounting, buchführung, contabilidad básica, double entry bookkeeping
+GAAP, us GAAP
+IFRS
+Accounts payable, ap, accounts payable and receivable, kreditorenbuchhaltung, cuentas por pagar, vendor payments
+Accounts receivable, ar, debitorenbuchhaltung, cuentas por cobrar
+Account reconciliation, bank reconciliation, reconciliations, bank reconciliations, reconciliation, balance sheet reconciliation, conciliación bancaria, account reconciliations
+Month-end close, month end closing, monatsabschluss, clôture mensuelle, financial close, month end
+General ledger, journal entries, gl
+Financial reporting, financial statements, financial reports, balance sheet, jahresabschluss, estados financieros, bilan
+Financial analysis, financial modeling, financial modelling, finanzanalyse, analyse financière, análisis financiero, financial planning, FP&A
+Budgeting, forecasting, budgets, budget management, financial forecasting, budget, budgétisation, presupuestos
+Tax returns, taxation, tax, tax preparation, tax compliance, steuern, fiscalité, tds, GST, GST compliance, VAT, income tax, sales tax
+Payroll, payroll processing, lohnabrechnung, gestion de la paie, nóminas, payroll management
+Invoicing, billing, facturation, facturación, invoice processing, rechnungsstellung, fatturazione, faturação
+Audit, auditing, external audit, internal audit, audits, internal controls, auditoría
+Cost accounting, cost control, cost analysis, kostenrechnung
+CPA, certified public accountant
+CFA
+Risk management, risk assessment, risk analysis, gestion des risques, risikomanagement
+Underwriting, souscription
+Claims, claims handling, claims processing, gestion des sinistres
+Banking products, banking, banque, produits bancaires, retail banking, épargne, crédit
+Insurance, insurance sales, assurance, insurance products, produits d'assurance, assurances, versicherungen, seguros, contrats d'assurance
+Real estate, immobilier, immobilien, real estate sales, inmobiliaria
+AML, KYC, anti money laundering
+Compliance, regulatory compliance, conformité
+
+== selling and marketing
+B2B sales, business to business sales, B2B, vente B2B, B2B vertrieb, b to b
+SaaS sales, SaaS, software sales
+Sales, selling, vente, verkauf, ventas, vendas, vertrieb, vendite, techniques de vente, sales techniques, direct sales, sales process, sales skills, technique de vente, técnicas de venta
+Retail sales, retail, einzelhandel, store sales
+Cold calling, cold calls, telesales, outbound calls, outbound sales, prospection téléphonique, telefonakquise, telemarketing, phoning, outbound calling, telecalling, cold call
+Prospecting, lead generation, prospection, business development, développement commercial, neukundengewinnung, customer acquisition, client acquisition, akquise, prospección, captación de clientes
+Account management, account manager, key account management, client management, gestion de portefeuille, portefeuille clients, key accounts
+Sales negotiation, contract negotiation, contract negotiations, vertragsverhandlungen
+Pipeline management, sales pipeline, sales forecasting, sales forecast
+Closing deals, closing, closing sales
+Upselling, cross selling, up selling
+Outside sales, field sales, außendienst, vente terrain, territory management
+Inside sales
+Product demonstrations, demos, product demos, product presentations
+Digital marketing, online marketing, marketing digital, onlinemarketing
+SEO, search engine optimization, on page SEO, off page SEO, suchmaschinenoptimierung, référencement, keyword research, référencement naturel
+SEM, search engine marketing
+Google Ads, google adwords, adwords, PPC, pay per click > SEM
+Meta Ads, facebook ads, meta ads manager, facebook ads manager, instagram ads
+Google Analytics, google analytics 4, GA4
+Google Tag Manager
+Google Search Console
+Social media marketing, social media, social media management, réseaux sociaux, redes sociales, soziale medien, social media platforms
+Email marketing, email campaigns, klaviyo, mailchimp, emailing
+Content creation, content marketing, content writing, content strategy, création de contenu
+Copywriting, rédaction, redaktion
+Influencer marketing
+Marketing automation, marketo
+Market research, marktforschung, étude de marché, competitor analysis
+Branding, brand management
+Performance marketing, paid media, paid social
+Event management, event planning, eventmanagement
+Public relations, media relations, relations presse
+E-commerce, ecommerce, onlinehandel
+Visual merchandising, merchandising, mise en rayon, warenpräsentation
+
+== people, projects and law
+Recruitment, recruiting, talent acquisition, recrutement, personalauswahl, reclutamiento, candidate sourcing, hiring, full cycle recruiting, recrutamento e seleção
+Employee relations, labor relations, relations sociales
+Performance management, performance reviews, appraisals
+Onboarding, employee onboarding
+HR policies, human resources, HR operations, HR administration, ressources humaines, personalwesen, recursos humanos, gestion rh, HR management
+HRIS, HR software, SIRH
+Employment law, labor law, labour law, labour laws, arbeitsrecht, droit du travail, legislación laboral, droit social
+CIPD
+Training and development, learning and development, employee training, staff training, training delivery
+Project management, projektmanagement, gestion de projet, gestión de proyectos, gestion de projets, gestão de projetos, pilotage de projet, project planning, project coordination, project execution, gestione progetti
+PMP
+Prince2
+Change management, conduite du changement
+Business analysis, requirements gathering, requirements analysis, requirements definition, user stories, anforderungsanalyse
+Process improvement, prozessoptimierung, process optimization
+Product management, product roadmap, roadmap, produktmanagement
+Contract management, contract administration, contract drafting, vertragsmanagement
+Legal research, legal writing, litigation
+GDPR, DSGVO, RGPD, data protection
+
+== offices
+Data entry, dateneingabe, saisie de données
+Office administration, administration, administrative support, secrétariat, gestion administrative, büroorganisation, administrative tasks, gestión administrativa
+Calendar management, scheduling, diary management, terminplanung, gestion d'agenda, appointment scheduling, travel arrangements, agenda
+Filing, record keeping, records management, archivo, classement, document management, archivage, gestión documental, ablage
+Customer service, customer support, kundenservice, service client, relation client, atención al cliente, client service, client relations, guest service, servicio al cliente, kundenbetreuung, customer care, atendimento ao cliente, assistenza clienti, customer relations, kundenberatung, gestion de la relation client, suivi clients
+Reception, front desk, accueil, empfang, recepción, telephone answering, accueil téléphonique, atención telefónica
+Transcription
+Translation, übersetzung, traduction, traducción
+
+== health
+Patient care, direct patient care, patientenversorgung, soins aux patients, patient centered care, cuidado de pacientes, nursing care
+Medication dispensing, dispensing medications, dispensing medication, dispensing, filling prescriptions, prescription filling, prescription processing
+Medication administration, administer medications, medication management, medikamentengabe, medications
+Wound care, wundversorgung, wundmanagement, pansements
+IV therapy, IV insertion, intravenous therapy, IV
+Vital signs, vitals
+Care plans, care planning, pflegeplanung, treatment plans, treatment planning
+Patient education, patient teaching, discharge teaching, discharge planning
+Patient assessment, nursing assessment, assessments, triage
+Telemetry, cardiac monitoring
+Critical care, ICU, intensive care, intensivpflege, réanimation
+Emergency care, emergency medicine, notfallmedizin
+BLS, basic life support, BLS certification, BLS CPR certification > CPR
+CPR, CPR certification
+First aid, first aid certification, erste hilfe, primeros auxilios, premiers secours, primo soccorso, primeiros socorros
+ACLS, advanced cardiac life support > BLS
+PALS, pediatric advanced life support > BLS
+Registered nurse license, rn license, registered nurse, state rn license
+Electronic health records, EMR, EHR, electronic medical records, epic, cerner, meditech, epic systems, electronic health record
+Infection control, infection prevention, hygiène hospitalière
+Phlebotomy, blood draw, venipuncture
+Medical terminology
+Medical billing, medical coding, icd 10, CPT
+HIPAA
+Personal care, activities of daily living, ADL, grundpflege, aide à la toilette, personal hygiene assistance, daily living activities
+Dementia care
+Mental health, behavioral health
+Counseling, counselling, psychotherapy
+Applied behavior analysis, ABA, ABA therapy
+Physical therapy, physiotherapy, physiotherapie, rehabilitation
+Occupational therapy, ergotherapie, ergothérapie, terapia ocupacional
+Speech therapy, speech language pathology, speech and language therapy, logopädie, orthophonie, logopedia
+Case management
+Clinical trials, clinical research, GCP guidelines, good clinical practice
+Laboratory testing, laboratory techniques, lab techniques, PCR, cell culture, HPLC
+GMP, cGMP, good manufacturing practice, GLP
+Pharmacology, pharmacy operations
+Dental assisting, chairside assisting
+Dental radiography, x rays
+Nutrition, dietetics, nutrition counseling
+Veterinary medicine, veterinary care
+
+== schools
+Teaching, instruction, unterrichten, enseignement, docencia, teaching experience
+Classroom management, klassenführung, gestion de classe
+Lesson planning, lesson plans, curriculum development, unterrichtsplanung, curriculum planning
+Differentiated instruction
+Special education, special needs, IEP, IEPs, sonderpädagogik
+Early childhood education, child development, frühpädagogik
+Childcare, child care, kinderbetreuung, garde d'enfants
+Teaching license, teaching certificate, teaching certification, teacher certification
+Google Classroom, learning management systems, moodle, canvas LMS
+Reading intervention, literacy, phonics
+
+== restaurants, hotels and shops
+Espresso, latte art, coffee preparation, espresso machine, barista skills, coffee making
+Beverage preparation, drink preparation, bartending, mixology, cocktail preparation
+Food preparation, food prep, meal preparation, mise en place, préparation de repas, preparación de alimentos
+Cooking, culinary arts, cuisine, kochen, cocina, scratch cooking, batch cooking, cooking techniques
+Baking, pastry, pâtisserie, backen, scratch baking, cake decorating
+Food safety, HACCP, food handling, servsafe, food hygiene, food handler card, food safety compliance, food handler certification, hygiène alimentaire, food safety standards, lebensmittelhygiene, food handler permit
+POS, POS systems, point of sale, point of sale systems, cash register, POS system, cash register operation, kassensysteme, square POS
+Cash handling, cash management, handling cash, kassieren, encaissement, money handling, cash drawer, payment processing, cobros, tenue de caisse
+Opening and closing, opening and closing procedures
+Food and beverage service, table service, restaurant service, service en salle, servicio de mesa
+Hotel reservations, reservations, opera PMS, booking systems, reservas
+Housekeeping, cleaning, reinigung, nettoyage, limpieza, sanitation, entretien, ménage, janitorial, janitorial services, custodial services
+Meat cutting, butchery
+Hair styling, hairstyling, hair cutting, haircutting, hair coloring
+Stocking, shelf stocking, restocking, replenishment
+Security patrols, patrols, patrolling, regular patrols, access control, surveillance, CCTV
+Gardening, landscaping, gartenpflege
+Driver's license, driving license, führerschein, permis b, permis de conduire, carnet de conducir, valid driver's license, clean driving record, driver license, führerschein klasse b, driving licence, patente b, permis de conduire b
+
+== spoken languages: spoken
+English, englisch, anglais, inglés, inglese, inglês, engels, englischkenntnisse
+Spanish, spanisch, espagnol, spagnolo, espanhol, español
+German, deutsch, allemand, alemán, tedesco, alemão, deutschkenntnisse
+French, französisch, français, francés, francese, francês
+Italian, italienisch, italien, italiano
+Portuguese, portugiesisch, portugais, português, portugués
+Dutch, niederländisch, néerlandais, nederlands
+Mandarin, chinese, chinesisch
+Japanese, japanisch, japonais
+Arabic, arabisch, arabe
+Hindi
+Russian, russisch, russe
+Polish, polnisch, polonais
+Turkish, türkisch, turc
+
+== names that are everyday words too: tool, capital
+Go, golang
+R, r programming, rstudio
+C, c programming, c language
+Ruby
+Swift
+Rust
+Scala
+Groovy
+Dart
+Julia
+Spark
+Flask
+Express
+Spring, spring framework
+Helm
+Hive
+Chef
+Puppet
+Vault
+Consul
+Unity, unity 3d
+Oracle
+Sketch
+Epic
+Outreach
+DAL A
+Access, microsoft access, ms access
+
+== office programs: capital, little
+Excel, microsoft excel, ms excel, pivot tables, vlookup, advanced excel, spreadsheets, xlookup, vlookup xlookup, excel reporting, hojas de cálculo
+Word, microsoft word, ms word
+PowerPoint, microsoft powerpoint, ms powerpoint
+Outlook, microsoft outlook, ms outlook
+Microsoft Office, ms office, microsoft office suite, office suite, pack office, office applications, microsoft suite, mso, ms office applications, microsoft applications, outils bureautiques, bureautique, paquete office, ms office suite, microsoft office applications, office package, pacote office, office > Excel, Word, PowerPoint, Outlook
+Google Workspace, google sheets, google docs, g suite, google suite
+Zoom, microsoft teams, google meet, video conferencing
+Slack
+ChatGPT, ai tools, claude
+
+== office work: little
+Reporting, reports, report writing, report preparation, mis reports
+Documentation, technical documentation
+Computer skills, computer literacy, it skills, basic computer skills, computer operation, computer systems

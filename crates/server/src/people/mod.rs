@@ -12,7 +12,7 @@ pub use account::read_account;
 pub use details::{Known, is_email, patched, web_address};
 pub use keys::{NewKey, Person, Scope, create_key, find_key, list_keys, revoke_key, sweep_keys};
 pub use offer::read_offer;
-pub use profile::{change_profile, read_profile, update_profile};
+pub use profile::{details_of_their_own, fill_in_profile, read_profile, update_profile};
 pub use sign_in::{start_sign_in, verify_sign_in};
 
 #[cfg(test)]

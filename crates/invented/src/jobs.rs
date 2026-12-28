@@ -31,7 +31,7 @@ struct Work {
 #[derive(Deserialize)]
 struct Row(String, String, String, Workplace, Option<String>, i64, Option<Score>);
 
-fn kind_of(title: &str) -> &'static str {
+pub(crate) fn kind_of(title: &str) -> &'static str {
     let title = title.to_lowercase();
     let says = |words: &[&str]| words.iter().any(|word| title.contains(word));
     if says(&["data", "analytics", "machine"]) {
@@ -107,6 +107,7 @@ pub(crate) fn invented_jobs(now: DateTime<Utc>) -> Vec<JobDetail> {
                     posted_at: Some(Time::from(now - TimeDelta::hours(hours_ago))),
                     application: None,
                     score,
+                    fit: None,
                 },
             }
         },

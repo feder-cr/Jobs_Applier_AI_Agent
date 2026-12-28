@@ -1,6 +1,7 @@
 //! The terms and what is kept about people. They change only together with the date in `rules::offer`, which is stored
 //! with everyone who accepts them.
-use super::frame::{Around, PublicHead, Write};
+use super::frame::{Around, Write};
+use crate::answer::PublicHead;
 use chrono::NaiveDate;
 use dioxus::prelude::*;
 use rules::offer::{FREE_APPLICATIONS, PRICE_CENTS, TERMS_VERSION, packs};
@@ -73,6 +74,10 @@ pub fn Terms() -> Element {
                      say so."
                 }
                 p {
+                    "It also says how well a job fits your resume. That is an estimate, made by plain rules or by your own AI, and \
+                     it can be wrong."
+                }
+                p {
                     "It does not promise you an interview or a job, that a posting is still open, or that a company reads what \
                      you send. It comes as it is, and may be out of reach at times."
                 }
@@ -93,7 +98,7 @@ pub fn Terms() -> Element {
             }
             Says { title: "What it costs",
                 p {
-                    "Looking is free. So are your first {FREE_APPLICATIONS} applications, once for each person. Each one after \
+                    "Looking is free, and needs no account. So are your first {FREE_APPLICATIONS} applications, once for each person. Each one after \
                      that is {dollars(PRICE_CENTS)}, in packs of {sizes()}. The checkout shows what you pay, with any tax, \
                      before you pay it. Nothing renews by itself."
                 }
@@ -143,10 +148,39 @@ pub fn Privacy() -> Element {
                     "."
                 }
             }
-            Says { title: "What is kept, and why",
+            Says { title: "When you look without an account",
+                p { "You can search, read jobs and compare them with your resume before you sign up. Then:" }
+                ul {
+                    Line { about: "Your resume",
+                        "is read to compare jobs with it, and is not kept by us. The file, and what was read from it, stay in that \
+                         tab of your browser. What was read goes along when you search or open a job, and is not kept then either. \
+                         Close the tab or press Remove, and both are gone. If you sign up, the file goes into your account, unless \
+                         there is a resume in it already."
+                    }
+                    Line { about: "The titles and the place in it",
+                        "become your search. A search is in the address of the page, so it stays in the history of your browser \
+                         until you delete that."
+                    }
+                    Line { about: "Your country",
+                        "comes from your network address, so that you see jobs near you first."
+                    }
+                    Line { about: "Your network address",
+                        "is kept for a day at most, to hold back programs that copy the list of jobs."
+                    }
+                    Line { about: "How often",
+                        "visitors open a job, add a resume, and sign up from a job is counted for each day, without who it was or \
+                         which job."
+                    }
+                }
+            }
+            Says { title: "What is kept in your account, and why",
                 ul {
                     Line { about: "Your email,", "to sign you in and to tell you when a company wrote." }
                     Line { about: "Your resume, your details and what you look for,", "to find jobs and fill in the forms." }
+                    Line { about: "What your resume says about your work,",
+                        "such as titles, skills and years, so that each job can be compared with it. It is kept sealed beside the \
+                         resume, and deleted with it."
+                    }
                     Line { about: "Your applications,",
                         "with the answers and how each one went, so that you can read them and none goes out twice."
                     }

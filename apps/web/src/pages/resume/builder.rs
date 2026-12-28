@@ -5,7 +5,7 @@ use super::kept::{DRAFT, Unsaved, Written, left_over};
 use super::paper::{Keep, Paper, Sheet, use_pages};
 use super::words::{Yes, changes_words};
 use crate::answer::Head;
-use crate::data::person::{Pdf, refuses, upload_resume};
+use crate::data::person::{Pdf, upload_resume};
 use crate::data::resume::{Desk, Made, read_resume_again, resume_desk, save_resume, start_from_upload, use_resume};
 use crate::route::Route;
 use crate::when::use_now;
@@ -380,15 +380,7 @@ fn Builder(desk: Desk, onnew: EventHandler<Desk>) -> Element {
             if act.is_busy() {
                 return;
             }
-            if let Some(why) = refuses(&file.name(), file.size()) {
-                return of_file.set(Some(why.into()));
-            }
-            let sent = act.run(async {
-                let unread = |_| ApiError::new(0, "unread", "This file could not be read. Choose it again.");
-                let bytes = file.read_bytes().await.map_err(unread)?.to_vec();
-                let name = file.name();
-                upload_resume(Pdf { name, bytes }).await.map_err(ApiError::from)
-            });
+            let sent = act.run(async { upload_resume(Pdf::from_file(file).await?).await.map_err(ApiError::from) });
             match sent.await {
                 Ok(profile) => in_use.set(profile.resume),
                 Err(refusal) => return of_file.set(Some(refusal.message)),

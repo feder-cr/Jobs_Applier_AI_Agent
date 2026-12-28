@@ -47,21 +47,22 @@ pub fn List(
     /// None while they are looked for.
     groups: Option<Vec<(Option<Fit>, Vec<Job>)>>,
     sort: Sort,
+    /// Nobody said yet what to look for, so there is no order to choose.
+    is_opening: bool,
     onchange: Change,
     /// Beside the list, or over it.
     open: Option<ListingId>,
     now: Now,
-    picks: Picks,
+    /// None for a visitor, who can prepare one job at a time.
+    picks: Option<Picks>,
     /// It is asked about the picked ones, so the yellow button is there.
     is_asking: bool,
     onprepare: EventHandler<()>,
     /// How many are in use, for the button of a phone.
     filters: usize,
     onfilters: EventHandler<()>,
-    /// Over the first job: a place nobody knows, and what went wrong.
+    /// Over the first job: the resume, a place nobody knows, what went wrong, and who judged how they fit.
     note: Element,
-    /// At the title of those that have no score.
-    score: Element,
     more: More,
 ) -> Element {
     let device = use_device();
@@ -69,7 +70,10 @@ pub fn List(
         onchange.call(part);
         device.close_menu("order");
     });
-    let is_on = (picks.is_on)();
+    let picking = picks.filter(|picks| (picks.is_on)());
+    let is_on = picking.is_some();
+    // Nothing was compared, or they are in the order of their age.
+    let is_flat = matches!(groups.as_deref(), Some([(None, _)]));
     let count = groups.iter().flatten().map(|(_, jobs)| jobs.len()).sum::<usize>();
     let row = |job: &Job| {
         let application = job.application.as_ref();
@@ -87,9 +91,9 @@ pub fn List(
                 end: state.map(|(words, tone)| rsx! { State { mark: mark(tone), "{words}" } }),
                 facts: place_facts(job),
                 pay: job.salary.as_deref().map(pay_words),
-                fit: fit(job).filter(|_| sort == Sort::Newest),
+                fit: fit(job).filter(|_| is_flat),
                 open: open.as_ref() == Some(&job.listing_id) && !is_on,
-                pick: application.is_none().then(|| Pick {
+                pick: picks.filter(|_| application.is_none()).map(|picks| Pick {
                     is_on: picks.has(&job.listing_id),
                     onpick: EventHandler::new(move |on| picks.pick(&picked, on)),
                 }),
@@ -101,11 +105,15 @@ pub fn List(
             header { class: "list-head",
                 h1 { "{title}" }
                 if groups.is_some() {
-                    Menu { id: "order", name: "Order", says: order_name(sort), class: "order",
-                        Order { name: "order", sort, onchange: choose }
+                    if !is_opening {
+                        Menu { id: "order", name: "Order", says: order_name(sort), class: "order",
+                            Order { name: "order", sort, onchange: choose }
+                        }
                     }
-                    Button { look: Look::Bare, size: Size::Small, aria_pressed: "{is_on}", onclick: move |_| picks.turn(),
-                        if is_on { "Done" } else { "Pick" }
+                    if let Some(picks) = picks {
+                        Button { look: Look::Bare, size: Size::Small, aria_pressed: "{is_on}", onclick: move |_| picks.turn(),
+                            if is_on { "Done" } else { "Pick" }
+                        }
                     }
                 }
                 ToFilters { count: filters, size: Size::Small, onopen: onfilters }
@@ -114,7 +122,7 @@ pub fn List(
                 {note}
                 match &groups {
                     None => rsx! { RowBones {} },
-                    Some(groups) if sort == Sort::Newest => rsx! {
+                    Some(groups) if is_flat => rsx! {
                         ul { class: "rows",
                             for job in groups.iter().flat_map(|(_, jobs)| jobs) {
                                 {row(job)}
@@ -127,7 +135,6 @@ pub fn List(
                                 key: "{fit:?}",
                                 name: fit.map_or("Not scored yet", Fit::words),
                                 fit: *fit,
-                                end: fit.is_none().then(|| score.clone()),
                                 for job in jobs {
                                     {row(job)}
                                 }
@@ -139,7 +146,7 @@ pub fn List(
                     MoreJobs { more, shown: count }
                 }
             }
-            if is_on {
+            if let Some(picks) = picking {
                 PickBar { count: picks.jobs.read().len(), asked: is_asking, onprepare }
             }
         }

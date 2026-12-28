@@ -5,6 +5,6 @@ use dioxus::prelude::*;
 /// The picture that other sites show beside a link to this one.
 #[used]
 pub static PICTURE: Asset = asset!("/assets/opengraph.png");
-/// What makes the application on the start page work without a program.
+/// What makes the application on "How it works" work without a program.
 #[used]
 pub static TRY: Asset = asset!("/assets/try.css");

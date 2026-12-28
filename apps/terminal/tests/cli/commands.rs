@@ -428,8 +428,8 @@ fn jobs_searches_as_told_and_prints_one_job_on_a_line() {
         ("title", "SRE"),
     ];
     assert_eq!(asked, expected.map(|(name, value)| (name.to_owned(), value.to_owned())));
-    let lines = "lst_0\tBackend Engineer\tNorthwind Robotics\tBerlin, Germany\tDec 20\t\n\
-                 lst_1\tPlatform Engineer\tHarbor Analytics\tBerlin, Germany\tDec 20\tsent\n";
+    let lines = "lst_0\tBackend Engineer\tNorthwind Robotics\tBerlin, Germany\tDec 20\t\t\n\
+                 lst_1\tPlatform Engineer\tHarbor Analytics\tBerlin, Germany\tDec 20\tsent\t\n";
     ended.is(0, lines, "More: the same command with --cursor 2\n");
     let page = computer.run(&["jobs", "--cursor", "2", "--json"]).json();
     assert_eq!(page["jobs"][0]["listingId"], "lst_2");
@@ -465,6 +465,34 @@ fn job_prints_the_posting_whole() {
             .unwrap()
             .starts_with("Northwind Robotics looks for")
     );
+}
+
+#[test]
+fn how_well_a_job_fits_is_what_the_ai_says_or_else_what_the_rules_say() {
+    let computer = Computer::new();
+    let fit = json!({ "value": 4, "reason": "Close to your work.", "has": ["Python", "Go"], "lacks": ["Kafka"] });
+    {
+        let mut site = computer.site.state();
+        site.jobs[0]["fit"] = fit.clone();
+        site.jobs[1]["fit"] = fit;
+        site.jobs[1]["score"] = json!({ "value": 2, "reason": "They want a manager." });
+    }
+    let shown = computer.run(&["jobs"]).out;
+    let fits: Vec<_> = shown
+        .lines()
+        .take(3)
+        .filter_map(|line| line.split('\t').next_back())
+        .collect();
+    assert_eq!(fits, ["4/5", "2/5", ""]);
+    let by_rules = "\nFits 4 of 5, by plain rules: Close to your work.\nIn your resume: Python, Go\n\
+                    Not in your resume: Kafka\n";
+    let by_ai = "\nFits 2 of 5, says your AI: They want a manager.\n";
+    for (id, words) in [("lst_0", by_rules), ("lst_1", by_ai)] {
+        let shown = computer.run(&["job", id]).out;
+        assert!(shown.contains(words), "{shown}");
+    }
+    assert!(!computer.run(&["job", "lst_2"]).out.contains("Fits"));
+    assert_eq!(computer.run(&["job", "lst_0", "--json"]).json()["fit"]["value"], 4);
 }
 
 #[test]
@@ -708,7 +736,7 @@ fn a_job_an_earlier_version_sent_is_not_applied_to_again() {
         computer
             .run(&["jobs", "--limit", "1"])
             .out
-            .ends_with("\tsent and confirmed\n")
+            .ends_with("\tsent and confirmed\t\n")
     );
     let given = computer.run(&["apply", "lst_0", "lst_1", "--json"]).json();
     let results = &given["results"];

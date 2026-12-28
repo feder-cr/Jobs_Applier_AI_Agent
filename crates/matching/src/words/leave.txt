@@ -1,0 +1,40 @@
+# Entries among the jobs of a resume that are no work. They are left out of the titles, and their time out of the years. One
+# that says what work it is as well stays: "parental leave cover, teacher".
+
+== always
+parental leave, maternity leave, paternity leave, adoption leave, family leave, childcare leave, caregiver leave,
+carer's leave, medical leave, sick leave, leave of absence, career break, planned career break, personal career break,
+career gap, career pause, planned break, professional break, employment gap, sabbatical, sabbatical year, gap year,
+full time parent, full time parenting, full time mom, full time mum, full time mother, full time dad, full time father, stay at home parent, stay at home mom,
+stay at home mum, stay at home mother, stay at home dad, stay at home father, raising children, raising my children,
+raising a family, raising my family, child rearing
+elternzeit, erziehungsurlaub, erziehungszeit, mutterschutz, kinderpause, familienpause, familienphase, familienzeit,
+berufliche auszeit, auszeit, karrierepause, pflegezeit, sabbatjahr, vollzeitmutter, vollzeitvater
+congé parental, congé maternité, congé de maternité, congé paternité, congé sabbatique, congé sans solde, congé maladie,
+pause professionnelle, pause carrière, interruption de carrière, année sabbatique, mère au foyer, père au foyer,
+parent au foyer
+baja maternal, baja por maternidad, baja de maternidad, baja por paternidad, permiso parental, permiso de maternidad,
+permiso por maternidad, permiso de paternidad, licencia de maternidad, licencia por maternidad, licencia de paternidad,
+excedencia, excedencia por cuidado de hijos, cuidado de hijos, cuidado de mis hijos, cuidado de familiares,
+pausa profesional, pausa laboral, descanso profesional, año sabático, maternidad, paternidad
+licença maternidade, licença de maternidade, licença paternidade, licença parental, pausa na carreira, pausa profissional,
+pausa de carreira, ano sabático, período sabático, maternidade
+congedo parentale, congedo di maternità, congedo maternità, congedo di paternità, pausa professionale, pausa lavorativa,
+aspettativa, anno sabbatico, maternità
+ouderschapsverlof, zwangerschapsverlof, bevallingsverlof, loopbaanonderbreking, carrièrepauze, sabbatjaar, tussenjaar
+
+# These are paid work as well. They are none when no company stands beside them, or one that says it was their own family,
+# and when there is other work on the resume.
+== at home
+family caregiver, family carer, homemaker, housewife, house husband, househusband, parent, mother, father, mom, mum, dad
+hausfrau, hausmann, pflegende angehörige, pflege von angehörigen
+femme au foyer, homme au foyer, aidant familial, proche aidant
+ama de casa, amo de casa, cuidadora familiar, cuidador familiar
+dona de casa, dono de casa
+casalinga, casalingo, assistenza familiare, caregiver familiare
+huisvrouw, huisman, mantelzorger, mantelzorg
+
+# Words of the name of such a company
+== own family
+family, home, self, employed, own, my, familie, zuhause, famille, maison, domicile, familia, hogar, casa, família, lar,
+famiglia, gezin, thuis

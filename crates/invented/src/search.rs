@@ -27,7 +27,7 @@ fn words(text: &str) -> Vec<String> {
     words.filter(|word| !word.is_empty()).map(str::to_owned).collect()
 }
 
-fn level_of(title: &str) -> Level {
+pub(crate) fn level_of(title: &str) -> Level {
     let title = title.to_lowercase();
     if ["senior", "staff", "principal"].iter().any(|word| title.contains(word)) {
         Level::Senior
@@ -163,6 +163,7 @@ impl State {
             jobs,
             next_cursor,
             unknown_places: unknown.map(Typed::into_string).collect(),
+            from_elsewhere: false,
         }
     }
 }

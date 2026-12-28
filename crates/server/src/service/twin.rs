@@ -811,7 +811,8 @@ fn matches(job: &CatalogJobDetail, query: &CatalogJobsQuery) -> bool {
                 && job.salary_max.or(job.salary_min).unwrap_or(0.0) >= *least)
     };
     let since = Utc::now() - TimeDelta::days(query.posted_within_days.unwrap_or(7));
-    is(&query.q, |q| q.to_lowercase().split_whitespace().all(|word| title.contains(word)))
+    let has_all_of = |words: &str| words.split_whitespace().all(|word| title.contains(word));
+    is(&query.q, |q| q.to_lowercase().split('|').any(has_all_of))
         && is(&query.country, |country| job.countries.contains(country))
         && is(&query.state, |state| job.states.contains(state))
         && is(&query.city, |city| {

@@ -2954,6 +2954,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "contract",
+ "matching",
  "resume",
  "rules",
  "serde",
@@ -3321,6 +3322,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d1525a2a28c7f4fa0fc98bb91ae755d1e2d1505079e05539e35bc876b5d65ae9"
 dependencies = [
  "regex-automata",
+]
+
+[[package]]
+name = "matching"
+version = "0.1.0"
+dependencies = [
+ "contract",
+ "garde",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -4178,6 +4188,7 @@ dependencies = [
  "hayro-syntax",
  "js-sys",
  "kurbo",
+ "matching",
  "miniz_oxide 0.9.1",
  "regex",
  "rustix",
@@ -4598,6 +4609,7 @@ dependencies = [
  "contract",
  "futures-util",
  "http",
+ "matching",
  "miniz_oxide 0.9.1",
  "paper",
  "percent-encoding",
@@ -4779,6 +4791,7 @@ dependencies = [
  "http-body-util",
  "invented",
  "js-sys",
+ "matching",
  "paper",
  "percent-encoding",
  "rand 0.10.5",

@@ -1,17 +1,28 @@
-use contract::{ApplicationsLeft, Is, PublicApi, Reply, SignInId, SignInVerifyInput, SignedIn, Typed, Visitor};
+use contract::{
+    ApplicationsLeft, File, Is, PersonApi, PublicApi, Reply, SignInId, SignInVerifyInput, SignedIn, Typed, Visitor,
+};
 use futures_util::future::join_all;
+use rules::offer::TERMS_VERSION;
+use serde_json::json;
 use store::PersonId;
 use store::testing::heard;
 use uuid::Uuid;
 
 use crate::people::{Scope, find_key};
-use crate::testing::{Sent, TestServer};
+use crate::testing::{Sent, TestServer, pdf_saying};
 
 const HERE: &str = "203.0.113.7";
 
 struct Started {
     id: SignInId,
     code: String,
+}
+
+fn from(ip: &str) -> Visitor {
+    Visitor {
+        ip: ip.into(),
+        country: None,
+    }
 }
 
 /// Eight digits that are not these.
@@ -27,7 +38,7 @@ fn said<T>(attempt: Reply<T>) -> String {
 
 impl TestServer {
     async fn start_from(&self, ip: &str, email: &str) -> Reply<Started> {
-        let started = self.server.start_sign_in(email, &Visitor { ip: ip.into() }).await?;
+        let started = self.server.start_sign_in(email, &from(ip)).await?;
         let subject = self.outbox.sent().pop().expect("an email went out").subject;
         Ok(Started {
             id: started.sign_in_id,
@@ -46,7 +57,7 @@ impl TestServer {
             accept_terms: Is,
             device: Typed::new(device).unwrap(),
         };
-        self.server.verify_sign_in(input, &Visitor { ip: ip.into() }).await
+        self.server.verify_sign_in(input, &from(ip)).await
     }
 
     async fn verify(&self, id: &SignInId, code: &str) -> Reply<SignedIn> {
@@ -74,7 +85,7 @@ impl TestServer {
 #[tokio::test]
 async fn a_code_goes_to_the_address_and_typing_it_makes_a_person() {
     let test = TestServer::new().await;
-    let visitor = Visitor { ip: HERE.into() };
+    let visitor = from(HERE);
     let started = test
         .server
         .start_sign_in(" Jane.Doe@example.com", &visitor)
@@ -117,7 +128,7 @@ async fn a_code_goes_to_the_address_and_typing_it_makes_a_person() {
             .unwrap();
     assert_eq!(
         (mailbox.as_str(), spent, terms.as_str()),
-        ("jane.doe@example.com", 0, "2026-12-27")
+        ("jane.doe@example.com", 0, TERMS_VERSION)
     );
     let found = find_key(&test.server, &signed_in.api_key, Scope::Person).await.unwrap();
     assert_eq!(found.unwrap().id, id);
@@ -126,6 +137,100 @@ async fn a_code_goes_to_the_address_and_typing_it_makes_a_person() {
         log.contains("signed_in") && !log.contains("jane.doe") && !log.contains(code),
         "{log}"
     );
+}
+
+#[tokio::test]
+async fn someone_new_begins_with_the_country_they_are_in_and_keeps_the_one_they_choose() {
+    let test = TestServer::new().await;
+    let sign_in_from = async |country: Option<&str>, email: &str| {
+        let Started { id, code } = test.start(email).await.unwrap();
+        let input = SignInVerifyInput {
+            sign_in_id: id,
+            code: Typed::new(&code).unwrap(),
+            accept_terms: Is,
+            device: Typed::new("AIHawk website").unwrap(),
+        };
+        let visitor = Visitor {
+            country: country.map(Into::into),
+            ..from(HERE)
+        };
+        let signed_in = test.server.verify_sign_in(input, &visitor).await.unwrap();
+        let me = test.server.signed_in(&signed_in.api_key).await.unwrap().unwrap();
+        me.profile().await.unwrap().details
+    };
+    let jane = sign_in_from(Some("DE"), "jane.doe@example.com").await;
+    assert_eq!(
+        (jane.country.as_str(), jane.email.as_str()),
+        ("DE", "jane.doe@example.com")
+    );
+    assert_eq!(sign_in_from(Some("FR"), "jane.doe@example.com").await.country, "DE");
+    // What is no country is not taken for one.
+    for (at, unknown) in [Some("XX"), Some("T1"), None].into_iter().enumerate() {
+        assert_eq!(
+            sign_in_from(unknown, &format!("john{at}@example.com")).await.country,
+            "US"
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_country_on_the_resume_takes_the_place_of_the_one_they_signed_up_from_until_they_say_it_themselves() {
+    let test = TestServer::new().await;
+    let new_from = async |country: Option<&str>, email: &str| {
+        let Started { id, code } = test.start(email).await.unwrap();
+        let input = SignInVerifyInput {
+            sign_in_id: id,
+            code: Typed::new(&code).unwrap(),
+            accept_terms: Is,
+            device: Typed::new("AIHawk website").unwrap(),
+        };
+        let visitor = Visitor {
+            country: country.map(Into::into),
+            ..from(HERE)
+        };
+        let signed_in = test.server.verify_sign_in(input, &visitor).await.unwrap();
+        test.server.signed_in(&signed_in.api_key).await.unwrap().unwrap()
+    };
+    let country_of = async |me: &dyn PersonApi| me.profile().await.unwrap().details.country;
+    let resume_from = |place: &str| File {
+        bytes: pdf_saying(&[
+            "Jane Doe",
+            &format!("{place} | jane.doe@example.com"),
+            "Experience",
+            "Baker, Paper Lantern, Jan 2021 - Present",
+            "- Baked four hundred loaves of bread before six in the morning, every day of the week, all year.",
+        ]),
+        file_name: "baker.pdf".into(),
+    };
+    let says = |patch: serde_json::Value| contract::read(patch).unwrap();
+    // From a hotel in the United States, and from where nobody knows.
+    for (network, email) in [(Some("US"), "jane.doe@example.com"), (None, "john.roe@example.com")] {
+        let me = new_from(network, email).await;
+        // The search is not where they live, and neither is a phone.
+        for said in [
+            json!({ "search": { "titles": ["Baker"] } }),
+            json!({ "details": { "phone": "+1 312 555 0123" } }),
+        ] {
+            me.update_profile(says(said)).await.unwrap();
+        }
+        for (place, country) in [
+            ("Berlin, Germany", "DE"),
+            ("Recife, PE, Brazil", "BR"),
+            ("Lyon, France", "FR"),
+            ("Unterdorf", "FR"),
+        ] {
+            me.put_resume(resume_from(place)).await.unwrap();
+            assert_eq!(country_of(&*me).await, country, "{place}");
+        }
+        // They leave it as it is where they are asked for all of it, and that says it too. So does its name.
+        let same = match network {
+            Some(_) => json!({ "firstName": "Jane", "lastName": "Doe", "postalCode": "69003" }),
+            None => json!({ "country": "FR" }),
+        };
+        me.update_profile(says(json!({ "details": same }))).await.unwrap();
+        me.put_resume(resume_from("Berlin, Germany")).await.unwrap();
+        assert_eq!(country_of(&*me).await, "FR");
+    }
 }
 
 #[tokio::test]
@@ -399,7 +504,7 @@ async fn a_code_that_was_never_sent_is_not_counted() {
 
 #[tokio::test]
 async fn without_a_key_for_email_a_site_in_production_says_no_and_one_at_home_goes_on() {
-    let visitor = Visitor { ip: HERE.into() };
+    let visitor = from(HERE);
     for (production, goes_on) in [(false, true), (true, false)] {
         let test = TestServer::with(|settings| {
             settings.email.key = None;

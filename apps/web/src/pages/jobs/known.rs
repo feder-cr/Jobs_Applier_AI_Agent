@@ -49,6 +49,30 @@ impl<Search: PartialEq + Clone> Later<Search> {
     }
 }
 
+/// The job that is open until someone opens another. It is chosen once for each search and stays: a later page can bring a
+/// better one, and would take away what they read.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Begins<Search>(Option<(Search, ListingId)>);
+
+impl<Search> Default for Begins<Search> {
+    fn default() -> Self {
+        Self(None)
+    }
+}
+
+impl<Search: PartialEq + Clone> Begins<Search> {
+    /// `jobs` are those that were found so far, in the order of the list.
+    pub fn with(&mut self, of: &Search, jobs: &[Job]) -> Option<ListingId> {
+        let first = jobs.first()?;
+        let is_there = |id: &ListingId| jobs.iter().any(|job| job.listing_id == *id);
+        let chosen = self.0.take().filter(|(search, id)| search == of && is_there(id));
+        let (_, id) = self
+            .0
+            .insert(chosen.unwrap_or_else(|| (of.clone(), first.listing_id.clone())));
+        Some(id.clone())
+    }
+}
+
 /// What was learned of single jobs since the list was read.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Learned {
@@ -96,8 +120,10 @@ impl Learned {
         if let Some(application) = self.applied.get(&job.listing_id) {
             job.application = Some(application.clone());
         }
-        if let (None, Some(Ok(read))) = (&job.score, self.read.get(&job.listing_id)) {
-            job.score = read.job.score.clone();
+        if let Some(Ok(read)) = self.read.get(&job.listing_id) {
+            job.score = job.score.or_else(|| read.job.score.clone());
+            // What was compared stays as it came with the list, or a job would move away from under the finger that opens it.
+            job.fit = job.fit.or_else(|| read.job.fit.clone());
         }
         job
     }
@@ -130,6 +156,7 @@ mod tests {
             jobs: ids.iter().map(|id| job(id)).collect(),
             next_cursor: next.map(Into::into),
             unknown_places: vec![],
+            from_elsewhere: false,
         }
     }
 
@@ -151,6 +178,23 @@ mod tests {
         assert_eq!(later.next(&"cook", first()), first());
         later.take_in(&"cook", page(&["x"], None));
         assert_eq!(named(later.jobs(&"cook")), "x", "nothing of the bakers is left");
+    }
+
+    #[test]
+    fn the_job_that_is_open_stays_when_a_better_one_comes() {
+        let jobs = |ids: &str| ids.split(' ').map(job).collect::<Vec<_>>();
+        let mut begins = Begins::default();
+        let mut with = |search, jobs: &[Job]| begins.with(&search, jobs).map(|id| id.as_str().to_owned());
+        assert_eq!(with("baker", &jobs("b c")).as_deref(), Some("b"));
+        assert_eq!(
+            with("baker", &jobs("a b c")).as_deref(),
+            Some("b"),
+            "a came with a later page"
+        );
+        assert_eq!(with("baker", &[]), None, "it is looked for again");
+        assert_eq!(with("baker", &jobs("a b")).as_deref(), Some("b"));
+        assert_eq!(with("cook", &jobs("a b")).as_deref(), Some("a"));
+        assert_eq!(with("cook", &jobs("c d")).as_deref(), Some("c"), "a is gone");
     }
 
     #[test]
@@ -210,5 +254,27 @@ mod tests {
         };
         learned.read.insert(ListingId::new("c"), Ok(read));
         assert_eq!(learned.now(job("c")).score, scored.score);
+    }
+
+    #[test]
+    fn a_job_stays_in_its_group_when_all_of_it_is_compared() {
+        let fits = |value| Job {
+            fit: Some(contract::JobMatch {
+                value,
+                reason: "Close to your work.".into(),
+                has: vec![],
+                lacks: vec![],
+            }),
+            ..job("a")
+        };
+        let read = JobDetail {
+            job: fits(4),
+            description: None,
+            tailored_resume: None,
+        };
+        let mut learned = Learned::default();
+        learned.read.insert(ListingId::new("a"), Ok(read));
+        assert_eq!(learned.now(fits(3)).fit, fits(3).fit);
+        assert_eq!(learned.now(job("a")).fit, fits(4).fit, "the list had not compared it");
     }
 }

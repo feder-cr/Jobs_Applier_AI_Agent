@@ -52,9 +52,8 @@ drawings! {
         Moon = r#"<path d="M16 11.8A6.5 6.5 0 1 1 8.2 4 5.2 5.2 0 0 0 16 11.8z"/>"#,
         Keys = r#"<rect x="2.5" y="5" width="15" height="10" rx="1.5"/><path d="M6 8.5h.01M9 8.5h.01M12 8.5h.01M14.5 8.5h.01M7 12h6"/>"#,
         App = r#"<path d="M8 12l4-4M9 6l1.5-1.5a3.2 3.2 0 0 1 4.5 4.5L13.5 10.5M11 14l-1.5 1.5A3.2 3.2 0 0 1 5 11l1.5-1.5"/>"#,
-        How = r#"<path d="M4 5.5h12M4 10h12M4 14.5h7"/>"#,
+        How = r#"<circle cx="10" cy="10" r="7"/><path d="M8 8.2c.2-1.2 1-1.8 2-1.8 1.2 0 2.1.7 2.1 1.8 0 1.5-2.1 1.6-2.1 3M10 13.7h.01"/>"#,
         Price = r#"<path d="M10.5 3H16a1 1 0 0 1 1 1v5.5L10 16.5a1 1 0 0 1-1.4 0L3.5 11.4a1 1 0 0 1 0-1.4z"/><path d="M13.5 6.5h.01"/>"#,
-        Ask = r#"<circle cx="10" cy="10" r="7"/><path d="M8 8.2c.2-1.2 1-1.8 2-1.8 1.2 0 2.1.7 2.1 1.8 0 1.5-2.1 1.6-2.1 3M10 13.7h.01"/>"#,
         Pen = r#"<path d="M4 16l.8-3.3L13 4.5a1.4 1.4 0 0 1 2 0l.5.5a1.4 1.4 0 0 1 0 2l-8.2 8.2z"/><path d="M11.7 5.8l2.5 2.5"/>"#,
         Copy = r#"<rect x="7" y="7" width="9.5" height="9.5" rx="1.5"/><path d="M13 7V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v6.5A1.5 1.5 0 0 0 5 13h2"/>"#,
         Save = r#"<path d="M10 3.5v9M6.5 9l3.5 3.5L13.5 9M4 16.5h12"/>"#,
@@ -187,7 +186,7 @@ pub fn Count(n: u32) -> Element {
     }
 }
 
-/// How well a job fits the resume, as an AI judged it.
+/// How well a job fits the resume, as an AI judged it or as the rules do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Fit {
     Badly,

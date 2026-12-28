@@ -83,6 +83,7 @@ impl TestServer {
             outside: outside::client().expect("a client is made of what is in the program"),
             service: twin.clone(),
             later: Arc::new(later.clone()),
+            underway: Arc::default(),
         };
         Self {
             server,

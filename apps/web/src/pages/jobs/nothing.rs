@@ -37,6 +37,8 @@ pub fn Nothing(
     more: Option<Element>,
     /// What was picked in another search and can still be prepared.
     picked: Option<Element>,
+    /// The resume that was compared with, which can be taken out here too.
+    given: Option<Element>,
 ) -> Element {
     let is_known = unknown.is_empty();
     // Each way costs a search of its own, so they are asked for once, and not for a place that nobody knows.
@@ -127,13 +129,24 @@ pub fn Nothing(
             div { class: "btns", {buttons} }
             {others}
             {picked}
+            {given}
         }
     }
 }
 
 /// The search was refused, in the words of the server: too many of them, or it is not there right now.
 #[component]
-pub fn NotSearched(words: String, filters: usize, onfilters: EventHandler<()>, onagain: EventHandler<()>) -> Element {
+pub fn NotSearched(
+    /// For who is not signed in, or not any more. Who is may look for more.
+    sign_in: Option<String>,
+    /// They were signed in when this page was drawn, and trying again would say the same.
+    is_over: bool,
+    words: String,
+    filters: usize,
+    onfilters: EventHandler<()>,
+    onagain: EventHandler<()>,
+    given: Option<Element>,
+) -> Element {
     rsx! {
         section { class: "empty", "aria-label": "Jobs",
             div { role: "alert",
@@ -141,9 +154,15 @@ pub fn NotSearched(words: String, filters: usize, onfilters: EventHandler<()>, o
                 p { "{words}" }
             }
             div { class: "btns",
-                Button { look: Look::Main, size: Size::Big, onclick: move |_| onagain.call(()), "Try again" }
+                if !is_over {
+                    Button { look: Look::Main, size: Size::Big, onclick: move |_| onagain.call(()), "Try again" }
+                }
+                if let Some(sign_in) = sign_in {
+                    ButtonLink { to: sign_in, look: if is_over { Look::Main } else { Look::Plain }, size: Size::Big, "Sign in" }
+                }
                 ToFilters { count: filters, size: Size::Big, onopen: onfilters }
             }
+            {given}
         }
     }
 }

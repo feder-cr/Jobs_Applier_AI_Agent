@@ -34,6 +34,39 @@ fn names_in_capitals_with_particles_and_beside_a_title() {
     assert_eq!(name(&["Senior Backend Engineer", "Work Experience"]), None);
 }
 
+/// The first line that is written like a name can be a heading or a skill.
+#[test]
+fn a_heading_and_a_skill_are_no_name() {
+    assert_eq!(
+        name(&["Lebenslauf", "Persönliche Daten", "Name: Pia Beispiel"]),
+        named("Pia", "Beispiel")
+    );
+    assert_eq!(
+        name(&["Datos Personales", "Carmen Ejemplo Vela"]),
+        named("Carmen Ejemplo", "Vela")
+    );
+    let linkedin = facts(&[
+        "Contact",
+        "www.linkedin.com/in/jane-",
+        "example-1a2b (LinkedIn)",
+        "Top Skills",
+        "Design Systems",
+        "IV Therapy",
+        "Jane Example",
+        "Registered Nurse",
+        "Columbus, Ohio, United States",
+        "Experience",
+        "Example Hospital",
+        "Registered Nurse",
+        "June 2014 - Present (7 years)",
+    ]);
+    assert_eq!(linkedin.first_name.zip(linkedin.last_name), named("Jane", "Example"));
+    assert_eq!(
+        linkedin.linkedin.unwrap(),
+        "https://www.linkedin.com/in/jane-example-1a2b"
+    );
+}
+
 #[test]
 fn links_behind_words_are_found_and_other_peoples_pages_are_left_alone() {
     let links = [
@@ -84,6 +117,33 @@ fn titles_come_from_the_lines_with_dates_newest_first_each_once() {
         "Example School | Teacher | Jan 2012 to Dec 2016",
     ];
     assert_eq!(facts(&page).titles.unwrap(), ["Staff Nurse", "Teacher"]);
+}
+
+/// Also in a text that does not read as a tidy resume.
+#[test]
+fn titles_stand_beside_today_in_every_language_and_can_be_any_trade() {
+    for (line, title) in [
+        ("Enfermera, marzo 2017 - presente", "Enfermera"),
+        ("Contabile | Gennaio 2018 - ad oggi", "Contabile"),
+        ("Vendedor | jan 2017 - atual", "Vendedor"),
+        ("Dental Hygienist, seit 01/2021", "Dental Hygienist"),
+        ("Phlebotomist | 2019 - 2021", "Phlebotomist"),
+    ] {
+        assert_eq!(facts(&["Jane Doe", line]).titles.unwrap(), [title], "{line}");
+    }
+    assert_eq!(facts(&["Jane Doe", "Bachelor of Arts, 2013 - 2017"]).titles, None);
+}
+
+/// The words of trades stand in streets, addresses and degrees too.
+#[test]
+fn a_street_an_address_and_a_degree_are_no_title() {
+    for line in ["Baker Street 12, London", "Berlin | janedoe.dev"] {
+        assert_eq!(facts(&["Jane Doe", line]).titles, None, "{line}");
+    }
+    let degree = "B.Tech Mechanical Engineering, 2013 - 2017";
+    assert_eq!(facts(&["Jane Doe", degree]).titles, None);
+    let work = "Line Cook, 2017 - 2019";
+    assert_eq!(facts(&["Jane Doe", degree, work]).titles.unwrap(), ["Line Cook"]);
 }
 
 #[test]

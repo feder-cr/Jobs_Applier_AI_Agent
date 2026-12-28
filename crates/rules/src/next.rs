@@ -1,6 +1,7 @@
 //! Where someone goes after signing in.
 
 use crate::links::encoded;
+use crate::search::Wanted;
 use url::{Url, quirks};
 
 /// Where people go who were on their way to nothing else.
@@ -21,16 +22,51 @@ pub fn safe_next(next: &str) -> Option<String> {
     is_ours.then(|| [path, quirks::search(&url), quirks::hash(&url)].concat())
 }
 
+/// The jobs without a search and without a job, which is where everyone begins. A link can have more on it that says neither,
+/// such as "?utm_source=mail".
+fn is_home(next: &str) -> bool {
+    let query = next.split_once('?').map(|(_, query)| query).unwrap_or_default();
+    path_of(next) == HOME && Wanted::read(query).is_none() && !query.split('&').any(|part| part.starts_with("job="))
+}
+
 pub fn sign_in_path(next: Option<&str>) -> String {
-    match next.and_then(safe_next).filter(|next| next != HOME) {
+    match next.and_then(safe_next).filter(|next| !is_home(next)) {
         Some(next) => format!("/sign-in?next={}", encoded(&next)),
         None => "/sign-in".into(),
     }
 }
 
-/// Someone new sets things up first, unless they were on their way to a page: connecting an app, for one, goes on there.
-pub fn after_sign_in(next: &str, created: bool) -> &str {
-    if created && next == HOME { "/start" } else { next }
+/// In the address of a job: whoever comes there has pressed "Prepare application", and is asked about it at once.
+pub const PREPARE: &str = "prepare=1";
+
+fn path_of(address: &str) -> &str {
+    address.split(['?', '#']).next().unwrap_or_default()
+}
+
+/// Whether someone is on their way to an application. The question of it needs what every application needs.
+pub fn asks_to_prepare(next: &str) -> bool {
+    let query = next.split_once('?').map(|(_, query)| query).unwrap_or_default();
+    path_of(next) == HOME && query.split('&').any(|part| part == PREPARE)
+}
+
+/// Setting up, and then on to where they were going.
+pub fn setup_path(next: &str) -> String {
+    if next == HOME {
+        "/start".into()
+    } else {
+        format!("/start?next={}", encoded(next))
+    }
+}
+
+/// Who is new sets things up on the way to the jobs, and so does whoever goes to an application while something for it is
+/// `missing`. Any other page they were on their way to comes first: connecting an app, for one, goes on there.
+pub fn after_sign_in(next: &str, created: bool, missing: bool) -> String {
+    let is_first = (created && path_of(next) == HOME) || asks_to_prepare(next);
+    if is_first && (missing || next == HOME) {
+        setup_path(next)
+    } else {
+        next.into()
+    }
 }
 
 /// What someone is told who has to sign in first, on the way from an app or a program that waits for them.
@@ -96,19 +132,55 @@ mod tests {
     fn the_way_to_sign_in_remembers_where_the_person_was_unless_they_get_there_anyway() {
         let path = sign_in_path(Some("/applications/app_1/review?x=1&y=2"));
         assert_eq!(path, "/sign-in?next=%2Fapplications%2Fapp_1%2Freview%3Fx%3D1%26y%3D2");
-        for next in [Some("/jobs"), None, Some("//evil.example")] {
+        for next in [
+            Some("/jobs"),
+            Some("/jobs?utm_source=mail&ref=list"),
+            None,
+            Some("//evil.example"),
+        ] {
             assert_eq!(sign_in_path(next), "/sign-in");
+        }
+        for next in [
+            "/jobs?title=Baker&utm_source=mail",
+            "/jobs?job=lst_1",
+            "/about?utm_source=mail",
+        ] {
+            assert_eq!(sign_in_path(Some(next)), format!("/sign-in?next={}", encoded(next)));
         }
     }
 
     #[test]
     fn someone_new_sets_things_up_first_unless_they_came_to_connect_an_app() {
-        assert_eq!(after_sign_in("/jobs", true), "/start");
+        assert_eq!(after_sign_in("/jobs", true, true), "/start");
+        let search = "/jobs?title=R%26D&job=lst_1";
         assert_eq!(
-            after_sign_in("/oauth/authorize?client_id=x", true),
-            "/oauth/authorize?client_id=x"
+            after_sign_in(search, true, true),
+            "/start?next=%2Fjobs%3Ftitle%3DR%2526D%26job%3Dlst_1"
         );
-        assert_eq!(after_sign_in("/jobs", false), "/jobs");
+        let app = "/oauth/authorize?client_id=x";
+        assert_eq!(after_sign_in(app, true, true), app);
+        for next in ["/jobs", search, app] {
+            assert_eq!(after_sign_in(next, false, true), next, "they have been here before");
+        }
+    }
+
+    #[test]
+    fn whoever_goes_to_an_application_gives_what_is_missing_for_it_and_nothing_else() {
+        let job = "/jobs?title=Baker&job=lst_1&prepare=1";
+        for created in [true, false] {
+            assert_eq!(after_sign_in(job, created, true), setup_path(job));
+            assert_eq!(after_sign_in(job, created, false), job);
+        }
+        assert!(asks_to_prepare(job));
+        for other in [
+            "/jobs",
+            "/jobs?job=lst_1",
+            "/jobs?title=prepare%3D1",
+            "/inbox?prepare=1",
+            "/jobs?prepare=12",
+        ] {
+            assert!(!asks_to_prepare(other), "{other}");
+        }
     }
 
     #[test]

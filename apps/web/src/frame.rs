@@ -1,11 +1,11 @@
-//! What stands around the pages of the app: the places at the side for who is signed in, and for everyone else the way to
-//! sign in, or the page alone where anyone may see it.
+//! What stands around the pages of the app: the places at the side for who is signed in. Everyone else has the jobs with the
+//! way in beside them, a page alone where anyone may see it, and else the page to sign in.
 use crate::answer::{GoOn, sign_in_here};
 use crate::data::{self, Me};
 use crate::pages::Whole;
 use crate::route::Route;
 use dioxus::prelude::*;
-use ui::{Place, Shell};
+use ui::{OpenShell, Place, Shell};
 
 /// Who is signed in, for the pages inside of the frame. They may change what it says: how many wait, how many are left.
 #[derive(Clone, Copy, PartialEq)]
@@ -14,10 +14,14 @@ pub struct Person(pub Signal<Me>);
 #[component]
 pub fn Frame() -> Element {
     let me = use_loader(data::me)?;
-    match me() {
-        Some(me) => rsx! { Inside { me } },
-        None if use_route::<Route>().is_for_anyone() => rsx! { Outlet::<Route> {} },
-        None => rsx! { GoOn { to: sign_in_here() } },
+    let route = use_route::<Route>();
+    match (me(), route) {
+        (Some(me), _) => rsx! { Inside { me } },
+        (None, route @ Route::Jobs { .. }) => rsx! {
+            OpenShell { here: Place::of(&route.to_string()), how: "/about", sign_in: sign_in_here(), Whole {} }
+        },
+        (None, route) if route.is_for_anyone() => rsx! { Outlet::<Route> {} },
+        (None, _) => rsx! { GoOn { to: sign_in_here() } },
     }
 }
 

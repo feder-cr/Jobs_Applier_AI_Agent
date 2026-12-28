@@ -1,13 +1,13 @@
 US|New York=nyc=new york city=manhattan=brooklyn, San Francisco=sf=bay area=san francisco bay area=sf bay area, Los Angeles=la, Chicago, Houston, Phoenix, Philadelphia=philly, San Antonio, San Diego, Dallas, Austin, San Jose, Fort Worth, Jacksonville, Columbus, Charlotte, Indianapolis, Seattle, Denver, Boston, Nashville, Detroit, Portland, Las Vegas, Memphis, Louisville, Baltimore, Milwaukee, Albuquerque, Tucson, Fresno, Sacramento, Kansas City, Atlanta, Omaha, Raleigh, Miami, Oakland, Minneapolis, Tulsa, Tampa, New Orleans, Cleveland, Pittsburgh, Cincinnati, St. Louis=saint louis, Orlando, Salt Lake City, Boulder, Durham, Palo Alto, Mountain View, Santa Clara, Sunnyvale, Cambridge, Jersey City, Irvine, Richmond, Madison, Honolulu, Ann Arbor, Bellevue, Redmond, Arlington
 CA|Toronto, Montreal, Vancouver, Calgary, Edmonton, Ottawa, Winnipeg, Waterloo, Halifax
 GB|London=greater london, Manchester, Birmingham, Leeds, Glasgow, Edinburgh, Bristol, Liverpool, Sheffield, Cardiff, Belfast, Nottingham, Oxford, Newcastle upon Tyne=newcastle, Brighton, Reading
-DE|Berlin, Munich=munchen=muenchen, Hamburg, Cologne=koln=koeln, Frankfurt=frankfurt am main, Stuttgart, Düsseldorf=duesseldorf, Leipzig, Dresden, Hanover=hannover, Nuremberg=nurnberg=nuernberg, Bremen, Dortmund, Essen, Karlsruhe, Mannheim, Bonn
+DE|Berlin (BE), Munich (BY)=munchen=muenchen, Hamburg, Cologne=koln=koeln, Frankfurt=frankfurt am main, Stuttgart (BW), Düsseldorf=duesseldorf, Leipzig (SN), Dresden (SN), Hanover (NI)=hannover, Nuremberg (BY)=nurnberg=nuernberg, Bremen, Dortmund, Essen, Karlsruhe (BW), Mannheim (BW), Bonn
 FR|Paris, Lyon, Marseille, Toulouse, Nice, Nantes, Bordeaux, Lille, Strasbourg, Grenoble
 ES|Madrid, Barcelona, Valencia, Seville=sevilla, Malaga, Bilbao
-IT|Milan=milano, Rome=roma, Turin=torino, Bologna, Florence=firenze, Naples=napoli
-NL|Amsterdam, Rotterdam, The Hague=den haag, Utrecht, Eindhoven
+IT|Milan (MI)=milano, Rome=roma, Turin (TO)=torino, Bologna (BO), Florence (FI)=firenze, Naples (NA)=napoli
+NL|Amsterdam (NH), Rotterdam, The Hague=den haag, Utrecht (UT), Eindhoven (NB)
 BE|Brussels=bruxelles=brussel, Antwerp=antwerpen, Ghent=gent
-CH|Zurich, Geneva=geneve=genf, Basel, Lausanne, Bern
+CH|Zurich, Geneva (GE)=geneve=genf, Basel, Lausanne, Bern (BE)
 AT|Vienna=wien, Graz, Salzburg, Linz
 IE|Dublin, Cork, Galway
 PT|Lisbon=lisboa, Porto=oporto
@@ -27,14 +27,15 @@ LV|Riga
 LT|Vilnius
 UA|Kyiv=kiev, Lviv
 TR|Istanbul, Ankara
+GE|Tbilisi (GA), Batumi (GA)
 IL|Tel Aviv=tel aviv yafo, Jerusalem, Haifa
 AE|Dubai, Abu Dhabi
 SA|Riyadh, Jeddah
 EG|Cairo
 NG|Lagos
 KE|Nairobi
-ZA|Cape Town, Johannesburg
-IN|Bengaluru=bangalore, Mumbai=bombay, Delhi=new delhi, Hyderabad, Chennai=madras, Pune, Kolkata=calcutta, Gurugram=gurgaon, Noida, Ahmedabad
+ZA|Cape Town, Johannesburg (GP)
+IN|Bengaluru=bangalore, Mumbai (MH)=bombay, Delhi=new delhi, Hyderabad (TG), Chennai (TN)=madras, Pune (MH), Kolkata=calcutta, Gurugram (HR)=gurgaon, Noida, Ahmedabad
 PK|Karachi, Lahore, Islamabad
 BD|Dhaka
 CN|Shanghai, Beijing, Shenzhen, Guangzhou, Hangzhou
@@ -46,11 +47,11 @@ VN|Ho Chi Minh City=saigon, Hanoi
 MY|Kuala Lumpur
 ID|Jakarta
 PH|Manila, Makati, Cebu City=cebu
-AU|Sydney, Melbourne, Brisbane, Perth, Adelaide, Canberra
+AU|Sydney, Melbourne, Brisbane, Perth (WA), Adelaide (SA), Canberra
 NZ|Auckland, Wellington, Christchurch
-BR|São Paulo, Rio de Janeiro, Belo Horizonte, Curitiba
-AR|Buenos Aires
+BR|São Paulo, Rio de Janeiro, Belo Horizonte (MG), Curitiba (PR), Porto Alegre (RS), Salvador (BA), Manaus (AM)
+AR|Buenos Aires (BA)
 CL|Santiago
-CO|Bogotá, Medellín
+CO|Bogotá (DC)=bogota d c, Medellín
 PE|Lima
-MX|Mexico City=ciudad de mexico=cdmx, Guadalajara, Monterrey
+MX|Mexico City=ciudad de mexico=cdmx, Guadalajara, Monterrey (NL)

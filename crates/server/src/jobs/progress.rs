@@ -9,9 +9,9 @@ use rules::search::empty_search;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
-use store::PersonId;
 use store::seal::{Purpose, hash_secret};
 
+use super::asker::Asker;
 use super::plan::Wish;
 use crate::Server;
 use crate::service::CatalogJob;
@@ -95,12 +95,20 @@ impl Progress {
         }
     }
 
+    /// Whether nothing of it was shown yet.
+    pub fn is_new(&self) -> bool {
+        self.next == 0 && self.seen.0.is_empty()
+    }
+
     /// None when it does not fit, which ends the list. That takes a search of thousands of characters.
-    pub fn seal(mut self, server: &Server, person: PersonId) -> Option<String> {
+    pub fn seal(mut self, server: &Server, asker: &Asker) -> Option<String> {
         loop {
             let plain = json!(self).to_string();
             let plain = compress_to_vec(plain.as_bytes(), CompressionLevel::DefaultLevel as u8);
-            let sealed = server.settings.secret.seal(Purpose::JobsCursor, person, plain);
+            let sealed = server
+                .settings
+                .secret
+                .seal(Purpose::JobsCursor, asker.customer(), plain);
             let cursor = URL_SAFE_NO_PAD.encode(sealed);
             if cursor.len() <= LONGEST_CURSOR {
                 return Some(cursor);
@@ -112,11 +120,11 @@ impl Progress {
         }
     }
 
-    pub fn open(server: &Server, person: PersonId, cursor: &str) -> Result<Self, ApiError> {
+    pub fn open(server: &Server, asker: &Asker, cursor: &str) -> Result<Self, ApiError> {
         let read = || {
             let sealed = URL_SAFE_NO_PAD.decode(cursor).ok()?;
             let secret = &server.settings.secret;
-            let plain = secret.open(Purpose::JobsCursor, person, &sealed).ok()?;
+            let plain = secret.open(Purpose::JobsCursor, asker.customer(), &sealed).ok()?;
             let plain = decompress_to_vec_with_limit(&plain, LONGEST_PLAIN).ok()?;
             serde_json::from_slice(&plain).ok()
         };

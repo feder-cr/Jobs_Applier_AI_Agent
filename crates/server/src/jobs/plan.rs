@@ -91,6 +91,16 @@ fn families_of(field: &Field) -> &'static [RoleFamily] {
     }
 }
 
+/// The field of a job, by its family at the service. None for the families that belong to no field.
+pub(super) fn field_in(family: &RoleFamily) -> Option<Field> {
+    let has = |field: &&Field| families_of(field).contains(family);
+    Field::ALL.iter().find(has).copied()
+}
+
+pub(super) fn level_in(job_type: &JobType) -> Option<Level> {
+    Level::ALL.iter().find(|level| level_of(level) == *job_type).copied()
+}
+
 /// All of them is the same as none: a job that does not say is wanted too.
 pub(super) fn some<'a, T>(chosen: &'a [T], all: &[T]) -> &'a [T] {
     if chosen.len() < all.len() { chosen } else { &[] }
@@ -133,6 +143,16 @@ fn each<T>(steps: &mut Vec<Ranked>, choices: &[T], choose: impl Fn(&mut CatalogJ
     *steps = chosen.collect();
 }
 
+/// What the service is asked for when someone looks for this title. It reads a "|" as "or", and a title in the form for a man
+/// is the one that most ads have.
+fn words_for(title: &str) -> String {
+    /// The most letters that it takes.
+    const MOST: usize = 120;
+    let both = matching::as_most_ads_say(title).map(|other| format!("{title} | {other}"));
+    both.filter(|both| both.chars().count() <= MOST)
+        .unwrap_or_else(|| title.to_owned())
+}
+
 pub(super) fn plan_of(Wish { search, sort }: &Wish) -> Vec<Step> {
     let mut steps: Vec<Ranked> = spots_of(search)
         .into_iter()
@@ -141,7 +161,7 @@ pub(super) fn plan_of(Wish { search, sort }: &Wish) -> Vec<Step> {
         .collect();
     let chosen = Chosen::of(search);
     each(&mut steps, &search.titles, |query, title| {
-        query.q = Some(title.clone());
+        query.q = Some(words_for(title));
         query.sort = Some(match sort {
             Sort::Relevance => CatalogSort::Relevance,
             Sort::Newest => CatalogSort::Newest,
@@ -382,6 +402,17 @@ mod tests {
     }
 
     #[test]
+    fn a_job_is_in_the_field_and_of_the_level_that_finds_it() {
+        for field in Field::ALL {
+            assert!(families_of(field).iter().all(|family| field_in(family) == Some(*field)));
+        }
+        for level in Level::ALL {
+            assert_eq!(level_in(&level_of(level)), Some(*level));
+        }
+        assert_eq!(field_in(&RoleFamily::Other), None);
+    }
+
+    #[test]
     fn each_title_is_looked_for_in_each_place_the_first_ones_first() {
         assert_eq!(
             asked(json!({ "titles": ["Nurse", "Midwife"], "places": ["Austin, TX", "Germany"] })),
@@ -413,6 +444,16 @@ mod tests {
                 [json!({ "q": "Nurse", "workplaceType": "REMOTE" })]
             );
         }
+    }
+
+    #[test]
+    fn a_title_for_a_woman_is_looked_for_in_the_form_for_a_man_as_well() {
+        let asks = |title: &str| asked(json!({ "titles": [title] }))[0]["q"].clone();
+        assert_eq!(asks("Erzieherin"), "Erzieherin | Erzieher");
+        assert_eq!(asks("Nurse"), "Nurse");
+        // One that is too long with both goes alone.
+        let long = format!("Projektleiterin {}", "x".repeat(60));
+        assert_eq!(asks(&long), long);
     }
 
     #[test]

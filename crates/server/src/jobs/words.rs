@@ -43,6 +43,7 @@ pub(super) fn job_of(server: &Server, job: CatalogJob) -> Job {
         posted_at: Some(Time::new(job.posted_at)),
         application: None,
         score: None,
+        fit: None,
     }
 }
 

@@ -6,6 +6,7 @@ use std::ops::RangeInclusive;
 use contract::{
     ApiError, Details, DetailsPatch, Extra, ProfilePatch, Search, SearchPatch, Typed, Workplace, is_blank, trimmed,
 };
+use rules::details::is_complete;
 use store::text::clean_line;
 use url::Url;
 
@@ -16,6 +17,8 @@ use crate::jobs::{ZIP_COUNTRIES, country_name};
 pub struct Known {
     pub details: Details,
     pub search: Search,
+    /// Nobody has said where they live. The country is the one they signed up from, or the one on their resume.
+    pub country_is_a_guess: bool,
 }
 
 pub fn is_email(text: &str) -> bool {
@@ -45,14 +48,20 @@ impl Problems {
     }
 }
 
-/// What is known with the patch in it. What is empty is fine: it is missing, not wrong.
+/// What is known with the patch of the person in it. What is empty is fine: it is missing, not wrong.
 pub fn patched(now: Known, patch: ProfilePatch) -> Result<Known, ApiError> {
     let mut problems = Problems::default();
+    // Only with the rest of it, or by name: a phone number on its own does not say where someone lives.
+    let names_country = patch.details.as_ref().is_some_and(|details| details.country.is_some());
+    let is_about_them = patch.details.is_some();
+    let details = match patch.details {
+        Some(patch) => patch_details(now.details, patch, &mut problems),
+        None => now.details,
+    };
+    let is_said = names_country || is_about_them && is_complete(&details);
     let next = Known {
-        details: match patch.details {
-            Some(patch) => patch_details(now.details, patch, &mut problems),
-            None => now.details,
-        },
+        country_is_a_guess: now.country_is_a_guess && !is_said,
+        details,
         search: match patch.search {
             Some(patch) => patch_search(now.search, patch, &mut problems),
             None => now.search,

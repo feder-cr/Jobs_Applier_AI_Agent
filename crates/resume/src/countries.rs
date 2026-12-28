@@ -1,8 +1,8 @@
-//! The countries by the names people write, in English and German.
+//! The countries by the names people write, in English and German. They go to the browser as well.
 
 use crate::Language;
 
-/// `code|English|German`, and the long names of both where they are others: `US|US|USA|United States|Vereinigte Staaten`.
+/// `code|English|German`. The other names people write are in `read/places.rs`, for only the server reads resumes.
 pub(crate) const TABLE: &str = include_str!("countries.txt");
 
 /// The short name, "UK" and not "United Kingdom". None for a code that is no country's.

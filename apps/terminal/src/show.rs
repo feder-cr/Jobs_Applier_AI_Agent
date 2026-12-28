@@ -6,7 +6,8 @@ use crate::screen::Page;
 use crate::store::SentBefore;
 use crate::wording::{NO_ADDRESS, day, left_words, sent_word, story, when};
 use contract::{
-    Account, ApplicationDetail, ApplicationPage, Choice, Job, JobDetail, MessageDetail, MessagePage, Profile,
+    Account, ApplicationDetail, ApplicationPage, Choice, Job, JobDetail, JobMatch, MessageDetail, MessagePage, Profile,
+    Score,
 };
 use rules::words::number;
 
@@ -62,10 +63,40 @@ pub fn jobs(page: Page, jobs: &[Job], sent_before: &SentBefore) -> Vec<String> {
             job.locations.join(", "),
             job.posted_at.as_ref().map(day).unwrap_or_default(),
             sent_word(status).into(),
+            fit_of(job).map(|value| format!("{value}/5")).unwrap_or_default(),
         ]
     });
-    let heads = ["ID", "Title", "Company", "Where", "Posted", "Application"];
+    let heads = ["ID", "Title", "Company", "Where", "Posted", "Application", "Fit"];
     page.table(heads, rows.collect())
+}
+
+/// Their own AI has read the job and knows better than the rules.
+fn fit_of(job: &Job) -> Option<u8> {
+    let score = job.score.as_ref().map(|score| score.value);
+    score.or_else(|| job.fit.as_ref().map(|fit| fit.value))
+}
+
+/// How well it fits, who says so, and what speaks for it.
+fn why_it_fits(job: &Job) -> Vec<String> {
+    if let Some(Score { value, reason }) = &job.score {
+        return vec![format!("Fits {value} of 5, says your AI: {reason}")];
+    }
+    let Some(JobMatch {
+        value,
+        reason,
+        has,
+        lacks,
+    }) = &job.fit
+    else {
+        return Vec::new();
+    };
+    let mut lines = vec![format!("Fits {value} of 5, by plain rules: {reason}")];
+    for (words, skills) in [("In your resume", has), ("Not in your resume", lacks)] {
+        if !skills.is_empty() {
+            lines.push(format!("{words}: {}", skills.join(", ")));
+        }
+    }
+    lines
 }
 
 pub fn job(page: Page, JobDetail { job, description, .. }: &JobDetail) -> String {
@@ -84,6 +115,7 @@ pub fn job(page: Page, JobDetail { job, description, .. }: &JobDetail) -> String
         let how = sent_word(application.status.as_str());
         lines.push(format!("Application {}: {how}", application.application_id));
     }
+    lines.extend(why_it_fits(job));
     let description = description.as_deref().filter(|text| !text.is_empty());
     lines.push(format!(
         "\n{}",

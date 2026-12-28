@@ -1,6 +1,11 @@
 //! What a resume says about its owner, read by rules. Each is a suggestion for the person to check, so a rule that is not
 //! sure says nothing.
 
+use super::dates::{dates, from_then_on};
+use super::linkedin::from_linkedin;
+use super::postcodes::is_postcode_in;
+use super::said::is_role;
+use super::sections::heading_of;
 use super::{LONGEST_LINE, MOST_CHARACTERS, PdfText, cut};
 use crate::document::length;
 use crate::letters::{is_capital, is_letter};
@@ -8,19 +13,19 @@ use crate::pattern::patterns;
 use contract::{Suggestions, is_blank};
 use url::Url;
 
-const MONTH: &str = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mär|mai|okt|dez)[a-zäé]*\.?";
 const PARTICLES: [&str; 14] = [
     "van", "von", "de", "da", "di", "del", "della", "der", "den", "la", "le", "bin", "al", "el",
 ];
 const MOST_LINKS: usize = 200;
 
 patterns! {
+    /// Two years side by side have as many digits as a phone number.
     PERIOD = {
-        let date = format!(r"(?:{MONTH}\s+|\d{{1,2}}[/.])?(?:19|20)\d{{2}}");
-        format!(r"(?i){date}\s*(?:-|–|—|to|bis)\s*(?:{date}|present|now|today|current|heute)")
+        let date = r"(?:\d{1,2}[/.])?(?:19|20)\d{2}";
+        format!(r"(?i){date}\s*(?:-|–|—|to|bis)\s*{date}")
     };
     ROLE = r"(?i)\b(engineer|developer|programmer|architect|scientist|analyst|designer|researcher|manager|director|lead|head|officer|administrator|consultant|specialist|coordinator|assistant|associate|accountant|auditor|bookkeeper|controller|recruiter|nurse|physician|therapist|pharmacist|technician|mechanic|electrician|operator|driver|teacher|lecturer|tutor|professor|writer|editor|journalist|translator|marketer|strategist|planner|representative|clerk|cashier|supervisor|chef|cook|barista|intern|paralegal|lawyer|attorney|counsel|entwickler(?:in)?|ingenieur(?:in)?|berater(?:in)?|leiter(?:in)?)\b";
-    HEADING = r"(?i)\b(resume|résumé|curriculum|vitae|cv|lebenslauf|profile|summary|objective|experience|education|skills|contact|projects|about|page)\b";
+    HEADING = r"(?i)\b(resume|résumé|curr[ií]culum|v[ií]tae|cv|lebenslauf|profile|summary|objective|experience|education|skills|contact|projects|about|page)\b";
     ADDRESS = r"(?i)\b(?:https?://)?[\w-]+(?:\.[\w-]+)+/?[^\s|,;()]*";
     EMAIL = r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)+";
     PHONE = r"\+?\(?\d[\d\s().\-/]{6,18}\d";
@@ -29,6 +34,8 @@ patterns! {
     NOT_OWN = r"(?i)linkedin\.com|github\.com|google\.com|mailto";
     BESIDE_TITLE = r"\s[|–—·•-]\s|,|\(|\t| at | bei ";
     WITH_SCHEME = r"(?i)^https?://";
+    /// "Name: Dana Whitlock", "Naam: Jolijn Terwisscha".
+    CALLED = r"(?i)^(full name|name|nom|nome|nombre|naam)\s*:\s*";
     WHOLE_EMAIL = r"^[^\s@]+@[^\s@]+\.[^\s@.]+$";
     HOST = r"(?i)^[^.].*\.[a-z\d-]{2,}$";
 }
@@ -80,13 +87,20 @@ pub fn facts_of(read: &PdfText) -> Suggestions {
         let mut there = addresses.iter().filter(|address| pattern.is_match(address));
         there.find_map(|address| web_address(address.trim_end_matches(['.', ',', ';']), Some(home)))
     };
-    let (first_name, last_name) = name_in(&lines[..lines.len().min(6)]).unzip();
+    // LinkedIn's own PDF starts with a list of skills, and "Design Systems" is written like a name.
+    let theirs = from_linkedin(&lines.iter().map(String::as_str).collect::<Vec<_>>()).map(|parts| parts.basics);
+    let profile = || web_address(&theirs.as_ref()?.profiles.first()?.url, Some("linkedin.com"));
+    let name = match &theirs {
+        Some(theirs) => name_in(theirs.name.as_slice()),
+        None => name_in(&lines[..lines.len().min(6)]),
+    };
+    let (first_name, last_name) = name.unzip();
     Suggestions {
         first_name,
         last_name,
         email: email_in(&together, &links),
         phone: phone_in(top, &links),
-        linkedin: on(&LINKEDIN, "linkedin.com"),
+        linkedin: on(&LINKEDIN, "linkedin.com").or_else(profile),
         github: on(&GITHUB, "github.com"),
         website: links.iter().find_map(|link| own_site(link)),
         titles: Some(titles_in(&lines)).filter(|titles| !titles.is_empty()),
@@ -130,7 +144,11 @@ fn phone_in(top: &[String], links: &[String]) -> Option<String> {
     let without_period: Vec<_> = top.iter().map(|line| PERIOD.replace(line, " ")).collect();
     let written = without_period
         .iter()
-        .flat_map(|line| PHONE.find_iter(line))
+        .flat_map(|line| {
+            PHONE
+                .find_iter(line)
+                .filter(|number| !is_postcode_in(line, &number.range()))
+        })
         .map(|number| number.as_str());
     let digits = |number: &str| number.bytes().filter(u8::is_ascii_digit).count();
     let mut numbers = written.chain(linked(links, "tel:")).map(str::trim);
@@ -150,11 +168,13 @@ fn name_in(lines: &[String]) -> Option<(String, String)> {
         letters.next().is_some_and(is_capital) && letters.all(|one| is_letter(one) || ".'’-".contains(one))
     };
     lines.iter().find_map(|line| {
+        let line = CALLED.replace(line, "");
         let name = line.split(['|', ',', '•', '·']).next()?.trim();
         let words: Vec<_> = name.split(' ').collect();
         let fits = (2..=5).contains(&words.len())
             && !ROLE.is_match(name)
             && !HEADING.is_match(name)
+            && heading_of(name).is_none()
             && words
                 .iter()
                 .all(|word| length(word) < 30 && (is_written(word) || is_particle(word)));
@@ -193,21 +213,28 @@ fn is_listed(line: &str) -> bool {
 fn titles_in(lines: &[String]) -> Vec<String> {
     let mut titles: Vec<String> = Vec::new();
     for (at, line) in lines.iter().enumerate() {
-        if is_listed(line) || !PERIOD.is_match(line) {
+        let Some(dates) = dates(line).or_else(|| from_then_on(line)).filter(|_| !is_listed(line)) else {
             continue;
-        }
+        };
         let near = [at.checked_sub(1), Some(at + 1)]
             .into_iter()
             .flatten()
             .filter_map(|at| lines.get(at));
-        let title = title_of(&PERIOD.replace(line, " ")).or_else(|| near.filter_map(|line| title_of(line)).next());
+        let title = [dates.before, dates.after]
+            .into_iter()
+            .chain(near.map(String::as_str))
+            .find_map(title_of);
         titles.extend(title.filter(|title| titles.iter().all(|other| other.to_lowercase() != title.to_lowercase())));
         if titles.len() == 3 {
             break;
         }
     }
     if titles.is_empty() {
-        titles.extend(lines.iter().skip(1).take(3).find_map(|line| title_of(line)));
+        // "Baker Street 12" is where they live.
+        let is_number = |one: char| one.is_ascii_digit();
+        let is_street = |title: &String| title.starts_with(is_number) || title.ends_with(is_number);
+        let mut under_the_name = lines.iter().skip(1).take(3).filter_map(|line| title_of(line));
+        titles.extend(under_the_name.find(|title| !is_street(title)));
     }
     titles
 }
@@ -215,7 +242,11 @@ fn titles_in(lines: &[String]) -> Vec<String> {
 fn title_of(line: &str) -> Option<String> {
     let ends = |one: char| one.is_whitespace() || "|–—·•:-".contains(one);
     let mut parts = BESIDE_TITLE.split(line).map(|part| part.trim().trim_end_matches(ends));
-    let title = parts.find(|part| ROLE.is_match(part)).filter(|_| !is_listed(line))?;
+    // "example.dev" is no developer.
+    let is_address = |part: &str| !part.contains(' ') && part.contains(['.', '@']);
+    let title = parts
+        .find(|part| is_role(part) && !is_address(part))
+        .filter(|_| !is_listed(line))?;
     let fits = (4..=60).contains(&length(title)) && title.split(' ').count() <= 6 && !title.ends_with(['.', '!', '?']);
     fits.then(|| title.to_owned())
 }

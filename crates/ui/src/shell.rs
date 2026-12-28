@@ -159,9 +159,116 @@ pub fn Shell(
     /// False while the foot of a phone belongs to a form.
     #[props(default = true)]
     tabs: bool,
-    /// As a picture of itself on the start page, where it stands in something `inert`: folded, and no page of its own.
+    /// As a picture of itself on the page that says how it works, where it stands in something `inert`: folded, and no page
+    /// of its own.
     #[props(default)]
     pictured: bool,
+    children: Element,
+) -> Element {
+    let counts = move |place| match place {
+        Place::Applications => waiting,
+        Place::Inbox => mail,
+        _ => 0,
+    };
+    let is_me = matches!(here, Some(Place::Account | Place::Connect));
+    // What has no button of its own there is behind the last one.
+    let tab = here.map_or(Place::You, Place::tab);
+    let places = rsx! {
+        for place in SIDE {
+            li { key: "{place.path()}",
+                NavLink { place, is_here: here == Some(place), count: counts(place) }
+            }
+        }
+    };
+    let foot = rsx! {
+        NavLink { place: Place::Packs, is_here: here == Some(Place::Packs), says: left.map(left_words) }
+        button {
+            class: "nav",
+            r#type: "button",
+            popovertarget: ME,
+            title: "{name}",
+            "aria-current": is_me.then_some("page"),
+            Icon { sign: Sign::Me }
+            span { class: "nav-word", "{name}" }
+        }
+    };
+    let bar = rsx! {
+        for place in TABS {
+            Tab { key: "{place.path()}", place, is_here: tab == place, count: counts(place) }
+        }
+    };
+    rsx! {
+        Around { places, foot, menu: rsx! { Me {} }, bar: tabs.then_some(bar), pictured, {children} }
+    }
+}
+
+/// The same around a page that anyone may see, for who is not signed in: the jobs, what this is, and the way in.
+#[component]
+pub fn OpenShell(
+    here: Option<Place>,
+    /// The page that says how it works. It is no page of the program, so the browser loads it.
+    how: &'static str,
+    /// The way to sign in, and back to this page.
+    sign_in: String,
+    children: Element,
+) -> Element {
+    let is_here = here == Some(Place::Jobs);
+    let how_words = "How it works";
+    let sign_in_words = "Sign in";
+    rsx! {
+        Around {
+            top: rsx! {
+                // A phone shows no side, and whoever comes for the first time should see where they are.
+                div { class: "brand phone-top",
+                    HearingHawk {}
+                    "AIHawk"
+                }
+            },
+            places: rsx! {
+                li {
+                    NavLink { place: Place::Jobs, is_here }
+                }
+                li {
+                    a { class: "nav", href: how, title: how_words,
+                        Icon { sign: Sign::How }
+                        span { class: "nav-word", "{how_words}" }
+                    }
+                }
+            },
+            foot: rsx! {
+                Anchor { class: "nav", to: sign_in.clone(), current: None, title: sign_in_words,
+                    Icon { sign: Sign::Me }
+                    span { class: "nav-word", "{sign_in_words}" }
+                }
+            },
+            bar: rsx! {
+                Tab { place: Place::Jobs, is_here }
+                a { class: "tab", href: how,
+                    span { class: "tab-icon", Icon { sign: Sign::How } }
+                    "{how_words}"
+                }
+                Anchor { class: "tab", to: sign_in, current: None,
+                    span { class: "tab-icon", Icon { sign: Sign::Me } }
+                    "{sign_in_words}"
+                }
+            },
+            {children}
+        }
+    }
+}
+
+/// The side, the page, and the bar at the foot of a phone.
+#[component]
+fn Around(
+    /// On a phone, over the page.
+    top: Option<Element>,
+    /// Each in a `li`.
+    places: Element,
+    foot: Element,
+    /// What the foot opens.
+    menu: Option<Element>,
+    bar: Option<Element>,
+    #[props(default)] pictured: bool,
     children: Element,
 ) -> Element {
     let device = use_device();
@@ -181,14 +288,6 @@ pub fn Shell(
         fold.set(Some(now));
         device.keep(Fold::KEPT, Some(now.word()), Keeping::Always);
     };
-    let counts = move |place| match place {
-        Place::Applications => waiting,
-        Place::Inbox => mail,
-        _ => 0,
-    };
-    let is_me = matches!(here, Some(Place::Account | Place::Connect));
-    // What has no button of its own there is behind the last one.
-    let tab = here.map_or(Place::You, Place::tab);
     rsx! {
         if !pictured {
             a { class: "skip", href: "#page", "Skip to the page" }
@@ -214,54 +313,47 @@ pub fn Shell(
                         Icon { sign: Sign::Fold }
                     }
                 }
-                ul {
-                    for place in SIDE {
-                        li { key: "{place.path()}",
-                            NavLink { place, is_here: here == Some(place), count: counts(place), {place.name()} }
-                        }
-                    }
-                }
-                div { class: "side-foot",
-                    NavLink { place: Place::Packs, is_here: here == Some(Place::Packs), {left.map_or(Place::Packs.name().to_owned(), left_words)} }
-                    button {
-                        class: "nav",
-                        r#type: "button",
-                        popovertarget: ME,
-                        "aria-current": is_me.then_some("page"),
-                        Icon { sign: Sign::Me }
-                        span { class: "nav-word", "{name}" }
-                    }
-                }
-                Me {}
+                ul { {places} }
+                div { class: "side-foot", {foot} }
+                {menu}
             }
+            {top}
             {children}
-            if tabs {
-                nav { class: "tabs", "aria-label": "Places",
-                    for place in TABS {
-                        Anchor {
-                            key: "{place.path()}",
-                            class: "tab",
-                            to: place.path(),
-                            current: (tab == place).then_some("page"),
-                            span { class: "tab-icon",
-                                Icon { sign: place.sign() }
-                                Count { n: counts(place) }
-                            }
-                            {place.name()}
-                        }
-                    }
-                }
+            if let Some(bar) = bar {
+                nav { class: "tabs", "aria-label": "Places", {bar} }
             }
         }
     }
 }
 
+/// One place in the bar of a phone.
 #[component]
-fn NavLink(place: Place, is_here: bool, #[props(default)] count: u32, children: Element) -> Element {
+fn Tab(place: Place, is_here: bool, #[props(default)] count: u32) -> Element {
     rsx! {
-        Anchor { class: "nav", to: place.path(), current: is_here.then_some("page"),
+        Anchor { class: "tab", to: place.path(), current: is_here.then_some("page"),
+            span { class: "tab-icon",
+                Icon { sign: place.sign() }
+                Count { n: count }
+            }
+            {place.name()}
+        }
+    }
+}
+
+#[component]
+fn NavLink(
+    place: Place,
+    is_here: bool,
+    #[props(default)] count: u32,
+    /// In the place of its name: "15 applications left".
+    says: Option<String>,
+) -> Element {
+    let says = says.unwrap_or_else(|| place.name().to_owned());
+    rsx! {
+        // Folded to the icons, only the title says where each one leads.
+        Anchor { class: "nav", to: place.path(), current: is_here.then_some("page"), title: says.clone(),
             Icon { sign: place.sign() }
-            span { class: "nav-word", {children} }
+            span { class: "nav-word", "{says}" }
             Count { n: count }
         }
     }
@@ -414,12 +506,50 @@ mod tests {
     async fn the_place_one_is_in_is_marked_and_what_waits_is_read_out() {
         let mut page = Page::open(app).await;
         assert!(page.has("1 application left"));
+        for name in ["1 application left", "Inbox", "Ada Rossi"] {
+            assert_eq!(page.attribute(name, "title"), Some(name), "folded, it has no words");
+        }
         assert_eq!(page.attribute("Inbox", "aria-current"), None);
         page.press("Inbox").await;
         assert_eq!(page.attribute("Inbox", "aria-current"), Some("page"));
         assert_eq!(page.attribute("Jobs", "aria-current"), None);
         assert!(page.has("Applications, 1 waits for you"));
         assert!(page.has("Packs"), "how many are left is not known");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn whoever_is_not_signed_in_sees_the_jobs_what_this_is_and_the_way_in() {
+        fn app() -> Element {
+            rsx! { Router::<Open> {} }
+        }
+        #[derive(Routable, Clone, PartialEq)]
+        enum Open {
+            #[route("/")]
+            Look {},
+            #[route("/sign-in?:next")]
+            Next { next: String },
+        }
+        #[component]
+        fn Look() -> Element {
+            rsx! {
+                OpenShell { here: Place::Jobs, how: "/about", sign_in: "/sign-in?next=x", main { id: "page" } }
+            }
+        }
+        #[component]
+        fn Next(next: String) -> Element {
+            rsx! { p { class: "in", "{next}" } }
+        }
+        let mut page = Page::open(app).await;
+        assert_eq!(page.attribute("Jobs", "aria-current"), Some("page"));
+        assert_eq!(page.attribute("How it works", "href"), Some("/about"));
+        for link in ["Jobs", "How it works", "Sign in"] {
+            assert_eq!(page.attribute(link, "title"), Some(link), "folded, it has no words");
+        }
+        for of_a_person in ["Applications", "Inbox", "Resume", "Packs", "Dark mode"] {
+            assert!(!page.has(of_a_person), "{of_a_person}");
+        }
+        page.press("Sign in").await;
+        assert_eq!(page.says_at(".in"), "x");
     }
 
     #[tokio::test(start_paused = true)]

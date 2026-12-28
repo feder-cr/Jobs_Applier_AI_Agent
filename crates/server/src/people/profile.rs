@@ -1,7 +1,7 @@
 //! What the server knows about someone: their details, sealed, and the search they saved.
 
 use chrono::{DateTime, Utc};
-use contract::{Mail, MissingPart, Profile, ProfilePatch, Ready, ResumeFile};
+use contract::{ApiError, Details, Mail, MissingPart, Profile, ProfilePatch, Ready, ResumeFile};
 use rules::details::{empty_details, is_complete};
 use rules::search::empty_search;
 use serde::Serialize;
@@ -13,6 +13,9 @@ use store::seal::Purpose;
 use super::details::{Known, patched};
 use super::keys::Person;
 use crate::{Result, Server};
+
+/// Beside the details, where only the server sees it.
+const COUNTRY_IS_A_GUESS: &str = "countryIsAGuess";
 
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -49,7 +52,14 @@ pub async fn read_profile(server: &Server, person: &Person) -> Result<Profile> {
     Ok(shown(known, resume, row.inbox_address))
 }
 
-fn shown(Known { details, search }: Known, resume: Option<ResumeFile>, address: Option<String>) -> Profile {
+/// The details of someone who said themselves in which country they live. `sealed` is how `profiles` keeps them.
+pub fn details_of_their_own(server: &Server, person: &Person, sealed: Option<Vec<u8>>) -> Result<Option<Details>> {
+    let known = known(server, person, sealed, None)?;
+    let is_said = !known.country_is_a_guess && !known.details.country.is_empty();
+    Ok(is_said.then_some(known.details))
+}
+
+fn shown(Known { details, search, .. }: Known, resume: Option<ResumeFile>, address: Option<String>) -> Profile {
     let (has_resume, has_details) = (resume.is_some(), is_complete(&details));
     let missing = [(MissingPart::Resume, has_resume), (MissingPart::Details, has_details)];
     Profile {
@@ -71,10 +81,15 @@ fn shown(Known { details, search }: Known, resume: Option<ResumeFile>, address: 
 fn known(server: &Server, person: &Person, details: Option<Vec<u8>>, search: Option<Value>) -> Result<Known> {
     let details = details.map(|sealed| {
         let secret = &server.settings.secret;
-        secret.open_json(Purpose::Details, person.id, &sealed)
+        secret.open_json::<Value>(Purpose::Details, person.id, &sealed)
     });
+    let details = details.transpose()?;
+    let guessed = details.as_ref().map(|said| said[COUNTRY_IS_A_GUESS].as_bool());
+    let details: Details = over(empty_details(person.email.as_str()), details)?;
     let mut known = Known {
-        details: over(empty_details(person.email.as_str()), details.transpose()?)?,
+        // Details from before this was noted have the country of the network in them, until someone said it all.
+        country_is_a_guess: guessed.is_none_or(|noted| noted.unwrap_or(!is_complete(&details))),
+        details,
         search: over(empty_search(), search)?,
     };
     if known.details.email.is_empty() {
@@ -97,17 +112,35 @@ fn over<T: Serialize + DeserializeOwned>(empty: T, saved: Option<Value>) -> Resu
 
 pub async fn update_profile(server: &Server, person: &Person, patch: ProfilePatch) -> Result<Profile> {
     let mut tx = server.db.begin().await?;
-    change_profile(server, &mut tx, person, |_| patch).await?;
+    change(server, &mut tx, person, |now| patched(now, patch)).await?;
     tx.commit().await?;
     read_profile(server, person).await
 }
 
-/// Changes details and wishes, one change after the other, so that two devices do not undo each other.
-pub async fn change_profile(
+/// What they did not say themselves. A country that was a guess stays one.
+pub async fn fill_in_profile(
     server: &Server,
     tx: &mut Tx,
     person: &Person,
-    change: impl FnOnce(&Known) -> ProfilePatch,
+    guess: impl FnOnce(&Known) -> ProfilePatch,
+) -> Result<()> {
+    let filled_in = |now: Known| {
+        let country_is_a_guess = now.country_is_a_guess;
+        let patch = guess(&now);
+        Ok(Known {
+            country_is_a_guess,
+            ..patched(now, patch)?
+        })
+    };
+    change(server, tx, person, filled_in).await
+}
+
+/// Changes details and wishes, one change after the other, so that two devices do not undo each other.
+async fn change(
+    server: &Server,
+    tx: &mut Tx,
+    person: &Person,
+    next: impl FnOnce(Known) -> Result<Known, ApiError>,
 ) -> Result<()> {
     sqlx::query("INSERT INTO profiles (person_id) VALUES ($1) ON CONFLICT DO NOTHING")
         .bind(person.id)
@@ -117,13 +150,11 @@ pub async fn change_profile(
         .bind(person.id)
         .fetch_one(&mut *tx)
         .await?;
-    let now = known(server, person, details, search)?;
-    let patch = change(&now);
-    let next = patched(now, patch)?;
-    let sealed = server
-        .settings
-        .secret
-        .seal_json(Purpose::Details, person.id, &next.details);
+    let next = next(known(server, person, details, search)?)?;
+    let mut details = serde_json::to_value(&next.details)?;
+    details[COUNTRY_IS_A_GUESS] = next.country_is_a_guess.into();
+    let secret = &server.settings.secret;
+    let sealed = secret.seal_json(Purpose::Details, person.id, &details);
     sqlx::query("UPDATE profiles SET details = $2, search = $3, updated_at = now() WHERE person_id = $1")
         .bind(person.id)
         .bind(sealed)

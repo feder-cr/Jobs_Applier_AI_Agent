@@ -9,7 +9,7 @@ use store::limits::{Limit, count_against};
 
 use crate::error::told;
 use crate::people::{Person, Scope, find_key};
-use crate::{Result, Server, ai, applications, jobs, mail, money, people, resumes};
+use crate::{Result, Server, ai, applications, counts, jobs, mail, money, people, resumes};
 
 #[async_trait]
 impl PublicApi for Server {
@@ -32,9 +32,41 @@ impl PublicApi for Server {
         };
         told("signed_in", me.await)
     }
+
+    async fn look_for_jobs(&self, search: JobSearch, facts: Option<ResumeFacts>, visitor: &Visitor) -> Reply<JobPage> {
+        let page = self.visited(visitor, jobs::look_for_jobs(self, search, facts, visitor));
+        told("look_for_jobs", page.await)
+    }
+    async fn look_at_job(
+        &self,
+        listing: &ListingId,
+        facts: Option<ResumeFacts>,
+        visitor: &Visitor,
+    ) -> Reply<JobDetail> {
+        let job = self.visited(visitor, jobs::look_at_job(self, listing, facts, visitor));
+        told("look_at_job", job.await)
+    }
+    async fn look_elsewhere(&self, search: JobSearch, visitor: &Visitor) -> Reply<Vec<WayOut>> {
+        let ways = self.visited(visitor, jobs::look_elsewhere(self, search, visitor));
+        told("look_elsewhere", ways.await)
+    }
+    async fn read_resume(&self, file: File, visitor: &Visitor) -> Reply<ResumeFacts> {
+        let facts = self.visited(visitor, resumes::read_visitors_resume(self, file, visitor));
+        told("read_resume", facts.await)
+    }
+    async fn noted(&self, how_far: FromAJob, visitor: &Visitor) -> Reply<()> {
+        let noted = self.visited(visitor, counts::noted(self, how_far, visitor));
+        told("noted", noted.await)
+    }
 }
 
 impl Server {
+    /// What someone without an account asks for counts before anything is read for it, as in `signed_in`.
+    async fn visited<T>(&self, visitor: &Visitor, answer: impl Future<Output = Result<T>>) -> Result<T> {
+        count_against(&self.db, Limit::Visitor, &visitor.ip).await?;
+        answer.await
+    }
+
     /// For whoever knows already who is asking.
     pub fn api_for(&self, person: Person) -> Me {
         let server = self.clone();

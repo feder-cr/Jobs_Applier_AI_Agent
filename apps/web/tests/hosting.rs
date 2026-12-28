@@ -283,7 +283,7 @@ async fn everything(on_vercel: bool) {
     let post = Post::open();
     let mut site = Site::start(on_vercel, &address, &post);
 
-    let (page, _) = site.ask("GET", "/", "", b"");
+    let (page, _) = site.ask("GET", "/about", "", b"");
     assert_eq!(page.status, 200);
     assert!(page.text.contains("You press send."));
     assert!(!page.text.contains("<script") && !page.text.contains(".wasm"));
@@ -296,7 +296,7 @@ async fn everything(on_vercel: bool) {
             && page.text.contains("nonce=")
     );
     assert_eq!(site.ask("GET", "/nowhere", "", b"").0.status, 404);
-    for path in ["/", "/terms", "/sign-in", "/nowhere"] {
+    for path in ["/", "/about", "/terms", "/sign-in", "/nowhere"] {
         let page = site.ask("GET", path, "", b"").0.text;
         let files: Vec<_> = page
             .split("/assets/")

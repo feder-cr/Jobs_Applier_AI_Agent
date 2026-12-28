@@ -3,6 +3,7 @@ pub mod ai;
 mod applications;
 pub mod connect;
 mod files;
+mod given;
 mod inbox;
 mod jobs;
 mod lost;
@@ -16,8 +17,9 @@ mod still;
 mod still;
 
 pub use applications::Beside;
+pub use files::PICTURE;
 pub use lost::{NotFound, Whole};
-pub use still::{Privacy, Start, Terms};
+pub use still::{About, Privacy, Terms};
 
 use crate::address::{Query, Said};
 use crate::split::split;
@@ -37,7 +39,7 @@ split! {
     Connect = "connect" connect::Connect, connect_page(), CONNECT;
     Resume = "resume" resume::Resume, resume_page(), RESUME;
     ResumeForJob = "resume_for" resume::ResumeForJob, resume_for_page(listing: String), RESUME_FOR_JOB;
-    Setup = "setup" person::Setup, setup_page(step: Option<Said>), SETUP;
+    Setup = "setup" person::Setup, setup_page(step: Option<Said>, next: Option<Said>), SETUP;
     Profile = "profile" person::Profile, profile_page(), PROFILE;
     Packs = "packs" person::Packs, packs_page(), PACKS;
     PackDone = "pack_done" person::PackDone, pack_done_page(purchase: Option<Said>, status: Option<Said>), PACK_DONE;

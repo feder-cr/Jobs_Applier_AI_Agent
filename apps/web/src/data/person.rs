@@ -1,7 +1,8 @@
 //! What the pages about the person ask of the server: their profile and resume, their packs, and their account.
 use super::Refusal;
-use contract::{Account, AiProviderId, Deleted, DeviceKey, Profile, ProfilePatch, Purchase, PurchaseId};
+use contract::{Account, AiProviderId, ApiError, Deleted, DeviceKey, Profile, ProfilePatch, Purchase, PurchaseId};
 use dioxus::fullstack::{ClientRequest, ClientResponse, IntoRequest, RequestError};
+use dioxus::html::FileData;
 use dioxus::prelude::*;
 use rules::links::{DELETE_WORDS, encoded};
 use serde::{Deserialize, Serialize};
@@ -9,7 +10,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "server")]
 use crate::server::{call, fit, invalid};
 #[cfg(feature = "server")]
-use contract::{ApiError, File, KeyId, PackSize, PurchaseInput, PurchaseStatus, Typed};
+use contract::{File, KeyId, PackSize, PurchaseInput, PurchaseStatus, Typed};
 
 /// What the pages with the forms open with.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -46,6 +47,22 @@ pub struct Pdf {
 
 const NAME: &str = "x-file-name";
 
+impl Pdf {
+    /// As in `<input accept>`.
+    pub const KINDS: &str = "application/pdf,.pdf";
+
+    /// What someone chose or dropped, or why it cannot be a resume.
+    pub async fn from_file(file: FileData) -> Result<Self, ApiError> {
+        let name = file.name();
+        if let Some(why) = refuses(&name, file.size()) {
+            return Err(ApiError::new(0, "refused", why));
+        }
+        let unread = |_| ApiError::new(0, "unread", "This file could not be opened. Choose it once more.");
+        let bytes = file.read_bytes().await.map_err(unread)?.into();
+        Ok(Self { name, bytes })
+    }
+}
+
 impl IntoRequest for Pdf {
     async fn into_request(self, request: ClientRequest) -> Result<ClientResponse, RequestError> {
         let request = request.header("content-type", "application/pdf")?;
@@ -75,7 +92,7 @@ impl<S: Send + Sync> axum::extract::FromRequest<S> for Pdf {
 const TOO_LARGE: &str = "This file is over 4 MB. Save a smaller PDF and try again.";
 
 /// Why a file cannot be a resume, as far as its name and its size tell. The rest shows when the server reads it.
-pub fn refuses(name: &str, bytes: u64) -> Option<&'static str> {
+fn refuses(name: &str, bytes: u64) -> Option<&'static str> {
     let ending = name.rsplit_once('.').map(|(_, ending)| ending);
     if !ending.is_some_and(|ending| ending.eq_ignore_ascii_case("pdf")) {
         return Some("This file is not a PDF. Save your resume as a PDF and try again.");
@@ -83,16 +100,20 @@ pub fn refuses(name: &str, bytes: u64) -> Option<&'static str> {
     (bytes > contract::MAX_RESUME_BYTES as u64).then_some(TOO_LARGE)
 }
 
+#[cfg(feature = "server")]
+pub fn as_file(Pdf { name, bytes }: Pdf) -> Result<File, ApiError> {
+    if bytes.len() > contract::MAX_RESUME_BYTES {
+        return Err(ApiError::new(413, "resume_too_large", TOO_LARGE));
+    }
+    Ok(File { bytes, file_name: name })
+}
+
 /// What the resume says fills in what is still empty in the profile, and nothing else.
 #[post("/data/resume")]
 pub async fn upload_resume(pdf: Pdf) -> Result<Profile, Refusal> {
     call(|session| async move {
         let me = session.person().await?;
-        if pdf.bytes.len() > contract::MAX_RESUME_BYTES {
-            return Err(ApiError::new(413, "resume_too_large", TOO_LARGE));
-        }
-        let Pdf { name, bytes } = pdf;
-        me.put_resume(File { bytes, file_name: name }).await?;
+        me.put_resume(as_file(pdf)?).await?;
         me.profile().await
     })
     .await
