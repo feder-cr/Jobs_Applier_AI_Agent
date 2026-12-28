@@ -344,6 +344,51 @@ fn a_title_with_words_of_another_work_is_not_that_work() {
     }
 }
 
+/// One word is not one work: who cuts hair does not dress people for a photo shoot, and who helps on a film set does not stand
+/// at a machine. The field of the job says which it is, and without one it stays open.
+#[test]
+fn a_word_of_several_trades_is_not_the_same_work_in_each() {
+    use Field::{Design, Finance, Operations, Sales};
+    let table: &[(&str, &str, Option<Field>, u8)] = &[
+        ("Hair Stylist", "Hairstylist", None, 5),
+        ("Hair Stylist", "Stylist", Some(Sales), 1),
+        ("Hair Stylist", "Stylist", None, 3),
+        ("Hair Stylist", "Fashion Stylist", None, 1),
+        ("Hair Stylist", "Food Stylist", None, 1),
+        ("Fashion Stylist", "Personal Stylist", None, 4),
+        ("Fashion Stylist", "Stylist", Some(Design), 4),
+        ("Sales Associate", "Stylist", Some(Sales), 5),
+        ("Machine Operator", "Production Assistant", Some(Operations), 5),
+        ("Machine Operator", "Film Production Assistant", None, 1),
+        ("Film Production Assistant", "Machine Operator", None, 1),
+        ("Film Production Assistant", "Production Assistant", None, 3),
+        ("Air Traffic Controller", "Air Traffic Control Specialist", None, 5),
+        ("Air Traffic Controller", "Financial Controller", Some(Finance), 1),
+        ("Financial Controller", "Traffic Controller", None, 1),
+        ("Financial Controller", "Production Controller", None, 1),
+        ("Financial Controller", "Corporate Controller", None, 4),
+        ("Server", "Process Server", None, 1),
+        ("Server", "Waiter", None, 5),
+        ("Pizza Maker", "Pizza Cook", None, 5),
+        ("Pizza Maker", "Chef", None, 3),
+        ("Line Cook", "Cook", None, 5),
+        ("DJ", "Disc Jockey", None, 5),
+        ("DJ", "Pianist", None, 2),
+        ("Pianist", "Guitarist", None, 2),
+        ("Pianist", "Musician", None, 3),
+        ("Singer", "Vocalist", None, 5),
+        ("Grinder", "CNC Programmer", None, 2),
+        ("CNC Operator", "CNC Programmer", None, 3),
+        ("CNC Operator", "Machinist", None, 5),
+    ];
+    let wrong: Vec<_> = table
+        .iter()
+        .map(|&(one, other, field, right)| (one, other, value(one, other, field), right))
+        .filter(|(_, _, value, right)| value != right)
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 /// People are asked for papers of their own there, which is no work for the one who makes such papers.
 #[test]
 fn to_hand_in_ones_own_papers_is_no_work_in_a_laboratory() {

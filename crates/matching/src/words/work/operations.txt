@@ -27,7 +27,7 @@ inventory clerk
   part of: warehouse worker
   near: store stocker, material planner
   knows: Inventory management
-  en: inventory specialist, inventory associate, inventory controller, inventory coordinator, inventory control specialist, stock controller
+  en: inventory specialist, inventory associate, inventory controller, inventory coordinator, inventory control specialist, stock controller, warehouse controller
   es: inventarista
   nl: voorraadbeheerder
   about: inventory
@@ -170,7 +170,7 @@ train conductor
 == logistics and purchasing: operations
 logistics coordinator
   near: supply chain planner, warehouse worker, administrative assistant
-  en: dispatcher, transport planner, transportation coordinator, shipping coordinator, import export specialist, freight forwarder, documentation executive, traffic coordinator, load planner, export executive
+  en: dispatcher, transport planner, transportation coordinator, shipping coordinator, import export specialist, freight forwarder, documentation executive, traffic coordinator, load planner, export executive, transport controller, fleet controller, logistics controller
   de: disponent, speditionskaufmann, kaufmann für spedition und logistikdienstleistung, logistiker
   fr: exploitant transport, gestionnaire transport
   es: agente de tráfico, despachador
@@ -221,7 +221,7 @@ supply chain manager
   es: jefe de cadena de suministro, gerente de cadena de suministro
 material planner
   near: logistics coordinator
-  en: materials planner, material coordinator, production planner, production scheduler, master scheduler, planner, scheduler, ppc executive, production planning, production planning engineer, material planning engineer, operations planner, manufacturing planner
+  en: materials planner, material coordinator, production planner, production scheduler, master scheduler, planner, scheduler, ppc executive, production planning, production planning engineer, material planning engineer, operations planner, manufacturing planner, production controller, material controller, materials controller
   de: arbeitsvorbereiter, produktionsplaner, fertigungsplaner
   fr: ordonnanceur, planificateur de production, gestionnaire de production, agent de planning
   es: planificador de producción, programador de producción

@@ -417,7 +417,7 @@ collections specialist
   about: collections
 financial controller
   near: financial analyst, finance manager
-  en: controller, business controller, plant controller, controlling manager, cost controller, finance business partner
+  en: controller, business controller, plant controller, controlling manager, cost controller, finance business partner, corporate controller, assistant controller, group controller, regional controller
   de: finanzcontroller, -controller, referent controlling
   fr: contrôleur de gestion, contrôleur financier, contrôle de gestion
   es: controller financiero, controlador financiero
@@ -680,6 +680,8 @@ paralegal
   pt: assistente jurídico
   it: assistente legale, praticante avvocato, segretario legale
   nl: juridisch medewerker
+process server
+  en: legal process server
 court representative
   near: paralegal
   es: procurador, procurador de los tribunales

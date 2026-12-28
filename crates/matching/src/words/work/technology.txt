@@ -259,6 +259,17 @@ fashion designer
   fr: styliste, modéliste
   es: diseñador de moda
   pt: estilista
+fashion stylist
+  near: sales associate
+  en: personal stylist, wardrobe stylist, stylist
+  de: modestylist
+  fr: styliste photo, conseiller en image
+  es: estilista de moda, asesor de imagen
+  it: stilista di moda, consulente d'immagine
+  about: wardrobe, fashion, styling, outfits
+food stylist
+  near: cook, photographer
+  fr: styliste culinaire
 jeweler
   en: jeweller, jewelry designer, jewellery designer, goldsmith
   de: goldschmied, juwelier

@@ -30,14 +30,22 @@ bartender
 cook
   near: kitchen helper, baker, fast food worker, restaurant manager
   knows: Cooking, Food preparation
-  en: chef, sous chef, chef de partie, commis chef, commis, commi, demi chef de partie, cdp, dcdp, pizza maker
-  de: koch, -koch, köchin, -köchin, souschef, pizzabäcker
-  fr: cuisinier, commis de cuisine, second de cuisine, pizzaiolo
-  es: cocinero, ayudante de cocina, pizzero, jefe de partida
+  en: chef, sous chef, chef de partie, commis chef, commis, commi, demi chef de partie, cdp, dcdp
+  de: koch, -koch, köchin, -köchin, souschef
+  fr: cuisinier, commis de cuisine, second de cuisine
+  es: cocinero, ayudante de cocina, jefe de partida
   pt: cozinheiro, ajudante de cozinha
   it: cuoco, aiuto cuoco, capo partita
   nl: kok, hulpkok
   about: culinary, kitchen, cuisine, küche, cocina
+pizza maker
+  near: cook, baker, fast food worker
+  en: pizza cook, pizza chef
+  de: pizzabäcker
+  fr: pizzaiolo
+  es: pizzero
+  pt: pizzaiolo
+  it: pizzaiolo
 kitchen manager
   part of: cook
   near: restaurant manager
@@ -194,7 +202,7 @@ janitor
 sales associate
   near: cashier, store stocker, store manager, sales representative
   knows: Retail sales, Customer service
-  en: shop assistant, sales assistant, retail assistant, retail associate, retail salesperson, store associate, sales advisor, store assistant, showroom sales, sales clerk, retail sales, store team member, fashion consultant, retail worker, beauty advisor, beauty consultant, key holder, keyholder, client advisor, counter sales
+  en: shop assistant, sales assistant, retail assistant, retail associate, retail salesperson, store associate, sales advisor, store assistant, showroom sales, sales clerk, retail sales, store team member, fashion consultant, retail worker, beauty advisor, beauty consultant, key holder, keyholder, client advisor, counter sales, stylist
   de: verkäufer, einzelhandelskaufmann, verkaufsberater, kaufmann im einzelhandel, kauffrau im einzelhandel, fachverkäufer, filialmitarbeiter, verkaufsmitarbeiter, -verkäufer, verkaufshilfe
   fr: vendeur, conseiller de vente, hôte de vente, employé de magasin, employé commercial
   es: dependiente, vendedor de tienda, vendedor, asistente de tienda
@@ -256,7 +264,7 @@ store manager
 security guard
   near: loss prevention officer, janitor
   knows: Security patrols
-  en: security officer, security supervisor, security agent, bouncer, patrol officer, gate guard, security personnel, surveillance officer, protection officer, screening officer, door supervisor, cctv operator, watchman, security specialist, unarmed guard, unarmed security officer, unarmed security guard
+  en: security officer, security supervisor, security agent, bouncer, patrol officer, gate guard, security personnel, surveillance officer, protection officer, screening officer, door supervisor, cctv operator, watchman, security specialist, unarmed guard, unarmed security officer, unarmed security guard, access controller
   de: sicherheitsmitarbeiter, wachmann, fachkraft für schutz und sicherheit, sicherheitskraft, türsteher, werkschutz, luftsicherheitsassistent
   fr: agent de sécurité, agent de surveillance, agent de prévention, agent de sûreté, agent cynophile, agent de protection, ssiap
   es: vigilante de seguridad, guardia de seguridad, controlador de accesos, escolta, vigilante
@@ -471,7 +479,7 @@ arborist
   fr: élagueur
   nl: boomverzorger
 pest control technician
-  en: pest control operator, pest control specialist, exterminator
+  en: pest control operator, pest control specialist, exterminator, pest controller
   de: schädlingsbekämpfer
   fr: technicien hygiène 3d
   es: fumigador, técnico de control de plagas
@@ -571,6 +579,14 @@ pilot
   es: piloto
   it: pilota
   nl: piloot
+air traffic controller
+  en: air traffic control specialist, air traffic control officer, tower controller
+  de: fluglotse
+  fr: contrôleur aérien, contrôleur de la circulation aérienne, aiguilleur du ciel
+  es: controlador aéreo, controlador de tránsito aéreo
+  pt: controlador de tráfego aéreo, controlador aéreo
+  it: controllore del traffico aereo, controllore di volo
+  nl: luchtverkeersleider
 helicopter pilot
   fr: pilote d'hélicoptère
   es: piloto de helicóptero
@@ -603,13 +619,28 @@ marine engineer
 == stage and screen: -, any years
 musician
   near: actor
-  en: singer, composer, dj, music producer, music director, pianist, guitarist
+  en: composer, music producer, music director, singer, vocalist
   de: musiker
   fr: musicien
   es: músico
   pt: produtor musical
   it: musicista
   nl: muzikant
+pianist
+  near: musician
+  en: piano player, organist
+  fr: pianiste, organiste
+  es: pianista
+  it: pianista
+guitarist
+  near: musician
+  en: guitar player, bassist
+  fr: guitariste
+  es: guitarrista
+  it: chitarrista
+dj
+  near: musician
+  en: disc jockey
 sound engineer
   near: musician, stage technician
   en: audio engineer, audio technician, sound technician, sound designer, recording engineer
@@ -626,6 +657,12 @@ stage technician
   es: técnico audiovisual, técnico de iluminación
   pt: técnico de iluminação
   nl: podiumtechnicus
+film crew member
+  near: stage technician
+  en: production assistant, film production assistant, tv production assistant, television production assistant, set production assistant, production runner, film crew
+  de: aufnahmeleiter
+  fr: régisseur adjoint
+  about: film, television, tv, broadcast, movie, movies, film set
 actor
   en: actress, performer, entertainer
   de: schauspieler

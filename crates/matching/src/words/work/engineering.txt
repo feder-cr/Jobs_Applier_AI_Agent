@@ -613,14 +613,28 @@ aircraft mechanic
 machinist
   near: welder, production worker, tool maker
   knows: CNC machining
-  en: cnc operator, cnc programmer, cam programmer, cad cam programmer, cmm programmer, cnc machine operator, mill operator, lathe operator, cnc setter, cnc technician, grinder, vmc operator, turner, vmc programmer, vmc setter
+  en: cnc operator, cnc machine operator, mill operator, lathe operator, cnc setter, cnc technician, vmc operator, turner, vmc setter
   de: zerspanungsmechaniker, dreher, fräser
-  fr: tourneur, fraiseur, usineur, opérateur cnc, opérateur commande numérique, régleur, programmeur cnc, rectifieur, opérateur usinage
+  fr: tourneur, fraiseur, usineur, opérateur cnc, opérateur commande numérique, régleur, opérateur usinage
   es: tornero, fresador, operador cnc
   pt: torneiro mecânico, fresador
   it: tornitore, fresatore, operatore cnc
   nl: verspaner, draaier, frezer
   about: cnc, machining, usinage
+cnc programmer
+  near: machinist
+  en: cam programmer, cad cam programmer, cmm programmer, vmc programmer
+  de: cnc programmierer
+  fr: programmeur cnc
+  es: programador cnc
+  it: programmatore cnc
+grinder
+  near: machinist, welder, production worker
+  en: surface grinder, grinding operator, grinder operator
+  de: schleifer
+  fr: rectifieur, meuleur
+  es: rectificador
+  it: rettificatore
 tool maker
   en: tool and die maker, toolmaker, mold maker, die maker, tool room engineer
   de: werkzeugmacher, werkzeugmechaniker, feinwerkmechaniker
@@ -707,6 +721,11 @@ construction worker
   pt: servente de obras, ajudante de obras
   it: operaio edile, manovale
   nl: bouwvakker, stratenmaker
+flagger
+  near: construction worker
+  en: traffic controller, traffic flagger, traffic control technician
+  fr: signaleur routier
+  es: banderillero
 trades helper
   near: construction worker, mason, roofer, painter, drywall installer, flooring installer, glazier, ironworker, sheet metal worker, maintenance technician
   en: mason helper, masons helper, mason tender, hod carrier, roofer helper, roofing helper, painter helper, painting helper, drywall helper, flooring helper, tile helper, glazier helper, ironworker helper, sheet metal helper, maintenance helper, concrete helper, insulation helper, handyman helper
