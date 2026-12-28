@@ -24,9 +24,11 @@ impl Given {
         (!search.title.is_empty()).then(|| search.write())
     }
 
-    /// Whether an address asks for just that search, and nobody has changed it since.
+    /// Whether an address asks for just that search, in whatever order, and nobody has changed it since.
     pub fn made(&self, query: &str) -> bool {
-        self.search().is_some() && Wanted::read(query).map(|search| search.write()) == self.search()
+        let made = self.search().and_then(|search| Wanted::read(&search));
+        made.zip(Wanted::read(query))
+            .is_some_and(|(made, now)| now.finds_the_same(&made))
     }
 
     pub fn kept(device: &dyn Device) -> Option<Self> {
@@ -78,6 +80,8 @@ mod tests {
     fn the_search_it_made_goes_with_it_and_one_that_was_changed_stays() {
         let resume = given("title=Baker&place=France&postedWithinDays=30");
         assert!(resume.made("title=Baker&place=France&postedWithinDays=30&job=lst_1"));
+        let sorted = "title=Baker&place=France&postedWithinDays=30&sort=newest";
+        assert!(resume.made(sorted), "the order is no other search");
         for theirs in [
             "",
             "job=lst_1",

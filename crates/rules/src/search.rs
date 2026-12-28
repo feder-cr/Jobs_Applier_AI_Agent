@@ -121,18 +121,22 @@ impl Wanted {
         !is_recent && *self == as_far_back
     }
 
-    /// The search with this part of it changed, or None when that changes nothing. The days that the page opens with are
-    /// nobody's choice, so the first thing someone asks for is looked for as far back as a search looks.
-    pub fn changed(mut self, part: impl FnOnce(&mut Self)) -> Option<Self> {
-        let (was_for_nothing, days, before) = (self.is_for_nothing(), self.posted_within_days, self.write());
-        part(&mut self);
-        if self.write() == before {
+    /// The search in the query of an address, or else the one that the page `opens` with, with this part of it changed.
+    /// None when that changes nothing. The days that the page opens with are nobody's choice, so the first thing someone
+    /// asks for is looked for as far back as a search looks. The days in an address stay.
+    pub fn changed(query: &str, opens: &Self, part: impl FnOnce(&mut Self)) -> Option<Self> {
+        let asked = Self::read(query);
+        let is_first = asked.is_none() && opens.is_for_nothing();
+        let mut wanted = asked.unwrap_or_else(|| opens.clone());
+        let (days, before) = (wanted.posted_within_days, wanted.write());
+        part(&mut wanted);
+        if wanted.write() == before {
             return None;
         }
-        if was_for_nothing && self.posted_within_days == days {
-            self.posted_within_days = ALL_DAYS;
+        if is_first && wanted.posted_within_days == days {
+            wanted.posted_within_days = ALL_DAYS;
         }
-        Some(self)
+        Some(wanted)
     }
 
     pub fn saved(search: Search) -> Self {
@@ -485,23 +489,24 @@ mod tests {
 
     #[test]
     fn the_days_that_nobody_chose_do_not_narrow_the_first_search() {
-        let nothing = Wanted::saved(empty_search());
-        let after = |search: &Wanted, part: fn(&mut Wanted)| search.clone().changed(part).map(|search| search.write());
-        let title = after(&nothing, |wanted| wanted.title = strings(&["Baker"]));
+        let opens = Wanted::saved(empty_search());
+        let after =
+            |query: &str, part: fn(&mut Wanted)| Wanted::changed(query, &opens, part).map(|search| search.write());
+        let title = after("", |wanted| wanted.title = strings(&["Baker"]));
         assert_eq!(title.as_deref(), Some("title=Baker&postedWithinDays=30"));
-        let days = after(&nothing, |wanted| wanted.posted_within_days = 7);
+        let days = after("utm_source=mail", |wanted| wanted.posted_within_days = 7);
         assert_eq!(days.as_deref(), Some("postedWithinDays=7"));
-        assert_eq!(after(&nothing, |wanted| wanted.posted_within_days = 14), None);
+        assert_eq!(after("", |wanted| wanted.posted_within_days = 14), None);
 
-        // From here on the days are a choice of their own.
-        let chosen = Wanted::read("title=Baker&postedWithinDays=14").expect("it names a search");
-        let place = after(&chosen, |wanted| wanted.place = strings(&["Lyon"]));
+        // From here on the days are a choice of their own, also while there is no title beside them.
+        let place = after("title=Baker&postedWithinDays=14", |wanted| {
+            wanted.place = strings(&["Lyon"]);
+        });
         assert_eq!(place.as_deref(), Some("title=Baker&place=Lyon&postedWithinDays=14"));
-        let none = chosen.changed(|wanted| wanted.title.clear()).expect("another search");
-        assert!(
-            none.is_for_nothing(),
-            "and without the title it is what the page opens with"
-        );
+        let none = after("title=Baker&postedWithinDays=14", |wanted| wanted.title.clear());
+        assert_eq!(none.as_deref(), Some("postedWithinDays=14"));
+        let other = after("postedWithinDays=14", |wanted| wanted.title = strings(&["Cook"]));
+        assert_eq!(other.as_deref(), Some("title=Cook&postedWithinDays=14"));
     }
 
     fn wanted() -> Wanted {

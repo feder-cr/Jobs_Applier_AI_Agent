@@ -256,8 +256,7 @@ pub fn Jobs(query: Query) -> Element {
     let without_address = wanted.clone();
     let change: Change = use_callback(move |part: Box<dyn FnOnce(&mut Wanted)>| {
         let Some(now) = query_now() else { return };
-        let now = Wanted::read(&now).unwrap_or_else(|| without_address.clone());
-        if let Some(next) = now.changed(part) {
+        if let Some(next) = Wanted::changed(&now, &without_address, part) {
             navigator().replace(at(&Some(next.write()), None));
         }
     });
