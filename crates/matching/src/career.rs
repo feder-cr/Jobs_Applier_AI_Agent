@@ -2,9 +2,10 @@
 
 use crate::Opening;
 use crate::level::{self, Step};
+use crate::own::Own;
 use crate::title::{Sure, Title, nearest};
 use crate::work::{Kind, LEXICON, closeness};
-use contract::{Field, ResumeFacts};
+use contract::Field;
 use std::collections::HashSet;
 
 /// The work on a resume, made ready to be compared with.
@@ -16,14 +17,23 @@ pub struct Career {
     unknown_titles: Vec<HashSet<String>>,
     /// The words of each title, as in [`Title::all`].
     said: HashSet<Vec<String>>,
+    /// The same, of the titles that say more than the name of a kind of work, with how a job of these very words compares.
+    in_these_words: Vec<(Vec<String>, Close)>,
     fields: Vec<Field>,
     /// Whether the lists know any of the titles.
     is_known: bool,
-    /// How far they are: as their newest title says, or their years.
-    step: Option<Step>,
-    /// Their newest work is to lead others.
-    leads: bool,
+    /// What they work as now. Two for "Accountant / Office Manager".
+    now: Vec<Now>,
     years: Option<i64>,
+}
+
+/// The work of the newest title.
+#[derive(Debug, Clone)]
+struct Now {
+    title: Title,
+    /// How far they are in it: as the title says, or their years.
+    step: Option<Step>,
+    leads: bool,
 }
 
 /// How a job compares with the title on a resume that comes closest.
@@ -34,8 +44,8 @@ pub struct Close {
     closeness: f32,
     /// How much the title counts, from 0 to 1: the newest most.
     recent: f32,
-    /// The title on the resume has several meanings, and this is one of them.
-    is_guess: bool,
+    /// How sure it is that the title on the resume means this work.
+    sure: Sure,
 }
 
 impl Close {
@@ -92,27 +102,40 @@ impl Fit {
 }
 
 impl Career {
-    pub fn new(facts: &ResumeFacts) -> Self {
-        let read: Vec<Title> = facts.titles.iter().map(|title| Title::read(title)).collect();
-        let mut titles = read.clone();
-        titles.iter_mut().for_each(|title| title.meant_beside(&read));
-        let past = past(&titles);
-        let unknown = titles.iter().filter(|title| title.sure == Sure::Unknown);
-        let kinds = titles.iter().flat_map(|title| &title.kinds);
+    pub fn new(titles: &[Own], years: Option<i64>) -> Self {
+        let past = past(titles);
+        let unknown = titles.iter().filter(|own| own.title.sure == Sure::Unknown);
+        let kinds = titles.iter().flat_map(|own| &own.title.kinds);
+        let now = newest(titles).map(|own| Now {
+            title: own.title.clone(),
+            step: step(&own.title, titles, years),
+            leads: own.title.leads(),
+        });
         Self {
             closest: LEXICON.all().map(|kind| closest(kind, &past)).collect(),
-            unknown_titles: unknown.map(|title| title.telling.iter().cloned().collect()).collect(),
+            unknown_titles: unknown.map(|own| own.title.telling.iter().cloned().collect()).collect(),
             said: titles
                 .iter()
-                .map(|title| title.all.clone())
+                .map(|own| own.title.all.clone())
                 .filter(|all| !all.is_empty())
                 .collect(),
+            in_these_words: past.iter().filter_map(in_these_words).collect(),
             fields: kinds.filter_map(|kind| LEXICON.field(*kind)).collect(),
-            is_known: titles.iter().any(|title| !title.kinds.is_empty()),
-            step: step(&titles, facts.years),
-            leads: titles.first().is_some_and(Title::leads),
-            years: facts.years,
+            is_known: titles.iter().any(|own| !own.title.kinds.is_empty()),
+            now: now.collect(),
+            years,
         }
+    }
+
+    /// What they do now, as a job sees it: of an accountant who runs the office as well, a job for an office manager sees that.
+    /// A "shift supervisor" beside a barista leads the baristas.
+    fn now_for(&self, job: &Title) -> Option<&Now> {
+        let closest = self.now.iter().map(|now| now.title.closeness(job)).fold(0.0, f32::max);
+        let is_it = |now: &&Now| now.title.closeness(job) >= closest || now.title.kinds.is_empty();
+        let mut same = self.now.iter().filter(is_it);
+        same.clone()
+            .find(|now| now.leads == job.leads())
+            .or_else(|| same.next())
     }
 
     /// How the work of a job compares, by its title, and by its field where the title says nothing.
@@ -120,7 +143,11 @@ impl Career {
         let by_kind = title.kinds.iter().map(|kind| self.closest[kind.place()]);
         let by_kind = by_kind.max_by(|one, other| one.total().total_cmp(&other.total()));
         if let Some(close) = by_kind.filter(|_| self.is_known) {
-            return close;
+            let said = self.in_these_words.iter().filter(|(words, _)| *words == title.all);
+            let said = said.map(|(_, said)| *said).filter(|said| said.total() >= close.total());
+            return said
+                .max_by(|one, other| one.total().total_cmp(&other.total()))
+                .unwrap_or(close);
         }
         let shared = self
             .unknown_titles
@@ -143,23 +170,29 @@ impl Career {
             },
             closeness: by_field.max(shared),
             recent: 1.0,
-            is_guess: false,
+            sure: Sure::Named,
         }
     }
 
     /// How sure it is that the work of a job is the one it was compared as. The same words mean the same work, whether or not
     /// a list knows what that is.
     pub fn sure(&self, title: &Title, close: Close) -> Sure {
-        match title.sure {
-            _ if self.said.contains(&title.all) => Sure::Named,
-            Sure::Named if close.is_guess => Sure::Guessed,
-            sure => sure,
+        let is_said = self.said.contains(&title.all);
+        match (title.sure, close.sure) {
+            // Two "planners" can still be of a city and of a factory.
+            (Sure::Torn, _) if is_said && title.telling.is_empty() => Sure::Guessed,
+            (_, Sure::Named | Sure::Guessed) if is_said => Sure::Named,
+            (Sure::Named, Sure::Guessed | Sure::Torn) => Sure::Guessed,
+            (sure, _) => sure,
         }
     }
 
     /// How the level of a job compares, by what its title says, or the years it asks for, or the level it is filed under.
     pub fn level(&self, title: &Title, job: &Opening, work: Work) -> Fit {
-        let Some(own) = self.step else {
+        let Some(now) = self.now_for(title) else {
+            return Fit::Unknown;
+        };
+        let Some(own) = now.step else {
             return Fit::Unknown;
         };
         let filed = job.level.and_then(level::step_of);
@@ -169,7 +202,7 @@ impl Career {
             return if is_to_learn { Fit::Below(2) } else { Fit::Unknown };
         }
         if title.any_years() {
-            return self.level_where_years_do_not_count(title, own);
+            return level_where_years_do_not_count(title, own, now.leads);
         }
         let asked = level::years_asked(job.asks);
         let missing = match (asked, self.years) {
@@ -191,40 +224,46 @@ impl Career {
             None => Fit::Unknown,
         }
     }
+}
 
-    /// A nurse of one year and one of twenty do the same work. Who still learns does not, and who leads others does not.
-    /// Its title says so. Where a job is filed says little here: many a shop files all that it offers as internships.
-    fn level_where_years_do_not_count(&self, title: &Title, own: Step) -> Fit {
-        let up = |step: Step| Fit::of(step.up_from(own));
-        match (title.leads(), title.step) {
-            // Who starts is further from a team of their own than others.
-            (true, step) if !self.leads && own <= Step::Starting => up(step.unwrap_or(Step::Leading)),
-            (true, _) if !self.leads => Fit::ToLead,
-            (false, _) if self.leads => Fit::NotToLead,
-            (_, Some(step)) if step <= Step::Starting && own > step => up(step),
-            (_, step) if own == Step::Learning && step != Some(own) => Fit::Above(1),
-            // A "lead electrician" and a "director of nursing" are a step up, and for one who leads others only the last.
-            (leads, Some(step))
-                if own < Step::Leading && step >= [Step::Leading, Step::Directing][usize::from(leads)] =>
-            {
-                Fit::Above(1)
-            }
-            _ => Fit::Right,
+/// A nurse of one year and one of twenty do the same work. Who still learns does not, and who leads others does not.
+/// Its title says so. Where a job is filed says little here: many a shop files all that it offers as internships.
+fn level_where_years_do_not_count(title: &Title, own: Step, they_lead: bool) -> Fit {
+    let up = |step: Step| Fit::of(step.up_from(own));
+    match (title.leads(), title.step) {
+        // Who starts is further from a team of their own than others.
+        (true, step) if !they_lead && own <= Step::Starting => up(step.unwrap_or(Step::Leading)),
+        (true, _) if !they_lead => Fit::ToLead,
+        (false, _) if they_lead => Fit::NotToLead,
+        (_, Some(step)) if step <= Step::Starting && own > step => up(step),
+        (_, step) if own == Step::Learning && step != Some(own) => Fit::Above(1),
+        // A "lead electrician" and a "director of nursing" are a step up, and for one who leads others only the last.
+        (leads, Some(step)) if own < Step::Leading && step >= [Step::Leading, Step::Directing][usize::from(leads)] => {
+            Fit::Above(1)
         }
+        _ => Fit::Right,
     }
 }
 
-/// How far someone is.
-fn step(titles: &[Title], years: Option<i64>) -> Option<Step> {
+/// The newest title, or both halves of it.
+fn newest(titles: &[Own]) -> impl Iterator<Item = &Own> {
+    titles.iter().filter(|own| own.age == 0)
+}
+
+/// How far someone is in the work of their newest title.
+fn step(newest: &Title, titles: &[Own], years: Option<i64>) -> Option<Step> {
     const YEARS_OF_A_JUNIOR: i64 = 3;
-    let newest = titles.first();
-    let has_done_it_before = || titles.iter().skip(1).any(|title| is_in_line(title, &titles[0]));
-    match (newest.and_then(|title| title.step), years) {
+    let mut older = titles.iter().filter(|own| own.age > 0);
+    match (newest.step, years) {
         // Years make a junior more than that, unless they were spent in other work.
-        (Some(Step::Starting), Some(years)) if years > YEARS_OF_A_JUNIOR && has_done_it_before() => Some(Step::Settled),
+        (Some(Step::Starting), Some(years))
+            if years > YEARS_OF_A_JUNIOR && older.any(|own| is_in_line(&own.title, newest)) =>
+        {
+            Some(Step::Settled)
+        }
         (Some(step), _) => Some(step),
         (None, Some(years)) => Some(Step::after(years)),
-        (None, None) => newest.filter(|title| title.any_years()).map(|_| Step::Settled),
+        (None, None) => newest.any_years().then_some(Step::Settled),
     }
 }
 
@@ -243,17 +282,18 @@ enum When {
 struct Past<'a> {
     title: &'a Title,
     when: When,
+    is_newest: bool,
     recent: f32,
 }
 
-fn past(titles: &[Title]) -> Vec<Past<'_>> {
-    let each = titles.iter().enumerate().map(|(age, title)| {
+fn past(titles: &[Own]) -> Vec<Past<'_>> {
+    let each = titles.iter().map(|Own { title, age, .. }| {
         let when = match () {
-            () if age == 0 || title.closeness(&titles[0]) >= closeness::PART => When::Now,
-            () if is_in_line(title, &titles[0]) => When::Before,
+            () if *age == 0 || newest(titles).any(|now| title.closeness(&now.title) >= closeness::PART) => When::Now,
+            () if newest(titles).any(|now| is_in_line(title, &now.title)) => When::Before,
             () => When::Elsewhere,
         };
-        let age = age as f32;
+        let age = *age as f32;
         let recent = match when {
             When::Now => 1.0 - 0.03 * age,
             When::Before => 0.9 - 0.04 * age,
@@ -262,20 +302,43 @@ fn past(titles: &[Title]) -> Vec<Past<'_>> {
         Past {
             title,
             when,
+            is_newest: age == 0.0,
             recent: recent.max(0.4),
         }
     });
     each.collect()
 }
 
+/// How a job compares that has the very words of a title, when they say more than the name of a kind of work. Whatever a
+/// "conformity engineer" is, two of them do the same. Two "engineers" need not.
+fn in_these_words(past: &Past) -> Option<(Vec<String>, Close)> {
+    let work = match past.when {
+        When::Now => Work::Same,
+        When::Before => Work::Earlier,
+        When::Elsewhere => Work::Left,
+    };
+    let close = Close {
+        work,
+        closeness: closeness::SAME,
+        recent: past.recent,
+        sure: Sure::Named,
+    };
+    (!past.title.telling.is_empty()).then(|| (past.title.all.clone(), close))
+}
+
 /// How a kind of work compares with the title that comes closest to it.
 fn closest(kind: Kind, past: &[Past]) -> Close {
     // Who went from "software engineer" to "backend engineer" is no nearer to the frontend for having been the first.
     let is_narrower_now = |own: &Kind| {
-        let newest = &past[0].title.kinds;
-        LEXICON.is_part_of(kind, *own) && newest.iter().any(|new| LEXICON.is_part_of(*new, *own))
+        let mut newest = past
+            .iter()
+            .filter(|past| past.is_newest)
+            .flat_map(|past| &past.title.kinds);
+        LEXICON.is_part_of(kind, *own) && newest.any(|new| LEXICON.is_part_of(*new, *own))
     };
-    let compare = |Past { title, when, recent }: &Past| {
+    let compare = |Past {
+                       title, when, recent, ..
+                   }: &Past| {
         let own: Vec<Kind> = title
             .kinds
             .iter()
@@ -300,14 +363,14 @@ fn closest(kind: Kind, past: &[Past]) -> Close {
             },
             closeness,
             recent: *recent,
-            is_guess: title.sure != Sure::Named && title.kinds.len() > 1,
+            sure: if title.kinds.len() > 1 { title.sure } else { Sure::Named },
         }
     };
     let far = Close {
         work: Work::Other,
         closeness: closeness::NONE,
         recent: 1.0,
-        is_guess: false,
+        sure: Sure::Named,
     };
     let best = past
         .iter()

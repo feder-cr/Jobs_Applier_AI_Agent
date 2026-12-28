@@ -824,14 +824,20 @@ ndt technician
 == science: research
 research scientist
   near: chemist, biologist, research assistant, professor
-  en: researcher, scientist, research fellow, postdoc, postdoctoral fellow, principal investigator, research engineer, research associate, physicist, phd student, phd candidate, r&d specialist, computer scientist
-  de: wissenschaftler, wissenschaftlicher mitarbeiter, forscher, doktorand, physiker, wissenschaftlicher referent
-  fr: chercheur, ingénieur de recherche, doctorant, post doctorant, ingénieur r&d, ingénieur recherche et développement, physicien
+  of any subject: yes
+  en: researcher, scientist, research fellow, postdoc, postdoctoral fellow, principal investigator, research engineer, research associate, phd student, phd candidate, r&d specialist
+  de: wissenschaftler, wissenschaftlicher mitarbeiter, forscher, doktorand, wissenschaftlicher referent
+  fr: chercheur, ingénieur de recherche, doctorant, post doctorant, ingénieur r&d, ingénieur recherche et développement
   es: investigador, científico, doctorando
   pt: pesquisador, cientista, doutorando
-  it: ricercatore, scienziato, assegnista di ricerca, dottorando, fisico
+  it: ricercatore, scienziato, assegnista di ricerca, dottorando
   nl: onderzoeker, wetenschapper, promovendus
   about: research, r&d, forschung, recherche et développement
+physicist
+  near: research scientist
+  de: physiker
+  fr: physicien
+  it: fisico
 research assistant
   near: data analyst, laboratory technician
   en: research technician, research coordinator, research intern, student researcher, research aide

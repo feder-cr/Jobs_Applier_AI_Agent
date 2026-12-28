@@ -12,7 +12,7 @@ pub struct Found {
     /// Which words of the title it is made of.
     pub places: Vec<usize>,
     pub kinds: Vec<Kind>,
-    head: Head,
+    pub head: Head,
 }
 
 impl Found {
@@ -28,7 +28,7 @@ impl Found {
         self.places[0]
     }
 
-    fn last(&self) -> usize {
+    pub fn last(&self) -> usize {
         self.places[self.places.len() - 1]
     }
 
@@ -235,7 +235,7 @@ fn is_head_of_something(words: &[Placed], at: usize) -> bool {
 }
 
 /// Every name whose words stand in one part of the title, in their order. Other words may stand in between.
-fn named(words: &[Placed], names: &HashMap<String, Vec<Name>>) -> Vec<Found> {
+pub fn named(words: &[Placed], names: &HashMap<String, Vec<Name>>) -> Vec<Found> {
     let mut found: Vec<Found> = Vec::new();
     for (at, placed) in words
         .iter()
@@ -296,9 +296,18 @@ fn across_parts(words: &[Placed]) -> Vec<Found> {
         let is_whole = |part: usize| !(0..words.len()).any(|at| words[at].part == part && is_other(at));
         places.iter().any(|place| is_whole(words[*place].part))
     };
-    let place_of = |word: &String| words.iter().position(|other| together(&other.root) == word);
+    // The "assistant" of "Assistant Manager - Sales" is no "sales assistant".
+    let is_step_to_the_next = |at: usize| {
+        let is_what = |placed: &&Placed| HEADS.contains(&placed.root) || placed.root == "director";
+        let next = words.get(at + 1).filter(|next| next.part == words[at].part && !next.or);
+        is_what(&&words[at]) && next.is_some_and(|next| is_what(&next))
+    };
+    let place_of = |word: &String| {
+        let is_it = |at: &usize| together(&words[*at].root) == word && !is_step_to_the_next(*at);
+        (0..words.len()).find(is_it)
+    };
     let mut found = Vec::new();
-    for (at, placed) in words.iter().enumerate() {
+    for (at, placed) in words.iter().enumerate().filter(|(at, _)| !is_step_to_the_next(*at)) {
         for name in LEXICON.names.get(together(&placed.root)).into_iter().flatten() {
             let rest: Option<Vec<usize>> = name.words[1..].iter().map(place_of).collect();
             let rest = rest.filter(|rest| rest.iter().any(|place| words[*place].part != placed.part));

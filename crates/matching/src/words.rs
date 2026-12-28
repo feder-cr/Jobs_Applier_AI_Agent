@@ -18,6 +18,11 @@ pub struct Word<'a> {
 }
 
 impl Word<'_> {
+    /// Where the word before it ends in the text.
+    pub fn end_of_the_one_before(&self) -> usize {
+        self.start - self.gap.len()
+    }
+
     /// Names such as "Go" and "R" count in a sentence only when they are written as names, and not as in "R&D".
     pub fn has_capital(&self) -> bool {
         self.text.chars().next().is_some_and(char::is_uppercase)

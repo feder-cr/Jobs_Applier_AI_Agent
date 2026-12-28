@@ -1,5 +1,6 @@
 //! Skills: which ones a resume shows, and which of those a job asks for are among them.
 
+use crate::own::Own;
 use crate::title::{Sure, Title};
 use crate::words::{Phrases, Word, entries, lines, plain, root, stem, words};
 use crate::work::{LEXICON, is_small};
@@ -94,7 +95,7 @@ impl Skill {
         KNOWN.kinds[usize::from(self.0)]
     }
 
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         KNOWN.names[usize::from(self.0)]
     }
 
@@ -277,6 +278,24 @@ pub fn tools_in_title(title: &str, is_technical: bool) -> Vec<Skill> {
     named
 }
 
+/// Whether a text has the name of a skill in it.
+pub fn names_a_skill(text: &str) -> bool {
+    !named_in(text, |_| false).is_empty()
+}
+
+/// Whether a text is written in English, or too short to tell.
+pub fn is_in_english(text: &str) -> bool {
+    language_of(text).is_none_or(|language| language.name() == "English")
+}
+
+/// The skills in a name of a kind of work that tell something: "Python engineer", "CAD designer". The "chef" of a "sous chef"
+/// is none.
+pub fn skills_in_name(name: &str) -> Vec<Skill> {
+    let mut skills = named_in(name, |_| false);
+    skills.retain(|skill| !skill.kind().little && !skill.is_spoken());
+    skills
+}
+
 /// The language a text is written in, by its small words. Nothing for a text that has too few of them.
 fn language_of(text: &str) -> Option<Skill> {
     const LEAST: usize = 3;
@@ -326,23 +345,38 @@ pub struct Asked {
     pub in_passing: bool,
 }
 
+impl Asked {
+    /// How much it tells that the work is about the same: nothing when the resume does not show it, or when it is a language,
+    /// Excel, or something that running text names.
+    pub fn tells_of_the_subject(&self) -> f32 {
+        let is_told = self.answer == Answer::Has && !self.in_passing && self.weight > weight::LITTLE;
+        match Skill::called(&self.name) {
+            Some(skill) if skill.is_spoken() => 0.0,
+            _ if is_told => self.weight,
+            _ => 0.0,
+        }
+    }
+}
+
 impl Shown {
+    /// What a resume says itself.
     pub fn new(facts: &ResumeFacts) -> Self {
-        let titles = facts
-            .titles
-            .iter()
-            .map(|title| Title::read(title))
-            .filter(|title| title.sure == Sure::Named);
-        let kinds = titles.flat_map(|title| title.kinds);
-        // An accountant need not say that they know accounting.
-        let known = kinds.flat_map(|kind| LEXICON.knows(kind)).filter_map(Skill::called);
-        let mut shown = Self {
-            skills: known.collect(),
-            ..Self::default()
-        };
         let listed = facts.titles.iter().chain(&facts.skills).map(String::as_str);
         let sentences = facts.text.split(['\n', ';', '•']).flat_map(|line| line.split(". "));
-        for (number, sentence) in listed.chain(sentences).enumerate() {
+        let mut shown = Self::of(listed.chain(sentences));
+        // Who writes a resume in German need not say that they speak it.
+        shown.own_language = language_of(&facts.text).filter(|language| shown.skills.insert(*language));
+        shown
+    }
+
+    /// Only what it says in its titles and among its skills.
+    pub fn listed(facts: &ResumeFacts) -> Self {
+        Self::of(facts.titles.iter().chain(&facts.skills).map(String::as_str))
+    }
+
+    fn of<'a>(sentences: impl Iterator<Item = &'a str>) -> Self {
+        let mut shown = Self::default();
+        for (number, sentence) in sentences.enumerate() {
             let words = words(sentence);
             let roots = roots_of(&words);
             shown
@@ -355,14 +389,26 @@ impl Shown {
                 }
             }
         }
-        // Who writes a resume in German need not say that they speak it.
-        shown.own_language = language_of(&facts.text).filter(|language| shown.skills.insert(*language));
-        let mut left: Vec<Skill> = shown.skills.iter().copied().collect();
+        shown.add_what_comes_with_them();
+        shown
+    }
+
+    /// Adds what everyone who does their work can: an accountant need not say that they know accounting.
+    pub fn with_what_goes_with(mut self, titles: &[Own]) -> Self {
+        let sure = titles.iter().filter(|own| own.title.sure == Sure::Named);
+        let kinds = sure.flat_map(|own| &own.title.kinds);
+        let known = kinds.flat_map(|kind| LEXICON.knows(*kind)).filter_map(Skill::called);
+        self.skills.extend(known);
+        self.add_what_comes_with_them();
+        self
+    }
+
+    fn add_what_comes_with_them(&mut self) {
+        let mut left: Vec<Skill> = self.skills.iter().copied().collect();
         while let Some(skill) = left.pop() {
             let with = &KNOWN.with[usize::from(skill.0)];
-            left.extend(with.iter().copied().filter(|other| shown.skills.insert(*other)));
+            left.extend(with.iter().copied().filter(|other| self.skills.insert(*other)));
         }
-        shown
     }
 
     pub fn has(&self, skill: Skill) -> bool {
@@ -386,7 +432,7 @@ impl Shown {
     }
 
     /// Whether these words stand together in one of its sentences.
-    fn says(&self, stems: &[String]) -> bool {
+    pub fn says(&self, stems: &[String]) -> bool {
         let Some(places) = stems
             .iter()
             .map(|stem| self.sentences.get(stem))

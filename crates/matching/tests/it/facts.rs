@@ -125,21 +125,144 @@ fn a_company_and_a_title_that_changed_places_change_back() {
     assert_eq!(titles(&document), ["Warehouse Associate"]);
 }
 
+/// Both are as new as the other, which only the whole title says.
 #[test]
-fn two_titles_beside_a_slash_are_two() {
-    for (title, expected) in [
-        ("Barista / Shift Supervisor", vec!["Barista", "Shift Supervisor"]),
-        (
-            "Forklift Operator / Warehouse Associate",
-            vec!["Forklift Operator", "Warehouse Associate"],
-        ),
-        ("Senior / Lead Engineer", vec!["Senior / Lead Engineer"]),
-        ("Owner / Operator", vec!["Owner"]),
-        ("UI/UX Designer", vec!["UI/UX Designer"]),
+fn two_titles_beside_a_slash_stay_together() {
+    for (title, kept) in [
+        ("Barista / Shift Supervisor", "Barista / Shift Supervisor"),
+        ("Owner / Operator", "Owner"),
     ] {
-        let work = job(title, "Northwind", "2021-03", "");
-        assert_eq!(titles(&resume(&[work])), expected, "{title}");
+        assert_eq!(titles(&resume(&[job(title, "Northwind", "2021-03", "")])), [kept]);
     }
+}
+
+#[test]
+fn a_title_is_kept_without_the_company() {
+    let document = |label: &str, title: &str, name: &str| {
+        let mut document = resume(&[job(title, name, "2021-03", "")]);
+        document.basics.label = Some(label.into());
+        titles(&document)
+    };
+    for (label, title, name, kept) in [
+        (
+            "Registered Nurse at Mercy Lakes Hospital",
+            "Registered Nurse",
+            "Mercy Lakes Hospital",
+            vec!["Registered Nurse"],
+        ),
+        (
+            "",
+            "Research Scientist, Tidewater Oncology",
+            "Tidewater Oncology",
+            vec!["Research Scientist"],
+        ),
+        (
+            "",
+            "Consultant for Northwind (Payroll)",
+            "Northwind",
+            vec!["Consultant (Payroll)"],
+        ),
+        ("", "Baker", "Baker", vec!["Baker"]),
+        // The name of a company can be what the work is about.
+        (
+            "",
+            "Senior Tidewater Developer",
+            "Tidewater",
+            vec!["Senior Tidewater Developer"],
+        ),
+        ("", "Personal Banker", "Bank", vec!["Personal Banker"]),
+        (
+            "",
+            "Nursing Assistant, Home Care",
+            "Home Care",
+            vec!["Nursing Assistant"],
+        ),
+        ("", "Physical Therapist", "Therapist", vec!["Physical Therapist"]),
+    ] {
+        assert_eq!(document(label, title, name), kept, "{label} {title}");
+    }
+}
+
+#[test]
+fn a_title_is_kept_without_the_town() {
+    let mut document = resume(&[
+        Work {
+            location: Some("Dayton, OH".into()),
+            ..job("Registered Nurse, Dayton", "Lakeside Clinic", "2021-03", "")
+        },
+        job("Nurse Manager - Kettering", "Hillcrest", "2019-03", "2021-02"),
+    ]);
+    document.basics.location.city = Some("Kettering".into());
+    assert_eq!(titles(&document), ["Registered Nurse", "Nurse Manager"]);
+}
+
+/// Leave, a career break, a sabbatical and care for one's own family are no work: what they did before is still their work, and
+/// the time is no time of work.
+#[test]
+fn leave_is_no_work() {
+    let nurse = job("Registered Nurse", "Lakeside Clinic", "2014-01", "2021-01");
+    for (title, name) in [
+        ("Parental Leave", ""),
+        ("Full-time Parent", ""),
+        ("Stay-at-home Mom", ""),
+        ("Full-time parenting", "Career Break"),
+        ("Sabbatical", "Travel in South America"),
+        ("Career break to care for my mother", ""),
+        ("Elternzeit (drei Kinder)", ""),
+        ("Congé parental", ""),
+        ("Excedencia por cuidado de hijos", ""),
+        ("Licença-maternidade", ""),
+        ("Congedo di maternità", ""),
+        ("Ouderschapsverlof", ""),
+        ("Family Caregiver", ""),
+        ("Homemaker", "Self-employed"),
+        ("Family Caregiver", "Own family"),
+        ("Currently on sabbatical", ""),
+        ("In Elternzeit", ""),
+        ("Planned Career Break", "Quarry Design Partners"),
+        ("Licencia de maternidad", ""),
+        ("Congé maladie", ""),
+    ] {
+        let work = [job(title, name, "2021-01", ""), nurse.clone()];
+        assert_eq!(titles(&resume(&work)), ["Registered Nurse"], "{title}");
+        assert_eq!(years(&work), Some(7), "{title}");
+    }
+    for (title, name) in [
+        ("Homemaker", "Harbor Home Care"),
+        ("Family Caregiver", "Tidewater Family Services"),
+        ("Caregiver", ""),
+        ("Leave of Absence Coordinator", "Quarry"),
+        ("Parental Leave Cover, Teacher", "Pinemark School"),
+        ("Family Leave Specialist", "Quarry"),
+        ("Family Caregiver", "Private household"),
+        ("Homemaker", "Private client"),
+        ("Maternity Leave Replacement", "Pinemark School"),
+    ] {
+        let work = [job(title, name, "2021-01", ""), nurse.clone()];
+        assert_eq!(titles(&resume(&work)), [title, "Registered Nurse"], "{title}");
+    }
+}
+
+/// Who cared for their family for ten years and did nothing else looks for work in that. What someone learned in a leave
+/// they can do.
+#[test]
+fn what_someone_did_in_a_leave_is_not_lost() {
+    let caregiver = [job("Family Caregiver", "", "2014-01", "")];
+    assert_eq!(titles(&resume(&caregiver)), ["Family Caregiver"]);
+    let leave = Work {
+        highlights: vec!["Learned Kubernetes and kept a licence active.".into()],
+        ..job("Parental Leave", "", "2024-01", "")
+    };
+    let facts = facts_from(
+        &resume(&[leave, job("Web Developer", "Northwind", "2019-01", "2023-12")]),
+        THIS_YEAR,
+    );
+    assert_eq!(facts.titles, ["Web Developer"]);
+    assert!(
+        facts.text.contains("Kubernetes") && !facts.text.contains("Parental"),
+        "{}",
+        facts.text
+    );
 }
 
 #[test]
@@ -212,6 +335,37 @@ fn who_has_a_profession_does_not_start_anew_after_their_studies() {
         assert_eq!(with_a_job(title, "2027-05"), ["Junior Software Engineer", title]);
     }
     assert_eq!(with_a_job("HR Coordinator", "2025-05"), ["HR Coordinator"]);
+    // Work in the same line is not yet the work that they study for.
+    let two_jobs = [
+        job("Peer Tutor", "Lakeside College", "2025-09", ""),
+        job("Analyst, Student Investment Fund", "Lakeside College", "2025-01", ""),
+    ];
+    assert_eq!(
+        with(&two_jobs, "Economics", Some("2028-05")),
+        [
+            "Junior Financial Analyst",
+            "Peer Tutor",
+            "Analyst, Student Investment Fund"
+        ]
+    );
+}
+
+/// Who learns more in the work they have still has that work, and nothing more before the end when it is a step to the next.
+#[test]
+fn who_studies_in_their_own_line_keeps_the_work_they_have() {
+    let student = |title, area| {
+        let work = [job(title, "Northwind", "2024-03", "")];
+        titles(&ResumeDocument {
+            education: vec![studies("BSc", area, "2027-05")],
+            ..resume(&work)
+        })
+    };
+    assert_eq!(student("Nursing Assistant", "Nursing"), ["Nursing Assistant"]);
+    assert_eq!(student("Bookkeeper", "Accounting"), ["Bookkeeper"]);
+    assert_eq!(
+        student("Electrician", "Electrical Engineering"),
+        ["Junior Electrical Engineer / Electrician"]
+    );
 }
 
 /// "Owner" says that a business is their own, and not what they do there.
@@ -262,6 +416,12 @@ fn the_name_of_a_business_says_what_its_owner_does() {
         ("Owner", "Baker Law Group", "Won 40 cases.", "Lawyer"),
         ("Owner", "Lakeside Dental", "Saw 30 patients a day.", "Owner"),
         ("Inhaberin", "Lind GmbH", "Zehn Mitarbeiter.", "Inhaberin"),
+        (
+            "Owner, Lind's Corner Bakery",
+            "Lind's Corner Bakery",
+            "Baked bread.",
+            "Baker",
+        ),
     ] {
         assert_eq!(owner(position, business, did), work, "{position} of {business}");
     }

@@ -672,6 +672,223 @@ fn professions_that_nobody_could_swap_tomorrow_are_told_apart() {
     ]);
 }
 
+/// "Accountant / Office Manager" is the work of today twice, and neither half is older than the other.
+#[test]
+fn both_halves_of_a_title_are_their_work_now() {
+    let austin = texts(&["Austin, TX"]);
+    let fits = |own: &str, title: &str| {
+        let job = Opening {
+            title,
+            places: &austin,
+            ..Opening::default()
+        };
+        let fit = fit(&facts(&[own, "Cashier"], 6, &[]), &job);
+        (fit.value, fit.reason.starts_with("The same work"))
+    };
+    for (own, halves) in [
+        ("Accountant / Office Manager", ["Accountant", "Office Manager"]),
+        (
+            "Web Developer / Graphic Designer",
+            ["Web Developer", "Graphic Designer"],
+        ),
+        ("Electrician / Site Supervisor", ["Electrician", "Site Supervisor"]),
+        ("Cook / Kitchen Manager", ["Cook", "Kitchen Manager"]),
+        ("Data Analyst / Data Scientist", ["Data Analyst", "Data Scientist"]),
+    ] {
+        assert_eq!(halves.map(|title| fits(own, title)), [(5, true); 2], "{own}");
+    }
+    // Who is senior in one of them need not be so in the other.
+    let reason = |title| {
+        let job = Opening {
+            title,
+            ..Opening::default()
+        };
+        fit(&facts(&["Senior Accountant / Junior Web Developer"], 6, &[]), &job).reason
+    };
+    let right = "The same work and level as in your resume.";
+    assert_eq!(["Senior Accountant", "Junior Web Developer"].map(reason), [right; 2]);
+}
+
+/// "Architect" and "planner" are the names of two professions each. The rest of the resume says which one is theirs.
+#[test]
+fn a_title_with_two_professions_means_the_one_the_resume_speaks_of() {
+    const HOUSES: (&str, Field) = ("Architect", Field::Engineering);
+    const SOFTWARE: (&str, Field) = ("Solutions Architect", Field::Software);
+    const CITY: (&str, Field) = ("City Planner", Field::Operations);
+    const FACTORY: (&str, Field) = ("Production Planner", Field::Operations);
+    let text = |text: &str| ResumeFacts {
+        text: text.into(),
+        ..facts(&["Architect"], 8, &[])
+    };
+    const DATA: (&str, Field) = ("Data Analyst", Field::Data);
+    const ELECTRICITY: (&str, Field) = ("Electrical Engineer", Field::Engineering);
+    const PROGRAMS: (&str, Field) = ("Software Engineer", Field::Software);
+    for (resume, [(own, own_field), (other, other_field)]) in [
+        (
+            facts(&["Architect"], 8, &["Revit", "AutoCAD", "Building codes"]),
+            [HOUSES, SOFTWARE],
+        ),
+        (facts(&["Architect", "Drafter"], 8, &[]), [HOUSES, SOFTWARE]),
+        (
+            text("Drew schools in AutoCAD.\nKept the Revit standards of an office of 18."),
+            [HOUSES, SOFTWARE],
+        ),
+        (
+            facts(&["Architect"], 8, &["Java", "Kubernetes", "AWS"]),
+            [SOFTWARE, HOUSES],
+        ),
+        (facts(&["Architect", "Software Engineer"], 8, &[]), [SOFTWARE, HOUSES]),
+        (
+            facts(&["Senior Planner", "Associate Planner"], 8, &["Zoning"]),
+            [CITY, FACTORY],
+        ),
+        (facts(&["Planner"], 8, &["Inventory", "Supply chain"]), [FACTORY, CITY]),
+        (
+            facts(&["Engineer"], 8, &["Python", "AWS", "Kubernetes"]),
+            [PROGRAMS, ELECTRICITY],
+        ),
+        (facts(&["Analyst"], 8, &["Tableau", "SQL"]), [DATA, HOUSES]),
+    ] {
+        let judged = |title, field| {
+            let job = Opening {
+                title,
+                field: Some(field),
+                ..Opening::default()
+            };
+            fit(&resume, &job)
+        };
+        let (own, other) = (judged(own, own_field), judged(other, other_field));
+        assert!(own.value >= 4, "{:?} {:?}: {own:?}", resume.titles, resume.skills);
+        assert_eq!(other.value, 1, "{:?} {:?}: {other:?}", resume.titles, resume.skills);
+        assert_eq!(other.reason, "Another kind of work than in your resume.");
+    }
+    // Nothing says which, so it can be either and is never sure. To manage projects goes with all of them.
+    for (title, jobs) in [
+        ("Architect", [HOUSES, SOFTWARE]),
+        ("Planner", [CITY, FACTORY]),
+        ("Engineer", [PROGRAMS, ELECTRICITY]),
+    ] {
+        for (job, field) in jobs {
+            let austin = texts(&["Austin, TX"]);
+            let job = Opening {
+                title: job,
+                field: Some(field),
+                places: &austin,
+                ..Opening::default()
+            };
+            assert_eq!(
+                fit(&facts(&[title], 8, &["Project management"]), &job).value,
+                4,
+                "{title}: {job:?}"
+            );
+        }
+    }
+    // The full name says it by itself.
+    for title in ["Capacity Planner", "Manufacturing Planner"] {
+        assert_eq!(value(&facts(&[title], 8, &[]), "City Planner"), 1, "{title}");
+    }
+}
+
+/// Two "engineers" need not do the same. Two "conformity engineers" do, whichever kind of engineer that is.
+#[test]
+fn the_same_words_that_say_more_than_a_name_are_the_same_work() {
+    let austin = texts(&["Austin, TX"]);
+    let judged = |own: &str, skills: &[&str], title: &str, field| {
+        let job = Opening {
+            title,
+            field,
+            places: &austin,
+            ..Opening::default()
+        };
+        fit(&facts(&[own], 6, skills), &job)
+    };
+    for (title, skills, field) in [
+        (
+            "Conformity Engineer",
+            &["Python", "AWS", "Kubernetes"][..],
+            Some(Field::Engineering),
+        ),
+        ("Conformity Engineer", &[], Some(Field::Engineering)),
+        ("Conformity Engineer", &[], None),
+        ("Heritage Architect", &["AWS"], Some(Field::Engineering)),
+    ] {
+        let fit = judged(title, skills, title, field);
+        assert!(
+            fit.value == 5 && fit.reason.starts_with("The same work"),
+            "{title}: {fit:?}"
+        );
+    }
+    let programs = &["Python", "AWS", "Kubernetes"];
+    assert_eq!(
+        judged("Engineer", programs, "Engineer", Some(Field::Engineering)).value,
+        1
+    );
+}
+
+/// "HR and Marketing" is two works, and not one with two meanings.
+#[test]
+fn two_works_in_one_title_are_both_theirs() {
+    let resume = facts(&["HR and Marketing"], 6, &["Google Ads", "SEO"]);
+    for title in ["HR Generalist", "Marketing Specialist"] {
+        assert!(value(&resume, title) >= 4, "{title}");
+    }
+}
+
+/// A "researcher" can be one in law, in shares or in biology.
+#[test]
+fn research_is_the_same_work_only_in_the_same_subject() {
+    let skills = ["CRISPR", "qPCR", "Cell culture"];
+    let biologist = facts(
+        &["Senior Scientist, Molecular Biology", "Postdoctoral Research Associate"],
+        7,
+        &skills,
+    );
+    let shared = texts(&["CRISPR", "qPCR"]);
+    let other = texts(&["Westlaw"]);
+    let judged = |title, skills| {
+        let job = Opening {
+            title,
+            skills,
+            ..Opening::default()
+        };
+        fit(&biologist, &job)
+    };
+    for title in [
+        "Senior Legal Researcher",
+        "Equity Research Associate",
+        "Research Scientist, Machine Learning",
+        "Research Scientist",
+    ] {
+        let fit = judged(title, &other);
+        assert!(fit.value <= 3, "{title}: {fit:?}");
+        assert!(
+            fit.reason.starts_with("Close to your work, but")
+                && fit.reason.contains("in a subject that may not be yours"),
+            "{title}: {fit:?}"
+        );
+    }
+    for (title, skills) in [
+        ("Senior Scientist, Molecular Biology", &other),
+        ("Scientist, Cell Biology", &[][..].to_vec()),
+        ("Research Scientist", &shared),
+    ] {
+        let fit = judged(title, skills);
+        assert!(
+            fit.value >= 4 && fit.reason.starts_with("The same work"),
+            "{title}: {fit:?}"
+        );
+    }
+    // The name of this one says its subject.
+    let physicist = fit(
+        &facts(&["Physicist"], 6, &[]),
+        &Opening {
+            title: "Physicist",
+            ..Opening::default()
+        },
+    );
+    assert!(physicist.reason.starts_with("The same work"), "{physicist:?}");
+}
+
 #[test]
 fn a_service_technician_is_one_of_a_trade() {
     assert_values(&[

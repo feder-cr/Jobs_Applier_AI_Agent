@@ -26,6 +26,8 @@ struct About {
     /// Work that whoever does this can do as well, and not the other way round.
     also: Vec<Kind>,
     leads: bool,
+    /// Its names say little without the subject: a "researcher" can be one in law, or in biology.
+    of_any_subject: bool,
     /// Skills of the list that everyone who does this work has.
     knows: Vec<&'static str>,
 }
@@ -165,6 +167,7 @@ impl Lexicon {
                     "near" => about.near.extend(entries(said).map(named)),
                     "also" => about.also.extend(entries(said).map(named)),
                     "leads" => about.leads = said.trim() == "yes",
+                    "of any subject" => about.of_any_subject = said.trim() == "yes",
                     "knows" => about.knows.extend(entries(said)),
                     "about" => entries(said).for_each(|clue| add(&mut lexicon.clues, clue, kind, Head::Last)),
                     "en" | "de" | "nl" => lexicon.add_names(said, kind, Head::Last),
@@ -185,6 +188,7 @@ impl Lexicon {
                     near: Vec::new(),
                     also: Vec::new(),
                     leads: false,
+                    of_any_subject: false,
                     knows: Vec::new(),
                 });
                 lexicon.add_names(line, kind, Head::Last);
@@ -241,8 +245,13 @@ impl Lexicon {
         self.about(kind).leads
     }
 
+    /// Whether its names say little without the subject: "researcher".
+    pub fn is_of_any_subject(&self, kind: Kind) -> bool {
+        self.about(kind).of_any_subject
+    }
+
     /// The kind itself, and all that it is a part of.
-    fn with_wider(&self, kind: Kind) -> impl Iterator<Item = Kind> {
+    pub fn with_wider(&self, kind: Kind) -> impl Iterator<Item = Kind> {
         std::iter::successors(Some(kind), |kind| self.about(*kind).part_of)
     }
 
@@ -261,6 +270,11 @@ impl Lexicon {
     pub fn knows(&self, kind: Kind) -> impl Iterator<Item = &'static str> {
         self.with_wider(kind)
             .flat_map(|kind| self.about(kind).knows.iter().copied())
+    }
+
+    /// The ones of them that a wider kind of work does not have.
+    pub fn knows_first(&self, kind: Kind) -> impl Iterator<Item = &'static str> {
+        self.about(kind).knows.iter().copied()
     }
 
     /// All kinds of work there are.

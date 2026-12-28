@@ -22,9 +22,21 @@ The name is looked up in `src/words/work`, where the kinds of work stand with th
 | 0.25 | in one field | cook and truck driver |
 | 0 | nothing to each other | nurse and electrician |
 
+**A title with two works**, such as "Accountant / Office Manager", is both of them. Neither half is older than the other, and a job is held to the level of the half that it is about.
+
+**A title with several meanings** has the one that the rest of the resume speaks of. An "architect" builds houses or software, and a "planner" plans cities or production. The other titles say it first. Then all that goes with a kind of work speaks for it and for those near to it: the words of its `about` line, what everyone in it `knows`, and the skills in its names, as in "CAD designer". What stands among the skills counts twice as much as what a sentence says. A meaning that has half as much for it as the best one, or less, is dropped, and jobs for it are another kind of work. When the resume says too little, all meanings stay, and no job is more than a 4.
+
+A job of the very same words is the same work all the same, when they say more than a name does: two "conformity engineers" do one thing, whichever kind of engineer that is, and two "engineers" need not.
+
+**A "scientist" or a "researcher"** can be one of anything. A job for one is the same work only when the resume shows its subject: half of the other words in the title, a skill that the lists know, or two that they do not. Else it is a 3 at most.
+
 A job is compared with every title of the resume, and the one that comes closest counts. Older titles count less. The newest title counts in full, and each step back takes 3 percent when it is the same work. Other work in the same group starts at 90 percent and loses 4 with each step. Work of a group they left starts at 80 percent and loses 5. No title counts less than 40 percent.
 
 "HVAC service technician" is an HVAC technician, because a trade says more than "service technician" does. "Owner" says nothing of the work, so there the name of the business is read: the owner of a bakery bakes.
+
+**Leave, a career break and care for one's own family** are no work. They count neither as a title nor as years, but what someone says they learned in that time does. A "family caregiver" without a company beside it has cared for their own family, unless there is no other work on the resume.
+
+**Who still studies** has one more title: what their studies lead to. When their work is in the same field, as with an electrician who studies electrical engineering, they are both now. When it is in the same group, as with a nursing assistant who studies nursing, the work they have says it all until they are done.
 
 A title that is in no list is compared by its words, so a falconer still finds the jobs for falconers. When it shares none, the two count as in one group if the job is filed under the field of the resume, and as in one field if not.
 
@@ -55,13 +67,17 @@ A job gets from 0 to 100 points.
 | --- | --- | --- |
 | 5 | 84 points | its title names the same work, the level is right or one step away, and it is not in another country |
 | 4 | 68 points | its work is near, or what they did before, or most likely the same |
-| 3 | 46 points | nobody can tell what its work is, or the level is two steps away, or only one of the two leads others |
+| 3 | 46 points | nobody can tell what its work is, or whether its subject is theirs, or the level is two steps away, or only one of the two leads others |
 | 2 | 26 points | its work is in the same group, or the level is more than two steps away |
 | 1 | 0 points | always |
 
 The last column is a limit. Skills and a place never lift a job above it, so a job in another profession is a 1 however well the rest fits, and one in the same group is a 2 at most. A job that a limit holds back is still in the right order among the others of its value, by the points it would have had.
 
 A 5 is meant to be rare and right. When you are in doubt about a rule, take the one that gives fewer of them.
+
+## What is searched for
+
+At most three titles of the resume, each without its level and without what is there for the reader only, such as "full time". The name of a company is never searched for. What the work is about stays: a "buyer in fashion" is not any buyer. A name in several parts is put together, so "Clerk, Accounts Payable" is searched for as "Accounts Payable Clerk".
 
 ## An example
 
@@ -94,6 +110,7 @@ All lists are in `src/words`. A line that begins with `#` is a remark. Upper and
 | `languages.txt` | The small words that tell in which language a resume is written |
 | `soft.txt` | Words that say how someone is, which are left out of skills |
 | `studies.txt` | What someone can start as after their studies |
+| `leave.txt` | Parental leave, career breaks and the like, which are no work |
 | `heads.txt` | Words such as "specialist", which go with any work |
 | `quiet.txt` | Words of a title that say nothing of the work, such as "full time" |
 | `spellings.txt` | Short forms and other spellings: "Sr" is "senior" |
@@ -115,9 +132,10 @@ barista
 - `part of` names the wider work it belongs to, and `near` the kinds that someone could do next month. It is enough to say it on one side.
 - `also` names work that whoever does this can do as well, when it does not go the other way round: a master electrician can take the job of an electrician, and is as near to a lineman as an electrician is. The way back is what `near` or the group says.
 - `leads: yes` says that this work is to lead others.
+- `of any subject: yes` says that its names mean little without the subject, as "researcher" does.
 - `knows` has the skills that everyone who does this work has, so a resume need not say them. Its own craft is one: nobody should read that a baker lacks baking. They have to stand in `skills.txt`.
 - `en`, `de`, `fr`, `es`, `pt`, `it` and `nl` have its names in a language. Between their words others may stand: "registered nurse" is found in "Registered Night Nurse". A name that begins with a dash is the end of longer words: `-fahrer`. In English, German and Dutch the last name of a title counts, and in the others the first: a "nurse recruiter" recruits, and an "infirmier coordinateur" is a nurse.
-- `about` has words that say the line of work and are no name for it. They count when a title has no name in it, or only one of `heads.txt`, and then it is a guess.
+- `about` has words that say the line of work and are no name for it. They count when a title has no name in it, or only one of `heads.txt`, and then it is a guess. In the text of a resume they say which of several meanings its title has.
 
 A name may stand with several kinds of work when it goes for all of them, such as "analyst". The rest of the title and the field of the job then say which one it is.
 
@@ -142,7 +160,10 @@ Invent the resumes, the jobs and the companies in tests. Real ones have no place
 | Where | What |
 | --- | --- |
 | `facts.rs` | What is taken from a resume. Names, addresses, links and phone numbers are left out. |
-| `title.rs` | What a title says |
+| `leave.rs` | Which entries among the jobs of a resume are no work |
+| `studies.rs` | What someone starts as after their studies |
+| `title.rs` | What a title says, and what of it is worth a search |
+| `own.rs` | What the titles of a resume mean there |
 | `work.rs` | The kinds of work, and how close they are |
 | `career.rs` | How the work and the level of a job compare with a resume |
 | `skills.rs` | Which skills a resume shows |
