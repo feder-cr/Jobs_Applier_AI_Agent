@@ -24,7 +24,6 @@ server = { path = "crates/server" }
 invented = { path = "crates/invented" }
 client = { path = "crates/client" }
 ui = { path = "crates/ui" }
-screens = { path = "crates/screens" }
 
 # Data
 serde = { version = "=1.0.230", features = ["derive"] }
@@ -55,7 +54,6 @@ wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
 web-sys = "0.3"
 gloo-events = "0.3"
-tracing = "0.1"
 
 # The server
 tokio = "1.55"
@@ -70,7 +68,6 @@ http-body-util = "0.1.5"
 bytes = "1.12"
 vercel_runtime = "=2.4.1"
 sqlx = { version = "=0.9.1", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls-aws-lc-rs", "macros", "uuid", "chrono", "json"] }
-rmcp = { version = "=3.17.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
 standardwebhooks = "=1.4.2"
 tsenta = "0.3"
 
@@ -109,7 +106,6 @@ which = "8.0.7"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 jsonwebtoken = "12.0.0"
 serde-saphyr = "3.2.0"
-jiff = "1.1.1"
 gethostname = "1.1.0"
 shlex = "2.0.1"
 tempfile = "3.27.0"
