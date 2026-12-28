@@ -1,0 +1,594 @@
+engineer {"template":"classic","paper":"letter","language":"en"}
+1 240.23 67.83 Zofia Wój
+1 243.88 83 Senior Ba
+1 180.4 99.84 London, U
+1 136.49 113.62 linkedin.
+1 56 141.46 Summary
+1 56 161.31 Backend e
+1 56 175.11 contracts
+1 56 202.46 Experienc
+1 56 222.83 Senior Ba
+1 471.58 222.31 Mar 2022
+1 56 235.96 Northmoor
+1 56 251.46 • Led the
+1 67 265.26 customers
+1 56 281.06 • Designe
+1 67 294.86 charges w
+1 56 310.66 • Raised
+1 67 324.46 month.
+1 56 340.26 • Mentor
+1 56 362.58 Backend E
+1 470.01 362.06 Jan 2019
+1 56 375.71 Affinity
+1 56 391.21 • Built t
+1 56 407.01 • Reduced
+1 56 422.81 • Wrote t
+1 56 445.13 Software
+1 471.93 444.61 Jul 2017
+1 56 458.26 Kowalczyk
+1 56 473.76 • Shipped
+1 56 489.56 • Replace
+1 56 511.88 Software
+1 469.27 511.36 Feb 2015
+1 56 525.01 Harbour &
+1 56 540.51 • Moved a
+1 67 554.31 on its ow
+1 56 570.11 • Traced
+1 56 585.91 • Set up
+1 56 601.71 • Added r
+1 56 624.03 Junior De
+1 470.62 623.51 Sep 2012
+1 56 637.16 Officina
+1 56 652.66 • Kept th
+1 56 668.46 • Turned
+1 56 684.26 • Wrote t
+1 56 706.58 Intern
+1 464.68 706.06 May 2012
+1 56 719.71 Trafficfl
+1 56 735.21 • Plotted
+2 56 67.91 Education
+2 56 88.28 MSc Compu
+2 470.73 87.76 Oct 2010
+2 56 101.41 Example U
+2 56 114.91 Grade: 4.
+2 56 136.93 BSc Compu
+2 473.81 136.41 Oct 2007
+2 56 150.06 Example U
+2 56 177.11 Projects
+2 56 197.48 ledgerfmt
+2 536 196.96 2020
+2 56 210.61 github.co
+2 56 224.41 Open-sour
+2 56 251.76 Skills
+2 56 271.61 Languages
+2 56 286.41 Systems:
+2 56 301.21 Practice:
+2 56 328.56 Certifica
+2 56 348.41 AWS Certi
+2 56 375.76 Languages
+2 56 395.61 Polish (N
+
+engineer {"template":"modern","paper":"letter","language":"en"}
+1 54 70.22 Zofia Wój
+1 54 87.11 Senior Ba
+1 54 104.22 London, U
+1 54 118.62 linkedin.
+1 54 151.41 Summary
+1 54 168.26 Backend e
+1 54 182.14 boring de
+1 54 214.16 Experienc
+1 54 231.74 Senior Ba
+1 474.55 230.77 Mar 2022
+1 54 245.25 Northmoor
+1 54 261.29 • Led the
+1 65 275.16 customers
+1 54 291.04 • Designe
+1 65 304.91 with no m
+1 54 320.79 • Raised
+1 65 334.66 month.
+1 54 350.54 • Mentor
+1 54 374.14 Backend E
+1 469.24 373.17 Jan 2019
+1 54 387.65 Affinity
+1 54 403.69 • Built t
+1 54 419.56 • Reduced
+1 54 435.44 • Wrote t
+1 54 459.04 Software
+1 473.54 458.07 Jul 2017
+1 54 472.55 Kowalczyk
+1 54 488.59 • Shipped
+1 54 504.46 • Replace
+1 54 528.06 Software
+1 471.44 527.09 Feb 2015
+1 54 541.58 Harbour &
+1 54 557.61 • Moved a
+1 65 571.49 its own.
+1 54 587.36 • Traced
+1 54 603.24 • Set up
+1 54 619.11 • Added r
+1 54 642.71 Junior De
+1 470.85 641.74 Sep 2012
+1 54 656.23 Officina
+1 54 672.26 • Kept th
+1 54 688.14 • Turned
+1 54 704.01 • Wrote t
+2 54 64.69 Intern
+2 467.45 63.72 May 2012
+2 54 78.2 Trafficfl
+2 54 94.24 • Plotted
+2 54 126.26 Projects
+2 54 143.84 ledgerfmt
+2 535.67 142.87 2020
+2 54 157.11 github.co
+2 54 170.99 Open-sour
+2 54 203.01 Education
+2 54 220.59 MSc Compu
+2 471.81 219.62 Oct 2010
+2 54 234.1 Example U
+2 54 247.88 Grade: 4.
+2 54 271.14 BSc Compu
+2 473.33 270.17 Oct 2007
+2 54 284.65 Example U
+2 54 316.33 Skills
+2 54 333.19 Languages
+2 54 348.06 Systems:
+2 54 362.94 Practice:
+2 54 394.96 Certifica
+2 54 411.81 AWS Certi
+2 54 443.83 Languages
+2 54 460.69 Polish (N
+
+engineer {"template":"compact","paper":"letter","language":"en"}
+1 42 53.14 Zofia Wój
+1 42 66.7 Senior Ba
+1 42 82.35 London, U
+1 42 95.85 linkedin.
+1 42 121.8 Summary
+1 42 136 Backend e
+1 42 148.4 deploymen
+1 42 173.25 Skills
+1 42 187.45 Languages
+1 42 199.85 Systems:
+1 42 212.25 Practice:
+1 42 237.1 Experienc
+1 42 251.53 Senior Ba
+1 42 267.3 • Led the
+1 42 280.7 • Designe
+1 51 293.1 fixes sin
+1 42 306.5 • Raised
+1 42 319.9 • Mentor
+1 42 337.54 Backend E
+1 42 353.31 • Built t
+1 42 366.71 • Reduced
+1 42 380.11 • Wrote t
+1 42 397.74 Software
+1 42 413.51 • Shipped
+1 42 426.91 • Replace
+1 42 444.55 Software
+1 42 460.32 • Moved a
+1 42 473.72 • Traced
+1 42 487.12 • Set up
+1 42 500.52 • Added r
+1 42 518.15 Junior De
+1 42 533.92 • Kept th
+1 42 547.32 • Turned
+1 42 560.72 • Wrote t
+1 42 578.36 Intern |
+1 42 594.13 • Plotted
+1 42 618.98 Projects
+1 42 633.41 ledgerfmt
+1 42 645.68 github.co
+1 42 658.08 Open-sour
+1 42 682.93 Education
+1 42 697.37 MSc Compu
+1 42 714.87 BSc Compu
+2 42 57.97 Certifica
+2 42 72.17 AWS Certi
+2 42 97.02 Languages
+2 42 111.22 Polish (N
+
+engineer {"template":"timeline","paper":"letter","language":"en"}
+1 50 70.55 Zofia Wój
+1 50 84.58 Senior Ba
+1 50 100.93 London, U
+1 50 114.88 linkedin.
+1 50 149.36 Summary
+1 50 167.21 Backend e
+1 50 180.62 deploymen
+1 50 214.31 Experienc
+1 154 232.67 Senior Ba
+1 154 245.92 Northmoor
+1 50 231.9 Mar 2022
+1 154 261.15 • Led the
+1 164 274.56 for 1,900
+1 154 289.97 • Designe
+1 164 303.39 of freigh
+1 154 318.8 • Raised
+1 164 332.21 failover
+1 154 347.63 • Mentor
+1 154 370.55 Backend E
+1 154 383.8 Affinity
+1 50 369.78 Jan 2019
+1 154 399.03 • Built t
+1 154 414.44 • Reduced
+1 164 427.86 efficient
+1 154 443.27 • Wrote t
+1 154 466.19 Software
+1 154 479.44 Kowalczyk
+1 50 465.43 Jul 2017
+1 154 494.68 • Shipped
+1 154 510.09 • Replace
+1 164 523.5 of a day
+1 154 546.43 Software
+1 154 559.67 Harbour &
+1 50 545.66 Feb 2015
+1 154 574.91 • Moved a
+1 164 588.32 finance t
+1 154 603.73 • Traced
+1 164 617.14 upstream.
+1 154 632.56 • Set up
+1 154 647.97 • Added r
+1 154 670.89 Junior De
+1 154 684.14 Officina
+1 50 670.13 Sep 2012
+1 154 699.38 • Kept th
+1 154 714.79 • Turned
+1 154 730.2 • Wrote t
+2 154 66.99 Intern
+2 154 80.24 Trafficfl
+2 50 66.23 May 2012
+2 154 95.48 • Plotted
+2 50 129.17 Education
+2 154 147.52 MSc Compu
+2 154 160.77 Example U
+2 154 174.26 Grade: 4.
+2 50 146.76 Oct 2010
+2 154 197.01 BSc Compu
+2 154 210.26 Example U
+2 50 196.24 Oct 2007
+2 50 243.77 Projects
+2 154 262.13 ledgerfmt
+2 50 261.36 2020
+2 154 275.12 github.co
+2 154 288.53 Open-sour
+2 50 322.23 Skills
+2 50 339.81 Languages
+2 154 340.33 Go, Java,
+2 50 355.31 Systems:
+2 154 355.83 PostgreSQ
+2 50 370.81 Practice:
+2 154 371.33 API desig
+2 50 404.85 Certifica
+2 154 422.95 AWS Certi
+2 50 422.44 May 2024
+2 50 456.48 Languages
+2 154 474.58 Polish (N
+
+wordy {"template":"classic","paper":"a4","language":"en"}
+1 220.05 67.83 Dana Whit
+1 255.49 83 Registere
+1 175.55 99.84 Austin, T
+1 231.75 113.62 linkedin.
+1 56 141.46 Summary
+1 56 161.31 Registere
+1 56 175.11 to teachi
+1 56 202.46 Experienc
+1 56 222.83 Registere
+1 453.97 222.31 May 2021
+1 56 235.96 Lakeside
+1 56 251.46 • Led the
+1 56 267.26 • a singl
+1 67 281.06 Designed
+1 56 296.86 • into fo
+1 67 310.66 settlemen
+1 56 326.46 • median
+1 67 340.26 in Go and
+1 56 356.06 • 47 to 6
+1 67 369.86 that has
+1 56 385.66 • for 1,9
+1 67 399.46 £1.2bn of
+1 56 415.26 • an idem
+1 67 429.06 no manual
+1 56 444.86 • in Go a
+1 67 458.66 Raised AP
+1 56 474.46 • that ha
+1 67 488.26 99.6% to
+1 67 502.06 engineers
+1 56 517.86 • of frei
+1 67 531.66 moving tr
+1 67 545.46 promoted
+1 56 561.26 • no manu
+1 67 575.06 queue and
+1 67 588.86 months. B
+1 56 604.66 • launch.
+1 67 618.46 failover
+1 67 632.26 and charg
+1 56 648.06 • from 99
+1 67 661.86 three eng
+1 67 675.66 by 340 me
+1 56 691.46 • by movi
+1 67 705.26 were prom
+1 67 719.06 Java and
+2 56 56.36 • a share
+2 67 70.16 eighteen
+2 67 83.96 false fra
+2 56 99.76 • rehears
+2 67 113.56 Built the
+2 67 127.36 by 31% by
+2 67 141.16 handbook
+2 56 163.48 Staff Nur
+2 450.49 162.96 Aug 2018
+2 56 176.61 Hillcrest
+2 56 192.11 • Cared f
+2 56 207.91 • Ran the
+2 56 235.26 Education
+2 56 255.63 BSc Nursi
+2 447.96 255.11 Aug 2014
+2 56 268.76 Example S
+2 56 282.26 Grade: 3.
+2 56 309.31 Skills
+2 56 329.16 Led: Led,
+2 56 342.96 6, minute
+2 56 356.76 that, has
+2 56 371.56 the: four
+2 56 385.36 idempoten
+2 56 399.16 with, no,
+2 56 413.96 split: 6,
+2 56 427.76 PostgreSQ
+2 56 441.56 API, avai
+2 56 456.36 of: workf
+2 56 470.16 fixes, si
+2 56 483.96 queue, an
+2 56 511.31 Certifica
+2 56 531.16 Advanced
+2 56 545.96 Registere
+2 56 573.31 Languages
+2 56 593.16 English (
+
+wordy {"template":"modern","paper":"a4","language":"en"}
+1 54 70.22 Dana Whit
+1 54 87.11 Registere
+1 54 104.22 Austin, T
+1 54 118.62 linkedin.
+1 54 151.41 Summary
+1 54 168.26 Registere
+1 54 182.14 teaching
+1 54 214.16 Experienc
+1 54 231.74 Registere
+1 457.99 230.77 May 2021
+1 54 245.25 Lakeside
+1 54 261.29 • Led the
+1 54 277.16 • a singl
+1 65 291.04 Designed
+1 54 306.91 • into fo
+1 65 320.79 settlemen
+1 54 336.66 • median
+1 65 350.54 in Go and
+1 54 366.41 • 47 to 6
+1 65 380.29 has recon
+1 54 396.16 • for 1,9
+1 65 410.04 £1.2bn of
+1 54 425.91 • an idem
+1 65 439.79 no manual
+1 54 455.66 • in Go a
+1 65 469.54 API avail
+1 54 485.41 • that ha
+1 65 499.29 99.6% to
+1 65 513.16 engineers
+1 54 529.04 • of frei
+1 65 542.91 traffic o
+1 65 556.79 within ei
+1 54 572.66 • no manu
+1 65 586.54 queue and
+1 65 600.41 months. B
+1 54 616.29 • launch.
+1 65 630.16 failover
+1 65 644.04 and charg
+1 54 659.91 • from 99
+1 65 673.79 engineers
+1 65 687.66 merchants
+1 54 703.54 • by movi
+1 65 717.41 promoted
+1 65 731.29 Kafka. Re
+2 54 56.96 • a share
+2 65 70.84 eighteen
+2 65 84.71 false fra
+2 54 100.59 • rehears
+2 65 114.46 refund an
+2 65 128.34 giving re
+2 54 151.94 Staff Nur
+2 453.78 150.97 Aug 2018
+2 54 165.45 Hillcrest
+2 54 181.49 • Cared f
+2 54 197.36 • Ran the
+2 54 229.38 Education
+2 54 246.96 BSc Nursi
+2 450.33 245.99 Aug 2014
+2 54 260.48 Example S
+2 54 274.25 Grade: 3.
+2 54 305.93 Skills
+2 54 322.79 Led: Led,
+2 54 336.66 minutes,
+2 54 350.54 has, reco
+2 54 365.41 the: four
+2 54 379.29 idempoten
+2 54 393.16 with, no,
+2 54 408.04 split: 6,
+2 54 421.91 that, has
+2 54 435.79 from, 99.
+2 54 450.66 of: workf
+2 54 464.54 since, la
+2 54 478.41 rehearsin
+2 54 510.43 Certifica
+2 54 527.29 Advanced
+2 54 542.16 Registere
+2 54 574.18 Languages
+2 54 591.04 English (
+
+wordy {"template":"compact","paper":"a4","language":"en"}
+1 42 53.14 Dana Whit
+1 42 66.7 Registere
+1 42 82.35 Austin, T
+1 42 95.85 linkedin.
+1 42 121.8 Summary
+1 42 136 Registere
+1 42 148.4 staff on
+1 42 173.25 Skills
+1 42 187.45 Led: Led,
+1 42 199.85 customers
+1 42 212.25 charges,
+1 42 224.65 the: four
+1 42 237.05 settlemen
+1 42 249.45 launch.,
+1 42 261.85 split: 6,
+1 42 274.25 reconcile
+1 42 286.65 by, movin
+1 42 299.05 of: workf
+1 42 311.45 Raised, A
+1 42 323.85 month., M
+1 42 348.7 Experienc
+1 42 363.13 Registere
+1 42 378.9 • Led the
+1 42 392.3 • a singl
+1 51 404.7 idempoten
+1 42 418.1 • into fo
+1 51 430.5 workflow
+1 42 443.9 • median
+1 51 456.3 PostgreSQ
+1 42 469.7 • 47 to 6
+1 51 482.1 £1.2bn of
+1 42 495.5 • for 1,9
+1 51 507.9 charges w
+1 42 521.3 • an idem
+1 51 533.7 since lau
+1 42 547.1 • in Go a
+1 51 559.5 from 99.6
+1 42 572.9 • that ha
+1 51 585.3 by moving
+1 42 598.7 • of frei
+1 51 611.1 shared qu
+1 51 623.5 Built
+1 42 636.9 • no manu
+1 51 649.3 failover
+1 51 661.7 flow used
+1 42 675.1 • launch.
+1 51 687.5 Mentor th
+1 51 699.9 merchants
+1 42 713.3 • from 99
+1 51 725.7 two were
+1 51 738.1 Reduced f
+1 42 751.5 • by movi
+1 51 763.9 eighteen
+1 51 776.3 by 31% by
+2 42 46.52 • a share
+2 51 58.92 Built the
+2 51 71.32 reviewers
+2 42 84.72 • rehears
+2 51 97.12 chargebac
+2 51 109.52 signals t
+2 42 127.16 Staff Nur
+2 42 142.93 • Cared f
+2 42 156.33 • Ran the
+2 42 181.18 Education
+2 42 195.61 BSc Nursi
+2 42 220.33 Certifica
+2 42 234.53 Advanced
+2 42 246.93 Registere
+2 42 271.78 Languages
+2 42 285.98 English (
+
+wordy {"template":"timeline","paper":"a4","language":"en"}
+1 50 70.55 Dana Whit
+1 50 84.58 Registere
+1 50 100.93 Austin, T
+1 50 114.88 linkedin.
+1 50 149.36 Summary
+1 50 167.21 Registere
+1 50 180.62 new staff
+1 50 214.31 Experienc
+1 154 232.67 Registere
+1 154 245.92 Lakeside
+1 50 231.9 May 2021
+1 154 261.15 • Led the
+1 164 274.56 minutes
+1 154 289.97 • a singl
+1 164 303.39 customers
+1 154 318.8 • into fo
+1 164 332.21 an idempo
+1 154 347.63 • median
+1 164 361.04 settlemen
+1 154 376.45 • 47 to 6
+1 164 389.86 PostgreSQ
+1 154 405.28 • for 1,9
+1 164 418.69 that has
+1 164 432.1 availabil
+1 154 447.51 • an idem
+1 164 460.93 freight c
+1 164 474.34 99.95% by
+1 154 489.75 • in Go a
+1 164 503.16 launch. R
+1 164 516.58 and rehea
+1 154 531.99 • that ha
+1 164 545.4 availabil
+1 164 558.81 every mon
+1 154 574.23 • of frei
+1 164 587.64 99.95% by
+1 164 601.05 three eng
+1 154 616.46 • no manu
+1 164 629.88 off a sha
+1 164 643.29 promoted
+1 154 658.7 • launch.
+1 164 672.11 rehearsin
+1 164 685.52 months. B
+1 154 700.94 • from 99
+1 164 714.35 month. Me
+1 164 727.76 and charg
+1 154 743.17 • by movi
+1 164 756.59 engineers
+1 164 770 flow used
+1 164 783.41 reviewers
+2 154 59.48 • a share
+2 164 72.89 promoted
+2 164 86.31 merchants
+2 164 99.72 signals t
+2 154 115.13 • rehears
+2 164 128.54 months. B
+2 164 141.96 Reduced f
+2 164 155.37 one effic
+2 154 178.29 Staff Nur
+2 154 191.54 Hillcrest
+2 50 177.53 Aug 2018
+2 154 206.78 • Cared f
+2 154 222.19 • Ran the
+2 50 255.88 Education
+2 154 274.24 BSc Nursi
+2 154 287.48 Example S
+2 154 300.97 Grade: 3.
+2 50 273.47 Aug 2014
+2 50 334.49 Skills
+2 50 352.08 Led:
+2 154 352.59 Led, the,
+2 154 366.08 47, to, 6
+2 154 379.57 in, Go, a
+2 50 394.55 the:
+2 154 395.06 four,, cu
+2 154 408.55 Designed,
+2 154 422.04 reconcile
+2 154 435.53 availabil
+2 50 450.51 split:
+2 154 451.02 6, minute
+2 154 464.51 and, Post
+2 154 478 since, la
+2 154 491.49 shared
+2 50 506.47 of:
+2 154 506.98 workflow,
+2 154 520.47 no, manua
+2 154 533.96 moving, t
+2 154 547.45 engineers
+2 50 580.96 Certifica
+2 154 599.06 Advanced
+2 50 598.55 Mar 2025
+2 154 614.56 Registere
+2 50 614.05 Jul 2018
+2 50 648.09 Languages
+2 154 666.19 English (

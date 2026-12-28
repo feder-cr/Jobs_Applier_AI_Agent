@@ -1,0 +1,58 @@
+[package]
+name = "aihawk"
+description = "aihawk: AIHawk in the terminal"
+# Above the 1.0.0 of the version in Python, which this one takes the place of.
+version = "1.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+chrono.workspace = true
+clap.workspace = true
+client.workspace = true
+contract.workspace = true
+crossterm.workspace = true
+gethostname.workspace = true
+jsonwebtoken = { workspace = true, features = ["aws_lc_rs"] }
+percent-encoding.workspace = true
+rand.workspace = true
+regex.workspace = true
+reqwest = { workspace = true, features = ["form"] }
+rules.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde-saphyr.workspace = true
+sha2.workspace = true
+shlex.workspace = true
+subtle.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
+tokio-util.workspace = true
+unicode-properties.workspace = true
+url.workspace = true
+uuid.workspace = true
+which.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+webbrowser.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+win32job.workspace = true
+
+[dev-dependencies]
+rcgen.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rustix = { workspace = true, features = ["pty", "termios"] }

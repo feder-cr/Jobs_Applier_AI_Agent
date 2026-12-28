@@ -2,41 +2,34 @@ AIHawk is released under the MIT license (LICENSE). It includes or adapts work f
 
 In this repository
 
-  web/
-    The website, its server and the resume tools: Copyright (c) 2026 Tsenta, Inc., under the MIT license in web/LICENSE, except where
-    the lines below say otherwise.
+  apps/, crates/ and xtask/
+    The website, its server, the resume tools, the terminal program and what builds them: Copyright (c) 2026 Tsenta, Inc., under the
+    MIT license in crates/LICENSE, except where the lines below say otherwise.
 
-  web/src/resume/read/
+  crates/resume/src/read/
     The rules that read a resume's PDF are adapted from JSON Resume's resume-import (https://github.com/jsonresume/jsonresume.org),
     MIT; its license is beside them.
 
-  web/src/resume/fonts/
+  crates/paper/fonts/
     Smaller copies of Source Serif 4, Inter, Carlito and IBM Plex Sans, SIL Open Font License 1.1; each license is beside them.
 
-  web/src/ui/fonts/
-    Hedvig Letters Sans, Hedvig Letters Serif, Atkinson Hyperlegible Mono and Commissioner, SIL Open Font License 1.1; each license is
-    beside them.
+  crates/ui/assets/fonts/
+    Smaller copies of Vend Sans and Source Serif 4, SIL Open Font License 1.1; each license is beside them.
+
+  vendor/
+    dioxus-web and dioxus-fullstack-core, by Dioxus Labs, with the changes that Cargo.toml names: MIT or Apache 2.0. idna_adapter,
+    by the rust-url developers, without its tables in a browser: Apache 2.0 or MIT. Each license is beside them.
 
   assets/sponsor-tsenta.webp
     The sponsor's picture. Tsenta's name and mark belong to Tsenta. The MIT license does not cover them.
 
-Installed with the terminal app, not in this repository
+Built into the programs, not in this repository
 
-  click, httpx, pypdf                BSD 3-Clause
-  openai                             Apache 2.0
-  PyJWT, PyYAML, rich, textual       MIT
-  cryptography                       Apache 2.0 or BSD 3-Clause
-
-Installed with the website, not in this repository
-
-  @tsenta/sdk
-    Tsenta's client for its public API. It is published on npm without an open source license (UNLICENSED), so the MIT license of
-    AIHawk does not cover it: its use is under Tsenta's own terms (https://tsenta.com/developer-terms).
-  @modelcontextprotocol/sdk, @react-pdf/renderer, next, pg, react, react-dom, unpdf, zod
-    MIT
-  To build and check it: tailwindcss and @tailwindcss/postcss (MIT), Biome (MIT or Apache 2.0), TypeScript (Apache 2.0),
-  and the type packages of DefinitelyTyped (MIT)
-
-Each of these brings packages of its own, with their licenses beside them once they are installed. Most of those are MIT, ISC, BSD or
-Apache. Among the others, certifi and lightningcss are MPL 2.0, typing_extensions is PSF 2.0, sharp's libvips is LGPL 3.0 or
-later, and caniuse-lite's data is CC BY 4.0.
+  tsenta
+    Tsenta's client for its public API. It is published on crates.io without an open source license, so the MIT license of AIHawk does
+    not cover it: its use is under Tsenta's own terms (https://tsenta.com/developer-terms).
+  Every other crate that Cargo.lock names
+    Nearly all are MIT or Apache 2.0, or both: Dioxus, axum, tokio, serde, reqwest, clap, krilla and most of the rest. Among the
+    others, aws-lc-rs and ring are under ISC and Apache 2.0 with parts under MIT and BSD, SQLite is in the public domain, the tables
+    of Unicode are under Unicode 3.0, the list of certificates in webpki-root-certs is under CDLA Permissive 2.0, and a few are BSD,
+    ISC, Zlib, BSL 1.0 or CC0. `cargo metadata` prints the license of each.

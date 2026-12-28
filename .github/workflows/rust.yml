@@ -1,0 +1,75 @@
+name: rust
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  check:
+    name: format, lints and tests
+    runs-on: ubuntu-latest
+    # Each test makes a database of its own in it and drops it after. The rest of what the server talks to is played by them.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          # Postgres waits a minute with every DROP DATABASE for a test that ended while it was being asked for a password.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+      # The version, and what comes with it, is in rust-toolchain.toml.
+      - run: rustup toolchain install
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: check-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: cargo xtask check
+
+  site:
+    name: the site as it is deployed
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: site-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: cargo xtask vercel
+      - run: cargo xtask size
+      - run: cargo test --package site --test hosting -- --ignored
+
+  # The one check that the rules of `main` ask for by name: without it nothing can be merged.
+  gate:
+    name: gate
+    runs-on: ubuntu-latest
+    needs: [check, site]
+    if: always()
+    steps:
+      - run: test "${{ needs.check.result }}" = success && test "${{ needs.site.result }}" = success

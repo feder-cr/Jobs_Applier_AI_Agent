@@ -1,7 +1,7 @@
 <div align="center">
 <picture>
-  <source media="(max-width: 1239px)" srcset="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-phone-light.gif">
-  <img alt="A short film of AIHawk's website. In a list of jobs for Backend Engineer in Berlin and Amsterdam, one is picked, and AIHawk prepares the application. The company's form comes back filled in, with one question left for the person, who answers it and presses send. The hawk at the side flies off with the application, and the list shows it as sent and confirmed. The person and the companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-light.gif" width="100%">
+  <source media="(max-width: 767px)" srcset="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-phone-light.gif">
+  <img alt="A short film of AIHawk's website. In a list of jobs for Backend Engineer in Berlin and Amsterdam, one is opened, and its application is prepared with one button. The company's form comes back filled in, with one question left, about the notice period. The person picks an answer and presses Send application. The hawk flies off with the form, and the page says that it is sent and confirmed. The person and the companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/aihawk-light.gif" width="100%">
 </picture>
 <h3 align="center">An AI job application bot: automated job search, then it fills in the applications to the jobs that match your resume. You read each one and press send.</h3>
 
@@ -25,10 +25,10 @@
 One account, and three ways to use it. What you start in one shows up in the others.
 
 - **The website**, [aihawk.app](https://aihawk.app). Nothing to install, and it works on a phone.
-- **The terminal**: an app for the keyboard, and [commands](docs/cli.md) for scripts and coding agents.
+- **The terminal**: one small program with [a command for each step](docs/cli.md), for you, for scripts and for coding agents.
 - **The app you already use**: Claude, ChatGPT, Codex or Cursor, through [AIHawk's MCP server](docs/connect.md).
 
-<img alt="The website, on one screen. At the side are the hawk and every place: jobs, applications, inbox, resume, profile and your AI. Beside it a list of jobs for Backend Engineer and Platform Engineer, each with how well it fits, and at the right the open one, with a button to prepare the application. People and companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/website-jobs-light.png" width="100%">
+<img alt="The website, on one screen. At the side are the hawk, every place (jobs, applications, inbox, resume, profile and your AI) and how many applications are left. Beside it 11 jobs for Backend Engineer in Berlin and Amsterdam, with filters above them, grouped by how well they fit. At the right the open one: a button to prepare the application, why it fits, and its description. People and companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/website-jobs-light.png" width="100%">
 
 ## How it works
 
@@ -64,17 +64,11 @@ On Linux and macOS:
 curl -LsSf https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/run.sh | sh
 ```
 
-The first start downloads about 70 MB and takes less than a minute; after that it opens in seconds. Nothing else needs installing first (on Linux, `curl`), and no browser opens to fill in the forms. The same line brings the newest version each time.
+Nothing else needs installing first (on Linux, `curl`). It is one program: about 4 MB to download, 8 MB on Windows. No browser opens to fill in the forms. The same line brings the newest version each time.
 
-To keep the `aihawk` command on your computer, for scripts and coding agents, install it with [uv](https://docs.astral.sh/uv/):
+That starts AIHawk without leaving an `aihawk` command behind. To have one, for the lines below and for coding agents, put the folder it is in, `~/.aihawk/bin`, on your PATH: [how, on each system](docs/cli.md#install). You used an AIHawk that opened Firefox? [What changes for you](docs/configuration.md#coming-from-a-version-that-opened-a-browser).
 
-```sh
-uv tool install --python 3.14 "aihawk @ https://github.com/feder-cr/Jobs_Applier_AI_Agent/archive/refs/heads/main.tar.gz"
-```
-
-Later, `uv tool upgrade --reinstall aihawk` brings the newest version. You used an AIHawk that opened Firefox? [What changes for you](docs/configuration.md#coming-from-a-version-that-opened-a-browser).
-
-<img alt="AIHawk in a terminal: a list of twenty jobs in Germany with their scores, two of them selected, and the keys at the foot. The companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/terminal-jobs.png" width="100%">
+<img alt="AIHawk in a terminal. The command aihawk jobs lists seven jobs for Backend Engineer in Berlin from the last seven days, and three of them have an application that is ready to review. The command aihawk apply starts the application to the first one, says that it is on its way, and names the command that shows the filled form and sends it. The companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/terminal.png" width="100%">
 
 ## From a script
 
@@ -112,12 +106,12 @@ Finding jobs and applying need no AI of your own. One of yours adds three things
 
 | You have | How it works |
 |---|---|
-| **A ChatGPT plan** | On the website: [Your AI](https://aihawk.app/ai) gives you one line for a terminal, `aihawk link chatgpt`, and your computer then does the website's AI work with OpenAI's own Sign in with ChatGPT. In the terminal app: press `e`, then Scores. The sign-in stays on your computer. ChatGPT and Codex can also use AIHawk [as a tool](docs/connect.md#connect). |
-| **A Claude plan** | Inside Claude's own apps: [connect AIHawk to Claude](docs/connect.md#connect), and ask there. In the terminal app, with Claude Code on your computer signed in by you: press `e`, then Scores. On the website: [Your AI](https://aihawk.app/ai), then `aihawk link claude`, and Claude Code on your computer does the website's AI work. |
+| **A ChatGPT plan** | [Your AI](https://aihawk.app/ai) on the website gives you one line for a terminal, `aihawk link chatgpt`. Your computer then does the website's AI work, with OpenAI's own Sign in with ChatGPT, and the sign-in stays there. ChatGPT and Codex can also use AIHawk [as a tool](docs/connect.md#connect). |
+| **A Claude plan** | The same with `aihawk link claude`: [Claude Code](https://code.claude.com/docs/en/setup) on your computer, signed in by you, does the website's AI work. Claude's own apps can also use AIHawk: [connect it](docs/connect.md#connect), and ask there. |
 
 AIHawk never asks for your Claude or ChatGPT password, or for a token of theirs.
 
-<img alt="Reading a filled form on the website, beside the list of what waits. Two questions, each with the hawk's eye beside it, wait for an answer. Under one of them is an answer that the person's AI suggests, what it is based on, and a button to use it. At the foot: Next question, and Don't send. People and companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/website-review-light.png" width="100%">
+<img alt="Reading a filled form on the website, beside the list of applications. One question waits for an answer, and under it is one that the person's AI suggests, with what it is based on and a button to use it. Below is what was filled in from the resume. At the foot, beside the hawk: Next question, and Don't send. People and companies are invented." src="https://raw.githubusercontent.com/feder-cr/Jobs_Applier_AI_Agent/main/assets/website-review-light.png" width="100%">
 
 ## What it costs
 
@@ -133,15 +127,21 @@ There is no subscription, and nothing renews by itself. You pay on the payment c
 
 - Your resume, your details and your applications are kept by AIHawk, which fills in the companies' forms for you. The company gets its own form, as you read it, with the resume you chose. AIHawk's [terms](https://aihawk.app/terms) and [privacy policy](https://aihawk.app/privacy) say who runs it and who else handles your data.
 - Companies write to an AIHawk address of your own, which goes into the forms in place of your private one. You read their mail in AIHawk, and get an email when one of them wrote. AIHawk never asks for access to your mailbox.
-- Your own AI, if you connect one, gets your resume with the jobs it scores, and your details too with the questions it answers. On the website it starts when you ask. In the terminal app it scores each page of jobs you open.
+- Your own AI, if you connect one, gets your resume with the jobs it scores, and your details too with the questions it answers. It starts when you ask.
 - You can erase all of it yourself on the website, under Account. Companies keep what they already received. AIHawk keeps your email address, how many applications you used and what you bought, so that the free ones are given once and your packs stay yours.
-- The terminal app tells its makers how it is used, without your name, your answers or the jobs: [what it sends](docs/configuration.md#what-aihawk-tells-its-makers).
+- The terminal program tells nobody how it is used.
 
 This repository is open source, under the MIT license. The service that finds the jobs and sends the forms is not part of it: AIHawk uses it through its API. More in [Security](SECURITY.md).
 
 ## Run your own copy
 
-The website is in [web/](web/README.md): Next.js, Bun and Postgres. One line starts it with invented people and jobs, to look around or to work on it. For the real thing it needs a database, a key for the API that finds the jobs and applies, and a key to send email with. `AIHAWK_API` points the terminal at your copy.
+All of AIHawk is in Rust: the website with its server in [apps/web](apps/web/README.md), made with [Dioxus](https://dioxuslabs.com), and the terminal program in [apps/terminal](apps/terminal). One line starts the website with invented people and jobs, to look around or to work on it:
+
+```sh
+AIHAWK_FAKE=1 cargo xtask dev
+```
+
+For the real thing it needs a Postgres database, a key for the API that finds the jobs and applies, and a key to send email with. `AIHAWK_API` points the terminal at your copy.
 
 ---
 
@@ -157,6 +157,6 @@ Written by the AIHawk team:
 
 ---
 
-[Commands](docs/cli.md) · [Configuration](docs/configuration.md) · [Connect an app](docs/connect.md) · [The website's code](web/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+[Commands](docs/cli.md) · [Configuration](docs/configuration.md) · [Connect an app](docs/connect.md) · [The website's code](apps/web/README.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
 
 <img alt="Star history of AIHawk" src="https://api.star-history.com/svg?repos=feder-cr/Jobs_Applier_AI_Agent&type=Date" width="100%">

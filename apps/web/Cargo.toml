@@ -1,0 +1,76 @@
+[package]
+name = "site"
+description = "aihawk.app: the pages, the API, and the server behind them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["server"]
+# What runs in the browser. `dx` turns on one of the two for each half.
+web = ["dioxus/web", "dep:chrono", "dep:js-sys", "dep:web-sys"]
+server = [
+    "dioxus/server", "dep:axum", "dep:base64", "dep:bytes", "dep:chrono", "dep:garde", "dep:http-body", "dep:http-body-util",
+    "dep:rand", "dep:schemars", "dep:server", "dep:store", "dep:tokio", "dep:tokio-util", "dep:tower-http",
+    "dep:tower-service", "dep:url", "dep:vercel_runtime",
+]
+# The site in memory, with invented people: `AIHAWK_FAKE=1`. Never part of a build that is optimised.
+invented = ["server", "dep:invented", "dep:paper", "resume/read"]
+# For `cargo xtask dev`: a page that changes while it is open, and all that Dioxus has to say.
+dev = ["dioxus/devtools", "dioxus/logger"]
+# Each large page in a file of its own. See src/split.rs.
+split = ["dep:wasm-bindgen-futures", "dep:wasm-splitter"]
+
+[dependencies]
+contract.workspace = true
+resume.workspace = true
+rules.workspace = true
+ui.workspace = true
+dioxus.workspace = true
+dioxus-timers.workspace = true
+futures-util.workspace = true
+percent-encoding.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+# The browser
+js-sys = { workspace = true, optional = true }
+wasm-bindgen-futures = { workspace = true, optional = true }
+wasm-splitter = { workspace = true, optional = true }
+web-sys = { workspace = true, features = ["Crypto", "History", "Location", "Window"], optional = true }
+
+# The server
+axum = { workspace = true, optional = true }
+base64 = { workspace = true, optional = true }
+bytes = { workspace = true, optional = true }
+chrono = { workspace = true, optional = true }
+garde = { workspace = true, optional = true }
+http-body = { workspace = true, optional = true }
+http-body-util = { workspace = true, optional = true }
+invented = { workspace = true, optional = true }
+paper = { workspace = true, optional = true }
+rand = { workspace = true, optional = true }
+schemars = { workspace = true, optional = true }
+server = { workspace = true, optional = true }
+store = { workspace = true, optional = true }
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"], optional = true }
+tokio-util = { workspace = true, optional = true }
+tower-http = { workspace = true, optional = true }
+tower-service = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
+vercel_runtime = { workspace = true, optional = true }
+
+[dev-dependencies]
+invented.workspace = true
+paper.workspace = true
+regex.workspace = true
+resume = { workspace = true, features = ["read"] }
+server = { workspace = true, features = ["testing"] }
+sha2.workspace = true
+store = { workspace = true, features = ["testing"] }
+tower = { workspace = true, features = ["util"] }

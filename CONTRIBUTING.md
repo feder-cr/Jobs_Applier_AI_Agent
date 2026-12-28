@@ -1,62 +1,59 @@
 # Contributing
 
-AIHawk has two halves: a terminal app in Python (`src/aihawk`), and a website in TypeScript with the API and the MCP server that everything uses (`web/`). You can work on either half alone, and neither needs an account or a key.
+AIHawk is in Rust: a website with the API and the MCP server that everything uses (`apps/web`), and a program for the terminal (`apps/terminal`). What they share is in `crates`. You can work on either without an account or a key.
 
 Useful contributions: a screen that is hard to understand, a wrong or missing word, a bug with the steps that show it, a client that does not connect. For something larger, ask in [Discussions](https://github.com/feder-cr/Jobs_Applier_AI_Agent/discussions) before you build it.
 
-## The terminal app
+## Set up
 
-You need Python 3.11 or newer.
+You need [Rust](https://rustup.rs): the version comes from `rust-toolchain.toml` by itself.
 
 ```sh
 git clone https://github.com/feder-cr/Jobs_Applier_AI_Agent
 cd Jobs_Applier_AI_Agent
-python -m venv .venv
-. .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-aihawk --help
-ruff check .
-pytest
+cargo xtask           # what it can do
+cargo xtask check     # what has to hold before a change goes in: format, lints and tests
 ```
 
-The tests need no account, no key and no network: AIHawk's API and OpenAI are played by `tests/fake_api.py` and `tests/fake_openai.py`, and a test that reaches for the network fails. Ruff runs its default rules, with the settings in `pyproject.toml`.
+The tests need no account and no key: the API that applies, the email, the payments and the AI providers are played by the tests. Those of the server make a database of their own on a Postgres on your computer and drop it after. Theirs is `postgres://127.0.0.1:5432/postgres`; name another in `TEST_DATABASE_URL`. `cargo test -p aihawk` runs those of the terminal alone, which need no database.
 
-`aihawk` from your clone works with your real account. Set `AIHAWK_DRY_RUN=1` while you try things: you can read everything, and nothing is applied to, approved, answered or bought. AIHawk keeps its files in `~/.aihawk` (on Windows, `%USERPROFILE%\.aihawk`).
+## The terminal program
 
-A screen has to work in a terminal of 80 columns and by keyboard alone.
+```sh
+cargo run -p aihawk -- --help
+```
+
+From your clone it works with your real account. Set `AIHAWK_DRY_RUN=1` while you try things: you can read everything, and nothing is applied to, approved, answered or bought. AIHawk keeps its files in `~/.aihawk` (on Windows, `%USERPROFILE%\.aihawk`).
+
+What is printed has to read well in a terminal of 80 columns, and to a program that reads it: [Commands](docs/cli.md) says what a script can rely on.
+
+`run.sh` and `run.ps1` fetch the newest release and start it. Every change of the program that reaches `main` becomes one, by `.github/workflows/release.yml`. `pyproject.toml` is there for those who installed AIHawk with uv when it was in Python, and holds none.
 
 ## The website, the API and the MCP server
 
-You need [Bun](https://bun.sh).
-
 ```sh
-cd web
-bun install
-AIHAWK_FAKE=1 bun run dev   # http://localhost:3012
-bun run check               # lint, types and tests
+AIHAWK_FAKE=1 cargo xtask dev   # http://localhost:3012
 ```
 
-With `AIHAWK_FAKE=1` the pages show invented people, jobs and applications, in every state there is, without a database or an account. The terminal app and agents need the real server, which [web/README.md](web/README.md) says how to set up, with a Tsenta key from [its developer page](https://platform.tsenta.com/developer/keys), along with the parts pages are made of, how to add one, and how the site talks.
+That needs Linux or macOS (on Windows, WSL). The pages then show invented people, jobs and applications, in every state there is, without a database or an account. The terminal and agents need the real server, which [apps/web/README.md](apps/web/README.md) says how to set up, with a Tsenta key from [its developer page](https://platform.tsenta.com/developer/keys), along with where things are and how to add a page.
 
-The tests of the server make a database of their own on a Postgres on your computer and drop it after. Theirs is `postgres://127.0.0.1:5432/postgres`; name another in `TEST_DATABASE_URL`. The API that applies, the email, the payments and the AI providers are always played by the tests.
+## What both share
 
-## What both halves share
-
-- `web/src/contract/schema.ts` has the shapes of the API. The terminal's own are in `src/aihawk/shapes.py`: change both.
-- `web/src/ai-tasks/tasks.json` is what a person's own AI is asked to do. `src/aihawk/tasks.json` is the program's copy, and a test compares them.
-- The [commands](docs/cli.md), the [settings](docs/configuration.md) and every link in the documentation are held to the code by tests.
+- `crates/contract` has the shapes of the API, for the pages, the server and the terminal.
+- `crates/rules/src/tasks.json` is what a person's own AI is asked to do. The website and the terminal have the same file.
+- The [commands](docs/cli.md), the [settings](docs/configuration.md) and the tools in [Connect](docs/connect.md) are held to the code by tests.
 
 ## What CI runs
 
-The workflow is `.github/workflows/tests.yml`. It runs on every push to `main` and on every pull request.
+`.github/workflows/rust.yml` runs on every push to `main` and on every pull request.
 
-- **lint and unit tests**, on Ubuntu, Windows and macOS, Python 3.11 and 3.12: `pip install -e ".[dev]"`, then `ruff check .`, then `pytest`.
-- **the website**, on Ubuntu with a Postgres: `bun install --frozen-lockfile`, then `bun run check`, then `bun run build`.
-- **gate**: passes only if both pass.
+- **format, lints and tests**, on Ubuntu with a Postgres: `cargo xtask check`.
+- **the site as it is deployed**, on Ubuntu: `cargo xtask vercel`, then `cargo xtask size`, which fails when a browser would have to download too much, and a test of the built site.
+- **gate** is green when both are, and `main` takes nothing without it.
 
 ## Before you open a pull request
 
-- Run the checks of the half you changed.
+- Run `cargo xtask check`.
 - Keep one change to one purpose. Say in the description what you tried and what you saw. For a screen or a page, add a picture.
 - Add a test that fails without your change, and a line at the top of [CHANGELOG.md](CHANGELOG.md) when someone who uses AIHawk notices the change.
 

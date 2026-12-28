@@ -1,0 +1,108 @@
+/* The start page, and the pages to read. Comes after aihawk.css. */
+.top { display: flex; align-items: center; gap: var(--s1); height: 72px; }
+.top .brand { margin: 0 auto 0 0; padding: 0; font-size: 1.125rem; gap: 10px; }
+.wrap { width: 100%; max-width: 1160px; margin-inline: auto; padding-inline: var(--s10); }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: var(--s16); align-items: center; padding-block: 64px 24px; }
+.hero h1 { font-size: var(--t-hero); line-height: 1.08; letter-spacing: -0.012em; }
+.hero-words > p { margin-top: var(--s5); max-width: 26em; font-size: var(--t-h3); line-height: 1.75rem; text-wrap: balance; }
+.email { display: flex; gap: var(--s2); max-width: 440px; margin-top: var(--s6); }
+.email .field { flex: 1; min-width: 0; height: 48px; }
+.email .btn { height: 48px; }
+.hero-words > .fine { margin-top: var(--s3); font-size: var(--t-md); line-height: 1.25rem; color: var(--soft); }
+.try { position: relative; }
+.try > .fine { margin-top: var(--s3); font-size: var(--t-sm); color: var(--soft); }
+.try-hawk { position: absolute; right: 26px; bottom: calc(100% - 3px); }
+.try-hawk .hawk { scale: -1 1; }   /* it looks into the page, over the form */
+.try-in { position: relative; padding: var(--s6); border-radius: 14px; background: var(--page); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+.try .pane-head h2 { font-size: 1.25rem; line-height: 1.625rem; margin: 0; }
+.try .pane-head .co { --co: 44px; }
+.try .facts { margin-top: var(--s4); }
+.try .facts > div { grid-template-columns: 96px minmax(0, 1fr); padding: 4px 0; }
+.try .ask { margin-top: var(--s4); }
+.try-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); margin-top: var(--s5); min-height: 44px; }
+.say-line { max-width: 760px; }
+.say-line h2, .talk h2, .asked h2, .outcomes h2, .last h2 { font-size: var(--t-say); line-height: 1.2; }
+.say-line p, .talk-in > p, .outcomes > div > p { margin-top: var(--s2); font-size: var(--t-h3); line-height: 1.6875rem; color: var(--soft); max-width: 34em; }
+.fitted { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: var(--s16); align-items: start; }
+.fitted .edits { margin-top: var(--s5); }
+.fitted-page { height: 520px; overflow: hidden; border-radius: 14px; background: var(--side); padding: var(--s10) var(--s10) 0; }
+.try .gone { display: grid; align-content: center; justify-items: start; min-height: 316px; }
+.gone h2 { font-size: var(--t-h1); outline: none; }
+.gone p { margin: var(--s1) 0 var(--s5); font-size: var(--t-lg); line-height: 1.5rem; }
+/* The app itself, not a picture of it. It cannot be pressed here. */
+.window { contain: layout paint; margin-top: var(--s8); border-radius: 14px; box-shadow: 0 0 0 1px var(--line), var(--shadow); overflow: hidden; height: 640px; background: var(--page); }
+.window :is(.app, .two) { height: 100%; }
+.window .app { zoom: 0.88; --list-w: 420px; --side-w: 60px; }
+.window :is(.list-body, .pane) { overflow: hidden; }
+.window .pane-in { padding: var(--s6) var(--s10); }
+.window .do { position: static; }
+.start section { scroll-margin-top: var(--s6); }
+.outcomes, .talk, .asked { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--s16); }
+.start .wrap > section + section { margin-top: 104px; }
+.outcomes ul { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s8) var(--s10); }
+.outcomes .state { color: var(--ink); font-weight: 600; font-size: var(--t-lg); line-height: 1.5rem; gap: var(--s2); }
+.outcomes li p { margin-top: 2px; color: var(--soft); line-height: 1.3125rem; }
+.price p.big { font-size: 2.125rem; line-height: 1.24; font-weight: 600; max-width: 21em; text-wrap: balance; }
+.price p.big span { color: var(--soft); }
+.price p:not(.big) { margin-top: var(--s4); font-size: var(--t-lg); line-height: 1.5625rem; color: var(--soft); max-width: 44em; }
+.said { align-self: start; display: grid; gap: var(--s4); font-size: var(--t-lg); line-height: 1.5rem; }
+.you-say { justify-self: end; max-width: 26em; padding: 10px var(--s4); border-radius: 16px 16px 4px 16px; background: var(--fill); }
+.it-says { display: grid; gap: var(--s2); max-width: 32em; }
+.it-says li { display: flex; align-items: center; gap: 10px; }
+.withs { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s6); margin-top: var(--s5); }
+.withs li { display: flex; align-items: center; gap: var(--s2); }
+.asks-list details + details { border-top: 1px solid var(--line); }
+.asks-list { margin-top: -10px; }
+.asks-list summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); min-height: 50px; padding: 8px 0; font-size: var(--t-lg); line-height: 1.4375rem; cursor: pointer; list-style: none; }
+.asks-list summary::-webkit-details-marker { display: none; }
+.asks-list summary .icon { color: var(--soft); transition: transform var(--calm) var(--ease); }
+.asks-list [open] summary .icon { transform: rotate(180deg); }
+.asks-list details p { max-width: 38em; padding-bottom: var(--s3); font-size: var(--t-lg); line-height: 1.5625rem; color: var(--soft); }
+.last .email { margin-top: var(--s5); }
+.last h2 { margin-top: var(--s4); }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s3) var(--s8); margin-top: 96px; padding-block: var(--s6) var(--s10); border-top: 1px solid var(--line); color: var(--soft); }
+.foot p + p { display: flex; gap: var(--s5); }
+
+/* a page to read: the terms */
+.reads { width: min(100%, 680px); margin: var(--s10) auto var(--s24); }
+.reads .prose { margin-top: var(--s6); }
+.reads .prose h2 { margin-top: var(--s8); font-size: var(--t-h3); }
+.reads .prose h2 + p { margin-top: var(--s1); }
+
+.top nav { display: flex; align-items: center; margin-right: -14px; }
+
+@media (min-width: 860px) and (max-width: 1159px) {
+  .wrap { padding-inline: var(--s8); }
+  .hero { gap: var(--s10); grid-template-columns: minmax(0, 1fr) 400px; padding-block: 48px 72px; }
+  .outcomes, .talk, .asked { grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
+  .window .app { zoom: 0.8; --list-w: 372px; }
+  .fitted { gap: var(--s8); }
+}
+@media (min-width: 860px) and (max-width: 980px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 96px; } .try { max-width: 440px; } }
+@media (max-width: 859px) {
+  .try .facts > div { min-height: 0; grid-template-columns: 88px minmax(0, 1fr); }
+  .try .facts dt { font-size: inherit; }
+  .try .facts dd:not(.from) { grid-column: auto; font-size: inherit; line-height: 1.25rem; }
+  .wrap { padding-inline: var(--gutter); }
+  .top { height: 60px; }
+  .top .btn:not(:last-child) { display: none; }
+  .top nav { margin-right: -10px; }
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 92px; padding-block: 28px 0; }
+  .hero-words > p { line-height: 1.625rem; }
+  .email { flex-direction: column; }
+  .email .field { flex: none; }
+  .try-in { padding: var(--s5) var(--s4); }
+  .fitted { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+  .fitted-page { height: 380px; padding: var(--s5) var(--s5) 0; }
+  .outcomes, .talk, .asked { grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
+  .outcomes ul { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
+  .start .wrap > section + section { margin-top: 76px; }
+  .window { height: 560px; margin-top: var(--s6); }
+  .window .app { zoom: 1; height: 100%; padding: 0; }
+  .window .list-head { position: static; }
+  .window .group { position: static; }
+  .price p.big { font-size: 1.625rem; }
+  .foot p + p { flex-wrap: wrap; gap: var(--s4) var(--s5); }
+  .try, .email { max-width: 440px; }
+  .foot { margin-top: 72px; padding-bottom: var(--s8); }
+}

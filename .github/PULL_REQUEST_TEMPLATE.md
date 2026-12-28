@@ -2,9 +2,9 @@
 
 ## How it was tested
 
-- [ ] `ruff check .` and `pytest`
-- [ ] `bun run check` in `web/`, if the change touches the website
-- [ ] For a screen: tried in a terminal of 80 columns and in a wide one
+- [ ] `cargo xtask check`
+- [ ] For a page: tried on a phone's width and on a wide screen
+- [ ] For a command: tried in a terminal of 80 columns, and with `--json`
 
 ## Checks
 

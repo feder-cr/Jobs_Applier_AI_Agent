@@ -1,0 +1,27 @@
+[package]
+name = "client"
+description = "The site's API with a person's key, for the terminal and the apps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+contract.workspace = true
+percent-encoding.workspace = true
+reqwest = { workspace = true, features = ["query", "system-proxy"] }
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["time"] }
+url.workspace = true
+webpki-root-certs.workspace = true
+
+[dev-dependencies]
+rcgen.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }

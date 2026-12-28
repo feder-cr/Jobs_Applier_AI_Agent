@@ -1,0 +1,47 @@
+[package]
+name = "resume"
+description = "A resume as data: read from a PDF, checked against the first one, and changed for a job"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Resumes out of PDFs, which is work for a server: the pages do without its size.
+read = ["dep:hayro-cmap", "dep:hayro-interpret", "dep:hayro-syntax", "dep:kurbo", "dep:rustix", "dep:thiserror", "dep:unicode-bidi"]
+
+[dependencies]
+contract.workspace = true
+hayro-cmap = { workspace = true, optional = true }
+hayro-interpret = { workspace = true, optional = true }
+hayro-syntax = { workspace = true, optional = true }
+kurbo = { workspace = true, optional = true }
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror = { workspace = true, optional = true }
+unicode-bidi = { workspace = true, optional = true }
+url.workspace = true
+
+# A browser has these tables: src/letters.rs asks it.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+unicode-normalization.workspace = true
+unicode-properties.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, optional = true }
+
+[dev-dependencies]
+miniz_oxide.workspace = true
+
+# With a `main` of its own, because the program that reads a file is the one that asked.
+[[test]]
+name = "guard"
+harness = false
+required-features = ["read"]

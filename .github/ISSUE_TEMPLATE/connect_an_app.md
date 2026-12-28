@@ -6,7 +6,7 @@ title: "Connect: "
 
 **Do not paste personal data or secrets.** No key, no token, no sign-in, and no address with a code in it.
 
-**What you are connecting**: the app and its version, or the AI and how (your ChatGPT or Claude plan, in the terminal or on the website)
+**What you are connecting**: the app and its version, or the AI and how (your ChatGPT or Claude plan, through `aihawk link`)
 
 **Your plan there**, if you know it: some plans do not take connectors of your own.
 

@@ -1,0 +1,56 @@
+[package]
+name = "server"
+description = "Everything the site does for a person"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# For the tests of the crates above: a server of their own, with the service behind it invented.
+testing = ["store/testing", "dep:axum", "tokio/net"]
+
+[dependencies]
+async-trait.workspace = true
+axum = { workspace = true, optional = true }
+base64.workspace = true
+chrono.workspace = true
+contract.workspace = true
+futures-util.workspace = true
+http.workspace = true
+miniz_oxide.workspace = true
+paper.workspace = true
+percent-encoding.workspace = true
+rand.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+resume = { workspace = true, features = ["read"] }
+rules.workspace = true
+rustls.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+standardwebhooks.workspace = true
+store.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "sync", "time"] }
+tsenta.workspace = true
+unicode-normalization.workspace = true
+url.workspace = true
+uuid.workspace = true
+webpki-root-certs.workspace = true
+
+[dev-dependencies]
+server = { path = ".", features = ["testing"] }
+tokio = { workspace = true, features = ["test-util"] }
+
+# With a `main` of its own, because the program that reads a file is the one that asked.
+[[test]]
+name = "resumes_reading"
+harness = false
+required-features = ["testing"]

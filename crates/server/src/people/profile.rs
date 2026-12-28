@@ -1,0 +1,134 @@
+//! What the server knows about someone: their details, sealed, and the search they saved.
+
+use chrono::{DateTime, Utc};
+use contract::{Mail, MissingPart, Profile, ProfilePatch, Ready, ResumeFile};
+use rules::details::{empty_details, is_complete};
+use rules::search::empty_search;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+use store::Tx;
+use store::seal::Purpose;
+
+use super::details::{Known, patched};
+use super::keys::Person;
+use crate::{Result, Server};
+
+#[derive(sqlx::FromRow)]
+struct Row {
+    details: Option<Vec<u8>>,
+    search: Option<Value>,
+    inbox_address: Option<String>,
+    file_name: Option<String>,
+    bytes: Option<i32>,
+    created_at: Option<DateTime<Utc>>,
+}
+
+/// Everything the server knows about someone. Nothing is missing from it: what they have not said yet is empty.
+pub async fn read_profile(server: &Server, person: &Person) -> Result<Profile> {
+    let row: Option<Row> = sqlx::query_as(
+        "SELECT details, search, inbox_address, file_name, bytes, created_at
+         FROM profiles LEFT JOIN resume_versions ON resume_versions.id = resume_version_id
+         WHERE profiles.person_id = $1",
+    )
+    .bind(person.id)
+    .fetch_optional(&server.db)
+    .await?;
+    let Some(row) = row else {
+        return Ok(shown(known(server, person, None, None)?, None, None));
+    };
+    let resume = match (row.file_name, row.bytes, row.created_at) {
+        (Some(file_name), Some(bytes), Some(uploaded_at)) => Some(ResumeFile {
+            file_name,
+            bytes: bytes.into(),
+            uploaded_at: uploaded_at.into(),
+        }),
+        _ => None,
+    };
+    let known = known(server, person, row.details, row.search)?;
+    Ok(shown(known, resume, row.inbox_address))
+}
+
+fn shown(Known { details, search }: Known, resume: Option<ResumeFile>, address: Option<String>) -> Profile {
+    let (has_resume, has_details) = (resume.is_some(), is_complete(&details));
+    let missing = [(MissingPart::Resume, has_resume), (MissingPart::Details, has_details)];
+    Profile {
+        details,
+        resume,
+        search,
+        mail: Mail { address },
+        ready: Ready {
+            resume: has_resume,
+            details: has_details,
+            missing: missing
+                .into_iter()
+                .filter_map(|(part, there)| (!there).then_some(part))
+                .collect(),
+        },
+    }
+}
+
+fn known(server: &Server, person: &Person, details: Option<Vec<u8>>, search: Option<Value>) -> Result<Known> {
+    let details = details.map(|sealed| {
+        let secret = &server.settings.secret;
+        secret.open_json(Purpose::Details, person.id, &sealed)
+    });
+    let mut known = Known {
+        details: over(empty_details(person.email.as_str()), details.transpose()?)?,
+        search: over(empty_search(), search)?,
+    };
+    if known.details.email.is_empty() {
+        known.details.email.clone_from(&person.email);
+    }
+    Ok(known)
+}
+
+/// What was saved, and what a newer version of the site knows besides, as if it had been left empty.
+fn over<T: Serialize + DeserializeOwned>(empty: T, saved: Option<Value>) -> Result<T> {
+    let Some(Value::Object(saved)) = saved else {
+        return Ok(empty);
+    };
+    let mut all = serde_json::to_value(empty)?;
+    if let Value::Object(all) = &mut all {
+        all.extend(saved);
+    }
+    Ok(serde_json::from_value(all)?)
+}
+
+pub async fn update_profile(server: &Server, person: &Person, patch: ProfilePatch) -> Result<Profile> {
+    let mut tx = server.db.begin().await?;
+    change_profile(server, &mut tx, person, |_| patch).await?;
+    tx.commit().await?;
+    read_profile(server, person).await
+}
+
+/// Changes details and wishes, one change after the other, so that two devices do not undo each other.
+pub async fn change_profile(
+    server: &Server,
+    tx: &mut Tx,
+    person: &Person,
+    change: impl FnOnce(&Known) -> ProfilePatch,
+) -> Result<()> {
+    sqlx::query("INSERT INTO profiles (person_id) VALUES ($1) ON CONFLICT DO NOTHING")
+        .bind(person.id)
+        .execute(&mut *tx)
+        .await?;
+    let (details, search) = sqlx::query_as("SELECT details, search FROM profiles WHERE person_id = $1 FOR UPDATE")
+        .bind(person.id)
+        .fetch_one(&mut *tx)
+        .await?;
+    let now = known(server, person, details, search)?;
+    let patch = change(&now);
+    let next = patched(now, patch)?;
+    let sealed = server
+        .settings
+        .secret
+        .seal_json(Purpose::Details, person.id, &next.details);
+    sqlx::query("UPDATE profiles SET details = $2, search = $3, updated_at = now() WHERE person_id = $1")
+        .bind(person.id)
+        .bind(sealed)
+        .bind(sqlx::types::Json(next.search))
+        .execute(tx)
+        .await?;
+    Ok(())
+}

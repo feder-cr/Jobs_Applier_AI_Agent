@@ -1,0 +1,55 @@
+[package]
+name = "ui"
+description = "The parts every screen is made of, and the hawk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# For the page of all parts alone (examples/gallery): `dx` turns on one for the browser and the other for the server.
+web = ["dioxus/web"]
+server = ["dioxus/server"]
+# `ui::testing`, a page without a browser, for the tests of crates that draw with this one.
+testing = ["dep:dioxus-html", "dep:tokio"]
+
+[[example]]
+name = "gallery"
+
+[dependencies]
+contract.workspace = true
+dioxus.workspace = true
+dioxus-timers.workspace = true
+futures-util.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dioxus-html = { workspace = true, optional = true }
+tokio = { workspace = true, features = ["time"], optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# It is only ever here for `dioxus::web`, which says what an event was in the browser.
+dioxus = { workspace = true, features = ["web"] }
+gloo-events.workspace = true
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = [
+    "Blob", "BlobPropertyBag", "CanvasRenderingContext2d", "Clipboard", "css", "CssStyleDeclaration", "Document",
+    "DomRect", "Element", "Event", "EventInit", "EventTarget", "FocusOptions", "Location", "File", "FileList", "FileReader", "HtmlAnchorElement", "HtmlBodyElement",
+    "HtmlCanvasElement", "HtmlDialogElement", "HtmlElement", "HtmlImageElement", "HtmlInputElement", "HtmlTextAreaElement",
+    "ImageData", "KeyboardEvent", "MediaQueryList", "MutationObserver", "MutationObserverInit",
+    "Navigator", "Node", "NodeList", "Storage", "ToggleEvent", "Url", "Window",
+] }
+
+[dev-dependencies]
+serde.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+axum.workspace = true
+dioxus = { workspace = true, features = ["ssr"] }
+dioxus-html.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "sync", "test-util", "time"] }
+tower-http.workspace = true

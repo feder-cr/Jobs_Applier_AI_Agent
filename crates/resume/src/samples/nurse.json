@@ -1,0 +1,98 @@
+{
+  "basics": {
+    "name": "Dana Whitlock",
+    "label": "Registered Nurse",
+    "email": "dana.whitlock@example.com",
+    "phone": "(512) 555-0142",
+    "url": null,
+    "summary": "Registered nurse with six years in emergency and acute care. Calm at triage, exact with handovers, and used to teaching new staff on a busy floor.",
+    "location": {
+      "city": "Austin",
+      "region": "TX",
+      "countryCode": "US"
+    },
+    "profiles": [
+      {
+        "network": "LinkedIn",
+        "url": "https://www.linkedin.com/in/example-dana"
+      }
+    ]
+  },
+  "work": [
+    {
+      "name": "Lakeside Example Hospital",
+      "position": "Registered Nurse, Emergency",
+      "location": "Austin, TX",
+      "startDate": "2021-05",
+      "endDate": null,
+      "highlights": [
+        "Triage up to 40 patients a shift in a 32-bed emergency department.",
+        "Cut the median time from door to first medication from 28 to 17 minutes by rewriting the standing orders with two physicians.",
+        "Train new nurses on sepsis screening; 14 have finished the program."
+      ]
+    },
+    {
+      "name": "Hillcrest Example Clinic",
+      "position": "Staff Nurse",
+      "location": "Round Rock, TX",
+      "startDate": "2018-08",
+      "endDate": "2021-04",
+      "highlights": [
+        "Cared for five to seven patients a shift on a surgical floor.",
+        "Ran the monthly wound care workshop for the night team."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "institution": "Example State University",
+      "studyType": "BSc",
+      "area": "Nursing",
+      "startDate": "2014-08",
+      "endDate": "2018-05",
+      "score": "3.7 / 4.0"
+    }
+  ],
+  "skills": [
+    {
+      "name": "Clinical",
+      "keywords": [
+        "Triage",
+        "Sepsis screening",
+        "Wound care",
+        "IV therapy",
+        "Telemetry"
+      ]
+    },
+    {
+      "name": "Systems",
+      "keywords": [
+        "Epic",
+        "Pyxis"
+      ]
+    }
+  ],
+  "projects": [],
+  "certificates": [
+    {
+      "name": "Advanced Cardiac Life Support",
+      "issuer": "American Heart Association",
+      "date": "2025-03"
+    },
+    {
+      "name": "Registered Nurse License",
+      "issuer": "Texas Board of Nursing",
+      "date": "2018-07"
+    }
+  ],
+  "languages": [
+    {
+      "language": "English",
+      "fluency": "Native"
+    },
+    {
+      "language": "Spanish",
+      "fluency": "Fluent"
+    }
+  ]
+}

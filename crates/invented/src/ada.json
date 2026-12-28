@@ -1,0 +1,106 @@
+{
+  "basics": {
+    "name": "Ada Rossi",
+    "label": "Backend Engineer",
+    "email": "ada.rossi@example.com",
+    "phone": "+49 30 23125 014",
+    "url": null,
+    "summary": "Backend engineer with six years in freight and port software. I like systems that people depend on at bad hours, and I write things down so that others can run them too.",
+    "location": {
+      "city": "Berlin",
+      "region": null,
+      "countryCode": "DE"
+    },
+    "profiles": [
+      {
+        "network": "LinkedIn",
+        "url": "https://linkedin.com/in/ada-rossi-example"
+      },
+      {
+        "network": "GitHub",
+        "url": "https://github.com/ada-rossi-example"
+      }
+    ]
+  },
+  "work": [
+    {
+      "name": "Marlin Freight",
+      "position": "Backend Engineer",
+      "location": "Berlin, Germany",
+      "startDate": "2023-03",
+      "endDate": null,
+      "highlights": [
+        "Worked on the booking system in Python and PostgreSQL, used by 340 shippers.",
+        "Kept the rates service up through three peak seasons, with one incident in December 2024.",
+        "Moved nightly price imports from cron scripts to a queue, which cut late prices from 9 a week to 1.",
+        "Wrote the on-call handbook that the team still uses.",
+        "Looked after two interns."
+      ]
+    },
+    {
+      "name": "Tidepool Software",
+      "position": "Software Engineer",
+      "location": "Genoa, Italy",
+      "startDate": "2020-06",
+      "endDate": "2023-02",
+      "highlights": [
+        "Built the scheduling service for small ports in Go, now running in 14 harbors.",
+        "Replaced a shared spreadsheet with an API that harbor masters use from their phones.",
+        "Added tests to a legacy tide model before changing it, and found two errors from 2011."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "institution": "Example University of Genoa",
+      "studyType": "MSc",
+      "area": "Computer Science",
+      "startDate": "2018-09",
+      "endDate": "2020-05",
+      "score": "108 / 110"
+    }
+  ],
+  "skills": [
+    {
+      "name": "Languages",
+      "keywords": [
+        "Python",
+        "Go",
+        "SQL",
+        "TypeScript"
+      ]
+    },
+    {
+      "name": "Systems",
+      "keywords": [
+        "PostgreSQL",
+        "RabbitMQ",
+        "Docker",
+        "Terraform"
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "name": "tidetable",
+      "url": "https://github.com/ada-rossi-example/tidetable",
+      "date": "2022",
+      "description": "Tide predictions as a small Go library, used by two sailing clubs."
+    }
+  ],
+  "certificates": [],
+  "languages": [
+    {
+      "language": "Italian",
+      "fluency": "Native"
+    },
+    {
+      "language": "English",
+      "fluency": "Fluent"
+    },
+    {
+      "language": "German",
+      "fluency": "B2"
+    }
+  ]
+}

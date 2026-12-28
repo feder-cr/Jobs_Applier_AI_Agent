@@ -16,6 +16,6 @@ Say which step it was: the form was not filled in, a field had the wrong answer,
 
 **What it should have been**
 
-**Where you saw it**: the website, the terminal app, a command, or an agent such as Claude
+**Where you saw it**: the website, a command in the terminal, or an agent such as Claude
 
 If you were charged for an application that failed, do not write it here: see "Your account or a payment".
