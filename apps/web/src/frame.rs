@@ -4,12 +4,19 @@ use crate::answer::{GoOn, sign_in_here};
 use crate::data::{self, Me};
 use crate::pages::Whole;
 use crate::route::Route;
+use contract::Pack;
 use dioxus::prelude::*;
+use rules::words::{dollars, number};
 use ui::{OpenShell, Place, Shell};
 
 /// Who is signed in, for the pages inside of the frame. They may change what it says: how many wait, how many are left.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Person(pub Signal<Me>);
+
+/// "100 more for $6"
+pub fn more_words(pack: &Pack) -> String {
+    format!("{} more for {}", number(pack.applications), dollars(pack.amount_cents))
+}
 
 #[component]
 pub fn Frame() -> Element {
@@ -31,13 +38,19 @@ fn Inside(me: Me) -> Element {
     let mail = use_resource(|| async { data::mail_waiting().await.unwrap_or(0) });
     let route = use_route::<Route>();
     let here = Place::of(&route.to_string());
-    let Me { name, waiting, left } = person.0();
+    let Me {
+        name,
+        waiting,
+        left,
+        more,
+    } = person.0();
     rsx! {
         Shell {
             here,
             waiting,
             mail: mail().unwrap_or(0),
             left,
+            more: more.as_ref().map(more_words),
             name,
             // The foot of a phone belongs to the form there.
             tabs: !matches!(route, Route::Review { .. }),

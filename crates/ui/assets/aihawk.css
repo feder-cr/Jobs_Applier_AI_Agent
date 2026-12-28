@@ -137,6 +137,19 @@ b, dt { font-weight: 500; }
 .nav .count { margin-left: auto; }
 .tabs, .phone-top { display: none; }
 
+/* how many applications are left, and the way to more. Its button is yellow only when there are none. */
+.to-packs { display: block; margin-bottom: var(--s2); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--page); }
+.to-packs > .icon, .to-packs-number { display: none; }
+.to-packs-words { display: grid; }
+.to-packs b { font-weight: 600; }
+.to-packs .soft { font-size: var(--t-sm); }
+.to-packs .btn { margin-top: 10px; background: var(--ink); color: var(--page); }
+.to-packs:hover .btn { background: color-mix(in srgb, var(--ink) 84%, var(--page)); }
+.to-packs.is-none .btn { background: var(--turn); color: var(--on-turn); box-shadow: inset 0 0 0 1px var(--turn-edge); }
+.to-packs.is-none:hover .btn { background: var(--turn-hover); }
+/* There, the packs are on the page. */
+.to-packs[aria-current="page"] .btn { display: none; }
+
 /* what opens over the page: a menu, the choices of a filter */
 .pop { position: fixed; inset: auto; position-area: bottom span-right; position-try-fallbacks: flip-inline, flip-block; margin: 6px 0; padding: var(--s2); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--page); color: var(--ink); box-shadow: var(--shadow); min-width: 208px; }
 .pop-up { position-area: top span-right; width: 200px; }
@@ -870,11 +883,16 @@ kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; 
 @media (min-width: 860px) {
   .side { container-type: inline-size; }
   @container (max-width: 100px) {
-    .brand-word, .nav-word { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
+    .brand-word, .nav-word, .to-packs-words { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
     .brand { flex-direction: column; height: auto; padding: 4px 0 0; gap: 6px; }
     .fold { margin: 0; }
     .side .nav { position: relative; justify-content: center; padding: 0; }
     .side .pop .nav { justify-content: flex-start; padding: 0 var(--s2) 0 10px; }
+    .to-packs { display: grid; justify-items: center; gap: 2px; padding: var(--s2) 0; border: 0; border-radius: var(--r-md); background: var(--ink); color: var(--page); }
+    .to-packs:hover { background: color-mix(in srgb, var(--ink) 84%, var(--page)); }
+    .to-packs.is-none, .to-packs.is-none:hover { background: var(--turn); color: var(--on-turn); }
+    .to-packs > .icon, .to-packs-number { display: block; }
+    .to-packs-number { font-size: var(--t-xs); line-height: 1rem; font-weight: 600; }
     .nav .count { position: absolute; right: 1px; top: -3px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 0.6875rem; line-height: 1.0625rem; }
   }
 }

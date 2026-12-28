@@ -47,6 +47,6 @@ pub fn Around() -> Element {
         _ => (4, 1, 15),
     };
     rsx! {
-        Shell { here, waiting, mail, left, name: "Ada Rossi", Outlet::<Page> {} }
+        Shell { here, waiting, mail, left, more: "100 more for $6", name: "Ada Rossi", Outlet::<Page> {} }
     }
 }

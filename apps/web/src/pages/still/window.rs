@@ -1,10 +1,12 @@
 //! The app as it stands on "How it works": its own parts with an invented search in them. It is `inert`, so nothing in it
 //! can be pressed, and a search for "main" or a screen reader does not find it.
+use crate::frame::more_words;
 use crate::pages::files::TRY;
 use crate::pages::jobs::Why;
 use contract::JobMatch;
 use dioxus::prelude::*;
 use rules::links::encoded;
+use rules::offer;
 use ui::{
     Back, Button, Choice, Filter, Filters, Fit, Go, Group, Icon, Look, Mark, Menu, PaneHead, Place, Row, Shell, Sign,
     Size, State, Tags,
@@ -71,7 +73,14 @@ fn way(sign: Sign) -> &'static str {
 pub fn Window() -> Element {
     rsx! {
         div { class: "window", inert: true,
-            Shell { here: Place::Jobs, waiting: 4, mail: 1, left: 15, name: "Ada Rossi", pictured: true,
+            Shell {
+                here: Place::Jobs,
+                waiting: 4,
+                mail: 1,
+                left: 15,
+                more: offer::packs().first().map(more_words),
+                name: "Ada Rossi",
+                pictured: true,
                 div { class: "two jobs",
                     Search {}
                     section { class: "list", "aria-label": "Jobs",

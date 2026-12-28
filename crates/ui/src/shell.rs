@@ -114,15 +114,17 @@ impl Place {
     }
 }
 
+/// "12,045"
+fn number(count: u32) -> String {
+    match (count / 1000, count % 1000) {
+        (0, rest) => rest.to_string(),
+        (thousands, rest) => format!("{thousands},{rest:03}"),
+    }
+}
+
 /// "15 applications left"
 fn left_words(left: u32) -> String {
-    let (thousands, rest) = (left / 1000, left % 1000);
-    let number = if thousands > 0 {
-        format!("{thousands},{rest:03}")
-    } else {
-        rest.to_string()
-    };
-    format!("{number} application{} left", if left == 1 { "" } else { "s" })
+    format!("{} application{} left", number(left), if left == 1 { "" } else { "s" })
 }
 
 /// How the person wants the side. Without a choice the width of the window decides.
@@ -154,6 +156,8 @@ pub fn Shell(
     mail: u32,
     /// How many applications can still be sent, where that is known.
     left: Option<u32>,
+    /// What more of them cost, where they are on sale: "100 more for $6".
+    more: Option<String>,
     /// The person.
     name: String,
     /// False while the foot of a phone belongs to a form.
@@ -180,8 +184,13 @@ pub fn Shell(
             }
         }
     };
+    let is_packs = here == Some(Place::Packs);
+    let packs = match (left, more) {
+        (Some(left), Some(price)) => rsx! { More { left, price, is_here: is_packs } },
+        _ => rsx! { NavLink { place: Place::Packs, is_here: is_packs, says: left.map(left_words) } },
+    };
     let foot = rsx! {
-        NavLink { place: Place::Packs, is_here: here == Some(Place::Packs), says: left.map(left_words) }
+        {packs}
         button {
             class: "nav",
             r#type: "button",
@@ -359,6 +368,35 @@ fn NavLink(
     }
 }
 
+/// How many applications are left, and the way to more. Its button is dark, because the yellow one is for what the page is
+/// about. With none left, that is this.
+#[component]
+fn More(
+    left: u32,
+    /// "100 more for $6"
+    price: String,
+    is_here: bool,
+) -> Element {
+    let words = left_words(left);
+    let class = if left == 0 { "to-packs is-none" } else { "to-packs" };
+    rsx! {
+        Anchor {
+            class,
+            to: Place::Packs.path(),
+            current: is_here.then_some("page"),
+            title: words.clone(),
+            // Folded, the side has room for no more than the sign and the number.
+            Icon { sign: Place::Packs.sign() }
+            span { class: "to-packs-number", "aria-hidden": "true", {number(left)} }
+            span { class: "to-packs-words",
+                b { "{words}" }
+                span { class: "soft", "{price}" }
+                span { class: "btn", "Get more" }
+            }
+        }
+    }
+}
+
 const ME: &str = "me";
 
 /// The menu of the account.
@@ -480,19 +518,28 @@ mod tests {
         Start {},
         #[route("/inbox")]
         Inbox {},
+        #[route("/packs")]
+        Packs {},
     }
 
     #[component]
     fn Start() -> Element {
         rsx! {
-            Shell { here: None, waiting: 1, mail: 0, left: 1, name: "Ada Rossi", main { id: "page" } }
+            Shell { here: None, waiting: 1, mail: 0, left: 1, more: "100 more for $6", name: "Ada Rossi", main { id: "page" } }
         }
     }
 
     #[component]
     fn Inbox() -> Element {
         rsx! {
-            Shell { here: Place::Inbox, waiting: 1, mail: 0, name: "Ada Rossi", main { id: "page" } }
+            Shell { here: Place::Inbox, waiting: 1, mail: 0, more: "100 more for $6", name: "Ada Rossi", main { id: "page" } }
+        }
+    }
+
+    #[component]
+    fn Packs() -> Element {
+        rsx! {
+            Shell { here: Place::Packs, waiting: 1, mail: 0, left: 0, more: "100 more for $6", name: "Ada Rossi", main { id: "page" } }
         }
     }
 
@@ -505,8 +552,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn the_place_one_is_in_is_marked_and_what_waits_is_read_out() {
         let mut page = Page::open(app).await;
-        assert!(page.has("1 application left"));
-        for name in ["1 application left", "Inbox", "Ada Rossi"] {
+        for name in ["Inbox", "Ada Rossi"] {
             assert_eq!(page.attribute(name, "title"), Some(name), "folded, it has no words");
         }
         assert_eq!(page.attribute("Inbox", "aria-current"), None);
@@ -515,6 +561,27 @@ mod tests {
         assert_eq!(page.attribute("Jobs", "aria-current"), None);
         assert!(page.has("Applications, 1 waits for you"));
         assert!(page.has("Packs"), "how many are left is not known");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn beside_how_many_are_left_is_the_way_to_more_and_its_price() {
+        let mut page = Page::open(app).await;
+        assert_eq!(page.attribute(".to-packs", "href"), Some("/packs"));
+        assert_eq!(page.attribute(".to-packs", "title"), Some("1 application left"));
+        assert_eq!(
+            page.says_at(".to-packs-words"),
+            "1 application left100 more for $6Get more"
+        );
+        page.press(".to-packs").await;
+        assert_eq!(page.attribute(".to-packs", "aria-current"), Some("page"));
+        assert_eq!(
+            page.attribute(".to-packs", "class"),
+            Some("to-packs is-none"),
+            "none are left"
+        );
+        page.press("Inbox").await;
+        assert_eq!(page.attribute("Packs", "href"), Some("/packs"));
+        assert!(!page.has(".to-packs"), "how many are left is not known");
     }
 
     #[tokio::test(start_paused = true)]
