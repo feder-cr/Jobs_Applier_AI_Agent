@@ -160,12 +160,40 @@ fn a_title_is_kept_without_the_company() {
             "",
             "Consultant for Northwind (Payroll)",
             "Northwind",
-            vec!["Consultant"],
+            vec!["Consultant (Payroll)"],
         ),
         ("", "Baker", "Baker", vec!["Baker"]),
+        // The name of a company can be what the work is about.
+        (
+            "",
+            "Senior Tidewater Developer",
+            "Tidewater",
+            vec!["Senior Tidewater Developer"],
+        ),
+        ("", "Personal Banker", "Bank", vec!["Personal Banker"]),
+        (
+            "",
+            "Nursing Assistant, Home Care",
+            "Home Care",
+            vec!["Nursing Assistant"],
+        ),
+        ("", "Physical Therapist", "Therapist", vec!["Physical Therapist"]),
     ] {
         assert_eq!(document(label, title, name), kept, "{label} {title}");
     }
+}
+
+#[test]
+fn a_title_is_kept_without_the_town() {
+    let mut document = resume(&[
+        Work {
+            location: Some("Dayton, OH".into()),
+            ..job("Registered Nurse, Dayton", "Lakeside Clinic", "2021-03", "")
+        },
+        job("Nurse Manager - Kettering", "Hillcrest", "2019-03", "2021-02"),
+    ]);
+    document.basics.location.city = Some("Kettering".into());
+    assert_eq!(titles(&document), ["Registered Nurse", "Nurse Manager"]);
 }
 
 /// Leave, a career break, a sabbatical and care for one's own family are no work: what they did before is still their work, and
@@ -189,6 +217,11 @@ fn leave_is_no_work() {
         ("Family Caregiver", ""),
         ("Homemaker", "Self-employed"),
         ("Family Caregiver", "Own family"),
+        ("Currently on sabbatical", ""),
+        ("In Elternzeit", ""),
+        ("Planned Career Break", "Quarry Design Partners"),
+        ("Licencia de maternidad", ""),
+        ("Congé maladie", ""),
     ] {
         let work = [job(title, name, "2021-01", ""), nurse.clone()];
         assert_eq!(titles(&resume(&work)), ["Registered Nurse"], "{title}");
@@ -201,10 +234,35 @@ fn leave_is_no_work() {
         ("Leave of Absence Coordinator", "Quarry"),
         ("Parental Leave Cover, Teacher", "Pinemark School"),
         ("Family Leave Specialist", "Quarry"),
+        ("Family Caregiver", "Private household"),
+        ("Homemaker", "Private client"),
+        ("Maternity Leave Replacement", "Pinemark School"),
     ] {
         let work = [job(title, name, "2021-01", ""), nurse.clone()];
         assert_eq!(titles(&resume(&work)), [title, "Registered Nurse"], "{title}");
     }
+}
+
+/// Who cared for their family for ten years and did nothing else looks for work in that. What someone learned in a leave
+/// they can do.
+#[test]
+fn what_someone_did_in_a_leave_is_not_lost() {
+    let caregiver = [job("Family Caregiver", "", "2014-01", "")];
+    assert_eq!(titles(&resume(&caregiver)), ["Family Caregiver"]);
+    let leave = Work {
+        highlights: vec!["Learned Kubernetes and kept a licence active.".into()],
+        ..job("Parental Leave", "", "2024-01", "")
+    };
+    let facts = facts_from(
+        &resume(&[leave, job("Web Developer", "Northwind", "2019-01", "2023-12")]),
+        THIS_YEAR,
+    );
+    assert_eq!(facts.titles, ["Web Developer"]);
+    assert!(
+        facts.text.contains("Kubernetes") && !facts.text.contains("Parental"),
+        "{}",
+        facts.text
+    );
 }
 
 #[test]
@@ -292,6 +350,24 @@ fn who_has_a_profession_does_not_start_anew_after_their_studies() {
     );
 }
 
+/// Who learns more in the work they have still has that work, and nothing more before the end when it is a step to the next.
+#[test]
+fn who_studies_in_their_own_line_keeps_the_work_they_have() {
+    let student = |title, area| {
+        let work = [job(title, "Northwind", "2024-03", "")];
+        titles(&ResumeDocument {
+            education: vec![studies("BSc", area, "2027-05")],
+            ..resume(&work)
+        })
+    };
+    assert_eq!(student("Nursing Assistant", "Nursing"), ["Nursing Assistant"]);
+    assert_eq!(student("Bookkeeper", "Accounting"), ["Bookkeeper"]);
+    assert_eq!(
+        student("Electrician", "Electrical Engineering"),
+        ["Junior Electrical Engineer / Electrician"]
+    );
+}
+
 /// "Owner" says that a business is their own, and not what they do there.
 #[test]
 fn the_name_of_a_business_says_what_its_owner_does() {
@@ -340,6 +416,12 @@ fn the_name_of_a_business_says_what_its_owner_does() {
         ("Owner", "Baker Law Group", "Won 40 cases.", "Lawyer"),
         ("Owner", "Lakeside Dental", "Saw 30 patients a day.", "Owner"),
         ("Inhaberin", "Lind GmbH", "Zehn Mitarbeiter.", "Inhaberin"),
+        (
+            "Owner, Lind's Corner Bakery",
+            "Lind's Corner Bakery",
+            "Baked bread.",
+            "Baker",
+        ),
     ] {
         assert_eq!(owner(position, business, did), work, "{position} of {business}");
     }

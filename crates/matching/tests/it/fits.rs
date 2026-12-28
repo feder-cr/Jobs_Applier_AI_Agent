@@ -783,6 +783,55 @@ fn a_title_with_two_professions_means_the_one_the_resume_speaks_of() {
             );
         }
     }
+    // The full name says it by itself.
+    for title in ["Capacity Planner", "Manufacturing Planner"] {
+        assert_eq!(value(&facts(&[title], 8, &[]), "City Planner"), 1, "{title}");
+    }
+}
+
+/// Two "engineers" need not do the same. Two "conformity engineers" do, whichever kind of engineer that is.
+#[test]
+fn the_same_words_that_say_more_than_a_name_are_the_same_work() {
+    let austin = texts(&["Austin, TX"]);
+    let judged = |own: &str, skills: &[&str], title: &str, field| {
+        let job = Opening {
+            title,
+            field,
+            places: &austin,
+            ..Opening::default()
+        };
+        fit(&facts(&[own], 6, skills), &job)
+    };
+    for (title, skills, field) in [
+        (
+            "Conformity Engineer",
+            &["Python", "AWS", "Kubernetes"][..],
+            Some(Field::Engineering),
+        ),
+        ("Conformity Engineer", &[], Some(Field::Engineering)),
+        ("Conformity Engineer", &[], None),
+        ("Heritage Architect", &["AWS"], Some(Field::Engineering)),
+    ] {
+        let fit = judged(title, skills, title, field);
+        assert!(
+            fit.value == 5 && fit.reason.starts_with("The same work"),
+            "{title}: {fit:?}"
+        );
+    }
+    let programs = &["Python", "AWS", "Kubernetes"];
+    assert_eq!(
+        judged("Engineer", programs, "Engineer", Some(Field::Engineering)).value,
+        1
+    );
+}
+
+/// "HR and Marketing" is two works, and not one with two meanings.
+#[test]
+fn two_works_in_one_title_are_both_theirs() {
+    let resume = facts(&["HR and Marketing"], 6, &["Google Ads", "SEO"]);
+    for title in ["HR Generalist", "Marketing Specialist"] {
+        assert!(value(&resume, title) >= 4, "{title}");
+    }
 }
 
 /// A "researcher" can be one in law, in shares or in biology.
@@ -829,6 +878,15 @@ fn research_is_the_same_work_only_in_the_same_subject() {
             "{title}: {fit:?}"
         );
     }
+    // The name of this one says its subject.
+    let physicist = fit(
+        &facts(&["Physicist"], 6, &[]),
+        &Opening {
+            title: "Physicist",
+            ..Opening::default()
+        },
+    );
+    assert!(physicist.reason.starts_with("The same work"), "{physicist:?}");
 }
 
 #[test]

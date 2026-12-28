@@ -2,12 +2,12 @@
 
 mod person;
 
-use crate::leave::is_no_work;
+use crate::leave::{is_leave, without_leave};
 use crate::level::Step;
 use crate::own::{Own, own_titles};
 use crate::skills::{Shown, is_in_english};
 use crate::studies::work_after;
-use crate::title::{FOR_WHOM, Sure, Title, searched};
+use crate::title::{FOR_WHOM, Sure, Title, halves, searched};
 use crate::words::{Word, plain, root, words};
 use crate::work::{Kind, LEXICON, closeness, is_small};
 use contract::{Field, ResumeDocument, ResumeFacts, School, Skill, Work};
@@ -28,7 +28,12 @@ mod most {
 
 /// What a resume says that jobs can be compared with. `this_year` is where a job goes that has no end.
 pub fn facts_from(document: &ResumeDocument, this_year: i32) -> ResumeFacts {
-    let document = &without_leave(document);
+    let all = document;
+    // The work before a parental leave is still what they do.
+    let document = &ResumeDocument {
+        work: without_leave(&all.work),
+        ..all.clone()
+    };
     let person = Person::of(document);
     let location = &document.basics.location;
     let place = [&location.city, &location.region]
@@ -40,19 +45,12 @@ pub fn facts_from(document: &ResumeDocument, this_year: i32) -> ResumeFacts {
     ResumeFacts {
         titles: titles(document, &person, this_year),
         skills: skills(document, &person),
-        text: text(document, &person),
+        // Many learned something in that time.
+        text: text(all, &person),
         years: years(&document.work, this_year),
         place: Some(cut(&place.join(", "), most::LETTERS_OF_A_PLACE)).filter(|place| !place.is_empty()),
         country: country.filter(|code| code.len() == 2).map(str::to_uppercase),
     }
-}
-
-/// A resume without the entries among its jobs that are no work, such as parental leave: the work before them is still what
-/// they do.
-fn without_leave(document: &ResumeDocument) -> ResumeDocument {
-    let mut document = document.clone();
-    document.work.retain(|work| !is_no_work(work));
-    document
 }
 
 /// The titles worth looking for: at most three, the newest first, without the words for a level, which narrow a search and
@@ -165,34 +163,54 @@ fn titles(document: &ResumeDocument, person: &Person, this_year: i32) -> Vec<Str
         .map(|work| title_of_owner(work, document).unwrap_or_else(|| title_of(work).to_owned()));
     let mut titles: Vec<String> = label.chain(of_jobs).collect();
     if let Some(start) = start_after_studies(document, &titles, this_year) {
-        titles.insert(0, start);
+        // An electrician who studies to be an electrical engineer is both now: see `halves`.
+        let newest = titles.first();
+        let both = newest.filter(|newest| is_same_field(&Title::read(newest), &Title::read(&start)));
+        let both = both.map(|newest| format!("{start} / {newest}"));
+        match both.filter(|both| halves(both).len() > 1) {
+            Some(both) => titles[0] = both,
+            None => titles.insert(0, start),
+        }
     }
     let mut seen = HashSet::new();
     let titles = titles.iter().filter_map(|title| person.left_out_of_title(title));
     let titles = titles
-        .map(|title| without_employer(&title, &document.work).to_owned())
+        .map(|title| without_employer(title, document))
         .map(|title| cut(&without_shouting(&title), most::LETTERS_OF_A_TITLE))
         .filter(|title| seen.insert(plain(title)));
     titles.take(most::TITLES).collect()
 }
 
-/// A title without the company it was at: "Consultant for Northwind".
-fn without_employer<'a>(title: &'a str, work: &[Work]) -> &'a str {
-    const FEWEST_LETTERS: usize = 4;
-    let is_company = |name: &&str| name.len() >= FEWEST_LETTERS && Title::read(name).sure != Sure::Named;
-    let companies = work.iter().map(|work| work.name.trim()).filter(is_company);
-    let Some(at) = companies.filter_map(|name| title.find(name)).min() else {
-        return title;
+/// A title without the company it was at, or the town: "Consultant for Northwind", "Registered Nurse, Dayton". Only when
+/// that takes nothing from the work: a company called "Home Care" can have a "Manager, Home Care".
+fn without_employer(title: String, document: &ResumeDocument) -> String {
+    let companies = document.work.iter().map(|work| work.name.as_str());
+    let places = document.work.iter().filter_map(|work| work.location.as_deref());
+    let places = places.chain(document.basics.location.city.as_deref());
+    let names = companies.chain(places.filter_map(|place| place.split(',').next()));
+    let work = Title::read(&title);
+    let is_same_work = |shorter: &String| {
+        let shorter = Title::read(shorter);
+        shorter.kinds == work.kinds && shorter.sure == work.sure
     };
+    let shorter = names.filter_map(|name| without_name(&title, name)).filter(is_same_work);
+    shorter.min_by_key(String::len).unwrap_or(title)
+}
+
+/// A title without the name of a company, when that ends the title or a part of it.
+fn without_name(title: &str, name: &str) -> Option<String> {
+    const FEWEST_LETTERS: usize = 4;
+    let name = Some(name.trim()).filter(|name| name.len() >= FEWEST_LETTERS)?;
+    let (before, behind) = title.split_once(name)?;
+    let goes_on = before.ends_with(char::is_alphanumeric) || behind.trim_start().starts_with(char::is_alphanumeric);
     // The "at" goes with it.
-    let before = words(&title[..at]);
-    let told = before
-        .iter()
-        .rposition(|word| !is_small(&word.plain) && !FOR_WHOM.contains(&word.plain.as_str()));
-    let ends_before = |told: usize| before.get(told + 1).map_or(at, |next| next.end_of_the_one_before());
-    told.map_or(title, |told| {
-        title[..ends_before(told)].trim_end_matches(|sign: char| " ,-|@(\u{2013}\u{2014}·•".contains(sign))
-    })
+    let said = words(before);
+    let is_told = |word: &Word| !is_small(&word.plain) && !FOR_WHOM.contains(&word.plain.as_str());
+    let told = said.iter().rposition(is_told).filter(|_| !goes_on)?;
+    let end = said.get(told + 1).map_or(before.len(), Word::end_of_the_one_before);
+    let before = before[..end].trim_end_matches(|sign: char| !sign.is_alphanumeric() && !")+#".contains(sign));
+    let has_more = behind.contains(char::is_alphanumeric);
+    Some(before.to_owned() + if has_more { behind } else { "" })
 }
 
 /// A title in small letters when all of it is in capitals: "SENIOR ACCOUNTANT". "RN" and "HR" stay as they are.
@@ -258,7 +276,8 @@ fn title_of_owner(work: &Work, document: &ResumeDocument) -> Option<String> {
         "founder",
         "manager",
     ];
-    let mut words = roots(&words(&work.position));
+    let title = without_name(&work.position, &work.name).unwrap_or_else(|| work.position.clone());
+    let mut words = roots(&words(&title));
     words.retain(|word| !is_small(word));
     let any = |of: &[&str]| words.iter().any(|word| of.contains(&word.as_str()));
     let says_no_more = |word: &String| OWNERS.contains(&word.as_str()) || BESIDE.contains(&word.as_str());
@@ -376,17 +395,16 @@ fn start_after_studies(document: &ResumeDocument, titles: &[String], this_year: 
         .into_iter()
         .filter(|school| titles.is_empty() || is_recent(school));
     let starts: Vec<&str> = recent.filter_map(started).collect();
-    let field = |kind: &Kind| LEXICON.field(*kind);
     let is_in_it = |start: &&str| {
         let start = Title::read(start);
-        // Who still studies takes what they get beside it. Only when the newest of it is what they study for, that says it all.
+        // Who still studies takes what they get beside it. Only when the newest of it is in the same line, that says it all: a
+        // nursing assistant who learns to be a nurse is none before the end.
         if is_student {
             return titles
                 .first()
-                .is_some_and(|title| title.closeness(&start) >= closeness::PART);
+                .is_some_and(|title| title.closeness(&start) >= closeness::SAME_GROUP);
         }
-        let mut fields = titles.iter().flat_map(|title| &title.kinds).map(field);
-        fields.any(|own| start.kinds.iter().any(|kind| field(kind) == own))
+        titles.iter().any(|title| is_same_field(title, &start))
     };
     let has_work_in_one = starts.iter().any(is_in_it);
     starts
@@ -400,6 +418,13 @@ fn needs_no_studies(title: &Title) -> bool {
     let fields = [Field::Healthcare, Field::Education, Field::Engineering].map(Some);
     let is_a_profession = title.kinds.iter().any(|kind| fields.contains(&LEXICON.field(*kind)));
     title.any_years() && !title.leads() && !is_a_profession
+}
+
+fn is_same_field(one: &Title, other: &Title) -> bool {
+    let field = |kind: &Kind| LEXICON.field(*kind);
+    one.kinds
+        .iter()
+        .any(|one| other.kinds.iter().any(|other| field(one) == field(other)))
 }
 
 /// The years they have worked. Jobs at the same time count once, and gaps do not count.
@@ -452,7 +477,9 @@ fn skills(document: &ResumeDocument, person: &Person) -> Vec<String> {
 fn text(document: &ResumeDocument, person: &Person) -> String {
     let mut said: Vec<String> = document.basics.summary.iter().cloned().collect();
     for work in &document.work {
-        said.push(title_of(work).to_owned());
+        if !is_leave(work) {
+            said.push(title_of(work).to_owned());
+        }
         said.extend(work.highlights.iter().cloned());
     }
     for group in &document.skills {

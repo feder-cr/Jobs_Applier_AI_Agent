@@ -26,11 +26,17 @@ The name is looked up in `src/words/work`, where the kinds of work stand with th
 
 **A title with several meanings** has the one that the rest of the resume speaks of. An "architect" builds houses or software, and a "planner" plans cities or production. The other titles say it first. Then all that goes with a kind of work speaks for it and for those near to it: the words of its `about` line, what everyone in it `knows`, and the skills in its names, as in "CAD designer". What stands among the skills counts twice as much as what a sentence says. A meaning that has half as much for it as the best one, or less, is dropped, and jobs for it are another kind of work. When the resume says too little, all meanings stay, and no job is more than a 4.
 
+A job of the very same words is the same work all the same, when they say more than a name does: two "conformity engineers" do one thing, whichever kind of engineer that is, and two "engineers" need not.
+
 **A "scientist" or a "researcher"** can be one of anything. A job for one is the same work only when the resume shows its subject: half of the other words in the title, a skill that the lists know, or two that they do not. Else it is a 3 at most.
 
 A job is compared with every title of the resume, and the one that comes closest counts. Older titles count less. The newest title counts in full, and each step back takes 3 percent when it is the same work. Other work in the same group starts at 90 percent and loses 4 with each step. Work of a group they left starts at 80 percent and loses 5. No title counts less than 40 percent.
 
 "HVAC service technician" is an HVAC technician, because a trade says more than "service technician" does. "Owner" says nothing of the work, so there the name of the business is read: the owner of a bakery bakes.
+
+**Leave, a career break and care for one's own family** are no work. They count neither as a title nor as years, but what someone says they learned in that time does. A "family caregiver" without a company beside it has cared for their own family, unless there is no other work on the resume.
+
+**Who still studies** has one more title: what their studies lead to. When their work is in the same field, as with an electrician who studies electrical engineering, they are both now. When it is in the same group, as with a nursing assistant who studies nursing, the work they have says it all until they are done.
 
 A title that is in no list is compared by its words, so a falconer still finds the jobs for falconers. When it shares none, the two count as in one group if the job is filed under the field of the resume, and as in one field if not.
 
@@ -68,6 +74,10 @@ A job gets from 0 to 100 points.
 The last column is a limit. Skills and a place never lift a job above it, so a job in another profession is a 1 however well the rest fits, and one in the same group is a 2 at most. A job that a limit holds back is still in the right order among the others of its value, by the points it would have had.
 
 A 5 is meant to be rare and right. When you are in doubt about a rule, take the one that gives fewer of them.
+
+## What is searched for
+
+At most three titles of the resume, each without its level and without what is there for the reader only, such as "full time". The name of a company is never searched for. What the work is about stays: a "buyer in fashion" is not any buyer. A name in several parts is put together, so "Clerk, Accounts Payable" is searched for as "Accounts Payable Clerk".
 
 ## An example
 

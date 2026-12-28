@@ -65,6 +65,16 @@ fn a_search_ends_where_a_title_stops_to_say_what_the_work_is() {
         ("Fachkraft für Lagerlogistik", "Fachkraft für Lagerlogistik"),
         ("Técnico en Electricidad", "Técnico en Electricidad"),
         ("Lecturer in Economics", "Lecturer in Economics"),
+        (
+            "Project Manager in Renewable Energy",
+            "Project Manager in Renewable Energy",
+        ),
+        ("Projektleiter im Hochbau", "Projektleiter im Hochbau"),
+        ("Buyer in Fashion", "Buyer in Fashion"),
+        (
+            "Sales Representative for Medical Devices",
+            "Sales Representative for Medical Devices",
+        ),
         // A slash with no other work behind it, or none before it.
         ("Software Engineer / Contract", "Software Engineer"),
         ("Driver / Warehouse", "Driver"),
@@ -72,7 +82,28 @@ fn a_search_ends_where_a_title_stops_to_say_what_the_work_is() {
         ("Senior / Lead Engineer", "Engineer"),
         ("UI/UX Designer", "UI/UX Designer"),
         ("CNC Operator / Programmer", "CNC Operator"),
+        ("Software/Web Developer", "Software/Web Developer"),
+        ("Developer / Java", "Developer / Java"),
+        ("Pizza Cook/Line Cook", "Pizza Cook"),
+    ] {
+        assert_eq!(looked_for(&[title]), [searched], "{title}");
+    }
+}
+
+/// "Clerk" alone finds all clerks, and "Accounts Payable" no title.
+#[test]
+fn a_name_in_several_parts_is_put_together() {
+    for (title, searched) in [
         ("Engineer, Software", "Software Engineer"),
+        ("Clerk, Accounts Payable", "Accounts Payable Clerk"),
+        ("Ingénieur, génie civil", "Ingénieur génie civil"),
+        // One of the parts is a title of its own.
+        ("Consultant | Business Analyst", "Business Analyst"),
+        // Nobody else calls it by all these words.
+        ("Analyst, Student Investment Fund", "Investment Analyst"),
+        // Who assists the manager is no sales assistant.
+        ("Assistant Manager - Sales", "Sales Manager"),
+        ("Associate Director, Sales", "Sales Director"),
     ] {
         assert_eq!(looked_for(&[title]), [searched], "{title}");
     }
@@ -107,6 +138,7 @@ fn each_half_of_a_title_with_two_works_is_a_search() {
         // This one finds no more than the first.
         ("Barista / Shift Supervisor", vec!["Barista"]),
         ("Waiter / Waitress", vec!["Waiter"]),
+        ("Développeuse / Développeur - Stage", vec!["Développeuse"]),
     ] {
         assert_eq!(looked_for(&[title]), searched, "{title}");
     }

@@ -35,6 +35,8 @@ pub enum Sure {
 pub struct Title {
     /// The kinds of work it can mean. More than one for "Barista / Cashier", and for a name with several meanings.
     pub kinds: Vec<Kind>,
+    /// It has one name that goes for several kinds of work. "HR and marketing" are two works, and no work with two meanings.
+    has_meanings: bool,
     pub sure: Sure,
     /// The level it says, when it says one.
     pub step: Option<Step>,
@@ -174,6 +176,7 @@ impl Title {
         let step = parsed.step();
         Self {
             kinds: once(parsed.found.iter().flat_map(|name| name.kinds.iter().copied())),
+            has_meanings: parsed.found.len() == 1 && parsed.found[0].kinds.len() > 1,
             sure: parsed.sure,
             step,
             // A "management trainee" does not lead yet.
@@ -221,6 +224,11 @@ impl Title {
         if matches!(self.sure, Sure::Guessed | Sure::Torn) && keep_closest(&mut self.kinds, &certain) {
             self.sure = Sure::Named;
         }
+    }
+
+    /// Whether nobody knows yet which of several works it means.
+    pub fn is_open(&self) -> bool {
+        self.has_meanings && self.sure != Sure::Named && self.kinds.len() > 1
     }
 
     /// Keeps of several meanings the ones that the rest of a resume speaks for, when it says enough to tell: beside "Revit" an

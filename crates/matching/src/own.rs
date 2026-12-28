@@ -2,7 +2,7 @@
 //! what the rest of the resume speaks of.
 
 use crate::skills::{Shown, Skill, skills_in_name};
-use crate::title::{Sure, Title, halves, nearest};
+use crate::title::{Title, halves, nearest};
 use crate::words::{stem, words};
 use crate::work::{Kind, LEXICON, closeness};
 use contract::ResumeFacts;
@@ -40,7 +40,7 @@ pub fn own_titles(facts: &ResumeFacts, shown: &Shown) -> Vec<Own> {
         own.collect::<Vec<_>>()
     };
     let mut titles: Vec<Own> = facts.titles.iter().enumerate().flat_map(of_title).collect();
-    let is_open = |own: &Own| own.title.sure != Sure::Named && own.title.kinds.len() > 1;
+    let is_open = |own: &Own| own.title.is_open();
     let open: Vec<bool> = titles.iter().map(is_open).collect();
     settle_beside_others(&mut titles);
     if titles.iter().any(is_open) {

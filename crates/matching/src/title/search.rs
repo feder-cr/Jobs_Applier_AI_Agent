@@ -10,19 +10,21 @@ use crate::work::{Head, LEXICON, is_small};
 use std::ops::Range;
 
 /// The works that one title names: "Barista / Shift Supervisor" is two, and someone with both is right for either. "Senior /
-/// Lead Engineer" is one, and so is "CNC Operator / Programmer".
+/// Lead Engineer" is one, and so are "CNC Operator / Programmer" and "Développeuse / Développeur - Stage".
 pub fn halves(title: &str) -> Vec<&str> {
     let halves: Vec<&str> = title.split(" / ").map(str::trim).collect();
-    let says_the_work = |half: &str| {
-        let title = Title::read(half);
+    let read: Vec<Title> = halves.iter().map(|half| Title::read(half)).collect();
+    let says_the_work = |(half, title): (&&str, &Title)| {
         // A "programmer" behind a slash can be one of machines.
         title.sure == Sure::Named && !title.is_general && half.to_lowercase() != "programmer"
     };
-    let are_titles = says_the_work(halves[0])
-        && halves
-            .iter()
-            .all(|half| says_the_work(half) || half.split_whitespace().count() > 1);
-    if are_titles { halves } else { vec![title] }
+    let are_titles = halves
+        .iter()
+        .zip(&read)
+        .enumerate()
+        .all(|(at, (half, title))| says_the_work((half, title)) || at > 0 && half.split_whitespace().count() > 1);
+    let are_several = read.iter().any(|title| title.kinds != read[0].kinds);
+    if are_titles && are_several { halves } else { vec![title] }
 }
 
 /// A title as one would type it into a search.
@@ -33,19 +35,24 @@ pub fn searched(title: &str) -> String {
     names.sort_by_key(|name| name.first());
     let end = parsed.words.len();
     let Some(name) = names.first() else {
-        return parsed.written(parsed.wanted(None, 0..end));
+        return parsed.written(parsed.wanted(None, 0..end, 0));
     };
-    // "Engineer, Software" is looked for as "Software Engineer".
     let is_of_one_part = |place: &usize| parsed.words[*place].part == parsed.words[name.first()].part;
     if !name.places.iter().all(is_of_one_part) {
-        return parsed.written(name.places.clone());
+        return parsed.of_several_parts(name);
     }
-    let end = names
+    let next = names
         .iter()
         .map(|other| other.first())
-        .find(|first| *first > name.first())
-        .unwrap_or(end);
-    let wanted = parsed.wanted(Some(name), parsed.start_of_work(name)..end);
+        .find(|first| *first > name.first());
+    // The "line" of "Pizza Cook/Line Cook" is of the second one.
+    let is_slash = |at: &usize| parsed.words[*at].word.gap.contains('/');
+    let end = next.map_or(end, |next| (name.last() + 1..=next).find(is_slash).unwrap_or(next));
+    let wanted = parsed.wanted(
+        Some(name),
+        parsed.start_of_work(name)..end,
+        parsed.words[name.first()].part,
+    );
     match parsed.subject_of(name, &wanted) {
         Some(subject) if name.head == Head::Last => parsed.written(subject) + " " + &parsed.written(wanted),
         Some(subject) => parsed.written(wanted) + " " + &parsed.written(subject),
@@ -56,10 +63,15 @@ pub fn searched(title: &str) -> String {
 /// Words that only the one people work for stands behind.
 pub const FOR_WHOM: [&str; 5] = ["at", "bei", "chez", "presso", "bij"];
 
-/// Words that a place or a customer can stand behind, or what the work is about.
-const WHERE: [&str; 17] = [
-    "in", "within", "from", "for", "im", "am", "fur", "en", "a", "au", "pour", "para", "em", "na", "no", "per", "voor",
-];
+/// Words that a place or an employer can stand behind.
+const WHERE: [&str; 6] = ["a", "au", "na", "no", "aan", "from"];
+
+/// Words that a customer or an employer can stand behind, but also what the work is about: "for Medical Devices".
+const FOR: [&str; 5] = ["for", "pour", "para", "per", "voor"];
+
+/// What stands behind these is a place at times, and more often what the work is about: "in Fashion", "im Hochbau". A capital
+/// says nothing here, as German has one for all its nouns.
+const IN: [&str; 7] = ["in", "within", "im", "am", "en", "em", "fur"];
 
 /// What stands behind these is about the person, or about the one they help.
 const ABOUT_THEM: [&str; 24] = [
@@ -103,12 +115,13 @@ fn without_what_follows(title: &str) -> &str {
             before.sure == Sure::Named && !before.is_general
         };
         let is_the_same_work = || is_full_name() && Title::read(before).kinds == Title::read(title).kinds;
+        let behind = at + 1..whole.end_of_part(at);
         let is_end = says(&FOR_WHOM) && whole.is_whom(at + 1) && !whole.begins_behind(at)
-            || word.gap.contains('/') && is_full_name()
-            || says(&ABOUT_THEM) && is_the_same_work()
-            || says(&WHERE)
-                && whole.is_whom(at + 1)
-                && !whole.says_a_subject(at + 1..whole.end_of_part(at))
+            || word.gap.contains('/') && whole.is_named_before(at) && is_full_name()
+            || (says(&ABOUT_THEM)
+                || says(&WHERE) && whole.is_whom(at + 1) && !whole.says_a_subject(behind.clone())
+                || says(&FOR) && whole.is_one(behind.clone()) && !whole.says_a_subject(behind.clone())
+                || says(&IN) && whole.says_an_employer(behind))
                 && is_the_same_work();
         is_end.then_some(before)
     };
@@ -125,8 +138,17 @@ impl Parsed<'_> {
                 .all(|name| name.places.iter().all(|place| *place > at))
     }
 
+    /// Whether a whole name of the work stands before this place, as in "CNC Operator / Programmer". "Software" is none in
+    /// "Software/Web Developer".
+    fn is_named_before(&self, at: usize) -> bool {
+        HEADS.contains(&self.words[at - 1].root) || self.found.iter().any(|name| name.last() < at)
+    }
+
     /// "Owner / Head Baker" begins with the baker: what stands before the slash says nothing of the work.
     fn start_of_work(&self, name: &Found) -> usize {
+        if self.sure != Sure::Named {
+            return 0;
+        }
         let is_slash = |at: &usize| self.words[*at].word.gap.contains('/');
         let slash = (1..=name.first()).rev().find(is_slash);
         slash.filter(|at| !(0..*at).any(|at| self.is_telling(at))).unwrap_or(0)
@@ -135,15 +157,21 @@ impl Parsed<'_> {
     /// Whether someone or some place is meant from here on, by an article or a capital: "at the Lakeside Clinic", and not "at
     /// sea".
     fn is_whom(&self, at: usize) -> bool {
-        const ARTICLES: [&str; 22] = [
+        const ARTICLES: [&str; 25] = [
             "the", "a", "an", "our", "my", "der", "die", "das", "dem", "den", "einem", "einer", "la", "le", "les", "l",
-            "un", "une", "el", "il", "het", "een",
+            "un", "une", "el", "il", "het", "een", "de", "los", "las",
         ];
         // When all of a title is in small letters, they say nothing.
         let has_capitals = self.words.iter().any(|placed| placed.word.has_capital());
         self.words.get(at).is_some_and(|Placed { word, .. }| {
             word.has_capital() || !has_capitals || ARTICLES.contains(&word.plain.as_str())
         })
+    }
+
+    /// Whether one word stands here, with an article or without: "for Northwind", and not "for Medical Devices".
+    fn is_one(&self, places: Range<usize>) -> bool {
+        let telling = places.clone().filter(|at| !is_small(&self.words[*at].word.plain));
+        telling.count() == 1 && self.is_whom(places.start)
     }
 
     fn end_of_part(&self, at: usize) -> usize {
@@ -155,7 +183,19 @@ impl Parsed<'_> {
     /// Whether these words have the name of a line of work or of a skill in them: "molecular biology", and not "Mercy Lakes".
     fn says_a_subject(&self, places: Range<usize>) -> bool {
         const SCIENCES: [&str; 5] = ["ology", "ologie", "ologia", "istry", "nomics"];
-        const COMPANIES: [&str; 25] = [
+        let words = &self.words[places.clone()];
+        let text: Vec<&str> = words.iter().map(|placed| placed.word.text).collect();
+        let text = text.join(" ");
+        let is_known = !named(words, &LEXICON.clues).is_empty() || !named(words, &LEXICON.names).is_empty();
+        let is_science = |placed: &Placed| SCIENCES.iter().any(|ending| placed.word.plain.ends_with(ending));
+        let is_subject =
+            is_known || work_after(&text).is_some() || names_a_skill(&text) || words.iter().any(is_science);
+        is_subject && !self.says_an_employer(places)
+    }
+
+    /// Whether one of these words is what a company or a hospital calls itself.
+    fn says_an_employer(&self, places: Range<usize>) -> bool {
+        const EMPLOYERS: [&str; 40] = [
             "lab",
             "labs",
             "laboratory",
@@ -168,8 +208,22 @@ impl Parsed<'_> {
             "universitat",
             "universite",
             "universidad",
+            "universidade",
+            "universita",
+            "universiteit",
             "hospital",
+            "krankenhaus",
+            "hopital",
+            "ospedale",
+            "ziekenhuis",
             "clinic",
+            "klinik",
+            "klinikum",
+            "universitatsklinikum",
+            "clinique",
+            "clinica",
+            "ehpad",
+            "chu",
             "center",
             "centre",
             "company",
@@ -181,16 +235,47 @@ impl Parsed<'_> {
             "ag",
             "biotech",
             "pharma",
+            "bank",
         ];
-        let words = &self.words[places];
-        let text: Vec<&str> = words.iter().map(|placed| placed.word.text).collect();
-        let text = text.join(" ");
-        let is_known = !named(words, &LEXICON.clues).is_empty() || !named(words, &LEXICON.names).is_empty();
-        let is_science = |placed: &Placed| SCIENCES.iter().any(|ending| placed.word.plain.ends_with(ending));
-        let is_company = |placed: &Placed| COMPANIES.contains(&placed.word.plain.as_str());
-        let is_subject =
-            is_known || work_after(&text).is_some() || names_a_skill(&text) || words.iter().any(is_science);
-        is_subject && !words.iter().any(is_company)
+        let is_one = |placed: &Placed| EMPLOYERS.contains(&placed.word.plain.as_str());
+        self.words[places].iter().any(is_one)
+    }
+
+    /// A name whose words stand in several parts, with all that its part says: "Clerk, Accounts Payable" is looked for as
+    /// "Accounts Payable Clerk".
+    fn of_several_parts(&self, name: &Found) -> String {
+        const MOST_WORDS: usize = 2;
+        let part = |place: usize| self.words[place].part;
+        let wanted = |of: usize| self.wanted(Some(name), 0..self.words.len(), part(of));
+        // The word that says what someone is stands last in an English name, and first in a French one and in "director of sales".
+        let what = match name.head {
+            Head::Last => name.last(),
+            Head::First => name.first(),
+        };
+        let is_what = |at: &usize| HEADS.contains(&self.words[*at].root) || self.is_level(*at);
+        let mut whats = [what].into_iter().chain(name.places.iter().copied());
+        let what = whats.find(is_what).unwrap_or(what);
+        let is_elsewhere = |place: &usize| part(*place) != part(what);
+        let subject = name.places.iter().copied().find(is_elsewhere).unwrap_or(what);
+        let says_what =
+            |at: usize| part(at) == part(subject) && !name.places.contains(&at) && HEADS.contains(&self.words[at].root);
+        if (0..self.words.len()).any(says_what) {
+            // "Consultant | Business Analyst" has a title in one of its parts.
+            return self.written(wanted(subject));
+        }
+        if (0..self.words.len()).any(|at| part(at) == part(what) && self.is_telling(at)) {
+            // "Design Engineer (Automotive)" says it all in the part with the "engineer".
+            return self.written(wanted(what));
+        }
+        let of_the_name = |of: usize| name.places.iter().copied().filter(|at| part(*at) == part(of)).collect();
+        // Nobody else writes "Student Investment Fund Analyst".
+        let all = Some(wanted(subject)).filter(|all| all.len() <= MOST_WORDS);
+        let subject = self.written(all.unwrap_or_else(|| of_the_name(subject)));
+        let of_what = self.written(of_the_name(what));
+        match name.head {
+            Head::Last => format!("{subject} {of_what}"),
+            Head::First => format!("{of_what} {subject}"),
+        }
     }
 
     /// What a "scientist" is one in, when it stands behind the name: "Senior Scientist, Molecular Biology".
@@ -205,11 +290,10 @@ impl Parsed<'_> {
         (subject.len() <= MOST_WORDS && self.says_a_subject(from..self.end_of_part(from))).then_some(subject)
     }
 
-    /// The places of the words to search for, out of these.
-    fn wanted(&self, name: Option<&Found>, places: Range<usize>) -> Vec<usize> {
+    /// The places of the words of a part to search for, out of these.
+    fn wanted(&self, name: Option<&Found>, places: Range<usize>, part: usize) -> Vec<usize> {
         let words = &self.words;
         let first = name.map(Found::first);
-        let part = first.map_or(0, |at| words[at].part);
         let in_part: Vec<usize> = places
             .filter(|at| words[*at].part == part && !words[*at].word.text.is_empty())
             .collect();

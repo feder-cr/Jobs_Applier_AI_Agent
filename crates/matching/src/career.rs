@@ -17,6 +17,8 @@ pub struct Career {
     unknown_titles: Vec<HashSet<String>>,
     /// The words of each title, as in [`Title::all`].
     said: HashSet<Vec<String>>,
+    /// The same, of the titles that say more than the name of a kind of work, with how a job of these very words compares.
+    in_these_words: Vec<(Vec<String>, Close)>,
     fields: Vec<Field>,
     /// Whether the lists know any of the titles.
     is_known: bool,
@@ -117,6 +119,7 @@ impl Career {
                 .map(|own| own.title.all.clone())
                 .filter(|all| !all.is_empty())
                 .collect(),
+            in_these_words: past.iter().filter_map(in_these_words).collect(),
             fields: kinds.filter_map(|kind| LEXICON.field(*kind)).collect(),
             is_known: titles.iter().any(|own| !own.title.kinds.is_empty()),
             now: now.collect(),
@@ -140,7 +143,11 @@ impl Career {
         let by_kind = title.kinds.iter().map(|kind| self.closest[kind.place()]);
         let by_kind = by_kind.max_by(|one, other| one.total().total_cmp(&other.total()));
         if let Some(close) = by_kind.filter(|_| self.is_known) {
-            return close;
+            let said = self.in_these_words.iter().filter(|(words, _)| *words == title.all);
+            let said = said.map(|(_, said)| *said).filter(|said| said.total() >= close.total());
+            return said
+                .max_by(|one, other| one.total().total_cmp(&other.total()))
+                .unwrap_or(close);
         }
         let shared = self
             .unknown_titles
@@ -173,7 +180,7 @@ impl Career {
         let is_said = self.said.contains(&title.all);
         match (title.sure, close.sure) {
             // Two "planners" can still be of a city and of a factory.
-            (Sure::Torn, _) if is_said => Sure::Guessed,
+            (Sure::Torn, _) if is_said && title.telling.is_empty() => Sure::Guessed,
             (_, Sure::Named | Sure::Guessed) if is_said => Sure::Named,
             (Sure::Named, Sure::Guessed | Sure::Torn) => Sure::Guessed,
             (sure, _) => sure,
@@ -300,6 +307,23 @@ fn past(titles: &[Own]) -> Vec<Past<'_>> {
         }
     });
     each.collect()
+}
+
+/// How a job compares that has the very words of a title, when they say more than the name of a kind of work. Whatever a
+/// "conformity engineer" is, two of them do the same. Two "engineers" need not.
+fn in_these_words(past: &Past) -> Option<(Vec<String>, Close)> {
+    let work = match past.when {
+        When::Now => Work::Same,
+        When::Before => Work::Earlier,
+        When::Elsewhere => Work::Left,
+    };
+    let close = Close {
+        work,
+        closeness: closeness::SAME,
+        recent: past.recent,
+        sure: Sure::Named,
+    };
+    (!past.title.telling.is_empty()).then(|| (past.title.all.clone(), close))
 }
 
 /// How a kind of work compares with the title that comes closest to it.
